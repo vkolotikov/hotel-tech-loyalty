@@ -35,6 +35,15 @@ use Carbon\CarbonImmutable;
  * own place), `own` (only one's own points and badges) or `off` (none of it). A manager sees the whole table in every
  * mode but `off`. Where nobody chose, it is `podium`: the best are celebrated and everyone knows their own place, but
  * nobody's last place is put before the whole team until a manager decides it should be.
+ *
+ * Beside the week's race (the second release of 2026-11-28, "develop even more this"):
+ * - **Levels** (Levels): each person's level from every task they ever finished, and what their character wears at it
+ *   (Buddies::GEAR).
+ * - **The team's week**: everyone's points together against last week's total — the one goal the whole team shares,
+ *   shown to everyone in every choice but `off`, because a sum names nobody.
+ * - **Who moved up** since yesterday (never who moved down).
+ * - **Last week's winners**, and on request (`history()`) the month's ranking and the past weeks' podiums, each as far
+ *   as the organisation's choice lets a person see places.
  */
 final class Recognition
 {
@@ -113,7 +122,27 @@ final class Recognition
 
     private string $today = '';
 
-    public function __construct(private readonly Team $team, private readonly PlannerCatalogue $catalogue)
+    /** @var array<string, int> every finished task ever, by person (Levels) */
+    private array $xp = [];
+
+    /** Whether the organisation shows characters (Buddies). */
+    private bool $buddies = true;
+
+    /** How many past weeks `history()` answers. */
+    public const HISTORY_WEEKS = 8;
+
+    /**
+     * How many people must have earned something before their points together are told to someone who is told no
+     * places: with fewer, a sum would give one colleague's points away.
+     */
+    public const TEAM_MIN = 3;
+
+    /** The most tasks one answer reads (the newest): the week's view, and the longer one. */
+    private const READ_LIMIT = 20000;
+
+    private const HISTORY_READ_LIMIT = 60000;
+
+    public function __construct(private readonly Team $team, private readonly PlannerCatalogue $catalogue, private readonly Levels $levels)
     {
     }
 
@@ -171,8 +200,8 @@ final class Recognition
     }
 
     /**
-     * What this person sees: their own day, week, streak and badges, and the week's ranking as far as the
-     * organisation's choice lets them see it.
+     * What this person sees: their own day, week, streak, badges and level, the week's ranking as far as the
+     * organisation's choice lets them see it, and the team's week.
      *
      * @return array<string, mixed>
      */
@@ -185,17 +214,12 @@ final class Recognition
             return ['mode' => $mode, 'manager' => $manager];
         }
 
-        $this->today = VenueClock::today($orgId);
-        $this->goal = $settings['goal'];
-        // Characters (Buddies): each person's, where the organisation shows them at all.
-        $buddies = $settings['buddies'];
-        $this->orgWindow = WorkWindow::resolve();
-        $this->standard = $this->catalogue->minutesPerDay();
-        $day = CarbonImmutable::createFromFormat('!Y-m-d', $this->today, 'UTC');
+        $day = $this->begin($orgId, $settings);
         $monday = $day->startOfWeek(CarbonImmutable::MONDAY);
         $weekFrom = $monday->toDateString();
         $weekTo = $monday->addDays(6)->toDateString();
         $this->read($day->subDays(self::LOOK_BACK)->toDateString(), VenueClock::zone($orgId));
+        $this->xp = $this->levels->counts($this->people);
 
         $ranking = $this->ranking($weekFrom, $this->today);
         $last = $this->ranking($monday->subDays(7)->toDateString(), $monday->subDay()->toDateString());
@@ -212,18 +236,33 @@ final class Recognition
             }
         }
         $lastRank = $lastRanks[$key] ?? null;
+        // Where everyone stood when yesterday ended, to say who moved up today (nothing on a Monday).
+        $before = [];
+        if ($this->today > $weekFrom) {
+            foreach ($this->ranking($weekFrom, $day->subDay()->toDateString()) as $r) {
+                if ($r['points'] > 0) {
+                    $before[$r['person']] = $r['rank'];
+                }
+            }
+        }
 
         $me = null;
         if (isset($this->people[$key])) {
             $week = $this->score($key, $weekFrom, $this->today);
             $state = $this->dayState($key, $this->today);
             $streak = $this->streak($key);
+            $looks = $this->looks($key);
             $me = [
                 'person' => $key,
                 'name'   => $this->people[$key]['name'],
                 // The character shown with this person, and what they chose themselves (a kind, `none`, or nothing yet).
-                'buddy'        => $buddies ? Buddies::shown($this->people[$key]) : null,
+                'buddy'        => $looks['buddy'],
                 'buddy_choice' => Buddies::choice($this->people[$key]['profile']['buddy'] ?? null),
+                // What it wears at the person's level, and their own choice of it.
+                'gear'         => $looks['gear'],
+                'gear_choice'  => Buddies::gearChoice($this->people[$key]['profile']['gear'] ?? null),
+                // The level every finished task ever made (Levels), and the way to the next.
+                'level'        => Levels::of($this->xp[$key] ?? 0),
                 'today'  => [
                     'planned'        => $state['planned'],
                     'done'           => $state['done'],
@@ -249,7 +288,11 @@ final class Recognition
                 ],
                 'streak' => $streak,
                 'badges' => $this->badges($week, $streak, $placed ? $lastRank : null, $placed),
-                'last_week' => $mineLast ? ['points' => $mineLast['points'], 'rank' => $placed ? $mineLast['rank'] : null, 'of' => $placed ? count($last) : null] : null,
+                'last_week' => $mineLast ? [
+                    'points'  => $mineLast['points'],
+                    'rank'    => $placed ? $mineLast['rank'] : null,
+                    'of'      => $placed ? count($last) : null,
+                ] : null,
                 'days'   => array_map(function (int $i) use ($monday, $key) {
                     $date = $monday->addDays($i)->toDateString();
                     $future = $date > $this->today;
@@ -269,16 +312,12 @@ final class Recognition
             ];
         }
 
-        $shown = match (true) {
-            $manager, $mode === self::RANKING => $ranking,
-            $mode === self::PODIUM             => array_values(array_filter($ranking, fn ($r) => $r['rank'] <= 3 || $r['person'] === $key)),
-            default                            => array_values(array_filter($ranking, fn ($r) => $r['person'] === $key)),
-        };
+        $shown = $this->visible($ranking, $mode, $manager, $key);
 
         return [
             'mode'    => $mode,
             'manager' => $manager,
-            'buddies' => $buddies,
+            'buddies' => $this->buddies,
             'today'   => $this->today,
             'week'    => ['from' => $weekFrom, 'to' => $weekTo],
             'rules'   => [
@@ -287,34 +326,193 @@ final class Recognition
                 'planned_share' => self::PLANNED_SHARE,
                 'day_task_cap'  => self::DAY_TASK_CAP,
                 'on_time_share' => self::ON_TIME_SHARE,
+                // What a character may wear, and the level that unlocks each (Buddies).
+                'gear'          => Buddies::GEAR,
             ],
             'me'      => $me,
-            'ranking' => array_map(function (array $r) use ($placed, $lastRanks, $key, $buddies) {
+            'ranking' => array_map(function (array $r) use ($placed, $lastRanks, $key, $before) {
                 $streak = $this->streak($r['person']);
 
-                return [
-                    'person'  => $r['person'],
-                    'name'    => $r['name'],
-                    'buddy'   => $buddies ? Buddies::shown($this->people[$r['person']]) : null,
-                    'manager' => $r['manager'],
-                    'points'  => $r['points'],
-                    'done'    => $r['done'],
-                    'rank'    => $placed ? $r['rank'] : null,
-                    'me'      => $r['person'] === $key,
-                    'streak'  => $streak,
+                return $this->row($r, $placed, $key) + [
+                    'streak' => $streak,
                     // The same badges the person's own page counts (last week's places only where places are told).
-                    'badges'  => count(array_filter(
+                    'badges' => count(array_filter(
                         $this->badges($r['score'], $streak, $placed ? ($lastRanks[$r['person']] ?? null) : null, $placed),
                         fn ($b) => $b['earned'],
                     )),
+                    // Places gained since yesterday ended; never places lost.
+                    'moved'  => $placed && isset($before[$r['person']]) ? max(0, $before[$r['person']] - $r['rank']) : 0,
                 ];
             }, $shown),
             'hidden'  => count($ranking) - count($shown),
+            // Everyone's points together against last week's whole: a sum names nobody, so everyone sees it.
+            'team'    => ['points' => $this->together($ranking, $placed), 'last_week' => $this->together($last, $placed)],
+            // Last week's first three, where places are told: the recap of a new week.
+            'last_week_winners' => $placed
+                ? array_map(fn (array $r) => $this->row($r, true, $key), array_slice(array_values(array_filter($last, fn ($r) => $r['points'] > 0 && $r['rank'] <= 3)), 0, 3))
+                : [],
         ];
     }
 
+    /**
+     * The longer view, asked only when a person opens it: this month's ranking and the podiums of the past weeks, each
+     * as far as the organisation's choice lets them see places. A week nobody earned anything in is left out.
+     *
+     * @return array<string, mixed>
+     */
+    public function history(int $orgId, User $user): array
+    {
+        $settings = self::settings();
+        $mode = $settings['mode'];
+        $manager = TimeAccess::isManager($user);
+        if ($mode === self::OFF) {
+            return ['mode' => $mode, 'manager' => $manager];
+        }
+
+        $day = $this->begin($orgId, $settings);
+        $monday = $day->startOfWeek(CarbonImmutable::MONDAY);
+        $monthFrom = $day->startOfMonth()->toDateString();
+        $oldest = $monday->subDays(7 * self::HISTORY_WEEKS)->toDateString();
+        $this->read(min($oldest, $monthFrom), VenueClock::zone($orgId), self::HISTORY_READ_LIMIT);
+        $this->xp = $this->levels->counts($this->people);
+        $key = 'u' . $user->id;
+        $placed = $manager || $mode !== self::OWN;
+
+        $weeks = [];
+        for ($i = 1; $i <= self::HISTORY_WEEKS; $i++) {
+            $from = $monday->subDays(7 * $i);
+            $earned = array_values(array_filter($this->ranking($from->toDateString(), $from->addDays(6)->toDateString()), fn ($r) => $r['points'] > 0));
+            if ($earned === []) {
+                continue;
+            }
+            $mine = collect($earned)->firstWhere('person', $key);
+            $weeks[] = [
+                'from'   => $from->toDateString(),
+                'to'     => $from->addDays(6)->toDateString(),
+                'me'     => $mine ? ['points' => $mine['points'], 'rank' => $placed ? $mine['rank'] : null, 'of' => $placed ? count($earned) : null] : null,
+                'podium' => $placed ? array_map(fn (array $r) => $this->row($r, true, $key), array_slice(array_values(array_filter($earned, fn ($r) => $r['rank'] <= 3)), 0, 3)) : [],
+                'team'   => $this->together($earned, $placed),
+            ];
+        }
+
+        $month = $this->ranking($monthFrom, $this->today);
+        $mine = collect($month)->firstWhere('person', $key);
+        $shown = $this->visible($month, $mode, $manager, $key);
+
+        return [
+            'mode'    => $mode,
+            'manager' => $manager,
+            'buddies' => $this->buddies,
+            'today'   => $this->today,
+            'month'   => [
+                'from'    => $monthFrom,
+                'to'      => $day->endOfMonth()->toDateString(),
+                'me'      => $mine ? ['points' => $mine['points'], 'rank' => $placed ? $mine['rank'] : null, 'of' => $placed ? count($month) : null] : null,
+                'ranking' => array_map(fn (array $r) => $this->row($r, $placed, $key), $shown),
+                'hidden'  => count($month) - count($shown),
+                'team'    => $this->together($month, $placed),
+            ],
+            'weeks'   => $weeks,
+        ];
+    }
+
+    /** The level every task a person ever finished makes (for a writer that must know what is unlocked). */
+    public function levelOf(User $user): int
+    {
+        $people = [];
+        foreach ($this->team->people() as $p) {
+            if ($p['has_account']) {
+                $people[$p['key']] = $p;
+            }
+        }
+
+        return Levels::of($this->levels->counts($people)['u' . $user->id] ?? 0)['level'];
+    }
+
+    /**
+     * The day's facts every answer starts from: the venue's today, the goal, whether characters are shown, the hours.
+     *
+     * @param  array{mode: string, goal: int, buddies: bool}  $settings
+     */
+    private function begin(int $orgId, array $settings): CarbonImmutable
+    {
+        $this->today = VenueClock::today($orgId);
+        $this->goal = $settings['goal'];
+        $this->buddies = $settings['buddies'];
+        $this->orgWindow = WorkWindow::resolve();
+        $this->standard = $this->catalogue->minutesPerDay();
+
+        return CarbonImmutable::createFromFormat('!Y-m-d', $this->today, 'UTC');
+    }
+
+    /**
+     * The rows of a ranking a person may see: all of them for a manager or where everyone sees the ranking, the first
+     * three and their own where the podium is shown, only their own otherwise.
+     *
+     * @param  list<array<string, mixed>>  $ranking
+     * @return list<array<string, mixed>>
+     */
+    private function visible(array $ranking, string $mode, bool $manager, string $key): array
+    {
+        return match (true) {
+            $manager, $mode === self::RANKING => $ranking,
+            $mode === self::PODIUM             => array_values(array_filter($ranking, fn ($r) => $r['rank'] <= 3 || $r['person'] === $key)),
+            default                            => array_values(array_filter($ranking, fn ($r) => $r['person'] === $key)),
+        };
+    }
+
+    /**
+     * Everyone's points together; null for someone who is told no places while fewer than TEAM_MIN people earned
+     * anything (a sum of two would tell the other's points).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function together(array $rows, bool $placed): ?int
+    {
+        $earners = count(array_filter($rows, fn ($r) => $r['points'] > 0));
+
+        return $placed || $earners >= self::TEAM_MIN ? array_sum(array_column($rows, 'points')) : null;
+    }
+
+    /**
+     * A person as everyone is shown them: their character (where the organisation shows any), their level, and what
+     * the character wears at it.
+     *
+     * @return array{buddy: ?string, level: int, gear: ?string}
+     */
+    private function looks(string $key): array
+    {
+        $level = Levels::of($this->xp[$key] ?? 0)['level'];
+        $person = $this->people[$key] ?? null;
+
+        return [
+            'buddy' => $this->buddies && $person ? Buddies::shown($person) : null,
+            'level' => $level,
+            'gear'  => $this->buddies && $person ? Buddies::worn($person, $level) : null,
+        ];
+    }
+
+    /**
+     * A row of a ranking as it is answered; `rank` is null for someone who is told no place.
+     *
+     * @param  array<string, mixed>  $r
+     * @return array<string, mixed>
+     */
+    private function row(array $r, bool $placed, string $key): array
+    {
+        return [
+            'person'  => $r['person'],
+            'name'    => $r['name'],
+            'manager' => $r['manager'],
+            'points'  => $r['points'],
+            'done'    => $r['done'],
+            'rank'    => $placed ? $r['rank'] : null,
+            'me'      => $r['person'] === $key,
+        ] + $this->looks($r['person']);
+    }
+
     /** Reads the tasks of the window once: each account's days (their own tasks) and what they finished, by day. */
-    private function read(string $since, string $zone): void
+    private function read(string $since, string $zone, int $limit = self::READ_LIMIT): void
     {
         $this->days = [];
         $this->earned = [];
@@ -333,9 +531,11 @@ final class Recognition
             })
             // The newest first, so a planner with more rows than the limit still counts this week whole.
             ->orderByDesc('id')
-            ->limit(20000)
-            ->get(['id', 'task_date', 'duration_minutes', 'start_time', 'end_time', 'actual_minutes', 'completed_at',
-                'assigned_to_user_id', 'employee_name', 'completed', 'status', 'priority']);
+            ->limit($limit)
+            ->select(['id', 'task_date', 'duration_minutes', 'start_time', 'end_time', 'actual_minutes', 'completed_at',
+                'assigned_to_user_id', 'employee_name', 'completed', 'status', 'priority'])
+            // One model at a time: the longer view reads weeks of a whole team's work.
+            ->cursor();
 
         foreach ($tasks as $t) {
             $owner = $this->team->ownerKey($t);

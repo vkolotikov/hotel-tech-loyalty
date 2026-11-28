@@ -457,14 +457,27 @@ or add the next dated one, at the end of a session.
   points ask `motionOk()`. The full admin's own Planner shows none of it.
 - Buddies (owner 2026-11-28, "animated characters"; `docs/time-planner-workspace.md` "Buddies"): whose character is
   which is the server's (`App\Services\Time\Buddies`: a person's own choice in `staff.planner_profile.buddy`, written
-  only by `PlannerProfiles::chooseBuddy` through `PUT admin/time/buddy` — the one field of a profile a person writes for
-  themselves, which a manager's save must keep — or one by their account, or none), and whether any are shown is the
+  only by `PlannerProfiles::chooseBuddy` through `PUT admin/time/buddy` — with `gear`, the only fields of a profile a
+  person writes for themselves, which a manager's save must keep — or one of `Buddies::GIVEN` by their account (a newly
+  drawn kind is never given, so nobody's character changes), or none), and whether any are shown is the
   organisation's `planner_buddies` (a manager's, through the workspace's settings). The workspace draws a character only
   where the answer says `buddies: true` and names one it can draw (`buddyLogic.ts` `buddiesOn`, `buddyOf`), and reads its
   mood from the same answer as the points (`moodOf`); a character is a picture, never a rule, and is decoration
   (`aria-hidden`) — what a mood means is said in words beside it. They are our own drawings on one rig
   (`wins/Buddy.tsx`): never trace or imitate an existing character. Their motion is `time-buddy-*` keyframes that start
   and end in the pose itself (so reduced motion rests each in its mood); in a list a character is `still`.
+- Levels, outfits and the longer view (owner 2026-11-28, "develop this even more"; `docs/time-planner-workspace.md`
+  "Levels, outfits, the team's goal and the longer view"): a level is every task a person ever finished, read by
+  `App\Services\Time\Levels` each time (a day counting at most 15) and **never stored**, like the points; what a level
+  unlocks is `Buddies::GEAR`, and what a character wears is the server's (`Buddies::worn`: the person's choice among the
+  unlocked, else the newest unlocked) — a locked outfit is refused by the server, the picker only does not offer it.
+  The team's points together (`team`) are told to someone who sees no places only when at least `Recognition::TEAM_MIN`
+  people earned them (a sum of two tells the other's points); a row's `moved` is places gained, never lost. The month
+  and the past weeks are `Recognition::history` (`GET admin/time/recognition/history`), under the same choice of who
+  sees what as the week; a new view of recognition goes through `visible()` and `row()` there, never its own filter.
+  The workspace's rules for all of it are pure (`teamView`, `recapOf`, `rankingTabs`, `gearOptions`, `lookOf`); a new
+  outfit is a key of `Buddies::GEAR`, a drawing with its place per character (`RIG` in `wins/Buddy.tsx`) and its name
+  in all five bundles; the only thing kept on a device is the week whose recap was closed (`time:recap-closed`).
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

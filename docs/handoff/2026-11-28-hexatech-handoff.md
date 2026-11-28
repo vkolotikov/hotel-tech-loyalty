@@ -1,7 +1,8 @@
-# HexaTech handoff — 28 November 2026 (Time Planner: the AI's look and motion; recognition; buddies)
+# HexaTech handoff — 28 November 2026 (Time Planner: the AI's look and motion; recognition; buddies; levels)
 
-Three rounds on this day: the AI's look and motion (below, deployed at midday), **recognition** — points, badges and
-the week's ranking — and **buddies**, the animated characters, at the end of this file.
+Four rounds on this day: the AI's look and motion (below, deployed at midday), **recognition** — points, badges and
+the week's ranking — **buddies**, the animated characters, and **levels, outfits, the team's goal and the longer
+view**, at the end of this file.
 
 Previous state for the Time Planner: `2026-11-14-hexatech-handoff.md` (the AI assistant, deployed). Other sessions'
 handoffs run to `2026-11-27-hexatech-handoff.md` (CRM, dashboards, booking). Branch `ccr-e74852c3-mco7tm`. Runbook:
@@ -228,16 +229,121 @@ bullet of `CLAUDE.md`'s Time Planner section.
   to a Russian speaker (it is Miu); the ranking showed characters even where the answer said the organisation shows
   none.
 
+### Deploy (28 Nov, 18:15 UTC)
+
+- Production **fcce8e4a** by the source-patch recipe on `origin/main` **2051b621** (its CI green; nothing landed while
+  the round was built): source patch **96a7c1cd** — the merge-base `2051b621` to the branch's **672cf80d**, 39 files (6
+  added, 33 changed, none deleted: `frontend/src/time/**`, five server files — `Buddies`, `PlannerProfiles`,
+  `Recognition`, the workspace's `WorkspaceController` and `SettingsController` — `routes/api.php`, `BuddiesTest`, the
+  runbook, `CLAUDE.md` and this handoff). Parity: the artifact's source equals the branch tip, file for file. Fresh
+  build **fcce8e4a**. No migration.
+- **On the artifact**: the scoped PHP sweep — **8,065 passed, none failed** (the usual skips), every suite but
+  TimeWorkspace (80) and AdminAccess (95, more assertions for the new route) with the last release's counts;
+  TimeWorkspace 80 again on PostgreSQL; `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 504
+  files / 7,481 tests**; `npm run build`; the built SPA served by `php artisan serve` shows the character in the ring
+  bobbing and blinking in the organisation's colour, the bubble, the team's characters on the podium (the winner
+  hopping under the crown), a choice saved from the built bundle, a celebration with the character on the card, the
+  cameo coming up and 44 pieces of confetti, the manager's switch, and the earlier rounds' pages.
+- **Live by content** (18:18 UTC, three minutes after the push): `index-7ViqIwac.js` → `TimeApp-C0_XKgRp.js` (the
+  celebration's `data-cameo`) → `WinsPage-BKtuA4NA.js` ("Your buddy", `time-bubble`), the rig in
+  `winsLogic-wB85kM9A.js`, the save call `time/buddy` in `tasks-z4wpR_3c.js`; `SettingsPage-C1aBsDDy.js` holds
+  `planner_buddies`; `index-5zsG0N6r.css` holds `time-buddy-peek`, `time-bubble`, `time-buddy-leaf` and twenty-eight
+  `time-*` keyframes (fifteen before); `/time`, `/time/wins`, `/time/settings`, `/time/assistant`, `/time/register`
+  200; `PUT api/v1/admin/time/buddy` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- CI on fcce8e4a: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46174876371 — **green** (18:34 UTC; all
+  eight jobs: the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26, the dependency audit).
+- The branch was brought up to main again by a merge (`efa30095`, its tree main's own), so the **next source-patch
+  baseline** is `git merge-base origin/main HEAD` = `fcce8e4a`.
+
+## Fourth round: levels, outfits, the team's goal and the longer view
+
+### The owner's request
+
+"Great, lets develope even more this, do all next steps and improvements."
+
+### What was built
+
+Runbook: `docs/time-planner-workspace.md`, "Levels, outfits, the team's goal and the longer view (2026-11-28, the
+second release)"; the code rules are a bullet of `CLAUDE.md`'s Time Planner section. The round took the items the
+third round had left open (a hall of fame, a monthly ranking, outfits and levels, more characters) and the ones that
+make the week's race worth a second look. **Still nothing is stored, and there is no migration.**
+
+- **Levels** (`App\Services\Time\Levels`): every task a person ever finished is experience (a day counting at most
+  15); twenty levels with six titles, from Rookie to Legend. A level only grows with work done and never starts again
+  with a new week. It is on Achievements with the way to the next one, on My day's band, and beside every name in the
+  ranking.
+- **Outfits** (`Buddies::GEAR`): a bow tie at level 2, a cap at 3, shades at 5, headphones at 7, a top hat at 10, a
+  cape at 13. A character wears the newest one its person's level unlocked, until the person picks another of theirs
+  (or nothing) under **Its outfit** on Achievements; locked ones are shown with their level, and the server refuses
+  one that is not unlocked. The week's leader's crown takes the place of a hat or headphones.
+- **Two more characters**: Nimbo the cloud and Bolt the robot. Nobody's character changed: only the first four are
+  given to someone who never chose.
+- **The team's goal**: everyone's points together against last week's whole, over the week's ranking ("Team goal:
+  beat last week — 1 269 of 1 331 points together. 62 to go."), gold once reached, and celebrated for everyone.
+- **This month and the past weeks**: the ranking card has three pills — this week, this month, past weeks (the last
+  eight, each with its first three, the team's whole and my own place) — through a new read-only
+  `GET admin/time/recognition/history`, under the organisation's same choice of who sees what.
+- **Who moved up**: an arrow with the places a person gained today (never places lost).
+- **Last week in short**: on My day from Monday to Wednesday — what I earned and where I came, the winners, the team's
+  whole — closed with a cross for that week.
+- **The badge to go for next** is marked "Next up", and two more moments are celebrated: a new level (with what it
+  unlocked, already worn) and the team reaching its goal.
+
+### Decisions worth knowing
+
+- A level counts finished tasks, one each, at most fifteen a day — not points — so it cannot be bought with one long
+  task or a day of made-up small ones, and it means the same thing in every organisation.
+- An outfit is worn without anybody choosing it (the newest unlocked), so a level gained is seen at once; a person's
+  own choice then stays until they change it.
+- The team's sum is told to everyone, also where places are private — except to someone who is told no places while
+  fewer than three people earned anything, because a sum of two would tell the other's points.
+- Only places gained are told. Nobody is shown an arrow down.
+- The team's moment is celebrated in every open planner, also for someone whose own points did not move: it is the
+  one thing here that is won together.
+- Left for later on purpose: a summary by email or push, a daily goal per person, thanks between colleagues, and the
+  full admin's own Planner (which still shows none of this).
+
+### Checks (this container, 28 November)
+
+- **PHP**: `tests/Feature/TimeWorkspace/` **95 passed** (892 assertions) on SQLite and on PostgreSQL — new
+  `LevelsTest` (4), `BuddiesTest` 12 (6 new), `RecognitionTest` 16 (5 new); AdminAccess 95 (the new route sits under
+  the workspace's key), Planner 59; Larastan clean on `app/Services/Time` and the workspace's controllers.
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 504 files / 7,532 tests**
+  (51 more: `wins/buddy.test.tsx`, `wins/wins.test.ts`, `wins/WinsPage.test.tsx`, `theme/timeContrast.test.ts`); every
+  word in five languages.
+- **Real browser** (the Riga demo with eight weeks of past work; 1440 Dark and Light, 390 Dark and Light): every
+  character in every outfit on a sheet, in both themes, large and small; Achievements with the level, the picker's
+  outfits (three across on a phone), the team's goal at 95 %, levels and outfits on the podium and in the rows; the
+  month and the past weeks, also by their address; a staff member dressing her character (the ring, her row and the
+  podium follow), switching to Bolt and back, a locked outfit not pressable and refused by the server (422 `locked`);
+  finishing her day — "+11 points", then **Level 7** with "New for your buddy: Headphones" already worn, the daily
+  goal with "Team goal reached!", a badge with taking the lead (the crown in place of the headphones), the clean
+  sweep — and afterwards the arrow "up 1" on her row and the team's strip gold; last week in short on a Monday,
+  closed, still closed after a reload, and its way to the past weeks; a manager seeing the whole table; **reduced
+  motion** (nothing of an outfit moves). No console error, failed request or sideways scroll at 390 px.
+- Found and fixed on the way: outfits drawn dark vanished against the dark page (a hat now has a colour that stands
+  off every surface, which a test holds); a first cape read as a skirt (it now flows to one side); a leader lost the
+  crown on celebrations after the one that took the lead; the picker made a phone's page very long (three across now).
+
+### Deploy
+
+Recorded below once it is out.
+
 ## What the owner does by hand
 
 Nothing. To open the whole ranking to the team, to change the daily goal, or to switch the characters off: Time
-Planner → Settings → Recognition. Each person picks their own character on Achievements.
+Planner → Settings → Recognition. Each person picks their own character and its outfit on Achievements.
 
 ## Left open
 
 - The assistant's answer is written out by the page after it arrives whole; streaming it from the server as the AI
   writes would need a streaming endpoint (not built).
 - The full admin's own Planner is unchanged (no motion there, and nothing of recognition).
-- Recognition has no history beyond what the tasks say: no hall of fame of past weeks, no monthly ranking, no prizes
-  attached to points. Each would need something stored (and a decision on what a task un-done does to it).
-- A celebration needs the page open; nothing is pushed to a phone when a colleague takes the lead.
+- Recognition keeps nothing beyond what the tasks say (the fourth round's month and past weeks are read from them,
+  eight weeks back): no prizes attached to points, no season longer than a month, no award that outlives its task.
+  Each would need something stored (and a decision on what a task un-done does to it).
+- A celebration needs the page open; nothing is pushed to a phone or sent by email when a colleague takes the lead,
+  a week ends or the team reaches its goal.
+- There are six characters and six outfits and no way for an organisation to add its own; a daily goal is the
+  organisation's, not a person's; colleagues cannot thank each other. Each is a decision first, then a drawing or a
+  rule.

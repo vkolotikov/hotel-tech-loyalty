@@ -106,8 +106,8 @@ export function RecognitionSection({ can }: { can: boolean }) {
                 label={t('time.settings.recognition.buddies_toggle', 'Show the characters')}
                 hint={t('time.settings.recognition.buddies_hint', 'Switched off, nobody is shown a character and nobody is offered one. Points and badges stay as they are.')} />
             </div>
-            <div aria-hidden data-buddies={buddies ? 'on' : 'off'} className={`flex items-end gap-1 ${buddies ? '' : 'opacity-40'}`}>
-              {BUDDY_KINDS.map(kind => <Buddy key={kind} kind={kind} mood="ready" still size={52} />)}
+            <div aria-hidden data-buddies={buddies ? 'on' : 'off'} className={`flex flex-wrap items-end gap-1 ${buddies ? '' : 'opacity-40'}`}>
+              {BUDDY_KINDS.map(kind => <Buddy key={kind} kind={kind} mood="ready" still size={48} />)}
             </div>
           </div>
         </Card>

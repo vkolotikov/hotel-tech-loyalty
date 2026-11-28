@@ -1,11 +1,11 @@
 import type { RecognitionMode } from '../lib/types'
-import type { BuddyKind, Mood } from './buddyLogic'
-import type { BadgeCode, CheerKind, RuleCode } from './winsLogic'
+import type { BuddyKind, Gear, Mood } from './buddyLogic'
+import type { BadgeCode, CheerKind, LevelTitle, RuleCode } from './winsLogic'
 
 /**
  * Recognition's default (English) words for the keys its codes pick: time.wins.badge.<code>, badge_hint.<code>,
- * cheer.<kind>, cheer_line.<kind>, rule.<code>, buddy.name.<kind>, buddy.say.<mood> and
- * time.settings.recognition.mode.<mode>, mode_line.<mode>. The five
+ * cheer.<kind>, cheer_line.<kind>, rule.<code>, buddy.name.<kind>, buddy.say.<mood>, level.title.<code>,
+ * gear.name.<outfit> and time.settings.recognition.mode.<mode>, mode_line.<mode>. The five
  * bundles hold the same keys (timeLocales.test.ts); these are what a missing bundle would fall back to.
  */
 
@@ -23,6 +23,8 @@ export const BADGE_WORDS: Record<BadgeCode, { title: string; hint: string }> = {
 }
 
 export const CHEER_WORDS: Record<CheerKind, { title: string; line: string }> = {
+  level: { title: 'Level {{level}}: {{name}}!', line: 'Every task you finish takes you further.' },
+  team: { title: 'Team goal reached!', line: 'Together you passed last week’s {{count}} points.' },
   badge: { title: 'New badge: {{badge}}', line: 'You earned it this week. It is yours on the Achievements page.' },
   lead: { title: 'You lead the week!', line: 'First place of {{of}}. Keep it up.' },
   sweep: { title: 'Clean sweep!', line: 'Everything you planned for today is done.' },
@@ -50,7 +52,27 @@ export const MODE_WORDS: Record<RecognitionMode, { title: string; line: string }
 }
 
 /** The characters' names: proper names, the same in every language. */
-export const BUDDY_NAMES: Record<BuddyKind, string> = { hexi: 'Hexi', pip: 'Pip', miu: 'Miu', ember: 'Ember' }
+export const BUDDY_NAMES: Record<BuddyKind, string> = { hexi: 'Hexi', pip: 'Pip', miu: 'Miu', ember: 'Ember', nimbo: 'Nimbo', bolt: 'Bolt' }
+
+/** What a level is called, from the level its title starts at (the server's Levels::TITLES). */
+export const LEVEL_WORDS: Record<LevelTitle, string> = {
+  rookie: 'Rookie',
+  regular: 'Regular',
+  pro: 'Pro',
+  expert: 'Expert',
+  master: 'Master',
+  legend: 'Legend',
+}
+
+/** What a character can wear. */
+export const GEAR_WORDS: Record<Gear, string> = {
+  bowtie: 'Bow tie',
+  cap: 'Cap',
+  shades: 'Shades',
+  headphones: 'Headphones',
+  tophat: 'Top hat',
+  cape: 'Cape',
+}
 
 /** What a character calls out in each mood, before the sentence about the day. */
 export const BUDDY_SAYS: Record<Mood, string> = {

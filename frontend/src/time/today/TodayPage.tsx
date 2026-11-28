@@ -28,6 +28,7 @@ import { QueryState } from '../ui/QueryState'
 import { StatTile } from '../ui/StatTile'
 import { useToast } from '../ui/Toast'
 import { ProgressBand } from '../wins/ProgressBand'
+import { WeekRecap } from '../wins/WeekRecap'
 import { partOfDay, progressOf, timed, untimed, weekHeights } from './todayLogic'
 import { PulseCard, PulseFact } from '../../workspace/pulse/PulseCard'
 
@@ -110,7 +111,9 @@ export function TodayPage() {
               {boot.features.voice && <VoiceButton big language={i18n.language} onText={words => openCapture(boot.venue.today, words)} label={t('time.today.speak', 'Say what needs doing')} />}
             </form>
 
-            {/* Recognition (2026-11-28): the daily goal, the points and the streak, where the day's work is. */}
+            {/* Recognition (2026-11-28): last week in short while the new one is young, then the daily goal, the points
+                and the streak, where the day's work is. */}
+            <WeekRecap />
             <ProgressBand />
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

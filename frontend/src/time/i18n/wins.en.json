@@ -53,9 +53,11 @@
   },
   "buddy": {
     "name": {
+      "bolt": "Bolt",
       "ember": "Ember",
       "hexi": "Hexi",
       "miu": "Miu",
+      "nimbo": "Nimbo",
       "pip": "Pip"
     },
     "none": "No character",
@@ -75,16 +77,23 @@
     "goal": "Daily goal reached!",
     "important": "Important task done",
     "lead": "You lead the week!",
+    "level": "Level {{level}}: {{name}}!",
     "planned": "Your day is well planned",
-    "sweep": "Clean sweep!"
+    "sweep": "Clean sweep!",
+    "team": "Team goal reached!"
   },
   "cheer_line": {
     "badge": "You earned it this week. It is yours on the Achievements page.",
     "goal": "Everything you finish after it still earns points.",
     "important": "High-priority work earns extra points.",
     "lead": "First place of {{of}}. Keep it up.",
+    "level": "Every task you finish takes you further.",
+    "level_gear": "New for your buddy: {{gear}}.",
     "planned": "A filled calendar earns a bonus. Now make it happen.",
-    "sweep": "Everything you planned for today is done."
+    "sweep": "Everything you planned for today is done.",
+    "team": "Together you passed last week’s {{count}} points.",
+    "team_one": "Together you passed last week’s {{count}} point.",
+    "team_other": "Together you passed last week’s {{count}} points."
   },
   "dot": {
     "empty": "no tasks",
@@ -101,6 +110,20 @@
     "on_time": "On time"
   },
   "finished_n": "{{count}} finished",
+  "gear": {
+    "line": "Your level unlocks outfits. You are at level {{level}}.",
+    "line_plain": "Your level unlocks outfits.",
+    "name": {
+      "bowtie": "Bow tie",
+      "cap": "Cap",
+      "cape": "Cape",
+      "headphones": "Headphones",
+      "shades": "Shades",
+      "tophat": "Top hat"
+    },
+    "none": "Nothing",
+    "title": "Its outfit"
+  },
   "hidden": "and {{count}} more colleagues",
   "hidden_one": "and {{count}} more colleague",
   "hidden_other": "and {{count}} more colleagues",
@@ -110,17 +133,66 @@
   "last_week_place": "Last week: {{count}} points, place {{rank}}",
   "last_week_place_one": "Last week: {{count}} point, place {{rank}}",
   "last_week_place_other": "Last week: {{count}} points, place {{rank}}",
+  "level": {
+    "left": "{{count}} more finished tasks to level {{next}}",
+    "left_one": "One more finished task to level {{next}}",
+    "left_other": "{{count}} more finished tasks to level {{next}}",
+    "n": "Level {{level}}",
+    "now": "Level {{level}} · {{name}}",
+    "short": "Lv {{level}}",
+    "title": {
+      "expert": "Expert",
+      "legend": "Legend",
+      "master": "Master",
+      "pro": "Pro",
+      "regular": "Regular",
+      "rookie": "Rookie"
+    },
+    "top": "The highest level there is. {{count}} tasks finished so far.",
+    "top_one": "The highest level there is. {{count}} task finished so far.",
+    "top_other": "The highest level there is. {{count}} tasks finished so far.",
+    "unlocks": "Level {{level}} unlocks:"
+  },
   "line": "Points and badges for planning your day and finishing what you planned.",
+  "month": {
+    "empty": "Nobody has points this month yet.",
+    "line": "From the first of the month to today, by points.",
+    "mine": "Your month so far: {{count}} points",
+    "mine_one": "Your month so far: {{count}} point",
+    "mine_other": "Your month so far: {{count}} points",
+    "team": "the team: {{count}} points",
+    "team_one": "the team: {{count}} point",
+    "team_other": "the team: {{count}} points",
+    "title": "This month’s ranking"
+  },
   "more_badges": "and {{count}} more badges",
   "more_badges_one": "and {{count}} more badge",
   "more_badges_other": "and {{count}} more badges",
+  "moved": "Up {{count}} places today",
+  "moved_one": "Up one place today",
+  "moved_other": "Up {{count}} places today",
   "my_week": "My week",
+  "next_badge": "Next up",
   "not_on_team": "You are not on the planner’s team list, so you collect no points.",
   "off_line": "Your organisation does not use points, badges and the ranking.",
   "off_manager": "Nobody collects points or badges. You can switch it on in Settings.",
   "off_title": "Recognition is switched off",
   "open_day": "Open my day",
   "open_settings": "Recognition settings",
+  "past": {
+    "empty": "No earlier week with points yet. A week appears here once it is over.",
+    "line": "The winners of the weeks before this one.",
+    "mine": "You: {{count}} points",
+    "mine_one": "You: {{count}} point",
+    "mine_other": "You: {{count}} points",
+    "mine_place": "You: {{count}} points, place {{rank}} of {{of}}",
+    "mine_place_one": "You: {{count}} point, place {{rank}} of {{of}}",
+    "mine_place_other": "You: {{count}} points, place {{rank}} of {{of}}",
+    "team": "The team: {{count}} points",
+    "team_one": "The team: {{count}} point",
+    "team_other": "The team: {{count}} points",
+    "title": "Past weeks"
+  },
   "place": "Place {{rank}} of {{of}}",
   "place_n": "Place {{rank}}",
   "plus_points": "+{{count}} points",
@@ -136,6 +208,17 @@
   "ranking": "This week’s ranking",
   "ranking_empty": "Nobody has points this week yet. Finish a planned task to open the ranking.",
   "ranking_line": "Monday to Sunday, by points. It starts again every week.",
+  "recap": {
+    "fresh": "A new week, a fresh start",
+    "mine": "You earned {{count}} points",
+    "mine_one": "You earned {{count}} point",
+    "mine_other": "You earned {{count}} points",
+    "mine_place": "You earned {{count}} points: place {{rank}} of {{of}}",
+    "mine_place_one": "You earned {{count}} point: place {{rank}} of {{of}}",
+    "mine_place_other": "You earned {{count}} points: place {{rank}} of {{of}}",
+    "title": "Last week in short",
+    "winners": "Last week’s winners"
+  },
   "rule": {
     "clean_sweep": "A clean sweep: everything planned for the day finished",
     "clocked": "Timed with Start and Finish",
@@ -148,13 +231,30 @@
   },
   "rules": "How points are earned",
   "rules_day": "For a day",
+  "rules_level": "Your level grows with every task you ever finished (up to {{cap}} a day) and never starts again.",
   "rules_line": "For finishing what was planned, and for a day that went to plan.",
   "rules_note": "Points follow your tasks as they are now: a task set back to not done gives its points back. The best {{cap}} tasks of a day count.",
   "rules_task": "For a finished task",
   "see": "See achievements",
+  "span": {
+    "label": "Which ranking",
+    "month": "This month",
+    "past": "Past weeks",
+    "week": "This week"
+  },
   "streak": "{{count}} days in a row",
   "streak_one": "{{count}} day in a row",
   "streak_other": "{{count}} days in a row",
+  "team": {
+    "beaten": "{{points}} points together. Last week: {{last}}.",
+    "goal": "Team goal: beat last week",
+    "of": "{{points}} of {{last}} points together. {{count}} to go.",
+    "points": "{{count}} points together",
+    "points_one": "{{count}} point together",
+    "points_other": "{{count}} points together",
+    "reached": "Team goal reached!",
+    "title": "The team this week"
+  },
   "this_week": "This week",
   "today": "today",
   "week_days": "This week, day by day",

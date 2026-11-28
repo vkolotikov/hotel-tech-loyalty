@@ -16,6 +16,11 @@ use App\Models\CrmSetting;
  * - **Whether at all** is the organisation's (`planner_buddies`, `on` unless a manager says `off`; written only by
  *   `PUT admin/time/settings/…`): switched off, nobody is shown a character and the workspace offers none.
  *
+ * - **What it wears** (GEAR, the second release of 2026-11-28): outfits a person's level unlocks (Levels). A person
+ *   wears the one they chose among those their level has unlocked (`staff.planner_profile.gear`, the same writer), or
+ *   — never having chosen — the newest one unlocked, so a level gained shows without anybody doing anything; NONE for
+ *   nothing.
+ *
  * A character is only a picture: it decides nothing and earns nothing. How it looks and what mood it is in are the
  * workspace's, read from the same answer as the points (Recognition).
  */
@@ -28,7 +33,16 @@ final class Buddies
     public const OFF = 'off';
 
     /** The characters there are; the workspace draws each by its code. */
-    public const KINDS = ['hexi', 'pip', 'miu', 'ember'];
+    public const KINDS = ['hexi', 'pip', 'miu', 'ember', 'nimbo', 'bolt'];
+
+    /**
+     * The ones a person is given by their account until they choose: the first release's four, kept as they were so
+     * that nobody's character changes when a new one is drawn.
+     */
+    public const GIVEN = ['hexi', 'pip', 'miu', 'ember'];
+
+    /** What a character can wear, and the level (Levels) that unlocks each; in the order they are unlocked. */
+    public const GEAR = ['bowtie' => 2, 'cap' => 3, 'shades' => 5, 'headphones' => 7, 'tophat' => 10, 'cape' => 13];
 
     /** A person's choice of no character. */
     public const NONE = 'none';
@@ -78,6 +92,46 @@ final class Buddies
             return null;
         }
 
-        return $choice ?? self::KINDS[$userId % count(self::KINDS)];
+        return $choice ?? self::GIVEN[$userId % count(self::GIVEN)];
+    }
+
+    /** What a profile holds for the outfit: one of GEAR, NONE, or null for someone who never chose. */
+    public static function gearChoice(mixed $value): ?string
+    {
+        return is_string($value) && ($value === self::NONE || isset(self::GEAR[$value])) ? $value : null;
+    }
+
+    /**
+     * The outfits a level has unlocked, the newest last.
+     *
+     * @return list<string>
+     */
+    public static function unlocked(int $level): array
+    {
+        return array_keys(array_filter(self::GEAR, fn (int $from) => $level >= $from));
+    }
+
+    /**
+     * What a person's character wears at their level: the outfit they chose while it is unlocked, the newest unlocked
+     * one for someone who never chose (or whose choice is not unlocked), nothing for a choice of none or a character
+     * that is not shown.
+     *
+     * @param  array<string, mixed>  $person
+     */
+    public static function worn(array $person, int $level): ?string
+    {
+        if (self::shown($person) === null) {
+            return null;
+        }
+        $choice = self::gearChoice($person['profile']['gear'] ?? null);
+        if ($choice === self::NONE) {
+            return null;
+        }
+        $unlocked = self::unlocked($level);
+        if ($choice !== null && in_array($choice, $unlocked, true)) {
+            return $choice;
+        }
+
+        return $unlocked === [] ? null : $unlocked[count($unlocked) - 1];
     }
 }

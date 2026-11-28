@@ -31,6 +31,7 @@
     "feature_locked_planner": "Der Time Planner ist Teil des Enterprise-Tarifs.",
     "invalid": "Im Formular stimmt etwas nicht. Bitte prüfen Sie es und versuchen Sie es erneut.",
     "invalid_hours": "Der Tag muss nach seinem Beginn enden.",
+    "locked": "Das ist noch nicht freigeschaltet. Erledigen Sie mehr Aufgaben, um das Level zu erreichen.",
     "manager_only": "Das kann nur eine Führungskraft.",
     "model_not_allowed": "Ihr Tarif enthält das KI-Modell nicht, das der Planer nutzt.",
     "network": "Keine Verbindung. Prüfen Sie die Internetverbindung und versuchen Sie es erneut.",

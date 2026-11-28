@@ -50,19 +50,42 @@ class BuddiesTest extends TestCase
         return json_decode((string) DB::table('staff')->where('user_id', $user->id)->value('planner_profile'), true) ?? [];
     }
 
+    private function wear(User $user, string $gear)
+    {
+        return $this->actingAs($user, 'sanctum')->putJson($this->timeApi('buddy'), ['gear' => $gear]);
+    }
+
+    /** `$count` more tasks of `$user` finished last spring, a few a day: experience without this week's points. */
+    private function experience(User $user, int $count): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            $this->doneTask(['assigned_to_user_id' => $user->id, 'task_date' => CarbonImmutable::parse('2026-03-01')->addDays($i % 28)->toDateString()], 30);
+        }
+    }
+
+    /** A person's level, what their character wears, and what they chose. */
+    private function looks(User $user): array
+    {
+        $me = $this->seenBy($user)['me'];
+
+        return [$me['level']['level'], $me['gear'], $me['gear_choice']];
+    }
+
     public function test_someone_who_never_chose_is_shown_a_character_by_their_account_the_same_one_for_everyone(): void
     {
         $seen = $this->seenBy($this->anna);
 
         $this->assertTrue($seen['buddies']);
-        $expected = Buddies::KINDS[$this->anna->id % count(Buddies::KINDS)];
+        // One of the first release's four, by the account: a character drawn later never changes anybody's.
+        $expected = Buddies::GIVEN[$this->anna->id % count(Buddies::GIVEN)];
+        $this->assertSame(['hexi', 'pip', 'miu', 'ember'], Buddies::GIVEN);
         $this->assertSame($expected, $seen['me']['buddy']);
         $this->assertNull($seen['me']['buddy_choice'], 'nothing was chosen yet');
         // Every row carries a character, and Boris sees Anna with the one she sees herself.
         $rows = collect($this->seenBy($this->boris)['ranking'])->keyBy('person');
         $this->assertSame($expected, $rows['u' . $this->anna->id]['buddy']);
         foreach ($rows as $row) {
-            $this->assertContains($row['buddy'], Buddies::KINDS);
+            $this->assertContains($row['buddy'], Buddies::GIVEN);
         }
         // Accounts next to each other get different characters: a team is varied without anyone setting anything up.
         $this->assertNotSame(Buddies::shown(['user_id' => 10, 'profile' => []]), Buddies::shown(['user_id' => 11, 'profile' => []]));
@@ -148,6 +171,121 @@ class BuddiesTest extends TestCase
 
         $this->asManager()->putJson($this->timeApi('settings/planner_buddies'), ['value' => 'on'])->assertOk();
         $this->assertSame('pip', $this->seenBy($this->anna)['me']['buddy']);
+    }
+
+    public function test_the_two_newer_characters_are_chosen_like_the_first_four(): void
+    {
+        $this->assertSame(['hexi', 'pip', 'miu', 'ember', 'nimbo', 'bolt'], Buddies::KINDS);
+
+        $this->choose($this->anna, 'nimbo')->assertOk()->assertExactJson(['buddy' => 'nimbo']);
+        $this->choose($this->boris, 'bolt')->assertOk();
+
+        $this->assertSame('nimbo', $this->seenBy($this->anna)['me']['buddy']);
+        $this->assertSame('bolt', collect($this->seenBy($this->anna)['ranking'])->firstWhere('person', 'u' . $this->boris->id)['buddy']);
+    }
+
+    public function test_a_character_wears_the_newest_outfit_its_persons_level_unlocked_until_they_choose_one(): void
+    {
+        // Level 1 (one task finished): nothing to wear yet, and the answer says which level brings what.
+        $seen = $this->seenBy($this->anna);
+        $this->assertSame([1, null, null], [$seen['me']['level']['level'], $seen['me']['gear'], $seen['me']['gear_choice']]);
+        $this->assertSame(['bowtie' => 2, 'cap' => 3, 'shades' => 5, 'headphones' => 7, 'tophat' => 10, 'cape' => 13], $seen['rules']['gear']);
+
+        // Level 2 brings the bow tie without her doing anything; at level 3 the cap takes its place.
+        $this->experience($this->anna, 4);
+        $this->assertSame([2, 'bowtie', null], $this->looks($this->anna));
+        $this->experience($this->anna, 10);
+        $this->assertSame([3, 'cap', null], $this->looks($this->anna));
+
+        // She would rather keep the bow tie: it is her choice now, and everyone sees her with it.
+        $this->wear($this->anna, 'bowtie')->assertOk()->assertExactJson(['gear' => 'bowtie']);
+        $this->assertSame([3, 'bowtie', 'bowtie'], $this->looks($this->anna));
+        $row = collect($this->seenBy($this->boris)['ranking'])->firstWhere('person', 'u' . $this->anna->id);
+        $this->assertSame([3, 'bowtie'], [$row['level'], $row['gear']]);
+        // Boris is still at level 1 and wears nothing.
+        $this->assertSame([1, null, null], $this->looks($this->boris));
+
+        // Nothing at all is a choice too.
+        $this->wear($this->anna, 'none')->assertOk();
+        $this->assertSame([3, null, 'none'], $this->looks($this->anna));
+    }
+
+    public function test_an_outfit_is_worn_only_from_the_level_that_unlocks_it(): void
+    {
+        $this->experience($this->anna, 4);   // five finished: level 2
+
+        $this->wear($this->anna, 'shades')->assertStatus(422)->assertJson(['error' => 'locked', 'level' => 5]);
+        $this->wear($this->anna, 'cap')->assertStatus(422)->assertJson(['error' => 'locked', 'level' => 3]);
+        $this->wear($this->anna, 'wings')->assertStatus(422);
+        $this->assertArrayNotHasKey('gear', $this->profileOf($this->anna));
+        // A character sent with a locked outfit is not saved either: the request is refused whole.
+        $this->actingAs($this->anna, 'sanctum')->putJson($this->timeApi('buddy'), ['buddy' => 'bolt', 'gear' => 'cape'])->assertStatus(422);
+        $this->assertArrayNotHasKey('buddy', $this->profileOf($this->anna));
+
+        $this->wear($this->anna, 'bowtie')->assertOk();
+        $this->assertSame('bowtie', $this->profileOf($this->anna)['gear']);
+        // Nobody chooses for somebody else: the request names no person, and signed out there is nothing.
+        $this->assertSame([1, null, null], $this->looks($this->boris));
+        $this->app['auth']->forgetGuards();
+        $this->putJson($this->timeApi('buddy'), ['gear' => 'bowtie'])->assertStatus(401);
+    }
+
+    public function test_an_outfit_chosen_waits_for_the_day_it_is_earned_again_when_the_level_falls(): void
+    {
+        $this->experience($this->anna, 14);   // fifteen finished: level 3
+        $this->wear($this->anna, 'cap')->assertOk();
+        $this->assertSame([3, 'cap', 'cap'], $this->looks($this->anna));
+
+        // One task is set back: level 2 again, where the cap is not unlocked — she wears what level 2 has.
+        $id = DB::table('planner_tasks')->where('assigned_to_user_id', $this->anna->id)->where('task_date', '<', '2026-06-01')->value('id');
+        DB::table('planner_tasks')->where('id', $id)->update(['completed' => false, 'status' => 'todo', 'completed_at' => null]);
+        $this->assertSame([2, 'bowtie', 'cap'], $this->looks($this->anna));
+
+        DB::table('planner_tasks')->where('id', $id)->update(['completed' => true, 'status' => 'done']);
+        $this->assertSame([3, 'cap', 'cap'], $this->looks($this->anna));
+    }
+
+    public function test_a_character_and_its_outfit_are_chosen_apart_or_together_and_a_managers_save_keeps_both(): void
+    {
+        $this->experience($this->anna, 14);   // level 3
+
+        $this->actingAs($this->anna, 'sanctum')->putJson($this->timeApi('buddy'), ['buddy' => 'bolt', 'gear' => 'cap'])
+            ->assertOk()->assertExactJson(['buddy' => 'bolt', 'gear' => 'cap']);
+        $this->wear($this->anna, 'bowtie')->assertOk();
+        $this->assertSame(['bolt', 'bowtie'], [$this->profileOf($this->anna)['buddy'], $this->profileOf($this->anna)['gear']]);
+        $this->choose($this->anna, 'pip')->assertOk();
+        $this->assertSame(['pip', 'bowtie'], [$this->profileOf($this->anna)['buddy'], $this->profileOf($this->anna)['gear']]);
+
+        // A manager changes her hours and tries to dress her character: neither choice is theirs to make.
+        $this->asManager()->putJson($this->timeApi('people/' . $this->anna->id), ['work_start' => '08:00', 'buddy' => 'miu', 'gear' => 'none'])->assertOk();
+        $profile = $this->profileOf($this->anna);
+        $this->assertSame(['pip', 'bowtie', '08:00'], [$profile['buddy'], $profile['gear'], $profile['work_start']]);
+        $me = $this->seenBy($this->anna)['me'];
+        $this->assertSame(['pip', 'bowtie'], [$me['buddy'], $me['gear']]);
+    }
+
+    public function test_nobody_without_a_character_wears_an_outfit(): void
+    {
+        $this->experience($this->anna, 14);   // level 3
+        $this->wear($this->anna, 'cap')->assertOk();
+
+        // She chose no character: nothing is worn, and her level and her choice of outfit stay.
+        $this->choose($this->anna, 'none')->assertOk();
+        $me = $this->seenBy($this->anna)['me'];
+        $this->assertSame([null, null, 'cap', 3], [$me['buddy'], $me['gear'], $me['gear_choice'], $me['level']['level']]);
+        $this->choose($this->anna, 'hexi')->assertOk();
+        $this->assertSame('cap', $this->seenBy($this->anna)['me']['gear']);
+
+        // The organisation switches characters off: no outfit in any row, and the levels are still told.
+        $this->setting('planner_buddies', 'off');
+        $seen = $this->seenBy($this->boris);
+        $this->assertSame([null], array_values(array_unique(array_column($seen['ranking'], 'gear'))));
+        $this->assertSame(3, collect($seen['ranking'])->firstWhere('person', 'u' . $this->anna->id)['level']);
+        $mine = $this->seenBy($this->anna)['me'];
+        $this->assertSame([null, 'cap', 3], [$mine['gear'], $mine['gear_choice'], $mine['level']['level']]);
+        // A name without an account has neither.
+        $this->assertNull(Buddies::worn(['user_id' => null, 'profile' => []], 20));
+        $this->assertSame('cape', Buddies::worn(['user_id' => 10, 'profile' => []], 20));
     }
 
     public function test_another_organisations_person_is_not_reached_and_recognition_switched_off_answers_no_character(): void

@@ -31,6 +31,7 @@
     "feature_locked_planner": "Time Planner forma parte del plan Enterprise.",
     "invalid": "Algo del formulario no es correcto. Revíselo e inténtelo de nuevo.",
     "invalid_hours": "El día debe terminar después de empezar.",
+    "locked": "Eso todavía no está desbloqueado. Termine más tareas para alcanzar su nivel.",
     "manager_only": "Solo un responsable puede hacer esto.",
     "model_not_allowed": "Su plan no incluye el modelo de IA que usa el planificador.",
     "network": "Sin conexión. Compruebe internet e inténtelo de nuevo.",

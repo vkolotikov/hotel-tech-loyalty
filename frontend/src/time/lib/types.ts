@@ -344,12 +344,24 @@ export type RecognitionMode = 'ranking' | 'podium' | 'own' | 'off'
 /** A badge and how far it has got. */
 export interface Badge { code: string; earned: boolean; have: number; need: number }
 
-/** A row of the week's ranking; `rank` is null for someone who is told no place. */
-export interface RankRow {
-  person: string; name: string; manager: boolean; points: number; done: number; rank: number | null; me: boolean; streak: number; badges: number
+/** A person in a ranking — the week's, the month's or a past week's podium; `rank` is null for someone who is told no place. */
+export interface PlaceRow {
+  person: string; name: string; manager: boolean; points: number; done: number; rank: number | null; me: boolean
   /** The person's character (Buddies), or none: they chose none, or the organisation shows no characters. */
   buddy?: string | null
+  /** Their level (Levels) and what their character wears at it; absent on an older answer. */
+  level?: number
+  gear?: string | null
 }
+
+/** A row of the week's ranking: with the streak, the badges and the places gained since yesterday (never lost). */
+export interface RankRow extends PlaceRow { streak: number; badges: number; moved?: number }
+
+/** A level (App\Services\Time\Levels): every task a person ever finished, a day counting at most fifteen. */
+export interface Level { level: number; xp: number; floor: number; next: number | null; pct: number; title: string }
+
+/** My points and place in a span of days, as far as I am told a place. */
+export interface PlaceOf { points: number; rank: number | null; of: number | null }
 
 export interface RecognitionDay { date: string; future: boolean; points: number; planned: number; done: number; goal_met: boolean; sweep: boolean; day_planned: boolean }
 
@@ -359,11 +371,16 @@ export interface RecognitionMe {
   /** The character I am shown with, and what I chose myself (a kind, `none`, or nothing yet). */
   buddy?: string | null
   buddy_choice?: string | null
+  /** What my character wears (the outfit I chose among those my level unlocked, else the newest), and my own choice. */
+  gear?: string | null
+  gear_choice?: string | null
+  /** My level; absent on an older answer. */
+  level?: Level
   today: { planned: number; done: number; goal: number; goal_met: boolean; sweep: boolean; day_planned: boolean; planned_pct: number | null; important_done: number; points: number }
   week: { points: number; done: number; important: number; on_time_pct: number | null; clocked: number; days_goal: number; days_sweep: number; days_planned: number; rank: number | null; of: number | null }
   streak: number
   badges: Badge[]
-  last_week: { points: number; rank: number | null; of: number | null } | null
+  last_week: PlaceOf | null
   days: RecognitionDay[]
 }
 
@@ -375,8 +392,26 @@ export interface Recognition {
   buddies?: boolean
   today?: string
   week?: { from: string; to: string }
-  rules?: { points: Record<string, number>; daily_goal: number; planned_share: number; day_task_cap: number; on_time_share?: number }
+  rules?: {
+    points: Record<string, number>; daily_goal: number; planned_share: number; day_task_cap: number; on_time_share?: number
+    /** What a character can wear, and the level that unlocks each (Buddies::GEAR), in the order they unlock. */
+    gear?: Record<string, number>
+  }
   me?: RecognitionMe | null
   ranking?: RankRow[]
   hidden?: number
+  /** Everyone's points together this week and last; null where a sum would give one colleague's points away. */
+  team?: { points: number | null; last_week: number | null }
+  /** Last week's first three, where places are told. */
+  last_week_winners?: PlaceRow[]
+}
+
+/** The longer view (time/recognition/history): this month's ranking and the past weeks' podiums, the newest first. */
+export interface RecognitionHistory {
+  mode: RecognitionMode
+  manager: boolean
+  buddies?: boolean
+  today?: string
+  month?: { from: string; to: string; me: PlaceOf | null; ranking: PlaceRow[]; hidden: number; team: number | null }
+  weeks?: { from: string; to: string; me: PlaceOf | null; podium: PlaceRow[]; team: number | null }[]
 }

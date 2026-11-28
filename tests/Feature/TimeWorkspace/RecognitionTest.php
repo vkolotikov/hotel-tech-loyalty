@@ -259,6 +259,179 @@ class RecognitionTest extends TestCase
         $this->assertSame(7, collect($own['me']['badges'])->where('earned', true)->count());
     }
 
+    public function test_the_teams_week_is_everyones_points_together_against_last_weeks_whole(): void
+    {
+        // Last week Anna made 16 and Boris 10; this week so far Anna 16, Boris 10 and Sam 10.
+        $this->finished($this->anna, '2026-10-28', 120);
+        $this->finished($this->boris, '2026-10-28', 30);
+        foreach ([[$this->anna, 120], [$this->boris, 30], [$this->staffMember, 30]] as [$who, $minutes]) {
+            $this->finished($who, '2026-11-03', $minutes);
+        }
+
+        $this->assertSame(['points' => 36, 'last_week' => 26], $this->seenBy($this->staffMember)['team']);
+
+        // Where staff are told no places, a sum is told only when it gives nobody's points away: three people made
+        // this week's, but last week's was Anna's and one colleague's.
+        $this->setting('planner_recognition', 'own');
+        $this->assertSame(['points' => 36, 'last_week' => null], $this->seenBy($this->anna)['team']);
+        $this->assertSame(['points' => 36, 'last_week' => 26], $this->seenBy($this->manager)['team']);
+
+        // A week nobody earned anything in is a plain nought, for everyone.
+        $this->travelTo(CarbonImmutable::parse('2026-11-18 10:00:00', 'UTC'));
+        $this->setting('planner_recognition', 'podium');
+        $this->assertSame(['points' => 0, 'last_week' => 0], $this->seenBy($this->anna)['team']);
+    }
+
+    public function test_a_row_says_how_many_places_its_person_gained_today_and_never_how_many_were_lost(): void
+    {
+        $this->setting('planner_recognition', 'ranking');
+        $dana = $this->person('Dana Eglite');
+        // When Thursday ended: Anna 16, Boris 10, Sam 9.
+        $this->finished($this->anna, '2026-11-03', 120);
+        $this->finished($this->boris, '2026-11-03', 30);
+        $this->finished($this->staffMember, '2026-11-03', 15);
+        $moved = fn (array $seen) => array_map(fn ($r) => [$r['name'], $r['rank'], $r['moved']], $seen['ranking']);
+        $this->assertSame([['Anna Berzina', 1, 0], ['Boris Ozols', 2, 0], ['Sam Staff', 3, 0]], $moved($this->seenBy($this->boris)), 'nobody has moved yet today');
+
+        // Today Sam finishes four important hours (28) and passes both; Dana, new this week, finishes her first task.
+        $this->finished($this->staffMember, '2026-11-06', 240, ['priority' => 'High']);
+        $this->finished($dana, '2026-11-06', 30);
+
+        $this->assertSame(
+            [['Sam Staff', 1, 2], ['Anna Berzina', 2, 0], ['Boris Ozols', 3, 0], ['Dana Eglite', 3, 0]],
+            $moved($this->seenBy($this->boris)),
+            'Sam gained two places; Anna and Boris each lost one, which nobody is told; Dana had no place to move from',
+        );
+
+        // Where nobody is told a place, nobody is told a move either.
+        $this->setting('planner_recognition', 'own');
+        $own = $this->seenBy($this->staffMember);
+        $this->assertSame([[null, 0]], array_map(fn ($r) => [$r['rank'], $r['moved']], $own['ranking']));
+
+        // A new week starts with everyone where they are: on a Monday nobody has moved.
+        $this->setting('planner_recognition', 'ranking');
+        $this->travelTo(CarbonImmutable::parse('2026-11-09 10:00:00', 'UTC'));
+        $this->finished($this->boris, '2026-11-09', 120);
+        $this->assertSame([['Boris Ozols', 1, 0]], $moved($this->seenBy($this->boris)));
+    }
+
+    public function test_last_weeks_winners_are_told_where_places_are_told(): void
+    {
+        $dana = $this->person('Dana Eglite');
+        // Last week: Anna 16, Boris 10, Sam 9, and Dana 7 for a task finished late.
+        $this->finished($this->anna, '2026-10-27', 120);
+        $this->finished($this->boris, '2026-10-27', 30);
+        $this->finished($this->staffMember, '2026-10-27', 15);
+        $this->finished($dana, '2026-10-27', 30, [], null, true);
+        $winners = fn (array $seen) => array_map(fn ($r) => [$r['name'], $r['rank'], $r['points'], $r['me']], $seen['last_week_winners']);
+
+        // The top three and one's own place (where nobody chose): Dana sees the winners and that she came fourth.
+        $seen = $this->seenBy($dana);
+        $this->assertSame([['Anna Berzina', 1, 16, false], ['Boris Ozols', 2, 10, false], ['Sam Staff', 3, 9, false]], $winners($seen));
+        $this->assertSame(['points' => 7, 'rank' => 4, 'of' => 4], $seen['me']['last_week']);
+        $this->assertSame([], $seen['ranking'], 'nobody has work this week yet');
+        $this->assertTrue($winners($this->seenBy($this->boris))[1][3], 'his own row says so');
+        // A winner's row carries how they look, like any other.
+        foreach (['buddy', 'level', 'gear'] as $field) {
+            $this->assertArrayHasKey($field, $seen['last_week_winners'][0]);
+        }
+
+        // Only one's own points: no winners for staff, all of them for a manager.
+        $this->setting('planner_recognition', 'own');
+        $own = $this->seenBy($dana);
+        $this->assertSame([], $own['last_week_winners']);
+        $this->assertSame(['points' => 7, 'rank' => null, 'of' => null], $own['me']['last_week']);
+        $this->assertCount(3, $this->seenBy($this->manager)['last_week_winners']);
+
+        // After a week nobody earned anything in, there are none.
+        $this->setting('planner_recognition', 'ranking');
+        $this->travelTo(CarbonImmutable::parse('2026-11-18 10:00:00', 'UTC'));
+        $this->assertSame([], $this->seenBy($dana)['last_week_winners']);
+    }
+
+    public function test_the_longer_view_answers_the_months_ranking_and_the_past_weeks_podiums(): void
+    {
+        $history = fn (User $user) => $this->actingAs($user, 'sanctum')->getJson($this->timeApi('recognition/history'))->assertOk()->json();
+        // The week of 7 September is the oldest answered (eight weeks back); the one before it is not.
+        $this->finished($this->anna, '2026-09-01', 240);
+        $this->finished($this->boris, '2026-09-08', 30);
+        // The week of 5 October: Sam alone. The week of 12 October: nobody. The week of 19 October: Anna, then Boris.
+        $this->finished($this->staffMember, '2026-10-06', 30);
+        $this->finished($this->anna, '2026-10-20', 120);
+        $this->finished($this->boris, '2026-10-21', 30);
+        // Last week: Boris on Tuesday, Anna on Sunday 1 November — last week's, and this month's.
+        $this->finished($this->boris, '2026-10-27', 120);
+        $this->finished($this->anna, '2026-11-01', 30);
+        // This week: Anna and Sam on Tuesday.
+        $this->finished($this->anna, '2026-11-03', 120);
+        $this->finished($this->staffMember, '2026-11-03', 30);
+        $podium = fn (array $week) => array_map(fn ($r) => [$r['name'], $r['rank'], $r['points']], $week['podium']);
+
+        $seen = $history($this->staffMember);
+
+        $this->assertSame(['podium', false, true, '2026-11-06'], [$seen['mode'], $seen['manager'], $seen['buddies'], $seen['today']]);
+        $this->assertSame(['2026-10-26', '2026-10-19', '2026-10-05', '2026-09-07'], array_column($seen['weeks'], 'from'), 'the newest first; a week nobody earned in is left out');
+        $this->assertSame(['2026-11-01', '2026-10-25', '2026-10-11', '2026-09-13'], array_column($seen['weeks'], 'to'));
+        $this->assertSame([['Boris Ozols', 1, 16], ['Anna Berzina', 2, 10]], $podium($seen['weeks'][0]));
+        $this->assertSame([['Anna Berzina', 1, 16], ['Boris Ozols', 2, 10]], $podium($seen['weeks'][1]));
+        $this->assertSame([['Sam Staff', 1, 10]], $podium($seen['weeks'][2]));
+        $this->assertSame([26, 26, 10, 10], array_column($seen['weeks'], 'team'));
+        $this->assertSame([null, null, ['points' => 10, 'rank' => 1, 'of' => 1], null], array_column($seen['weeks'], 'me'));
+        $this->assertTrue($seen['weeks'][2]['podium'][0]['me']);
+        // November so far: Anna's Sunday and Tuesday, Sam's Tuesday; Boris has no work in it yet.
+        $month = $seen['month'];
+        $this->assertSame(['2026-11-01', '2026-11-30'], [$month['from'], $month['to']]);
+        $this->assertSame([['Anna Berzina', 1, 26, false], ['Sam Staff', 2, 10, true]], array_map(fn ($r) => [$r['name'], $r['rank'], $r['points'], $r['me']], $month['ranking']));
+        $this->assertSame([['points' => 10, 'rank' => 2, 'of' => 2], 0, 36], [$month['me'], $month['hidden'], $month['team']]);
+        foreach (['buddy', 'level', 'gear', 'done', 'manager'] as $field) {
+            $this->assertArrayHasKey($field, $month['ranking'][0]);
+        }
+
+        // Only one's own points: no podiums, no places, one's own row alone — and no sum that two people made.
+        $this->setting('planner_recognition', 'own');
+        $own = $history($this->staffMember);
+        $this->assertSame([[], [], [], []], array_column($own['weeks'], 'podium'));
+        $this->assertSame(['points' => 10, 'rank' => null, 'of' => null], $own['weeks'][2]['me']);
+        $this->assertSame([null, null, null, null], array_column($own['weeks'], 'team'));
+        $this->assertSame([['Sam Staff', null]], array_map(fn ($r) => [$r['name'], $r['rank']], $own['month']['ranking']));
+        $this->assertSame([['points' => 10, 'rank' => null, 'of' => null], 1, null], [$own['month']['me'], $own['month']['hidden'], $own['month']['team']]);
+        // A manager sees all of it in that choice too.
+        $whole = $history($this->manager);
+        $this->assertTrue($whole['manager']);
+        $this->assertSame([['Boris Ozols', 1, 16], ['Anna Berzina', 2, 10]], $podium($whole['weeks'][0]));
+        $this->assertSame([2, 36, null], [count($whole['month']['ranking']), $whole['month']['team'], $whole['month']['me']]);
+
+        // Off: nothing, as the week's view answers; and nothing for someone signed out.
+        $this->setting('planner_recognition', 'off');
+        $this->assertSame(['mode' => 'off', 'manager' => false], $history($this->staffMember));
+        $this->app['auth']->forgetGuards();
+        $this->getJson($this->timeApi('recognition/history'))->assertStatus(401);
+    }
+
+    public function test_the_months_ranking_shows_staff_the_top_three_and_their_own_place_until_a_manager_opens_it(): void
+    {
+        $history = fn (User $user) => $this->actingAs($user, 'sanctum')->getJson($this->timeApi('recognition/history'))->assertOk()->json();
+        $dana = $this->person('Dana Eglite');
+        $emil = $this->person('Emil Krumins');
+        foreach ([[$this->anna, 240], [$this->boris, 120], [$dana, 60], [$emil, 45], [$this->staffMember, 30]] as [$who, $minutes]) {
+            $this->finished($who, '2026-11-03', $minutes);
+        }
+        $names = fn (array $seen) => array_column($seen['month']['ranking'], 'name');
+
+        $seen = $history($this->staffMember);
+        $this->assertSame(['Anna Berzina', 'Boris Ozols', 'Dana Eglite', 'Sam Staff'], $names($seen));
+        $this->assertSame([5, 5, 1], [$seen['month']['me']['rank'], $seen['month']['me']['of'], $seen['month']['hidden']]);
+        $this->assertSame([], $seen['weeks'], 'no week before this one has anything in it');
+
+        $this->setting('planner_recognition', 'ranking');
+        $this->assertSame(['Anna Berzina', 'Boris Ozols', 'Dana Eglite', 'Emil Krumins', 'Sam Staff'], $names($history($this->staffMember)));
+        $this->setting('planner_recognition', 'own');
+        $this->assertSame(['Sam Staff'], $names($history($this->staffMember)));
+        // Five people made the month's sum: it names nobody, so it is told.
+        $this->assertSame(20 + 16 + 12 + 11 + 10, $history($this->staffMember)['month']['team']);
+        $this->assertCount(5, $history($this->manager)['month']['ranking']);
+    }
+
     public function test_a_manager_sets_who_sees_the_ranking_and_the_daily_goal_and_the_choice_is_audited(): void
     {
         $settings = $this->asStaffMember()->getJson($this->timeApi('settings'))->assertOk()->json();
