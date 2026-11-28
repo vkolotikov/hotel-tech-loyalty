@@ -6,8 +6,8 @@ import { SIGNAL_CODES } from '../lib/signals'
 import { REASONS, SKIPPED, UNPLACED } from '../plan/planLogic'
 import { SOURCES } from '../assistant/assistantLogic'
 import { READINESS } from '../coach/coachLogic'
-import { BUDDY_KINDS, MOODS } from '../wins/buddyLogic'
-import { BADGE_CODES, CHEER_KINDS, MODES, RULE_CODES } from '../wins/winsLogic'
+import { BUDDY_KINDS, GEAR, MOODS } from '../wins/buddyLogic'
+import { BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RULE_CODES } from '../wins/winsLogic'
 import { timeBundles, LANGS } from './index'
 
 /**
@@ -48,6 +48,10 @@ const built = [
   // Buddies (2026-11-28): the characters' names and what each calls out in its mood.
   ...BUDDY_KINDS.map(kind => `time.wins.buddy.name.${kind}`),
   ...MOODS.map(mood => `time.wins.buddy.say.${mood}`),
+  // Levels and outfits (2026-11-28, the second release): a level's title, an outfit's name, a level's own line.
+  ...LEVEL_TITLES.map(title => `time.wins.level.title.${title}`),
+  ...GEAR.map(gear => `time.wins.gear.name.${gear}`),
+  'time.wins.cheer_line.level_gear',
   ...['planning', 'people', 'reports', 'setup', 'ai'].map(g => `time.nav.groups.${g}`),
   // The AI assistant and coach (2026-11-14): the words their codes pick.
   ...['plan_tomorrow_team', 'fill_week', 'best_at', 'last_week', 'longer_than_planned', 'plan_my_day', 'pool_for_me', 'my_week'].map(k => `time.assistant.suggest.${k}`),

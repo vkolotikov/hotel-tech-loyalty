@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTime } from '../TimeProvider'
 import { timeApi } from './api'
 import { plannerApi } from './tasks'
-import type { Person, Recognition, Template } from './types'
+import type { Person, Recognition, RecognitionHistory, Template } from './types'
 
 /** The team as the planner knows it (time/people), shared by every page and form. */
 export function usePeople() {
@@ -45,6 +45,24 @@ export function useRecognition(): { data: Recognition | undefined; off: boolean;
   })
   const data = off || query.data?.mode === 'off' ? undefined : query.data
   return { data, off, isLoading: !off && query.isLoading, error: off ? null : query.error, refetch: () => { void query.refetch() } }
+}
+
+/**
+ * The longer view of recognition (the month's ranking, the past weeks' podiums): asked only once a person opens it
+ * (`wanted`), and again after every write like every other read.
+ */
+export function useRecognitionHistory(wanted: boolean): { data: RecognitionHistory | undefined; isLoading: boolean; error: unknown; refetch: () => void } {
+  const boot = useTime().data
+  const off = boot?.settings.recognition === 'off'
+  const query = useQuery<RecognitionHistory>({
+    queryKey: ['time', 'recognition', 'history'],
+    queryFn: () => timeApi.recognitionHistory(),
+    enabled: Boolean(boot) && !off && wanted,
+    staleTime: 60_000,
+    retry: false,
+  })
+  const data = off || query.data?.mode === 'off' ? undefined : query.data
+  return { data, isLoading: wanted && !off && query.isLoading, error: off ? null : query.error, refetch: () => { void query.refetch() } }
 }
 
 /** After any write: every Time Planner read is asked again (the boards, Today, the counts beside the areas). */

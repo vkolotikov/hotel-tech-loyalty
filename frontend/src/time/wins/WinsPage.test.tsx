@@ -4,11 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TimeContext } from '../TimeProvider'
-import type { Badge, Bootstrap, RankRow, Recognition, RecognitionMe, RecognitionMode } from '../lib/types'
+import type { Badge, Bootstrap, Level, PlaceRow, RankRow, Recognition, RecognitionHistory, RecognitionMe, RecognitionMode } from '../lib/types'
 import { Celebration, CheerView } from './Celebration'
 import { ProgressBand, ProgressBandView } from './ProgressBand'
-import { WinsPage, WinsView } from './WinsPage'
-import type { Cheers } from './winsLogic'
+import { WeekRecap, WeekRecapView } from './WeekRecap'
+import { MonthRanking, PastWeeks, WinsPage, WinsView } from './WinsPage'
+import { recapOf, type Cheers } from './winsLogic'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -67,13 +68,16 @@ const seen = (extra: Partial<Recognition> = {}): Recognition => ({
   me: me(), ranking: RANKING, hidden: 0, ...extra,
 })
 
-function render(element: ReactElement, opts: { path?: string; boot?: Bootstrap; data?: Recognition } = {}) {
+function render(element: ReactElement, opts: { path?: string; boot?: Bootstrap; data?: Recognition; history?: RecognitionHistory } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   if (opts.data) qc.setQueryData(['time', 'recognition'], opts.data)
-  const path = opts.path ?? '/time/wins'
+  if (opts.history) qc.setQueryData(['time', 'recognition', 'history'], opts.history)
+  const at = opts.path ?? '/time/wins'
+  // The address may carry what a page keeps in it (`?span=`); the route is its path alone.
+  const path = at.split('?')[0]
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[at]}>
         <TimeContext.Provider value={{ data: opts.boot ?? boot(false), isLoading: false, isError: false, error: null, refetch: () => {} }}>
           <Routes><Route path={path} element={element} /></Routes>
         </TimeContext.Provider>
@@ -342,23 +346,294 @@ describe('the characters in the screens', () => {
     expect(text(html)).toContain('Your colleagues see it beside your name.')
     // Never chosen: the one the account was given is the one in use.
     expect([...html.matchAll(/role="radio" aria-checked="(true|false)" data-buddy="(\w+)"/g)].map(m => `${m[2]}:${m[1]}`))
-      .toEqual(['hexi:false', 'pip:false', 'miu:false', 'ember:true', 'none:false'])
+      .toEqual(['hexi:false', 'pip:false', 'miu:false', 'ember:true', 'nimbo:false', 'bolt:false', 'none:false'])
     const picker = html.slice(html.indexOf('role="radiogroup" aria-label="Your buddy"'), html.indexOf('aria-label="The top three"'))
     expect((picker.match(/Yours/g) ?? []).length).toBe(1)
-    for (const name of ['Hexi', 'Pip', 'Miu', 'Ember', 'No character']) expect(text(picker)).toContain(name)
+    for (const name of ['Hexi', 'Pip', 'Miu', 'Ember', 'Nimbo', 'Bolt', 'No character']) expect(text(picker)).toContain(name)
     // The one in use moves; the others wait.
     expect(picker).toMatch(/data-kind="ember" data-mood="proud" class/)
-    expect((picker.match(/data-still="true"/g) ?? []).length).toBe(3)
+    expect((picker.match(/data-still="true"/g) ?? []).length).toBe(5)
+    // An answer without the list of outfits (an older server) offers none.
+    expect(picker).not.toContain('data-outfits')
 
     const none = render(<WinsView data={withBuddy(null, 'none')} />)
     expect([...none.matchAll(/role="radio" aria-checked="(true|false)" data-buddy="(\w+)"/g)].map(m => `${m[2]}:${m[1]}`))
-      .toEqual(['hexi:false', 'pip:false', 'miu:false', 'ember:false', 'none:true'])
+      .toEqual(['hexi:false', 'pip:false', 'miu:false', 'ember:false', 'nimbo:false', 'bolt:false', 'none:true'])
   })
 
   it('offers no choice where the organisation shows no characters, or to someone outside the team list', () => {
     expect(render(<WinsView data={{ ...withBuddy('ember'), buddies: false }} />)).not.toContain('data-buddy=')
     expect(render(<WinsView data={{ ...withBuddy('ember'), buddies: false }} />)).not.toContain('time-buddy')
     expect(render(<WinsView data={seen({ me: null, buddies: true })} />)).not.toContain('data-buddy=')
+  })
+})
+
+describe('levels and outfits', () => {
+  const GEAR = { bowtie: 2, cap: 3, shades: 5, headphones: 7, tophat: 10, cape: 13 }
+  const level = (extra: Partial<Level> = {}): Level => ({ level: 4, xp: 36, floor: 30, next: 50, pct: 30, title: 'regular', ...extra })
+  const levelled = (mine: Partial<RecognitionMe> = {}, extra: Partial<Recognition> = {}) => seen({
+    buddies: true, rules: { ...seen().rules!, gear: GEAR },
+    me: me({}, {}, { buddy: 'pip', buddy_choice: 'pip', gear: 'cap', gear_choice: null, level: level(), ...mine }),
+    ranking: RANKING.map((r, i) => ({ ...r, buddy: ['bolt', 'pip', 'ember', null][i], level: [7, 4, 2, 1][i], gear: ['headphones', 'cap', 'bowtie', null][i], moved: [0, 2, 0, 0][i] })),
+    team: { points: 537, last_week: 610 }, ...extra,
+  })
+
+  it('shows my level on Achievements: its title, the way to the next, and the outfit the next one unlocks', () => {
+    const html = render(<WinsView data={levelled()} />)
+    const strip = html.slice(html.indexOf('data-level="4"'), html.indexOf('<dl '))
+    const words = text(strip)
+    expect(words).toContain('Level 4 · Regular')
+    expect(words).toContain('14 more finished tasks to level 5')
+    expect(strip).toMatch(/bg-a-accent time-grow" style="width:30%"/)
+    // The next outfit is tried on by my own character, behind a lock.
+    expect(words).toContain('Level 5 unlocks: Shades')
+    expect(strip).toMatch(/data-next-gear="shades".*data-kind="pip" data-mood="ready" data-gear="shades" data-still="true"/)
+    expect(strip).toContain('lucide-lock')
+
+    // The last level has nothing more to reach; everything unlocked, nothing more to show.
+    const top = text(render(<WinsView data={levelled({ level: level({ level: 20, xp: 1900, floor: 1750, next: null, pct: 100, title: 'legend' }) })} />))
+    expect(top).toContain('Level 20 · Legend')
+    expect(top).toContain('The highest level there is. 1900 tasks finished so far.')
+    expect(top).not.toContain('unlocks:')
+  })
+
+  it('shows the level without an outfit to someone without a character, and nothing on an answer without a level', () => {
+    const none = render(<WinsView data={levelled({ buddy: null, buddy_choice: 'none', gear: null })} />)
+    expect(text(none)).toContain('Level 4 · Regular')
+    expect(none).not.toContain('data-next-gear')
+    expect(render(<WinsView data={{ ...levelled(), buddies: false }} />)).not.toContain('data-next-gear')
+    expect(render(<WinsView data={seen()} />)).not.toContain('data-level=')
+    expect(text(render(<WinsView data={seen()} />))).not.toContain('Your level grows')
+    expect(text(render(<WinsView data={levelled()} />))).toContain('Your level grows with every task you ever finished (up to 15 a day) and never starts again.')
+  })
+
+  it('carries the level to My day’s band, and dresses my character there and on Achievements', () => {
+    const band = render(<ProgressBandView data={levelled()} />)
+    expect(band).toMatch(/data-level-chip="4" title="Level 4"[^>]*><span aria-hidden="true">Lv 4<\/span><span class="sr-only">Level 4<\/span>/)
+    expect(band).toMatch(/width="60" height="60"[^>]*data-kind="pip" data-mood="busy" data-gear="cap"/)
+    expect(render(<ProgressBandView data={seen()} />)).not.toContain('data-level-chip')
+    expect(render(<WinsView data={levelled()} />)).toMatch(/width="104" height="104"[^>]*data-kind="pip" data-mood="busy" data-gear="cap"/)
+    // The week's leader wears the crown in place of the cap.
+    const lead = render(<ProgressBandView data={levelled({ week: { ...me().week, rank: 1, of: 4 } })} />)
+    expect(lead).toMatch(/data-kind="pip" data-mood="busy" data-crown="true" class/)
+  })
+
+  it('shows each colleague’s level and outfit in the ranking, and who moved up today', () => {
+    const html = render(<WinsView data={levelled()} />)
+    const table = html.slice(html.indexOf('<ol class="space-y-1.5"'))
+    const rows = table.slice(0, table.indexOf('</ol>'))
+    expect([...rows.matchAll(/data-level-chip="(\d+)"/g)].map(m => m[1])).toEqual(['7', '4', '2', '1'])
+    expect([...rows.matchAll(/width="34" height="34"[^>]*data-kind="(\w+)" data-mood="ready"(?: data-gear="(\w+)")? data-still="true"/g)].map(m => `${m[1]}:${m[2] ?? '-'}`))
+      .toEqual(['bolt:headphones', 'pip:cap', 'ember:bowtie'])
+    // Only the one who gained places is marked, with the words for a pointer and a screen reader.
+    expect((rows.match(/data-moved=/g) ?? []).length).toBe(1)
+    expect(rows).toMatch(/data-moved="2" title="Up 2 places today"/)
+    expect(text(rows)).toContain('Up 2 places today')
+    // On the podium the winner is crowned in place of the headphones; the others wear theirs.
+    const podium = html.slice(html.indexOf('aria-label="The top three"'), html.indexOf('aria-label="This week’s ranking"'))
+    expect([...podium.matchAll(/data-kind="(\w+)" data-mood="\w+"( data-crown="true")?(?: data-gear="(\w+)")?/g)].map(m => `${m[1]}:${m[2] ? 'crown' : '-'}:${m[3] ?? '-'}`))
+      .toEqual(['pip:-:cap', 'bolt:crown:-', 'ember:-:bowtie'])
+  })
+
+  it('offers the outfits my level unlocked, the others with the level that brings them, and what is worn marked', () => {
+    const html = render(<WinsView data={levelled()} />)
+    const outfits = html.slice(html.indexOf('data-outfits'), html.indexOf('aria-label="The top three"'))
+    expect(text(outfits)).toContain('Its outfit')
+    expect(text(outfits)).toContain('Your level unlocks outfits. You are at level 4.')
+    // Never chosen: the newest unlocked is the one worn.
+    expect([...outfits.matchAll(/role="radio" aria-checked="(true|false)" data-gear="(\w+)"( data-locked="true")?( disabled="")?/g)].map(m => `${m[2]}:${m[1]}${m[3] ? ':locked' : ''}${m[4] ? ':disabled' : ''}`))
+      .toEqual(['bowtie:false', 'cap:true', 'shades:false:locked:disabled', 'headphones:false:locked:disabled', 'tophat:false:locked:disabled', 'cape:false:locked:disabled', 'none:false'])
+    for (const word of ['Bow tie', 'Cap', 'Shades', 'Headphones', 'Top hat', 'Cape', 'Nothing', 'Level 5', 'Level 7', 'Level 10', 'Level 13']) expect(text(outfits)).toContain(word)
+    expect(text(outfits)).not.toContain('Level 2')
+    // Each is tried on by my own character.
+    expect([...outfits.matchAll(/width="64" height="64"[^>]*data-kind="(\w+)" data-mood="ready" data-gear="(\w+)" data-still="true"/g)].map(m => `${m[1]}:${m[2]}`))
+      .toEqual(['pip:bowtie', 'pip:cap', 'pip:shades', 'pip:headphones', 'pip:tophat', 'pip:cape'])
+    // In the row of characters mine wears what is in use.
+    expect(html).toMatch(/data-buddy="pip"[^>]*>.*?width="84" height="84"[^>]*data-kind="pip" data-mood="proud" data-gear="cap" class/)
+
+    // A choice of nothing is a choice: nothing is worn, and "Nothing" is marked.
+    const bare = render(<WinsView data={levelled({ gear: null, gear_choice: 'none' })} />)
+    expect([...bare.matchAll(/role="radio" aria-checked="true" data-gear="(\w+)"/g)].map(m => m[1])).toEqual(['none'])
+    expect(bare).toMatch(/width="84" height="84"[^>]*data-kind="pip" data-mood="proud" class/)
+  })
+
+  it('offers no outfits to someone who chose no character', () => {
+    const html = render(<WinsView data={levelled({ buddy: null, buddy_choice: 'none', gear: null, gear_choice: 'cap' })} />)
+    expect(html).toContain('data-buddy="none"')
+    expect(html).not.toContain('data-outfits')
+  })
+})
+
+describe('the team’s goal, the month and the past weeks', () => {
+  const place = (person: string, name: string, points: number, rank: number | null, extra: Partial<PlaceRow> = {}): PlaceRow => ({ person, name, manager: false, points, done: 6, rank, me: false, ...extra })
+  const history = (extra: Partial<RecognitionHistory> = {}): RecognitionHistory => ({
+    mode: 'ranking', manager: false, buddies: true, today: '2026-11-04',
+    month: {
+      from: '2026-11-01', to: '2026-11-30', me: { points: 182, rank: 2, of: 3 }, hidden: 0, team: 517,
+      ranking: [place('u9', 'Boris Ozols', 240, 1, { buddy: 'bolt', level: 7, gear: 'headphones' }), place('u3', 'Anna Berzina', 182, 2, { me: true, buddy: 'pip', level: 4, gear: 'cap' }), place('u5', 'Clara Liepa', 95, 3, { level: 2 })],
+    },
+    weeks: [
+      { from: '2026-10-26', to: '2026-11-01', me: { points: 240, rank: 1, of: 4 }, team: 610,
+        podium: [place('u3', 'Anna Berzina', 240, 1, { me: true, buddy: 'pip', gear: 'cap' }), place('u9', 'Boris Ozols', 210, 2, { buddy: 'bolt' }), place('u5', 'Clara Liepa', 160, 3)] },
+      { from: '2026-10-19', to: '2026-10-25', me: null, team: 88, podium: [place('u9', 'Boris Ozols', 88, 1, { buddy: 'bolt' })] },
+    ],
+    ...extra,
+  })
+  const withTeam = (team: Recognition['team'], extra: Partial<Recognition> = {}) => seen({ team, ...extra })
+
+  it('shows the goal the team shares: this week’s points together against last week’s whole', () => {
+    const html = render(<WinsView data={withTeam({ points: 410, last_week: 520 })} />)
+    const strip = html.slice(html.indexOf('data-team="open"'), html.indexOf('aria-label="The top three"'))
+    expect(text(strip)).toContain('Team goal: beat last week')
+    expect(text(strip)).toContain('410 of 520 points together. 110 to go.')
+    expect(text(strip)).toContain('78 %')
+    expect(strip).toMatch(/time-grow bg-a-accent" style="width:78%"/)
+
+    const reached = render(<WinsView data={withTeam({ points: 640, last_week: 520 })} />)
+    const gold = reached.slice(reached.indexOf('data-team="reached"'), reached.indexOf('aria-label="The top three"'))
+    expect(gold).toContain('time-gold-border time-gold-wash')
+    expect(text(gold)).toContain('Team goal reached!')
+    expect(text(gold)).toContain('640 points together. Last week: 520.')
+    expect(gold).toMatch(/time-grow time-gold-fill" style="width:100%"/)
+  })
+
+  it('only counts where there was no last week to beat, and shows no strip where nothing is told', () => {
+    const counting = render(<WinsView data={withTeam({ points: 60, last_week: 0 })} />)
+    const strip = counting.slice(counting.indexOf('data-team="counting"'), counting.indexOf('aria-label="The top three"'))
+    expect(text(strip)).toContain('The team this week')
+    expect(text(strip)).toContain('60 points together')
+    expect(strip).not.toContain(' %')
+    for (const data of [withTeam({ points: null, last_week: null }), withTeam({ points: 0, last_week: 0 }), seen()]) expect(render(<WinsView data={data} />)).not.toContain('data-team=')
+    // Where places are private the sum is still everyone's to see.
+    const own = render(<WinsView data={withTeam({ points: 410, last_week: 520 }, { mode: 'own', ranking: [RANKING[1]] })} />)
+    expect(own).toContain('data-team="open"')
+    expect(text(own)).toContain('Your organisation keeps the ranking private')
+  })
+
+  it('offers this week, this month and the past weeks, the one open kept in the address', () => {
+    const html = render(<WinsView data={withTeam({ points: 410, last_week: 520 })} />)
+    expect([...html.matchAll(/<button type="button" aria-pressed="(true|false)"[^>]*>([^<]+)<\/button>/g)].map(m => `${m[2]}:${m[1]}`))
+      .toEqual(['This week:true', 'This month:false', 'Past weeks:false'])
+    expect(html).toContain('aria-label="Which ranking"')
+    expect(text(html)).toContain('Monday to Sunday, by points. It starts again every week.')
+    // An older answer has only the week: no pills, whatever the address asks.
+    const old = render(<WinsView data={seen()} />, { path: '/time/wins?span=month', history: history() })
+    expect(old).not.toContain('aria-label="Which ranking"')
+    expect(old).toContain('aria-label="This week’s ranking"')
+    // An address that names no span there is opens the week.
+    expect(render(<WinsView data={withTeam({ points: 1, last_week: 0 })} />, { path: '/time/wins?span=year' })).toContain('aria-label="This week’s ranking"')
+  })
+
+  it('opens this month’s ranking: the podium, everyone I may see with level and outfit, and the team’s whole', () => {
+    const html = render(<WinsView data={withTeam({ points: 410, last_week: 520 }, { buddies: true })} />, { path: '/time/wins?span=month', history: history() })
+    expect([...html.matchAll(/<button type="button" aria-pressed="true"[^>]*>([^<]+)<\/button>/g)].map(m => m[1])).toEqual(['This month'])
+    const card = html.slice(html.indexOf('data-span="month"'))
+    const words = text(card)
+    expect(text(html)).toContain('This month’s ranking')
+    expect(text(html)).toContain('From the first of the month to today, by points.')
+    expect(words).toContain('the team: 517 points')
+    expect(card).toContain('aria-label="The top three"')
+    expect(card).toContain('aria-label="This month’s ranking"')
+    const rows = card.slice(card.indexOf('<ol class="space-y-1.5"'))
+    expect([...rows.matchAll(/data-level-chip="(\d+)"/g)].map(m => m[1])).toEqual(['7', '4', '2'])
+    expect(rows).toMatch(/data-me="true"[^>]*>.*?data-kind="pip" data-mood="ready" data-gear="cap" data-still="true"/)
+    // A month has no streaks, badges or moves to tell, and the week's own strip is not under it.
+    expect(rows).not.toContain('data-moved')
+    expect(card).not.toContain('data-team=')
+    expect(card).not.toContain('aria-label="This week’s ranking"')
+  })
+
+  it('keeps a month private where places are, shows what is hidden, and says when nobody has points', () => {
+    const own = render(<MonthRanking history={history({ mode: 'own', month: { ...history().month!, me: { points: 182, rank: null, of: null }, ranking: [place('u3', 'Anna Berzina', 182, null, { me: true })], hidden: 2, team: null } })} />)
+    expect(text(own)).toContain('Your organisation keeps the ranking private')
+    expect(text(own)).toContain('Your month so far: 182 points')
+    expect(own).not.toContain('<ol')
+    expect(text(own)).not.toContain('the team:')
+    const podium = text(render(<MonthRanking history={history({ mode: 'podium', month: { ...history().month!, hidden: 4 } })} />))
+    expect(podium).toContain('and 4 more colleagues')
+    expect(text(render(<MonthRanking history={history({ month: { ...history().month!, me: null, ranking: [], team: 0 } })} />))).toContain('Nobody has points this month yet.')
+    expect(render(<MonthRanking history={{ mode: 'ranking', manager: false }} />)).toBe('')
+  })
+
+  it('opens the past weeks: each one’s first three, the team’s whole and my own place', () => {
+    const html = render(<WinsView data={withTeam({ points: 410, last_week: 520 }, { buddies: true })} />, { path: '/time/wins?span=past', history: history() })
+    const list = html.slice(html.indexOf('<ol data-span="past"'))
+    expect([...list.matchAll(/data-week="([\d-]+)"/g)].map(m => m[1])).toEqual(['2026-10-26', '2026-10-19'])
+    const first = list.slice(list.indexOf('data-week="2026-10-26"'), list.indexOf('data-week="2026-10-19"'))
+    expect(text(first)).toContain('The team: 610 points')
+    expect(text(first)).toContain('You: 240 points, place 1 of 4')
+    expect([...first.matchAll(/<li( data-me="true")? class="inline-flex[^>]*>/g)].map(m => (m[1] ? 'me' : '-'))).toEqual(['me', '-', '-'])
+    expect(text(first)).toMatch(/You 240 points .*Boris 210 points .*Clara 160 points/)
+    // A character beside a name where the person has one, in what it wears.
+    expect([...first.matchAll(/width="24" height="24"[^>]*data-kind="(\w+)" data-mood="ready"(?: data-gear="(\w+)")? data-still="true"/g)].map(m => `${m[1]}:${m[2] ?? '-'}`)).toEqual(['pip:cap', 'bolt:-'])
+    const second = list.slice(list.indexOf('data-week="2026-10-19"'))
+    expect(text(second)).toContain('The team: 88 points')
+    expect(text(second)).not.toContain('You:')
+  })
+
+  it('tells only my own points of a past week where places are private, and says when there is no earlier week', () => {
+    const own = render(<PastWeeks history={history({ mode: 'own', weeks: [
+      { from: '2026-10-26', to: '2026-11-01', me: { points: 240, rank: null, of: null }, team: null, podium: [] },
+      { from: '2026-10-19', to: '2026-10-25', me: null, team: null, podium: [] },
+    ] })} />)
+    expect([...own.matchAll(/data-week="([\d-]+)"/g)].map(m => m[1])).toEqual(['2026-10-26'])
+    expect(text(own)).toContain('You: 240 points')
+    expect(text(own)).not.toContain('place')
+    expect(text(own)).not.toContain('The team:')
+    expect(text(render(<PastWeeks history={history({ weeks: [] })} />))).toContain('No earlier week with points yet. A week appears here once it is over.')
+  })
+
+  it('marks the badge to go for next: the nearest one under way', () => {
+    const html = render(<WinsView data={seen()} />)
+    expect([...html.matchAll(/data-badge="(\w+)" data-earned="false" data-next="true"/g)].map(m => m[1])).toEqual(['on_time'])
+    expect(html).toMatch(/data-next="true"[^>]*>.*?Next up/)
+    expect((html.match(/Next up/g) ?? []).length).toBe(1)
+    // Nothing under way: nothing is marked.
+    const idle = seen({ me: me({}, {}, { badges: BADGES.map(b => (b.earned ? b : { ...b, have: 0 })) }) })
+    expect(render(<WinsView data={idle} />)).not.toContain('data-next=')
+  })
+})
+
+describe('last week in short, on My day', () => {
+  const winners: PlaceRow[] = [
+    { person: 'u3', name: 'Anna Berzina', manager: false, points: 240, done: 12, rank: 1, me: true, buddy: 'pip', gear: 'cap' },
+    { person: 'u9', name: 'Boris Ozols', manager: true, points: 210, done: 9, rank: 2, me: false, buddy: 'bolt' },
+    { person: 'u5', name: 'Clara Liepa', manager: false, points: 160, done: 8, rank: 3, me: false },
+  ]
+  const monday = (extra: Partial<Recognition> = {}) => seen({ buddies: true, today: '2026-11-02', last_week_winners: winners, team: { points: 0, last_week: 610 }, ...extra })
+
+  it('tells what I earned and where I came, the winners, the team’s whole and the way to the past weeks', () => {
+    const html = render(<WeekRecap />, { data: monday() })
+    expect(html).toMatch(/<section aria-label="Last week in short" data-recap="2026-11-02"/)
+    const words = text(html)
+    expect(words).toContain('You earned 240 points: place 1 of 4')
+    expect(words).toMatch(/You 240 points .*Boris 210 points .*Clara 160 points/)
+    expect(words).toContain('The team: 610 points')
+    expect(html).toContain('aria-label="Last week’s winners"')
+    expect(html).toContain('href="/time/wins?span=past"')
+    expect(html).toContain('aria-label="Close"')
+    expect([...html.matchAll(/data-kind="(\w+)" data-mood="ready"(?: data-gear="(\w+)")? data-still="true"/g)].map(m => `${m[1]}:${m[2] ?? '-'}`)).toEqual(['pip:cap', 'bolt:-'])
+  })
+
+  it('says only what there is to say', () => {
+    // Places are private: my points alone, no winners, no sum that is not told.
+    const own = monday({ mode: 'own', last_week_winners: [], team: { points: 0, last_week: null }, me: me({}, {}, { last_week: { points: 86, rank: null, of: null } }) })
+    const words = text(render(<WeekRecap />, { data: own }))
+    expect(words).toContain('You earned 86 points')
+    expect(words).not.toContain('place')
+    expect(words).not.toContain('The team:')
+    // Earned nothing last week: a fresh start, with the winners.
+    const fresh = monday({ me: me({}, {}, { last_week: null }) })
+    expect(text(render(<WeekRecap />, { data: fresh }))).toContain('A new week, a fresh start')
+    const view = render(<WeekRecapView data={fresh} recap={recapOf(fresh, null)!} onClose={() => {}} />)
+    expect((view.match(/<li /g) ?? []).length).toBe(3)
+  })
+
+  it('is gone later in the week, after a week that left nothing to tell, and where recognition is off', () => {
+    expect(render(<WeekRecap />, { data: monday({ today: '2026-11-05' }) })).toBe('')
+    expect(render(<WeekRecap />, { data: monday({ last_week_winners: [], me: me({}, {}, { last_week: null }) }) })).toBe('')
+    expect(render(<WeekRecap />, { data: monday(), boot: boot(false, 'off') })).toBe('')
+    expect(render(<WeekRecap />)).toBe('')
   })
 })
 
@@ -426,13 +701,13 @@ describe('a celebration', () => {
   })
 
   it('lets my character cheer on the card, holding what was earned, and come up for the big moments', () => {
-    const big = render(<CheerView cheers={cheers({ kind: 'badge', badge: 'on_time', big: true }, { also: ['lead'] })} rules={rules} buddy="miu" onClose={() => {}} />)
+    const big = render(<CheerView cheers={cheers({ kind: 'badge', badge: 'on_time', big: true }, { also: ['lead'] })} rules={rules} buddy={{ kind: 'miu', gear: null }} onClose={() => {}} />)
     expect(big).toMatch(/data-cheer-buddy="miu"[^>]*><svg[^>]*width="68" height="68"[^>]*data-kind="miu" data-mood="party" data-crown="true"/)
     // The medal is in its hand, small; the cameo comes up from the foot of the screen.
     expect(big).toMatch(/absolute -bottom-1 -right-2"><span aria-hidden="true" data-earned="true" class="time-medal shrink-0 h-9 w-9"/)
     expect(big).toMatch(/aria-hidden="true" data-cameo="miu" class="pointer-events-none fixed bottom-0[^"]*"><svg[^>]*width="148" height="148"[^>]*class="time-buddy shrink-0 time-buddy-peek"/)
 
-    const small = render(<CheerView cheers={cheers({ kind: 'important', big: false })} rules={rules} buddy="pip" onClose={() => {}} />)
+    const small = render(<CheerView cheers={cheers({ kind: 'important', big: false })} rules={rules} buddy={{ kind: 'pip', gear: null }} onClose={() => {}} />)
     expect(small).toMatch(/data-kind="pip" data-mood="proud" class/)
     expect(small).not.toContain('data-cameo')
     expect(small).not.toContain('data-crown')
@@ -441,7 +716,41 @@ describe('a celebration', () => {
     const none = render(<CheerView cheers={cheers({ kind: 'goal', big: true })} rules={rules} onClose={() => {}} />)
     expect(none).not.toContain('time-buddy')
     expect(none).toContain('class="time-medal shrink-0 h-12 w-12"')
-    expect(render(<CheerView cheers={cheers(null, { points: 12 })} rules={rules} buddy="hexi" onClose={() => {}} />)).not.toContain('time-buddy')
+    expect(render(<CheerView cheers={cheers(null, { points: 12 })} rules={rules} buddy={{ kind: 'hexi', gear: null }} onClose={() => {}} />)).not.toContain('time-buddy')
+  })
+
+  it('names a new level with its title and what it unlocked, my character already wearing it', () => {
+    const html = render(<CheerView cheers={cheers({ kind: 'level', big: true, level: 5, title: 'pro', gear: ['shades'] })} rules={rules} buddy={{ kind: 'pip', gear: 'shades' }} onClose={() => {}} />)
+    const words = text(html)
+    expect(html).toContain('data-cheer="level"')
+    expect(words).toContain('Level 5: Pro!')
+    expect(words).toContain('New for your buddy: Shades.')
+    expect(words).toContain('+28 points')
+    expect(html).toMatch(/data-cheer-buddy="pip"[^>]*><svg[^>]*data-kind="pip" data-mood="party" data-gear="shades"/)
+    expect(html).toMatch(/data-cameo="pip"[^>]*><svg[^>]*data-gear="shades"/)
+    expect(html).toContain('data-confetti=""')
+    // A level that unlocked nothing says what a level is for; two outfits at once are both named.
+    expect(text(render(<CheerView cheers={cheers({ kind: 'level', big: true, level: 4, title: 'regular', gear: [] })} rules={rules} onClose={() => {}} />)))
+      .toContain('Every task you finish takes you further.')
+    expect(text(render(<CheerView cheers={cheers({ kind: 'level', big: true, level: 3, title: 'regular', gear: ['bowtie', 'cap'] })} rules={rules} onClose={() => {}} />)))
+      .toContain('New for your buddy: Bow tie, Cap.')
+    // A title the bundles do not know yet is shown as it is.
+    expect(text(render(<CheerView cheers={cheers({ kind: 'level', big: true, level: 21, title: 'time_lord', gear: [] })} rules={rules} onClose={() => {}} />))).toContain('Level 21: time lord!')
+  })
+
+  it('celebrates the team reaching last week’s whole, without a points chip for someone whose own did not move', () => {
+    const html = render(<CheerView cheers={cheers({ kind: 'team', big: true }, { points: 0, team: 520, streak: 0 })} rules={rules} onClose={() => {}} />)
+    const words = text(html)
+    expect(html).toContain('data-cheer="team"')
+    expect(words).toContain('Team goal reached!')
+    expect(words).toContain('Together you passed last week’s 520 points.')
+    expect(words).not.toContain('+0')
+    expect(html).not.toContain('time-gold-fill"><svg')
+    expect(html).toContain('data-confetti=""')
+    // With points of my own it is named beside the moment that brought them.
+    const also = render(<CheerView cheers={cheers({ kind: 'goal', big: true }, { also: ['team'], team: 520 })} rules={rules} onClose={() => {}} />)
+    expect(text(also.slice(also.indexOf('data-cheer-also'), also.indexOf('</ul>')))).toContain('Team goal reached!')
+    expect(text(also)).toContain('+28 points')
   })
 
   it('starts quiet: the first answer of a session is only the starting line, with a status line ready for what comes', () => {

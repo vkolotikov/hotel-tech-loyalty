@@ -1,6 +1,6 @@
 import { api } from '../../lib/api'
 import type {
-  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, Drafts, Insights, Person, PlanResult, Recognition, Review, Strategy, Task, Today, Week,
+  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, Drafts, Insights, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, Today, Week,
   WeekPlanResult,
 } from './types'
 import type { Pulse } from '../../lib/venuePulse'
@@ -129,8 +129,10 @@ export const timeApi = {
     send<ApplyResult>('post', 'time/plan/apply', { date, lines }),
   /** Recognition (2026-11-28): my points, daily goal, streak and badges, and the week's ranking as far as I may see it. */
   recognition: () => get<Recognition>('time/recognition'),
-  /** My character (Buddies): one of the kinds, or `none`. The one thing of a planner profile a person sets for themselves. */
-  chooseBuddy: (buddy: string) => send<{ buddy: string }>('put', 'time/buddy', { buddy }),
+  /** The longer view, asked when a person opens it: this month's ranking and the past weeks' podiums. */
+  recognitionHistory: () => get<RecognitionHistory>('time/recognition/history'),
+  /** My character (Buddies) and what it wears: one of the kinds or outfits, or `none`. Either alone is enough. */
+  chooseBuddy: (choice: { buddy?: string; gear?: string }) => send<{ buddy?: string; gear?: string }>('put', 'time/buddy', choice),
   /** A week's plan (2026-11-14): the pool, backlogs and overdue work to days and people, each day's times. */
   planWeek: (body: { start: string; scope: 'me' | 'team'; include_pool?: boolean; include_backlog?: boolean; include_overdue?: boolean; use_ai?: boolean; instruction?: string; lang?: string }) =>
     send<WeekPlanResult>('post', 'time/plan-week', body),

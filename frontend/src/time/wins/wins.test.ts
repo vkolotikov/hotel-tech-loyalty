@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { Badge, RankRow, Recognition, RecognitionDay, RecognitionMe } from '../lib/types'
+import type { Badge, Level, PlaceRow, RankRow, Recognition, RecognitionDay, RecognitionHistory, RecognitionMe } from '../lib/types'
 import { AREAS, areaOf, areasFor } from '../shell/nav'
 import en from '../i18n/wins.en.json'
 import settingsEn from '../i18n/settings.en.json'
 import { confettiLength, confettiPieces } from './confetti'
 import {
-  BADGE_CODES, CHEER_KINDS, MODES, RULE_CODES, badgePct, cheersBetween, dayHeights, dotOf, earnedCount, goalPct, goalValue, isBadgeCode, modeOf, nextBadge,
-  nextStep, podiumOf, rankingView, ruleRows, shareOf, sortBadges,
+  BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RANKING_TABS, RECAP_DAYS, RULE_CODES, badgePct, cheersBetween, dayHeights, dotOf, earnedCount, goalPct, goalValue,
+  isBadgeCode, isLevelTitle, levelOf, modeOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, recapOf, ruleRows, shareOf, sortBadges,
+  teamView, xpLeft,
 } from './winsLogic'
 import { BADGE_WORDS, CHEER_WORDS, MODE_WORDS, RULE_WORDS } from './words'
 
@@ -131,6 +132,107 @@ describe('the ranking', () => {
   })
 })
 
+describe('levels', () => {
+  const level = (extra: Partial<Level> = {}): Level => ({ level: 4, xp: 36, floor: 30, next: 50, pct: 30, title: 'regular', ...extra })
+
+  it('reads my level as the answer holds it, and none from an answer without one', () => {
+    expect(levelOf(me({ level: level() }))).toEqual(level())
+    expect([levelOf(me()), levelOf(null), levelOf(undefined), levelOf({ level: {} as Level })]).toEqual([null, null, null, null])
+  })
+
+  it('says how many more finished tasks the next level takes, and none at the last', () => {
+    expect(xpLeft(level())).toBe(14)
+    expect(xpLeft(level({ xp: 50, next: 50 }))).toBe(0)
+    expect(xpLeft(level({ level: 20, xp: 1900, floor: 1750, next: null, pct: 100, title: 'legend' }))).toBeNull()
+  })
+
+  it('knows the titles the bundles have words for', () => {
+    expect(LEVEL_TITLES).toEqual(['rookie', 'regular', 'pro', 'expert', 'master', 'legend'])
+    expect([isLevelTitle('pro'), isLevelTitle('wizard')]).toEqual([true, false])
+  })
+})
+
+describe('the spans of the ranking', () => {
+  const place = (person: string, points: number, rank: number | null, extra: Partial<PlaceRow> = {}): PlaceRow => ({ person, name: person, manager: false, points, done: 1, rank, me: false, ...extra })
+
+  it('offers the month and the past weeks only on a server that answers the team’s points with the week', () => {
+    expect(RANKING_TABS).toEqual(['week', 'month', 'past'])
+    expect(rankingTabs({ team: { points: 10, last_week: null } })).toEqual(['week', 'month', 'past'])
+    // Told no sum (two people made it), the longer view is there all the same.
+    expect(rankingTabs({ team: { points: null, last_week: null } })).toEqual(['week', 'month', 'past'])
+    expect(rankingTabs({})).toEqual(['week'])
+  })
+
+  it('reads a month like a week: the table, only one’s own figures, or nothing yet', () => {
+    const month = [place('a', 30, 1), place('b', 12, 2, { me: true })]
+    expect(rankingView({ mode: 'podium', manager: false, ranking: month })).toBe('table')
+    expect(rankingView({ mode: 'own', manager: false, ranking: [month[1]] })).toBe('private')
+    expect(rankingView({ mode: 'own', manager: true, ranking: month })).toBe('table')
+    expect(rankingView({ mode: 'ranking', manager: false, ranking: [] })).toBe('empty')
+    // A month's rows stand on the podium and are sized against its leader like a week's.
+    expect(podiumOf(month).map(s => `${s.step}:${s.row.person}`)).toEqual(['2:b', '1:a'])
+    expect(shareOf(12, month)).toBe(40)
+  })
+
+  it('lists the past weeks that have a podium to show or points of my own', () => {
+    const week = (from: string, podium: PlaceRow[], mine: number | null): NonNullable<RecognitionHistory['weeks']>[number] =>
+      ({ from, to: from, me: mine === null ? null : { points: mine, rank: null, of: null }, podium, team: null })
+    const weeks = [week('2026-10-26', [place('a', 16, 1)], null), week('2026-10-19', [], 10), week('2026-10-12', [], null)]
+    expect(pastWeeks({ weeks }).map(w => w.from)).toEqual(['2026-10-26', '2026-10-19'])
+    expect(pastWeeks({})).toEqual([])
+    expect(pastWeeks(undefined)).toEqual([])
+  })
+
+  it('says how many places a row gained today, and never a loss', () => {
+    expect([movedUp({ moved: 2 }), movedUp({ moved: 0 }), movedUp({}), movedUp({ moved: -1 })]).toEqual([2, 0, 0, 0])
+  })
+})
+
+describe('the team’s week', () => {
+  it('measures this week’s points together against last week’s whole', () => {
+    expect(teamView({ points: 410, last_week: 520 })).toEqual({ points: 410, last: 520, pct: 78, reached: false, left: 110 })
+    // Not full until it is reached, however close; reached at the same figure, and beyond.
+    expect(teamView({ points: 519, last_week: 520 })).toEqual({ points: 519, last: 520, pct: 99, reached: false, left: 1 })
+    expect(teamView({ points: 520, last_week: 520 })).toEqual({ points: 520, last: 520, pct: 100, reached: true, left: 0 })
+    expect(teamView({ points: 700, last_week: 520 })).toEqual({ points: 700, last: 520, pct: 100, reached: true, left: 0 })
+    expect(teamView({ points: 0, last_week: 520 })).toEqual({ points: 0, last: 520, pct: 0, reached: false, left: 520 })
+  })
+
+  it('only counts where there is no last week to beat, and shows nothing where there is nothing to say', () => {
+    expect(teamView({ points: 60, last_week: 0 })).toEqual({ points: 60, last: null, pct: null, reached: false, left: null })
+    // Last week's sum is not told (it would give one colleague's points away): this week is counted without a goal.
+    expect(teamView({ points: 60, last_week: null })).toEqual({ points: 60, last: null, pct: null, reached: false, left: null })
+    expect([teamView({ points: 0, last_week: 0 }), teamView({ points: null, last_week: 520 }), teamView(undefined)]).toEqual([null, null, null])
+  })
+})
+
+describe('last week in short', () => {
+  const winners: PlaceRow[] = [{ person: 'u9', name: 'Boris Ozols', manager: false, points: 240, done: 9, rank: 1, me: false }]
+  const monday = (extra: Partial<Recognition> = {}, mine: Partial<RecognitionMe> = {}) => seen(me(mine), { today: '2026-11-02', last_week_winners: winners, team: { points: 0, last_week: 610 }, ...extra })
+
+  it('tells my points and place, the winners and the team’s whole, for the first three days of a week', () => {
+    expect(recapOf(monday(), null)).toEqual({ week: '2026-11-02', mine: { points: 200, rank: 1, of: 4 }, winners, team: 610 })
+    expect(RECAP_DAYS).toBe(3)
+    expect(recapOf(monday({ today: '2026-11-04' }), null)).not.toBeNull()
+    expect(recapOf(monday({ today: '2026-11-05' }), null)).toBeNull()
+  })
+
+  it('stays closed for the week it was closed in, and comes back with the next', () => {
+    expect(recapOf(monday(), '2026-11-02')).toBeNull()
+    expect(recapOf(monday(), '2026-10-26')).not.toBeNull()
+  })
+
+  it('tells what there is: only the winners for someone who earned nothing, only one’s own points where places are private, nothing after an empty week', () => {
+    expect(recapOf(monday({}, { last_week: null }), null)).toEqual({ week: '2026-11-02', mine: null, winners, team: 610 })
+    expect(recapOf(monday({}, { last_week: { points: 0, rank: null, of: null } }), null)?.mine).toBeNull()
+    expect(recapOf(monday({ last_week_winners: [], team: { points: 0, last_week: null } }, { last_week: { points: 86, rank: null, of: null } }), null))
+      .toEqual({ week: '2026-11-02', mine: { points: 86, rank: null, of: null }, winners: [], team: null })
+    expect(recapOf(monday({ last_week_winners: [] }, { last_week: null }), null)).toBeNull()
+    // Nobody to tell: someone outside the team list, no answer yet, an answer without its week.
+    expect([recapOf(seen(null, { last_week_winners: winners }), null), recapOf(undefined, null), recapOf({ ...monday(), week: undefined }, null)]).toEqual([null, null, null])
+  })
+})
+
 describe('how points are earned', () => {
   it('lists the server’s figures, for a task and for a day, and nothing it did not send', () => {
     const rows = ruleRows(seen(me()).rules)
@@ -200,6 +302,78 @@ describe('what is worth celebrating between two answers', () => {
     // A badge already held is not new.
     const held = seen(me({ badges: earned(['goal_getter']) }))
     expect(cheersBetween(held, after({ badges: earned(['goal_getter']) }))?.main).toBeNull()
+  })
+
+  it('knows the moments in the order they win the card', () => {
+    expect(CHEER_KINDS).toEqual(['level', 'badge', 'lead', 'sweep', 'goal', 'team', 'planned', 'important'])
+  })
+
+  describe('a new level', () => {
+    const at = (level: number, title = 'rookie'): Level => ({ level, xp: 0, floor: 0, next: 99, pct: 0, title })
+    const gear = { bowtie: 2, cap: 3, shades: 5 }
+    const rules = { ...before.rules!, gear }
+    const was = seen(me({ level: at(4, 'regular'), buddy: 'pip' }), { rules, buddies: true })
+
+    it('wins the card before everything else, with its title and what it unlocked for my character', () => {
+      const cheers = cheersBetween(was, after({ level: at(5, 'pro'), buddy: 'pip' }, { goal_met: true }, { rank: 1 }, { rules, buddies: true }))
+      expect(cheers?.main).toEqual({ kind: 'level', big: true, level: 5, title: 'pro', gear: ['shades'] })
+      expect(cheers?.also).toEqual(['lead', 'goal'])
+      // A level that unlocks nothing is still a level.
+      const plain = seen(me({ level: at(3, 'regular'), buddy: 'pip' }), { rules, buddies: true })
+      expect(cheersBetween(plain, after({ level: at(4, 'regular'), buddy: 'pip' }, {}, {}, { rules, buddies: true }))?.main)
+        .toEqual({ kind: 'level', big: true, level: 4, title: 'regular', gear: [] })
+    })
+
+    it('names no outfit to someone without a character, or where the organisation shows none', () => {
+      const none = seen(me({ level: at(4), buddy: null }), { rules, buddies: true })
+      expect(cheersBetween(none, after({ level: at(5), buddy: null }, {}, {}, { rules, buddies: true }))?.main?.gear).toEqual([])
+      const off = seen(me({ level: at(4), buddy: 'pip' }), { rules, buddies: false })
+      expect(cheersBetween(off, after({ level: at(5), buddy: 'pip' }, {}, {}, { rules, buddies: false }))?.main?.gear).toEqual([])
+    })
+
+    it('is nothing where the level did not rise, or an answer has none', () => {
+      expect(cheersBetween(was, after({ level: at(4, 'regular'), buddy: 'pip' }, {}, {}, { rules, buddies: true }))?.main).toBeNull()
+      // A task set back took the level with it: nothing to cheer.
+      expect(cheersBetween(was, seen(me({ level: at(3, 'regular'), buddy: 'pip' }, {}, { points: 100 }), { rules, buddies: true }))).toBeNull()
+      // The first answer with a level after one without (a release under way) is no level gained.
+      expect(cheersBetween(before, after({ level: at(5) }))?.main).toBeNull()
+    })
+  })
+
+  describe('the team reaching last week’s whole', () => {
+    const team = (points: number, last: number | null = 500) => ({ team: { points, last_week: last } })
+
+    it('is named with the moment that pushed the team over', () => {
+      const cheers = cheersBetween(seen(me(), team(490)), after({}, { goal_met: true }, {}, team(510)))
+      expect(cheers?.main).toEqual({ kind: 'goal', big: true })
+      expect(cheers?.also).toEqual(['team'])
+      expect(cheers?.team).toBe(500)
+      // A plain task that did it: the team's moment is the card.
+      expect(cheersBetween(seen(me(), team(490)), after({}, {}, {}, team(510)))?.main).toEqual({ kind: 'team', big: true })
+    })
+
+    it('is everyone’s: celebrated for someone whose own points did not move', () => {
+      expect(cheersBetween(seen(me(), team(490)), seen(me(), team(510))))
+        .toEqual({ main: { kind: 'team', big: true }, also: [], points: 0, streak: 2, of: 4, done: 2, team: 500 })
+    })
+
+    it('is celebrated once, in the week it happened, against the same whole', () => {
+      // Already reached before.
+      expect(cheersBetween(seen(me(), team(510)), seen(me(), team(530)))).toBeNull()
+      expect(cheersBetween(seen(me(), team(510)), after({}, {}, {}, team(530)))?.also).toEqual([])
+      // Not reached yet.
+      expect(cheersBetween(seen(me(), team(400)), seen(me(), team(450)))).toBeNull()
+      // No last week to beat, a sum that is not told, or an answer that had no team yet (a release under way).
+      expect(cheersBetween(seen(me(), team(10, 0)), seen(me(), team(40, 0)))).toBeNull()
+      expect(cheersBetween(seen(me(), { team: { points: null, last_week: null } }), seen(me(), team(510)))).toBeNull()
+      expect(cheersBetween(seen(me()), seen(me(), team(510)))).toBeNull()
+      // Last week's whole changed in between (a task of last week was set back): not the same goal.
+      expect(cheersBetween(seen(me(), team(490, 500)), seen(me(), team(490, 480)))).toBeNull()
+      // Another week.
+      expect(cheersBetween(seen(me(), team(490)), seen(me(), { ...team(510), week: { from: '2026-11-09', to: '2026-11-15' } }))).toBeNull()
+      // My own points fell (a task set back) while the team crossed: nothing is cheered.
+      expect(cheersBetween(seen(me(), team(490)), seen(me({}, {}, { points: 100 }), team(510)))).toBeNull()
+    })
   })
 })
 

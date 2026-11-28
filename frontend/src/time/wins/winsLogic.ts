@@ -1,4 +1,6 @@
-import type { Badge, RankRow, Recognition, RecognitionDay, RecognitionMe, RecognitionMode } from '../lib/types'
+import { daysBetween, isDay } from '../lib/dates'
+import type { Badge, Level, PlaceOf, PlaceRow, RankRow, Recognition, RecognitionDay, RecognitionHistory, RecognitionMe, RecognitionMode } from '../lib/types'
+import { buddiesOn, buddyOf, unlockedBetween, type Gear } from './buddyLogic'
 
 /**
  * Recognition's decisions (2026-11-28), pure because the page tests render to a string. Every figure here is the
@@ -100,15 +102,36 @@ export function badgePct(badge: Badge): number {
   return badge.earned ? 100 : Math.round(share(badge) * 100)
 }
 
+/* ─── Levels ─────────────────────────────────────────────────────── */
+
+/** The titles the bundles have words for (the server's Levels::TITLES; a newer one is shown by its own name). */
+export const LEVEL_TITLES = ['rookie', 'regular', 'pro', 'expert', 'master', 'legend'] as const
+export type LevelTitle = (typeof LEVEL_TITLES)[number]
+
+export function isLevelTitle(code: string): code is LevelTitle {
+  return (LEVEL_TITLES as readonly string[]).includes(code)
+}
+
+/** My level as the answer holds it; none on an answer without one (an older server, for the moment a release takes). */
+export function levelOf(me: Pick<RecognitionMe, 'level'> | null | undefined): Level | null {
+  const level = me?.level
+  return level && typeof level.level === 'number' && typeof level.xp === 'number' ? level : null
+}
+
+/** How many more finished tasks the next level takes; none at the last level. */
+export function xpLeft(level: Level): number | null {
+  return level.next === null ? null : Math.max(0, level.next - level.xp)
+}
+
 /* ─── The ranking ────────────────────────────────────────────────── */
 
-export interface PodiumSpot { row: RankRow; step: 1 | 2 | 3 }
+export interface PodiumSpot<Row extends PlaceRow = RankRow> { row: Row; step: 1 | 2 | 3 }
 
 /**
  * The podium: the first three places with points, the winner in the middle (second, first, third). Equal points share
  * a step. No podium until two people have points — one person alone on it says nothing.
  */
-export function podiumOf(ranking: readonly RankRow[]): PodiumSpot[] {
+export function podiumOf<Row extends PlaceRow>(ranking: readonly Row[]): PodiumSpot<Row>[] {
   const placed = ranking.filter(r => r.rank !== null && r.rank <= 3 && r.points > 0).slice(0, 3)
   if (placed.length < 2) return []
   const spots = placed.map(row => ({ row, step: row.rank as 1 | 2 | 3 }))
@@ -116,18 +139,83 @@ export function podiumOf(ranking: readonly RankRow[]): PodiumSpot[] {
 }
 
 /** A row's bar: its points in per cent of the leader's. */
-export function shareOf(points: number, ranking: readonly RankRow[]): number {
+export function shareOf(points: number, ranking: readonly PlaceRow[]): number {
   const top = Math.max(0, ...ranking.map(r => r.points))
   return top > 0 ? Math.max(0, Math.min(100, Math.round((points / top) * 100))) : 0
 }
 
-/** What the page shows of the ranking: the table, only the person's own figures, or nothing to show yet. */
+/** What the page shows of a ranking: the table, only the person's own figures, or nothing to show yet. */
 export type RankingView = 'table' | 'private' | 'empty'
 
-export function rankingView(data: Recognition): RankingView {
+export function rankingView(data: Pick<Recognition, 'mode' | 'manager'> & { ranking?: readonly PlaceRow[] }): RankingView {
   const rows = data.ranking ?? []
   if (data.mode === 'own' && !data.manager) return 'private'
   return rows.length === 0 ? 'empty' : 'table'
+}
+
+/** The places a row's person gained since yesterday; the server never tells places lost. */
+export function movedUp(row: Pick<RankRow, 'moved'>): number {
+  return typeof row.moved === 'number' && row.moved > 0 ? row.moved : 0
+}
+
+/** The spans the ranking card shows: this week, this month, and the weeks before. */
+export const RANKING_TABS = ['week', 'month', 'past'] as const
+export type RankingTab = (typeof RANKING_TABS)[number]
+
+/**
+ * The spans there are to open: the month and the past weeks come from the longer view, which a server has when its
+ * week's answer names the team's points (they arrived together); an older answer shows the week alone.
+ */
+export function rankingTabs(data: Pick<Recognition, 'team'>): RankingTab[] {
+  return data.team !== undefined ? [...RANKING_TABS] : ['week']
+}
+
+/** A past week as the card lists it. */
+export type PastWeek = NonNullable<RecognitionHistory['weeks']>[number]
+
+/** The past weeks worth a row: those with a podium to show or points of my own (where places are private, only mine). */
+export function pastWeeks(history: Pick<RecognitionHistory, 'weeks'> | undefined): PastWeek[] {
+  return (history?.weeks ?? []).filter(week => week.podium.length > 0 || week.me !== null)
+}
+
+/* ─── The team's week ────────────────────────────────────────────── */
+
+/**
+ * The goal the whole team shares: this week's points together against last week's whole. `last` is none where there
+ * was no last week to beat (or its sum is not told); then the strip only counts.
+ */
+export interface TeamView { points: number; last: number | null; pct: number | null; reached: boolean; left: number | null }
+
+export function teamView(team: Recognition['team']): TeamView | null {
+  if (!team || typeof team.points !== 'number') return null
+  const last = typeof team.last_week === 'number' && team.last_week > 0 ? team.last_week : null
+  if (last === null) return team.points > 0 ? { points: team.points, last: null, pct: null, reached: false, left: null } : null
+  const reached = team.points >= last
+  return { points: team.points, last, pct: reached ? 100 : Math.max(0, Math.min(99, Math.floor((team.points / last) * 100))), reached, left: reached ? 0 : last - team.points }
+}
+
+/* ─── Last week in short ─────────────────────────────────────────── */
+
+/** How many days into a new week last week's recap is offered: Monday to Wednesday. */
+export const RECAP_DAYS = 3
+
+export interface Recap { week: string; mine: PlaceOf | null; winners: PlaceRow[]; team: number | null }
+
+/**
+ * Last week in short, for the first days of a new one: my points and place, the winners, the team's whole. Nothing
+ * once the person closed it (`closed` is the week they closed it in), later in the week, or when last week left
+ * nothing to tell.
+ */
+export function recapOf(data: Recognition | undefined, closed: string | null): Recap | null {
+  const week = data?.week?.from
+  if (!data?.me || !isDay(week) || !isDay(data.today) || closed === week) return null
+  const day = daysBetween(week, data.today)
+  if (day < 0 || day >= RECAP_DAYS) return null
+  const mine = data.me.last_week && data.me.last_week.points > 0 ? data.me.last_week : null
+  const winners = data.last_week_winners ?? []
+  if (!mine && winners.length === 0) return null
+  const team = typeof data.team?.last_week === 'number' && data.team.last_week > 0 ? data.team.last_week : null
+  return { week, mine, winners, team }
 }
 
 /* ─── How points are earned ──────────────────────────────────────── */
@@ -148,29 +236,42 @@ export function ruleRows(rules: Recognition['rules']): RuleRow[] {
 
 /* ─── What is worth celebrating ──────────────────────────────────── */
 
-export const CHEER_KINDS = ['badge', 'lead', 'sweep', 'goal', 'planned', 'important'] as const
+export const CHEER_KINDS = ['level', 'badge', 'lead', 'sweep', 'goal', 'team', 'planned', 'important'] as const
 export type CheerKind = (typeof CHEER_KINDS)[number]
 
-/** One moment to celebrate; `big` ones get confetti. */
-export interface Cheer { kind: CheerKind; badge?: string; more?: number; big: boolean }
+/**
+ * One moment to celebrate; `big` ones get confetti. A badge names itself (`more` counts the others that came with it);
+ * a level names itself, its title and the outfits it unlocked.
+ */
+export interface Cheer { kind: CheerKind; badge?: string; more?: number; level?: number; title?: string; gear?: Gear[]; big: boolean }
 
 /**
  * What changed between two answers: the moment (if any), the other moments that came with it (best first, never a
- * badge: `more` counts those), the points gained, and what the card says with them.
+ * badge: `more` counts those), the points gained, and what the card says with them (`team` is last week's whole, which
+ * the team's moment names).
  */
-export interface Cheers { main: Cheer | null; also: CheerKind[]; points: number; streak: number; of: number | null; done: number }
+export interface Cheers { main: Cheer | null; also: CheerKind[]; points: number; streak: number; of: number | null; done: number; team?: number | null }
 
 /** When several badges arrive at once, the one worth the most is named. */
 const BADGE_WEIGHT: readonly string[] = ['champion', 'podium', 'streak_7', 'streak_3', 'clean_sweep', 'goal_getter', 'priority_hero', 'well_planned', 'on_time', 'timekeeper']
 
-const BIG: readonly CheerKind[] = ['badge', 'lead', 'sweep', 'goal']
+const BIG: readonly CheerKind[] = ['level', 'badge', 'lead', 'sweep', 'goal', 'team']
+
+/** Whether the team reached last week's whole between two answers of the same week, with the same whole to reach. */
+function teamCrossed(before: Recognition, after: Recognition): boolean {
+  if (before.team === undefined || before.week?.from !== after.week?.from) return false
+  const was = teamView(before.team)
+  const now = teamView(after.team)
+  return Boolean(was && now && now.reached && !was.reached && was.last === now.last)
+}
 
 /**
- * What a person earned between two answers of the server. Nothing unless the points went up on the same day, for the
+ * What a person earned between two answers of the server. Nothing unless something went up on the same day, for the
  * same person, under the same rules (so the first answer of a session, a new day, a task un-done or a manager's change
- * of the goal celebrates nothing). The best moment wins the card: a new badge, taking the lead, a clean sweep, the
- * daily goal, a well-planned day, an important task; what else came with it is named on the card (`also`), and a plain
- * task only shows its points.
+ * of the goal celebrates nothing). The best moment wins the card: a new level, a new badge, taking the lead, a clean
+ * sweep, the daily goal, the team reaching last week's whole, a well-planned day, an important task; what else came
+ * with it is named on the card (`also`), and a plain task only shows its points. The team's moment is everyone's: it
+ * is celebrated for a person whose own points did not move, too.
  */
 export function cheersBetween(before: Recognition | undefined, after: Recognition | undefined): Cheers | null {
   const a = before?.me
@@ -179,19 +280,26 @@ export function cheersBetween(before: Recognition | undefined, after: Recognitio
   if (before.today !== after.today || a.person !== b.person || before.mode !== after.mode) return null
   if ((before.rules?.daily_goal ?? null) !== (after.rules?.daily_goal ?? null)) return null
   const points = b.week.points - a.week.points
-  if (points <= 0) return null
+  if (points < 0) return null
+  const was = levelOf(a)
+  const now = levelOf(b)
+  const levelUp = was !== null && now !== null && now.level > was.level
+  const team = teamCrossed(before, after)
+  if (points === 0 && !levelUp && !team) return null
 
   const had = new Set(a.badges.filter(x => x.earned).map(x => x.code))
-  const fresh = b.badges.filter(x => x.earned && !had.has(x.code)).map(x => x.code)
-    .sort((x, y) => (BADGE_WEIGHT.indexOf(x) + 1 || 99) - (BADGE_WEIGHT.indexOf(y) + 1 || 99))
-  const leads = b.week.rank === 1 && a.week.rank !== 1 && (b.week.of ?? 0) > 1
+  const fresh = points > 0 ? b.badges.filter(x => x.earned && !had.has(x.code)).map(x => x.code)
+    .sort((x, y) => (BADGE_WEIGHT.indexOf(x) + 1 || 99) - (BADGE_WEIGHT.indexOf(y) + 1 || 99)) : []
+  const leads = points > 0 && b.week.rank === 1 && a.week.rank !== 1 && (b.week.of ?? 0) > 1
 
   // Everything that happened, best first; the first is the card, the rest are named on it.
   const moments: CheerKind[] = []
+  if (levelUp) moments.push('level')
   if (fresh.length > 0) moments.push('badge')
   if (leads) moments.push('lead')
   if (b.today.sweep && !a.today.sweep) moments.push('sweep')
   if (b.today.goal_met && !a.today.goal_met) moments.push('goal')
+  if (team) moments.push('team')
   if (b.today.day_planned && !a.today.day_planned) moments.push('planned')
   if (b.today.important_done > a.today.important_done) moments.push('important')
 
@@ -200,6 +308,8 @@ export function cheersBetween(before: Recognition | undefined, after: Recognitio
     kind,
     big: BIG.includes(kind),
     ...(kind === 'badge' ? { badge: fresh[0], ...(fresh.length > 1 ? { more: fresh.length - 1 } : {}) } : {}),
+    // What the level unlocked is named only to someone who has a character to wear it.
+    ...(kind === 'level' && was && now ? { level: now.level, title: now.title, gear: buddiesOn(after) && buddyOf(b.buddy) ? unlockedBetween(after.rules, was.level, now.level) : [] } : {}),
   }
-  return { main, also: moments.slice(1), points, streak: b.streak, of: b.week.of, done: b.today.done }
+  return { main, also: moments.slice(1), points, streak: b.streak, of: b.week.of, done: b.today.done, ...(team ? { team: teamView(after.team)?.last ?? null } : {}) }
 }

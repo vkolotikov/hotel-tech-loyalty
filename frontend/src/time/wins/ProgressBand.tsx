@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { ArrowRight, CalendarCheck, Star, Trophy } from 'lucide-react'
 import { useRecognition } from '../lib/queries'
 import type { Recognition } from '../lib/types'
-import { GoalRing, StreakChip, WeekDots } from './parts'
-import { nextStep } from './winsLogic'
+import { GoalRing, LevelChip, StreakChip, WeekDots } from './parts'
+import { levelOf, nextStep } from './winsLogic'
 
 /**
  * My day's band of progress (2026-11-28, the owner: "so they are interested to fill and do tasks"): the daily goal as
- * a ring (the person's character inside it, in the mood of the day), what earns the next points, today's and the week's points, the streak, how full the calendar is, the week
- * day by day and the way to Achievements. Every figure is the server's (time/recognition); nothing shows when the
+ * a ring (the person's character inside it, in the mood of the day and in what it wears), what earns the next points,
+ * today's and the week's points, the streak, the level, how full the calendar is, the week day by day and the way to
+ * Achievements. Every figure is the server's (time/recognition); nothing shows when the
  * organisation switched recognition off or the person is not on the team list.
  */
 export function ProgressBand() {
@@ -48,6 +49,7 @@ export function ProgressBandView({ data }: { data: Recognition }) {
           <Star size={14} aria-hidden />{t('time.wins.band.today', 'Today: {{count}} points', { count: today.points })}
         </span>
         <StreakChip streak={me.streak} />
+        {levelOf(me) && <LevelChip level={levelOf(me)!.level} className="px-2.5 py-0.5" />}
         <span className={`${chip} bg-a-surface-2 text-a-text`}>
           <Trophy size={14} aria-hidden className="time-gold-text" />
           {t('time.wins.band.week', 'This week: {{count}} points', { count: me.week.points })}

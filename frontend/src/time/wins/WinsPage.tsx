@@ -1,32 +1,38 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Award, Check, Crown, Flame, Lock, Medal as MedalIcon, Settings2, Star, Trophy } from 'lucide-react'
+import { ArrowUp, Award, Check, Crown, Flame, Lock, Medal as MedalIcon, Settings2, Sparkles, Star, Trophy, Users } from 'lucide-react'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../TimeProvider'
 import { dayLabel, firstName, weekdayName } from '../lib/format'
 import { barWidth, staggerDelay } from '../lib/motion'
-import { useRecognition } from '../lib/queries'
-import type { Recognition, RecognitionMe } from '../lib/types'
+import { useRecognition, useRecognitionHistory } from '../lib/queries'
+import type { PlaceRow, RankRow, Recognition, RecognitionHistory, RecognitionMe } from '../lib/types'
 import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
 import { EmptyState } from '../ui/EmptyState'
 import { Page } from '../ui/Page'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
+import { Tabs } from '../ui/Tabs'
 import { CountUp } from '../ui/motion'
 import { Buddy } from './Buddy'
 import { BuddyPicker } from './BuddyPicker'
-import { buddiesOn, buddyOf, moodOf, podiumBuddy, rowBuddy } from './buddyLogic'
-import { GoalRing, Medal, PlaceMark, StreakChip } from './parts'
-import { useBadgeWords } from './useBadgeWords'
-import { badgePct, dayHeights, dotOf, earnedCount, nextStep, podiumOf, rankingView, ruleRows, shareOf, sortBadges, type RuleRow } from './winsLogic'
+import { buddiesOn, lookOf, moodOf, nextUnlock, podiumBuddy } from './buddyLogic'
+import { GoalRing, LevelChip, Medal, PlaceChip, PlaceMark, StreakChip } from './parts'
+import { useBadgeWords, useLevelWords } from './useBadgeWords'
+import {
+  badgePct, dayHeights, dotOf, earnedCount, levelOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, ruleRows, shareOf, sortBadges,
+  teamView, xpLeft, type RankingTab, type RuleRow,
+} from './winsLogic'
 import { BUDDY_SAYS, RULE_WORDS } from './words'
 
 /**
  * Achievements (2026-11-28, the owner: "badges … a week rating system … so they are interested to fill and do tasks"):
- * my week's points and place, the week day by day, today's goal (with my character and what it says), the choice of a
- * character, the week's ranking with the team's characters on its podium, my badges and how points are earned. Every figure is the server's (time/recognition, App\Services\Time\Recognition); who sees the
- * ranking is the organisation's choice, and the page only shows what the answer holds.
+ * my week's points and place, the week day by day, today's goal (with my character and what it says), my level and
+ * what the next one unlocks, the choice of a character and its outfit, the ranking — this week's with the team's
+ * shared goal, this month's and the past weeks' podiums — my badges and how points are earned. Every figure is the
+ * server's (time/recognition and its longer view, App\Services\Time\Recognition); who sees the ranking is the
+ * organisation's choice, and the page only shows what the answers hold.
  */
 export function WinsPage() {
   const { t } = useTranslation()
@@ -62,7 +68,7 @@ export function WinsView({ data }: { data: Recognition }) {
   return (
     <div className="space-y-5">
       {me ? <Hero data={data} me={me} /> : <Notice tone="info">{t('time.wins.not_on_team', 'You are not on the planner’s team list, so you collect no points.')}</Notice>}
-      {me && buddiesOn(data) && <BuddyPicker me={me} />}
+      {me && buddiesOn(data) && <BuddyPicker me={me} rules={data.rules} />}
       {/* Two columns on a wide screen: the ranking over how points are earned, the badges beside them. On a phone the
           left column dissolves (`contents`) and the order is the ranking, the badges, then the rules. */}
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
@@ -83,7 +89,7 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
   const today = me.today
   const step = nextStep(today)
   const heights = dayHeights(me.days)
-  const kind = buddiesOn(data) ? buddyOf(me.buddy) : null
+  const kind = lookOf(data, me)?.kind ?? null
   const mood = moodOf(today)
   const range = data.week ? `${dayLabel(data.week.from, lang)} – ${dayLabel(data.week.to, lang)}` : ''
   const headline = step.code === 'plan' ? t('time.wins.band.plan', 'Plan your day to start earning points')
@@ -160,6 +166,8 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
         </div>
       </div>
 
+      <LevelStrip data={data} me={me} />
+
       <dl className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 time-gold-border sm:grid-cols-4">
         {facts.map(fact => (
           <div key={fact.label} className="min-w-0">
@@ -172,93 +180,312 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
   )
 }
 
+/**
+ * My level (Levels): every task I ever finished, the way to the next level, and the outfit the next one that brings
+ * something will unlock for my character. Nothing on an answer without a level (an older server).
+ */
+function LevelStrip({ data, me }: { data: Recognition; me: RecognitionMe }) {
+  const { t } = useTranslation()
+  const words = useLevelWords()
+  const level = levelOf(me)
+  if (!level) return null
+  const left = xpLeft(level)
+  const look = lookOf(data, me)
+  const next = look ? nextUnlock(data.rules, level.level) : null
+  return (
+    <div data-level={level.level} className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-4 time-gold-border">
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-3.5">
+        <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-a-accent font-a-display text-2xl leading-none text-a-accent-ink shadow-a-sm">{level.level}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-a-text">{t('time.wins.level.now', 'Level {{level}} · {{name}}', { level: level.level, name: words.title(level.title) })}</p>
+          <div aria-hidden className="mt-1.5 h-2 overflow-hidden rounded-full bg-a-surface-2">
+            <span className="block h-full rounded-full bg-a-accent time-grow" style={{ width: `${barWidth(level.pct)}%` }} />
+          </div>
+          <p className="mt-1 text-xs text-a-text-2">
+            {left === null
+              ? t('time.wins.level.top', 'The highest level there is. {{count}} tasks finished so far.', { count: level.xp })
+              : t('time.wins.level.left', '{{count}} more finished tasks to level {{next}}', { count: left, next: level.level + 1 })}
+          </p>
+        </div>
+      </div>
+      {look && next && (
+        <div data-next-gear={next.gear} className="flex min-w-0 items-center gap-2.5">
+          <span aria-hidden className="relative shrink-0 opacity-80">
+            <Buddy kind={look.kind} gear={next.gear} size={46} still />
+            <span className="absolute -bottom-0.5 -right-1 grid h-5 w-5 place-items-center rounded-full border border-a-border bg-a-surface text-a-text-2"><Lock size={11} /></span>
+          </span>
+          <p className="min-w-0 text-sm text-a-text-2">
+            {t('time.wins.level.unlocks', 'Level {{level}} unlocks:', { level: next.level })} <span className="font-semibold text-a-text">{words.gear(next.gear)}</span>
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const STEP_HEIGHT = { 1: 'h-24', 2: 'h-16', 3: 'h-11' } as const
 const STEP_FILL = { 1: 'time-gold-fill', 2: 'time-silver-fill', 3: 'time-bronze-fill' } as const
 
-/** The week's ranking: the podium, then everyone the person may see, their own row marked. */
+/**
+ * The ranking: this week's (with the team's shared goal over it), and — on a server that has the longer view — this
+ * month's and the past weeks' podiums, opened by the pills and kept in the address (`?span=`). Each shows what the
+ * organisation's choice lets the person see.
+ */
 function RankingCard({ data }: { data: Recognition }) {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const tabs = rankingTabs(data)
+  const asked = params.get('span') as RankingTab | null
+  const tab: RankingTab = asked !== null && tabs.includes(asked) ? asked : 'week'
+  const history = useRecognitionHistory(tab !== 'week')
+  const open = (next: RankingTab) => setParams(before => {
+    const after = new URLSearchParams(before)
+    if (next === 'week') after.delete('span')
+    else after.set('span', next)
+    return after
+  }, { replace: true })
+  const words: Record<RankingTab, { pill: string; title: string; line: string }> = {
+    week: { pill: t('time.wins.span.week', 'This week'), title: t('time.wins.ranking', 'This week’s ranking'), line: t('time.wins.ranking_line', 'Monday to Sunday, by points. It starts again every week.') },
+    month: { pill: t('time.wins.span.month', 'This month'), title: t('time.wins.month.title', 'This month’s ranking'), line: t('time.wins.month.line', 'From the first of the month to today, by points.') },
+    past: { pill: t('time.wins.span.past', 'Past weeks'), title: t('time.wins.past.title', 'Past weeks'), line: t('time.wins.past.line', 'The winners of the weeks before this one.') },
+  }
+
+  return (
+    <Card title={words[tab].title} icon={Trophy} tone="gold" description={words[tab].line}>
+      {tabs.length > 1 && (
+        <div className="mb-4">
+          <Tabs label={t('time.wins.span.label', 'Which ranking')} items={tabs.map(key => ({ key, label: words[key].pill }))} value={tab} onChange={open} />
+        </div>
+      )}
+      {tab === 'week' ? <WeekRanking data={data} /> : (
+        <QueryState loading={history.isLoading} error={history.error} onRetry={history.refetch}>
+          {history.data && (tab === 'month' ? <MonthRanking history={history.data} /> : <PastWeeks history={history.data} />)}
+        </QueryState>
+      )}
+    </Card>
+  )
+}
+
+/** The goal the whole team shares: this week's points together against last week's whole. */
+function TeamStrip({ data }: { data: Recognition }) {
+  const { t } = useTranslation()
+  const team = teamView(data.team)
+  if (!team) return null
+  return (
+    <div data-team={team.reached ? 'reached' : team.last !== null ? 'open' : 'counting'}
+      className={`mb-4 rounded-xl border p-3 ${team.reached ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface-2/50'}`}>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${team.reached ? 'time-gold-fill' : 'bg-a-accent/15 text-a-accent-text'}`}>
+          {team.reached ? <Sparkles size={17} className="time-pop" /> : <Users size={17} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-a-text">
+            {team.reached ? t('time.wins.team.reached', 'Team goal reached!')
+              : team.last !== null ? t('time.wins.team.goal', 'Team goal: beat last week')
+                : t('time.wins.team.title', 'The team this week')}
+          </p>
+          <p className="text-xs text-a-text-2">
+            {team.last === null ? t('time.wins.team.points', '{{count}} points together', { count: team.points })
+              : team.reached ? t('time.wins.team.beaten', '{{points}} points together. Last week: {{last}}.', { points: team.points, last: team.last })
+                : t('time.wins.team.of', '{{points}} of {{last}} points together. {{count}} to go.', { points: team.points, last: team.last, count: team.left ?? 0 })}
+          </p>
+        </div>
+        {team.pct !== null && <span className={`shrink-0 font-a-display text-xl leading-none ${team.reached ? 'time-gold-figure' : 'text-a-text'}`}>{team.pct} %</span>}
+      </div>
+      {team.pct !== null && (
+        <div aria-hidden className="mt-2.5 h-2 overflow-hidden rounded-full bg-a-surface-2">
+          <span className={`block h-full rounded-full time-grow ${team.reached ? 'time-gold-fill' : 'bg-a-accent'}`} style={{ width: `${barWidth(team.pct)}%` }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The first three on their steps, the winner in the middle; a person's character stands on the step, else initials. */
+function Podium({ flags, rows }: { flags: Pick<Recognition, 'buddies'>; rows: readonly PlaceRow[] }) {
+  const { t } = useTranslation()
+  const spots = podiumOf(rows)
+  if (spots.length === 0) return null
+  return (
+    <ol className="mb-4 flex items-end justify-center gap-3 border-b border-a-border px-2 pt-1" aria-label={t('time.wins.podium', 'The top three')}>
+      {spots.map(({ row, step }) => {
+        const buddy = podiumBuddy(flags, row, step)
+        return (
+          <li key={row.person} className="flex w-24 min-w-0 flex-col items-center gap-1"
+            aria-label={`${t('time.wins.place_n', 'Place {{rank}}', { rank: step })}: ${row.name}, ${t('time.wins.points', '{{count}} points', { count: row.points })}`}>
+            {/* The winner's character is crowned and celebrating. */}
+            {buddy ? <Buddy {...buddy} size={76} /> : (
+              <>
+                <span aria-hidden className="grid h-5 place-items-center time-gold-text">{step === 1 && <Crown size={18} className="time-pop" />}</span>
+                <Avatar name={row.name} size="lg" tone={row.me ? 'accent' : 'neutral'} />
+              </>
+            )}
+            <span aria-hidden className="w-full truncate text-center text-sm font-semibold text-a-text">{row.me ? t('time.wins.you', 'You') : firstName(row.name)}</span>
+            <span aria-hidden className="text-xs font-semibold text-a-text-2">{row.points}</span>
+            <span aria-hidden className={`grid w-full justify-center rounded-t-xl pt-1.5 text-lg font-bold time-rise-y ${STEP_FILL[step]} ${STEP_HEIGHT[step]}`}
+              style={{ animationDelay: `${staggerDelay(3 - step, 140)}ms` }}>{step}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** Everyone the person may see, their own row marked; a week's row also says the streak, the badges and places gained. */
+function Rows({ flags, rows, label }: { flags: Pick<Recognition, 'buddies'>; rows: readonly (PlaceRow & Partial<Pick<RankRow, 'streak' | 'badges' | 'moved'>>)[]; label: string }) {
+  const { t } = useTranslation()
+  return (
+    <ol className="space-y-1.5" aria-label={label}>
+      {rows.map(row => {
+        const look = lookOf(flags, row)
+        const up = movedUp(row)
+        const streak = row.streak ?? 0
+        const badges = row.badges ?? 0
+        return (
+          <li key={row.person} data-me={row.me ? 'true' : undefined}
+            className={`flex items-center gap-3 rounded-xl px-2.5 py-2 ${row.me ? 'bg-a-accent/10 ring-1 ring-a-accent/40' : ''}`}>
+            <PlaceMark rank={row.rank} />
+            {row.rank !== null && <span className="sr-only">{t('time.wins.place_n', 'Place {{rank}}', { rank: row.rank })}</span>}
+            {look ? <Buddy kind={look.kind} gear={look.gear} size={34} still /> : <Avatar name={row.name} size="sm" />}
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-sm font-semibold text-a-text">{row.name}</span>
+                {row.me && <Pill tone="accent">{t('time.wins.you', 'You')}</Pill>}
+                {typeof row.level === 'number' && <LevelChip level={row.level} />}
+                {up > 0 && (
+                  <span data-moved={up} title={t('time.wins.moved', 'Up {{count}} places today', { count: up })}
+                    className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-a-st-confirmed/12 px-1.5 text-xs font-bold leading-5 text-a-st-confirmed">
+                    <ArrowUp size={12} aria-hidden /><span aria-hidden>{up}</span>
+                    <span className="sr-only">{t('time.wins.moved', 'Up {{count}} places today', { count: up })}</span>
+                  </span>
+                )}
+              </span>
+              <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-a-surface-2">
+                <span className="block h-full rounded-full time-grow time-gold-fill" style={{ width: `${shareOf(row.points, rows)}%` }} />
+              </span>
+            </span>
+            {(streak >= 2 || badges > 0) && (
+              <span className="hidden shrink-0 items-center gap-2.5 text-xs text-a-text-2 sm:flex">
+                {streak >= 2 && (
+                  <span className="inline-flex items-center gap-0.5" title={t('time.wins.streak', '{{count}} days in a row', { count: streak })}>
+                    <Flame size={13} aria-hidden className="time-gold-text" />{streak}
+                    <span className="sr-only">{t('time.wins.streak', '{{count}} days in a row', { count: streak })}</span>
+                  </span>
+                )}
+                {badges > 0 && (
+                  <span className="inline-flex items-center gap-0.5" title={t('time.wins.badges_n', '{{count}} badges', { count: badges })}>
+                    <MedalIcon size={13} aria-hidden className="time-gold-text" />{badges}
+                    <span className="sr-only">{t('time.wins.badges_n', '{{count}} badges', { count: badges })}</span>
+                  </span>
+                )}
+              </span>
+            )}
+            <span className="shrink-0 text-right">
+              <span className="block text-sm font-bold text-a-text">{t('time.wins.points', '{{count}} points', { count: row.points })}</span>
+              <span className="block text-xs text-a-text-2">{t('time.wins.finished_n', '{{count}} finished', { count: row.done })}</span>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** What a staff member reads where the organisation keeps places private. */
+function PrivateNote() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-start gap-3 text-sm text-a-text-2">
+      <Lock size={16} aria-hidden className="mt-0.5 shrink-0" />
+      <p>{t('time.wins.private', 'Your organisation keeps the ranking private: everyone sees only their own points and badges.')}</p>
+    </div>
+  )
+}
+
+/** This week: the team's goal, the podium, then everyone the person may see. */
+function WeekRanking({ data }: { data: Recognition }) {
   const { t } = useTranslation()
   const rows = data.ranking ?? []
   const view = rankingView(data)
-  const spots = view === 'table' ? podiumOf(rows) : []
   const hidden = data.hidden ?? 0
-
   return (
-    <Card title={t('time.wins.ranking', 'This week’s ranking')} icon={Trophy} tone="gold"
-      description={t('time.wins.ranking_line', 'Monday to Sunday, by points. It starts again every week.')}>
-      {view === 'private' && (
-        <div className="flex items-start gap-3 text-sm text-a-text-2">
-          <Lock size={16} aria-hidden className="mt-0.5 shrink-0" />
-          <p>{t('time.wins.private', 'Your organisation keeps the ranking private: everyone sees only their own points and badges.')}</p>
-        </div>
-      )}
+    <>
+      <TeamStrip data={data} />
+      {view === 'private' && <PrivateNote />}
       {view === 'empty' && <p className="text-sm text-a-text-2">{t('time.wins.ranking_empty', 'Nobody has points this week yet. Finish a planned task to open the ranking.')}</p>}
       {view === 'table' && (
         <>
-          {spots.length > 0 && (
-            <ol className="mb-4 flex items-end justify-center gap-3 border-b border-a-border px-2 pt-1" aria-label={t('time.wins.podium', 'The top three')}>
-              {spots.map(({ row, step }) => (
-                <li key={row.person} className="flex w-24 min-w-0 flex-col items-center gap-1"
-                  aria-label={`${t('time.wins.place_n', 'Place {{rank}}', { rank: step })}: ${row.name}, ${t('time.wins.points', '{{count}} points', { count: row.points })}`}>
-                  {/* The person's character stands on the step — the winner's crowned and celebrating; without one, initials. */}
-                  {podiumBuddy(data, row, step)
-                    ? <Buddy {...podiumBuddy(data, row, step)!} size={76} />
-                    : (
-                      <>
-                        <span aria-hidden className="grid h-5 place-items-center time-gold-text">{step === 1 && <Crown size={18} className="time-pop" />}</span>
-                        <Avatar name={row.name} size="lg" tone={row.me ? 'accent' : 'neutral'} />
-                      </>
-                    )}
-                  <span aria-hidden className="w-full truncate text-center text-sm font-semibold text-a-text">{row.me ? t('time.wins.you', 'You') : firstName(row.name)}</span>
-                  <span aria-hidden className="text-xs font-semibold text-a-text-2">{row.points}</span>
-                  <span aria-hidden className={`grid w-full justify-center rounded-t-xl pt-1.5 text-lg font-bold time-rise-y ${STEP_FILL[step]} ${STEP_HEIGHT[step]}`}
-                    style={{ animationDelay: `${staggerDelay(3 - step, 140)}ms` }}>{step}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <ol className="space-y-1.5" aria-label={t('time.wins.ranking', 'This week’s ranking')}>
-            {rows.map(row => (
-              <li key={row.person} data-me={row.me ? 'true' : undefined}
-                className={`flex items-center gap-3 rounded-xl px-2.5 py-2 ${row.me ? 'bg-a-accent/10 ring-1 ring-a-accent/40' : ''}`}>
-                <PlaceMark rank={row.rank} />
-                {row.rank !== null && <span className="sr-only">{t('time.wins.place_n', 'Place {{rank}}', { rank: row.rank })}</span>}
-                {rowBuddy(data, row) ? <Buddy kind={rowBuddy(data, row)!} size={34} still /> : <Avatar name={row.name} size="sm" />}
-                <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-a-text">{row.name}</span>
-                    {row.me && <Pill tone="accent">{t('time.wins.you', 'You')}</Pill>}
-                  </span>
-                  <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-a-surface-2">
-                    <span className="block h-full rounded-full time-grow time-gold-fill" style={{ width: `${shareOf(row.points, rows)}%` }} />
-                  </span>
-                </span>
-                <span className="hidden shrink-0 items-center gap-2.5 text-xs text-a-text-2 sm:flex">
-                  {row.streak >= 2 && (
-                    <span className="inline-flex items-center gap-0.5" title={t('time.wins.streak', '{{count}} days in a row', { count: row.streak })}>
-                      <Flame size={13} aria-hidden className="time-gold-text" />{row.streak}
-                      <span className="sr-only">{t('time.wins.streak', '{{count}} days in a row', { count: row.streak })}</span>
-                    </span>
-                  )}
-                  {row.badges > 0 && (
-                    <span className="inline-flex items-center gap-0.5" title={t('time.wins.badges_n', '{{count}} badges', { count: row.badges })}>
-                      <MedalIcon size={13} aria-hidden className="time-gold-text" />{row.badges}
-                      <span className="sr-only">{t('time.wins.badges_n', '{{count}} badges', { count: row.badges })}</span>
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block text-sm font-bold text-a-text">{t('time.wins.points', '{{count}} points', { count: row.points })}</span>
-                  <span className="block text-xs text-a-text-2">{t('time.wins.finished_n', '{{count}} finished', { count: row.done })}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Podium flags={data} rows={rows} />
+          <Rows flags={data} rows={rows} label={t('time.wins.ranking', 'This week’s ranking')} />
           {hidden > 0 && <p className="mt-3 text-sm text-a-text-2">{t('time.wins.hidden', 'and {{count}} more colleagues', { count: hidden })}</p>}
           {rows.length === 1 && hidden === 0 && <p className="mt-3 text-sm text-a-text-2">{t('time.wins.alone', 'Nobody else has work in the planner this week yet.')}</p>}
         </>
       )}
-    </Card>
+    </>
+  )
+}
+
+/** This month so far: the same table over a longer span. */
+export function MonthRanking({ history }: { history: RecognitionHistory }) {
+  const { t, i18n } = useTranslation()
+  const month = history.month
+  if (!month) return null
+  const view = rankingView({ mode: history.mode, manager: history.manager, ranking: month.ranking })
+  const mine = month.me
+  return (
+    <div data-span="month">
+      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-a-text-2">
+        {dayLabel(month.from, i18n.language)} – {dayLabel(month.to, i18n.language)}
+        {month.team !== null && <span> · {t('time.wins.month.team', 'the team: {{count}} points', { count: month.team })}</span>}
+      </p>
+      {view === 'private' && (
+        <>
+          <PrivateNote />
+          {mine && <p className="mt-3 text-sm font-semibold text-a-text">{t('time.wins.month.mine', 'Your month so far: {{count}} points', { count: mine.points })}</p>}
+        </>
+      )}
+      {view === 'empty' && <p className="text-sm text-a-text-2">{t('time.wins.month.empty', 'Nobody has points this month yet.')}</p>}
+      {view === 'table' && (
+        <>
+          <Podium flags={history} rows={month.ranking} />
+          <Rows flags={history} rows={month.ranking} label={t('time.wins.month.title', 'This month’s ranking')} />
+          {month.hidden > 0 && <p className="mt-3 text-sm text-a-text-2">{t('time.wins.hidden', 'and {{count}} more colleagues', { count: month.hidden })}</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** The weeks before this one, the newest first: each one's first three, the team's whole and my own place. */
+export function PastWeeks({ history }: { history: RecognitionHistory }) {
+  const { t, i18n } = useTranslation()
+  const weeks = pastWeeks(history)
+  if (weeks.length === 0) {
+    return <p data-span="past" className="text-sm text-a-text-2">{t('time.wins.past.empty', 'No earlier week with points yet. A week appears here once it is over.')}</p>
+  }
+  return (
+    <ol data-span="past" className="space-y-2.5" aria-label={t('time.wins.past.title', 'Past weeks')}>
+      {weeks.map((week, i) => (
+        <li key={week.from} data-week={week.from} className="rounded-xl border border-a-border p-3 animate-a-rise" style={{ animationDelay: `${staggerDelay(i)}ms` }}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <h3 className="text-sm font-semibold text-a-text">{dayLabel(week.from, i18n.language)} – {dayLabel(week.to, i18n.language)}</h3>
+            {week.team !== null && <span className="text-xs text-a-text-2">{t('time.wins.past.team', 'The team: {{count}} points', { count: week.team })}</span>}
+          </div>
+          {week.podium.length > 0 && (
+            <ol className="mt-2 flex flex-wrap gap-1.5" aria-label={t('time.wins.podium', 'The top three')}>
+              {week.podium.map(row => <PlaceChip key={row.person} flags={history} row={row} />)}
+            </ol>
+          )}
+          {week.me && (
+            <p className="mt-2 text-xs text-a-text-2">
+              {week.me.rank !== null && week.me.of !== null
+                ? t('time.wins.past.mine_place', 'You: {{count}} points, place {{rank}} of {{of}}', { count: week.me.points, rank: week.me.rank, of: week.me.of })
+                : t('time.wins.past.mine', 'You: {{count}} points', { count: week.me.points })}
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -267,14 +494,19 @@ function BadgesCard({ data, me }: { data: Recognition; me: RecognitionMe }) {
   const { t } = useTranslation()
   const words = useBadgeWords(data.rules)
   const badges = sortBadges(me.badges)
+  // The one nearest to being earned that something already counts towards: the next to go for.
+  const next = nextBadge(me.badges)?.code ?? null
   return (
     <Card title={t('time.wins.badges', 'Badges')} icon={Award} tone="gold"
       description={t('time.wins.badges_line', '{{earned}} of {{total}} earned. They are earned anew every week.', { earned: earnedCount(badges), total: badges.length })}>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {badges.map((badge, i) => (
-          <li key={badge.code} data-badge={badge.code} data-earned={badge.earned ? 'true' : 'false'}
-            className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-3 text-center animate-a-rise ${badge.earned ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface'}`}
+          <li key={badge.code} data-badge={badge.code} data-earned={badge.earned ? 'true' : 'false'} data-next={badge.code === next ? 'true' : undefined}
+            className={`relative flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-3 text-center animate-a-rise ${badge.earned ? 'time-gold-border time-gold-wash' : badge.code === next ? 'border-a-accent/60 bg-a-accent/5' : 'border-a-border bg-a-surface'}`}
             style={{ animationDelay: `${staggerDelay(i)}ms` }}>
+            {badge.code === next && (
+              <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-a-accent px-2 text-xs font-semibold leading-5 text-a-accent-ink">{t('time.wins.next_badge', 'Next up')}</span>
+            )}
             <Medal code={badge.code} earned={badge.earned} size="lg" />
             <span className="text-sm font-semibold leading-snug text-a-text">{words.name(badge.code)}</span>
             <span className="text-xs leading-snug text-a-text-2">{words.hint(badge.code, badge.need)}</span>
@@ -328,6 +560,11 @@ function RulesCard({ data }: { data: Recognition }) {
       <p className="mt-4 text-sm text-a-text-2">
         {t('time.wins.rules_note', 'Points follow your tasks as they are now: a task set back to not done gives its points back. The best {{cap}} tasks of a day count.', { cap: rules.day_task_cap })}
       </p>
+      {rules.gear && (
+        <p className="mt-2 text-sm text-a-text-2">
+          {t('time.wins.rules_level', 'Your level grows with every task you ever finished (up to {{cap}} a day) and never starts again.', { cap: rules.day_task_cap })}
+        </p>
+      )}
     </Card>
   )
 }

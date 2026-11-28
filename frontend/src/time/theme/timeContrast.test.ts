@@ -34,7 +34,7 @@ const PAIRS: [string, string][] = [
 const SURFACES = ['a-canvas', 'a-surface', 'a-surface-2']
 // 2026-11-28, recognition: gold as text (on gold's own tint), and the medals' gold, silver and bronze as marks.
 const TONES = ['a-danger', 'a-st-pending', 'a-st-confirmed', 'a-st-progress', 'a-st-completed', 'a-st-cancelled', 'time-ai-text', 'time-gold-text']
-const MARKS = ['time-now', 'time-load-ok', 'time-load-high', 'time-load-over', 'time-gold', 'time-silver', 'time-bronze', 'time-buddy-leaf', 'time-buddy-rose', 'time-buddy-flame']
+const MARKS = ['time-now', 'time-load-ok', 'time-load-high', 'time-load-over', 'time-gold', 'time-silver', 'time-bronze', 'time-buddy-leaf', 'time-buddy-rose', 'time-buddy-flame', 'time-buddy-sky']
 const BRANDS = ['#3b82f6', '#1e3a8a', '#0f766e', '#f5c518', '#e11d48', '#ffffff', '#000000']
 
 for (const theme of ['light', 'dark'] as const) {
@@ -77,9 +77,19 @@ for (const theme of ['light', 'dark'] as const) {
     })
 
     it('a character’s face reads on its body (3:1: a mouth and closed eyes are lines, not text)', () => {
-      for (const body of ['time-buddy-leaf', 'time-buddy-rose', 'time-buddy-flame']) {
+      // Nimbo wears the sky, Bolt the medals' silver.
+      for (const body of ['time-buddy-leaf', 'time-buddy-rose', 'time-buddy-flame', 'time-buddy-sky', 'time-silver']) {
         expect(ratio(t['time-gold-ink'], t[body]), `the face on ${body}`).toBeGreaterThanOrEqual(3)
       }
+    })
+
+    it('what a character wears stands off the page behind it (3:1): a cap and a cape, a top hat, headphones', () => {
+      // A cap and a cape are rose, or sky on the two warm bodies; a top hat is the AI's violet; headphones the text's colour.
+      for (const gear of ['time-buddy-rose', 'time-buddy-sky', 'time-ai', 'a-text']) {
+        for (const surface of SURFACES) expect(ratio(t[gear], t[surface]), `${gear} on ${surface}`).toBeGreaterThanOrEqual(3)
+      }
+      // Against a body it is the hue and the outfit's dark edge that tell them apart, which a luminance ratio does not
+      // measure: the stylesheet gives the two warm bodies the sky instead of the rose for that.
     })
 
     it('works the accent out so its text reads on the surfaces, and its ink on the accent by the 3:1 rule of bold labels', () => {

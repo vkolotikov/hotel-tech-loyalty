@@ -53,9 +53,11 @@
   },
   "buddy": {
     "name": {
+      "bolt": "Bolt",
       "ember": "Ember",
       "hexi": "Hexi",
       "miu": "Miu",
+      "nimbo": "Nimbo",
       "pip": "Pip"
     },
     "none": "Aucun personnage",
@@ -75,16 +77,23 @@
     "goal": "Objectif du jour atteint !",
     "important": "Tâche importante terminée",
     "lead": "Vous êtes en tête de la semaine !",
+    "level": "Niveau {{level}} : {{name}} !",
     "planned": "Votre journée est bien planifiée",
-    "sweep": "Sans-faute !"
+    "sweep": "Sans-faute !",
+    "team": "Objectif d’équipe atteint !"
   },
   "cheer_line": {
     "badge": "Vous l’avez gagné cette semaine. Il vous attend sur la page Réussites.",
     "goal": "Tout ce que vous terminez ensuite rapporte encore des points.",
     "important": "Le travail de priorité haute rapporte des points en plus.",
     "lead": "Première place sur {{of}}. Continuez ainsi !",
+    "level": "Chaque tâche terminée vous fait avancer.",
+    "level_gear": "Nouveau pour votre compagnon : {{gear}}.",
     "planned": "Un agenda bien rempli rapporte un bonus. Il ne reste plus qu’à le réaliser.",
-    "sweep": "Tout ce que vous aviez planifié pour aujourd’hui est fait."
+    "sweep": "Tout ce que vous aviez planifié pour aujourd’hui est fait.",
+    "team": "Ensemble, vous avez dépassé les {{count}} points de la semaine dernière.",
+    "team_one": "Ensemble, vous avez dépassé le {{count}} point de la semaine dernière.",
+    "team_other": "Ensemble, vous avez dépassé les {{count}} points de la semaine dernière."
   },
   "dot": {
     "empty": "aucune tâche",
@@ -101,6 +110,20 @@
     "on_time": "À temps"
   },
   "finished_n": "{{count}} terminées",
+  "gear": {
+    "line": "Votre niveau débloque des tenues. Vous êtes au niveau {{level}}.",
+    "line_plain": "Votre niveau débloque des tenues.",
+    "name": {
+      "bowtie": "Nœud papillon",
+      "cap": "Casquette",
+      "cape": "Cape",
+      "headphones": "Casque audio",
+      "shades": "Lunettes de soleil",
+      "tophat": "Haut-de-forme"
+    },
+    "none": "Rien",
+    "title": "Sa tenue"
+  },
   "hidden": "et {{count}} autres collègues",
   "hidden_one": "et {{count}} autre collègue",
   "hidden_other": "et {{count}} autres collègues",
@@ -110,17 +133,66 @@
   "last_week_place": "Semaine dernière : {{count}} points, place {{rank}}",
   "last_week_place_one": "Semaine dernière : {{count}} point, place {{rank}}",
   "last_week_place_other": "Semaine dernière : {{count}} points, place {{rank}}",
+  "level": {
+    "left": "Encore {{count}} tâches terminées avant le niveau {{next}}",
+    "left_one": "Encore une tâche terminée avant le niveau {{next}}",
+    "left_other": "Encore {{count}} tâches terminées avant le niveau {{next}}",
+    "n": "Niveau {{level}}",
+    "now": "Niveau {{level}} · {{name}}",
+    "short": "Niv. {{level}}",
+    "title": {
+      "expert": "Spécialiste",
+      "legend": "Légende",
+      "master": "As",
+      "pro": "Pro",
+      "regular": "Pilier",
+      "rookie": "Recrue"
+    },
+    "top": "Le niveau le plus élevé. {{count}} tâches terminées à ce jour.",
+    "top_one": "Le niveau le plus élevé. {{count}} tâche terminée à ce jour.",
+    "top_other": "Le niveau le plus élevé. {{count}} tâches terminées à ce jour.",
+    "unlocks": "Le niveau {{level}} débloque :"
+  },
   "line": "Des points et des badges pour planifier votre journée et terminer ce que vous aviez prévu.",
+  "month": {
+    "empty": "Personne n’a encore de points ce mois-ci.",
+    "line": "Du premier du mois à aujourd’hui, par points.",
+    "mine": "Votre mois jusqu’ici : {{count}} points",
+    "mine_one": "Votre mois jusqu’ici : {{count}} point",
+    "mine_other": "Votre mois jusqu’ici : {{count}} points",
+    "team": "l’équipe : {{count}} points",
+    "team_one": "l’équipe : {{count}} point",
+    "team_other": "l’équipe : {{count}} points",
+    "title": "Classement du mois"
+  },
   "more_badges": "et {{count}} autres badges",
   "more_badges_one": "et {{count}} autre badge",
   "more_badges_other": "et {{count}} autres badges",
+  "moved": "{{count}} places gagnées aujourd’hui",
+  "moved_one": "Une place gagnée aujourd’hui",
+  "moved_other": "{{count}} places gagnées aujourd’hui",
   "my_week": "Ma semaine",
+  "next_badge": "Le prochain",
   "not_on_team": "Vous n’êtes pas dans la liste d’équipe du planificateur : vous ne gagnez donc pas de points.",
   "off_line": "Votre organisation n’utilise pas les points, les badges ni le classement.",
   "off_manager": "Personne ne gagne de points ni de badges. Vous pouvez l’activer dans les paramètres.",
   "off_title": "La reconnaissance est désactivée",
   "open_day": "Ouvrir ma journée",
   "open_settings": "Paramètres de reconnaissance",
+  "past": {
+    "empty": "Aucune semaine précédente avec des points pour l’instant. Une semaine apparaît ici une fois terminée.",
+    "line": "Les gagnants des semaines précédentes.",
+    "mine": "Vous : {{count}} points",
+    "mine_one": "Vous : {{count}} point",
+    "mine_other": "Vous : {{count}} points",
+    "mine_place": "Vous : {{count}} points, place {{rank}} sur {{of}}",
+    "mine_place_one": "Vous : {{count}} point, place {{rank}} sur {{of}}",
+    "mine_place_other": "Vous : {{count}} points, place {{rank}} sur {{of}}",
+    "team": "L’équipe : {{count}} points",
+    "team_one": "L’équipe : {{count}} point",
+    "team_other": "L’équipe : {{count}} points",
+    "title": "Semaines passées"
+  },
   "place": "Place {{rank}} sur {{of}}",
   "place_n": "Place {{rank}}",
   "plus_points": "+{{count}} points",
@@ -136,6 +208,17 @@
   "ranking": "Classement de la semaine",
   "ranking_empty": "Personne n’a encore de points cette semaine. Terminez une tâche planifiée pour ouvrir le classement.",
   "ranking_line": "Du lundi au dimanche, aux points. Il repart de zéro chaque semaine.",
+  "recap": {
+    "fresh": "Nouvelle semaine, nouveau départ",
+    "mine": "Vous avez gagné {{count}} points",
+    "mine_one": "Vous avez gagné {{count}} point",
+    "mine_other": "Vous avez gagné {{count}} points",
+    "mine_place": "Vous avez gagné {{count}} points : place {{rank}} sur {{of}}",
+    "mine_place_one": "Vous avez gagné {{count}} point : place {{rank}} sur {{of}}",
+    "mine_place_other": "Vous avez gagné {{count}} points : place {{rank}} sur {{of}}",
+    "title": "La semaine dernière en bref",
+    "winners": "Les gagnants de la semaine dernière"
+  },
   "rule": {
     "clean_sweep": "Un sans-faute : tout ce qui était planifié pour la journée est terminé",
     "clocked": "Chronométrée avec « Démarrer » et « Terminer »",
@@ -148,13 +231,30 @@
   },
   "rules": "Comment gagner des points",
   "rules_day": "Pour une journée",
+  "rules_level": "Votre niveau grandit avec chaque tâche que vous avez terminée (jusqu’à {{cap}} par jour) et ne repart jamais de zéro.",
   "rules_line": "Pour avoir terminé ce qui était prévu, et pour une journée qui s’est déroulée comme prévu.",
   "rules_note": "Les points suivent vos tâches telles qu’elles sont maintenant : une tâche remise à faire rend ses points. Les {{cap}} meilleures tâches d’une journée comptent.",
   "rules_task": "Pour une tâche terminée",
   "see": "Voir les réussites",
+  "span": {
+    "label": "Quel classement",
+    "month": "Ce mois-ci",
+    "past": "Semaines passées",
+    "week": "Cette semaine"
+  },
   "streak": "{{count}} jours de suite",
   "streak_one": "{{count}} jour de suite",
   "streak_other": "{{count}} jours de suite",
+  "team": {
+    "beaten": "{{points}} points ensemble. Semaine dernière : {{last}}.",
+    "goal": "Objectif d’équipe : dépasser la semaine dernière",
+    "of": "{{points}} points sur {{last}} ensemble. Encore {{count}}.",
+    "points": "{{count}} points ensemble",
+    "points_one": "{{count}} point ensemble",
+    "points_other": "{{count}} points ensemble",
+    "reached": "Objectif d’équipe atteint !",
+    "title": "L’équipe cette semaine"
+  },
   "this_week": "Cette semaine",
   "today": "aujourd’hui",
   "week_days": "Cette semaine, jour par jour",

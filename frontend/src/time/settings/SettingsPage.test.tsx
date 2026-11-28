@@ -184,7 +184,7 @@ describe('Settings', () => {
     expect(html).toMatch(/<input type="checkbox" role="switch" class="peer sr-only" checked=""\/>/)
     expect(html).toContain('Show the characters')
     expect(html).toContain('data-buddies="on"')
-    expect((html.match(/width="52" height="52"[^>]*data-still="true"/g) ?? []).length).toBe(4)
+    expect((html.match(/width="48" height="48"[^>]*data-still="true"/g) ?? []).length).toBe(6)
 
     const off = render('/time/settings?tab=recognition', true, undefined, { buddies: false })
     expect(off).toMatch(/<input type="checkbox" role="switch" class="peer sr-only"\/>/)
