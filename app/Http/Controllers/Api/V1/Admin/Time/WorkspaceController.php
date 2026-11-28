@@ -7,12 +7,12 @@ use App\Models\Organization;
 use App\Models\PlannerDayNote;
 use App\Models\PlannerTask;
 use App\Services\Appointments\VenueClock;
+use App\Services\Time\Buddies;
 use App\Services\Time\DayBoard;
 use App\Services\Time\Experience;
 use App\Services\Time\Knowledge;
 use App\Services\Time\PlannerAi;
 use App\Services\Time\PlannerCatalogue;
-use App\Services\Time\Buddies;
 use App\Services\Time\PlannerProfiles;
 use App\Services\Time\PlanningMode;
 use App\Services\Time\Recognition;
@@ -294,15 +294,33 @@ class WorkspaceController extends Controller
     }
 
     /**
-     * My character (Buddies, 2026-11-28): one of the kinds, or `none`. The one field of a planner profile a person
-     * writes for themselves; everyone, not only a manager.
+     * The longer view of recognition, asked when a person opens it: this month's ranking and the past weeks' podiums,
+     * as far as the organisation lets them see places (Recognition::history). Reads only.
      */
-    public function chooseBuddy(Request $request, PlannerProfiles $profiles): JsonResponse
+    public function recognitionHistory(Request $request, Recognition $recognition): JsonResponse
     {
-        $data = $request->validate(['buddy' => 'required|string|in:' . implode(',', [...Buddies::KINDS, Buddies::NONE])]);
-        $profiles->chooseBuddy((int) $request->user()->id, $data['buddy']);
+        return response()->json($recognition->history((int) $request->attributes->get('workspace_org')->id, $request->user()));
+    }
 
-        return response()->json(['buddy' => $data['buddy']]);
+    /**
+     * My character (Buddies, 2026-11-28): one of the kinds, or `none`; and what it wears — an outfit my level has
+     * unlocked, or `none`. The only fields of a planner profile a person writes for themselves; everyone, not only a
+     * manager. One of the two is enough.
+     */
+    public function chooseBuddy(Request $request, PlannerProfiles $profiles, Recognition $recognition): JsonResponse
+    {
+        $data = $request->validate([
+            'buddy' => 'required_without:gear|string|in:' . implode(',', [...Buddies::KINDS, Buddies::NONE]),
+            'gear'  => 'required_without:buddy|string|in:' . implode(',', [...array_keys(Buddies::GEAR), Buddies::NONE]),
+        ]);
+        $gear = $data['gear'] ?? null;
+        // An outfit is worn only from the level that unlocks it (every task the person ever finished: Levels).
+        if ($gear !== null && $gear !== Buddies::NONE && Buddies::GEAR[$gear] > $recognition->levelOf($request->user())) {
+            throw new TimeRefused('locked', 'That outfit is not unlocked yet.', 422, ['level' => Buddies::GEAR[$gear]]);
+        }
+        $profiles->chooseBuddy((int) $request->user()->id, $data['buddy'] ?? null, $gear);
+
+        return response()->json(array_filter(['buddy' => $data['buddy'] ?? null, 'gear' => $gear]));
     }
 
     public function insights(Request $request, TimeInsights $insights): JsonResponse

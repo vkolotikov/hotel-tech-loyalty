@@ -1737,6 +1737,8 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                     Route::get('insights', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'insights']);
                     // Recognition (2026-11-28): points, the daily goal, badges and the week's ranking, read from the tasks.
                     Route::get('recognition', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'recognition']);
+                    // The longer view (the month's ranking, the past weeks' podiums), asked when a person opens it.
+                    Route::get('recognition/history', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'recognitionHistory']);
                     // My character (Buddies, 2026-11-28): the one field of a planner profile a person writes for themselves.
                     Route::put('buddy', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'chooseBuddy']);
                     // The planner's settings without the CRM's settings area (an organisation may have bought the Time Planner alone).
