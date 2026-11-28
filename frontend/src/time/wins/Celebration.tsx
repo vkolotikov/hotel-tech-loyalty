@@ -6,7 +6,7 @@ import { motionOk } from '../lib/motion'
 import { useRecognition } from '../lib/queries'
 import type { Recognition } from '../lib/types'
 import { Buddy } from './Buddy'
-import { cheerMood, lookOf, type Look } from './buddyLogic'
+import { cheerMood, crowned, lookOf, type Look } from './buddyLogic'
 import { confettiPieces } from './confetti'
 import { Medal } from './parts'
 import { useCheerText } from './useBadgeWords'
@@ -52,7 +52,7 @@ export function Celebration() {
     <>
       <p role="status" className="sr-only">{said ? [said.title, said.line, ...said.also, shown?.cheers.main ? said.gained : ''].filter(Boolean).join(' ') : ''}</p>
       {shown && (
-        <CheerView key={shown.n} cheers={shown.cheers} rules={data?.rules} buddy={lookOf(data, data?.me)} onClose={() => setShown(null)} />
+        <CheerView key={shown.n} cheers={shown.cheers} rules={data?.rules} buddy={lookOf(data, data?.me)} leader={data?.me ? crowned(data.me.week) : false} onClose={() => setShown(null)} />
       )}
     </>
   )
@@ -72,7 +72,14 @@ const KIND_ICON: Record<Exclude<CheerKind, 'badge'>, LucideIcon> = {
  * One celebration as it is drawn: the card (or only the points), and confetti where the device lets things move. What a
  * screen reader hears is the shell's status line (Celebration), so nothing here announces itself a second time.
  */
-export function CheerView({ cheers, rules, buddy = null, onClose }: { cheers: Cheers; rules?: Recognition['rules']; buddy?: Look | null; onClose: () => void }) {
+export function CheerView({ cheers, rules, buddy = null, leader = false, onClose }: {
+  cheers: Cheers
+  rules?: Recognition['rules']
+  buddy?: Look | null
+  /** Whether the person leads the week: their character keeps its crown on in every celebration. */
+  leader?: boolean
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   // Asked once, when the celebration appears: a device that wants less motion gets the card and no shower.
   const [lively] = useState(motionOk)
@@ -90,8 +97,8 @@ export function CheerView({ cheers, rules, buddy = null, onClose }: { cheers: Ch
   }
 
   const badge = main.kind === 'badge' ? (main.badge ?? '') : ''
-  // The week's new leader cheers with the crown on.
-  const crown = main.kind === 'lead' || cheers.also.includes('lead')
+  // The week's leader cheers with the crown on, from the moment of taking the lead.
+  const crown = leader || main.kind === 'lead' || cheers.also.includes('lead')
 
   return (
     <>

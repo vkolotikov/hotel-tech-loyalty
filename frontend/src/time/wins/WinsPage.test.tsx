@@ -711,6 +711,10 @@ describe('a celebration', () => {
     expect(small).toMatch(/data-kind="pip" data-mood="proud" class/)
     expect(small).not.toContain('data-cameo')
     expect(small).not.toContain('data-crown')
+    // Someone who leads the week keeps the crown on in every celebration, in place of a hat.
+    const leading = render(<CheerView cheers={cheers({ kind: 'sweep', big: true })} rules={rules} buddy={{ kind: 'pip', gear: 'cap' }} leader onClose={() => {}} />)
+    expect(leading).toMatch(/data-cheer-buddy="pip"[^>]*><svg[^>]*data-kind="pip" data-mood="party" data-crown="true" class/)
+    expect(leading).toMatch(/data-cameo="pip"[^>]*><svg[^>]*data-crown="true" class/)
 
     // Without a character the card is as it was; a plain task's points bring no character.
     const none = render(<CheerView cheers={cheers({ kind: 'goal', big: true })} rules={rules} onClose={() => {}} />)

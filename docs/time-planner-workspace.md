@@ -85,8 +85,9 @@ The workspace's own endpoints live under `/api/v1/admin/time/`, behind the admin
 | `GET estimate?title=&task_group=&task_category=` | how long such a task usually takes: the median of finished ones, at least three | staff |
 | `GET settings` | the planner's settings (the full admin's `crm_settings` rows, only the planner's keys: the day's hours, the standard day, types, tasks, preferences, the planning mode, recognition's two, whether characters are shown) | staff |
 | `PUT settings/{key}` | one of them, in the full admin's shapes (lists as JSON text, the day's hours as `{start, end}`, the mode `team` or `own`, who sees the ranking as its word, the daily goal as a number, the characters `on` or `off`); `employees` and every other key are not written here (404) | manager |
-| `GET recognition` | my points, daily goal, streak and badges, and the week's ranking as far as the organisation lets me see it (`Recognition`; only `mode` and `manager` when it is switched off); each person's character (`Buddies`) | staff |
-| `PUT buddy` | my own character (`hexi`, `pip`, `miu`, `ember`) or `none` — the one field of a planner profile a person writes for themselves (`PlannerProfiles::chooseBuddy`) | staff, for oneself |
+| `GET recognition` | my points, daily goal, streak, badges and level, the week's ranking as far as the organisation lets me see it, the team's points against last week's, last week's winners (`Recognition`; only `mode` and `manager` when it is switched off); each person's character and what it wears (`Buddies`) | staff |
+| `GET recognition/history` | the longer view, asked when a person opens it: this month's ranking and the past eight weeks' podiums, as far as the organisation lets me see places (`Recognition::history`) | staff |
+| `PUT buddy` | my own character (`hexi`, `pip`, `miu`, `ember`, `nimbo`, `bolt`) or `none`, and what it wears (`gear`: an outfit my level unlocked, or `none`; a locked one is refused, 422 `locked`) — the only fields of a planner profile a person writes for themselves (`PlannerProfiles::chooseBuddy`); either alone is enough | staff, for oneself |
 | `POST tasks/{id}/start|pause|finish` | the task's clock (`TaskClock`; in `own` mode only one's own or nobody's) | staff |
 | `POST plan` | a day's plan: `scope` `me` (anyone), `person` or `team` (anyone in `team` mode, a manager in `own` mode); `include_pool`, `include_overdue`, `include_timed`, `use_ai`, `instruction`, `lang`. AI first when it can be asked, the rules otherwise (`source`, `ai_status`). Writes nothing. 20 a minute (`time-plan`) | staff |
 | `POST plan/apply` | writes the lines a person kept (`PlanApplier`) | staff (others' days: the planning mode) |
@@ -316,14 +317,16 @@ written on them to 4.5:1.
 
 The owner: "add maybe some animated characters as well … to make it even more interesting."
 
-Four characters of our own drawing — **Hexi** (a hexagon in the organisation's accent), **Pip** (a sprout), **Miu** (a
-cat) and **Ember** (a flame) — on one SVG rig (`wins/Buddy.tsx`: a body, two arms, two feet, a face). A character is
-only a picture: it decides nothing and earns nothing.
+Six characters of our own drawing — **Hexi** (a hexagon in the organisation's accent), **Pip** (a sprout), **Miu** (a
+cat), **Ember** (a flame) and, since the second release, **Nimbo** (a cloud) and **Bolt** (a robot) — on one SVG rig
+(`wins/Buddy.tsx`: a body, two arms, two feet, a face). A character is only a picture: it decides nothing and earns
+nothing. What it wears is the next section's.
 
 - **Whose is which** is the server's (`App\Services\Time\Buddies`): a person's own choice, kept in
   `staff.planner_profile.buddy` and written only by `PlannerProfiles::chooseBuddy` through `PUT admin/time/buddy` (the
-  one field of a profile a person writes for themselves; a manager's save of the rest leaves it alone), or `none` for
-  no character. Someone who never chose gets one by their account, so a team is varied from the first day. The answer
+  one field of a profile a person writes for themselves, with the outfit beside it; a manager's save of the rest leaves
+  both alone), or `none` for no character. Someone who never chose gets one of the first four by their account
+  (`Buddies::GIVEN`), so a team is varied from the first day. The answer
   of `time/recognition` carries `me.buddy` (the one shown), `me.buddy_choice` (what was chosen, if anything) and a
   `buddy` on every row of the ranking the person may see.
 - **Whether at all** is the organisation's: `planner_buddies`, `on` unless a manager switches it `off` in Settings →
@@ -346,12 +349,75 @@ Colours: Hexi wears `--a-accent` (its face in `--a-accent-ink`, so it reads on a
 `--time-buddy-leaf`, Miu `--time-buddy-rose`, Ember `--time-buddy-flame`, each held to 3:1 on every surface by
 `theme/timeContrast.test.ts`.
 
+### Levels, outfits, the team's goal and the longer view (2026-11-28, the second release)
+
+The owner: "great, let's develop this even more, do all next steps and improvements." Beside the week's race there is
+now a long road, something the whole team wins together, and a past to look back on. **Still nothing is stored**: all
+of it is read from the planner's tasks each time.
+
+- **Levels** (`App\Services\Time\Levels`): a person's experience is every task they ever finished in the planner, by
+  their account or — for a task that names none — by their name, as `Team::ownerKey` reads a task; one grouped count
+  answers the whole team, and a day counts at most 15 (the points' own cap, so made-up small tasks buy no level; a task
+  without a day counts on the day it was finished). `Levels::FLOORS` says where each of the 20 levels starts (0, 5, 15,
+  30, 50, 80, 120, 170, 230, 300, …, 1750) and `Levels::TITLES` what a level is called (rookie from 1, regular from 3,
+  pro from 5, expert from 8, master from 12, legend from 16). A level only grows with work done, never starts again
+  with a new week, and a task set back to not done takes its experience with it. The answer carries `me.level`
+  (`level`, `xp`, `floor`, `next`, `pct`, `title`) and a `level` on every row.
+- **Outfits** (`Buddies::GEAR`, outfit → the level that unlocks it): a bow tie at 2, a cap at 3, shades at 5, headphones
+  at 7, a top hat at 10, a cape at 13. A character wears the outfit its person chose among those their level has
+  unlocked (`staff.planner_profile.gear`, written by the same `PlannerProfiles::chooseBuddy` through the same
+  `PUT admin/time/buddy`, which takes `buddy`, `gear` or both), or — for someone who never chose — the newest one
+  unlocked, so a level gained shows without anybody doing anything; `none` wears nothing. A locked outfit is refused
+  (422 `locked`, with the level it takes), a request with one is refused whole, and a choice the level has fallen below
+  waits until it is earned again. `me.gear` is what is worn, `me.gear_choice` what was chosen, `rules.gear` the list;
+  every row carries its person's `gear`. Nobody without a character wears anything. The week's leader's crown takes the
+  place of a cap, a top hat or headphones; the bow tie, the shades and the cape stay on.
+- **Two more characters**, Nimbo the cloud and Bolt the robot, to choose from. Someone who never chose still gets one
+  of the first four (`Buddies::GIVEN`), so nobody's character changed when these were drawn.
+- **The team's week** (`team`: `points`, `last_week`): everyone's points together against last week's whole — the one
+  goal the whole team shares, shown in every choice but `off`, because a sum names nobody. It is left out (null) for
+  someone who is told no places while fewer than three people earned anything (`Recognition::TEAM_MIN`): a sum of two
+  would tell the other's points. The workspace shows it over the week's ranking: "Team goal: beat last week — 1 269 of
+  1 331 points together", gold once reached (`teamView`).
+- **Who moved up** (`moved` on a row): the places a person gained since yesterday ended, read from the tasks as they
+  stand now; never places lost, nothing on a Monday, nothing where no places are told.
+- **Last week's winners** (`last_week_winners`, the first three, where places are told) and **last week in short**
+  (`wins/WeekRecap.tsx`, on My day from Monday to Wednesday: what I earned and where I came, the winners, the team's
+  whole, the way to the past weeks). Whether there is anything to tell is `recapOf`'s; closing it is kept on the device
+  for that week (`localStorage` `time:recap-closed`), nothing else about it is kept anywhere.
+- **The longer view**, `GET admin/time/recognition/history` (`Recognition::history`, reads only, asked when a person
+  opens it): `month` — the ranking from the first of the month to today with `me`, `hidden` and the team's sum — and
+  `weeks` — the eight weeks before this one, the newest first, each with its first three (`podium`), `me` and the
+  team's sum; a week nobody earned anything in is left out. Each is shown as far as the organisation's choice allows:
+  `ranking` everything, `podium` the first three and one's own place, `own` only one's own points (no podiums, no
+  places, and no sum that fewer than three made); a manager everything. It reads up to 60 000 tasks one at a time.
+- **On Achievements**: my level with the way to the next one and the outfit the next level that brings one will unlock
+  (tried on by my own character, behind a lock); the card **Your buddy** with the six characters and, under them,
+  **Its outfit** (the unlocked ones to pick, the others with their level; the server decides, the picker only does not
+  offer what would be refused); the ranking card with three pills — this week, this month, past weeks — kept in the
+  address (`?span=month|past`; offered only where the week's answer names `team`, so an older server shows the week
+  alone); a level beside every name, an arrow with the places gained today; and the badge to go for next marked
+  ("Next up": the nearest one something already counts towards).
+- **Celebrations**: two more moments — a new level (it wins the card, names its title and what it unlocked, and my
+  character already wears it) and the team reaching last week's whole (named with the moment that pushed it over, and
+  celebrated for everyone who has the planner open, also without points of their own; once, in the week it happened).
+  Someone who leads the week keeps the crown on in every celebration.
+
+Outfits are drawn on the shared rig with a place for each character (`RIG` in `wins/Buddy.tsx`: a cat's hat sits small
+between its ears, a flame's on its tip, headphones clear a robot's lamp). What sits on a body is dark with a light
+hairline (a bow tie, shades); what shows against the page is coloured to stand off every surface in both themes — a cap
+and a cape in `--time-buddy-rose` (`--time-buddy-sky` on the two warm bodies), a top hat in `--time-ai`, headphones in
+`--a-text` — which `theme/timeContrast.test.ts` holds to 3:1. Nimbo wears `--time-buddy-sky`, Bolt `--time-silver`.
+
+Left for later on purpose: a summary by email or push, a daily goal of one's own per person, thanks from one colleague
+to another, and anything in the full admin's own Planner (which still shows none of this).
+
 ## The areas
 
 | Area | Address | What it does |
 |---|---|---|
 | My day | `/time` | greeting, quick add (type, With AI, Speak), the band of progress (daily goal, points, streak, place), figures, now / up next with Start / Pause / Finish, my day on the clock (press an hour to add, drag to move), without a time, AI briefing, heads-up, overdue (to today), from the pool (Take), my week, the day's note; "Plan my day with AI" |
-| Achievements | `/time/wins` | my week's points, place and streak, each day as a bar, today's goal with my character; the choice of a character; the week's ranking with the team's characters on its podium (as far as the organisation shows it); my badges; how points are earned; a manager's way to Settings → Recognition. Not in the menu when recognition is off |
+| Achievements | `/time/wins` (`?span=month|past`) | my week's points, place and streak, each day as a bar, today's goal with my character; my level and what the next one unlocks; the choice of a character and its outfit; the ranking — this week's with the team's shared goal and the team's characters on its podium, this month's, the past weeks' podiums (each as far as the organisation shows it); my badges with the next one to go for; how points are earned; a manager's way to Settings → Recognition. Not in the menu when recognition is off |
 | Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as lanes of hours per person (drag to another time or person; drop untimed work on an hour), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
 | Backlog & pool | `/time/backlog` (`?tab=mine|pool|team`) | my bucket, the open pool by horizon (take, plan for today or tomorrow), the team's buckets (manager) |
 | Team & skills | `/time/team` | each person's hours, days, break, skills, preferred work, knowledge, shown experience and today's load; a manager edits the profile |
@@ -405,6 +471,16 @@ P Planner, B Backlog, ? shortcuts.
   (`tests/Feature/TimeWorkspace/BuddiesTest.php`, on SQLite and PostgreSQL); frontend `wins/buddy.test.tsx` (which
   character, the mood of the day, the crown, each character in each mood as drawn), `wins/WinsPage.test.tsx` (the ring,
   the bubble, the podium and rows, the choice, the celebration's character and cameo), `settings/SettingsPage.test.tsx`.
+- **Levels, outfits and the longer view** (2026-11-28, the second release): a level's floors and titles, experience by
+  account or by name and this organisation's only, a task set back, the day's cap (`LevelsTest`); the two newer
+  characters, the newest unlocked outfit worn until one is chosen, a locked one refused, a choice kept through a fallen
+  level and a manager's save, nobody without a character dressed (`BuddiesTest`); the team's points and when a sum is
+  not told, places gained and never lost, last week's winners, the month and the past weeks in each choice
+  (`RecognitionTest`) — all on SQLite and PostgreSQL; frontend `wins/buddy.test.tsx` (every character in every outfit,
+  the crown over a hat, `gearOptions`, `nextUnlock`, `gearInUse`), `wins/wins.test.ts` (`levelOf`, `teamView`,
+  `recapOf`, `rankingTabs`, `pastWeeks`, the level's and the team's moments in `cheersBetween`), `wins/WinsPage.test.tsx`
+  (the level strip, the picker's outfits, the team's strip, the month, the past weeks, the recap, the two new
+  celebrations), `theme/timeContrast.test.ts` (what is worn against the page).
 - **The planning mode** on the full admin's planner endpoints and the workspace's, a manager's choice, `team` by default
   (`PlanningModeTest`, `SettingsTest`, `GateAndBootstrapTest`; frontend `time/lib/rights.test.ts`,
   `settings/SettingsPage.test.tsx`).
@@ -437,8 +513,16 @@ P Planner, B Backlog, ? shortcuts.
   week's place is worked out again each time).
 - A celebration needs the page open: points earned while it was closed are simply there the next time, uncelebrated.
 - The ranking counts people with an account; work given to a name without one earns nobody points.
-- There are four characters, drawn in the workspace's code; a new one is a kind in `Buddies::KINDS` and its drawing in
-  `wins/Buddy.tsx`. A character has no memory: its mood is today's, read again with every answer.
+- There are six characters and six outfits, drawn in the workspace's code; a new character is a kind in
+  `Buddies::KINDS` with its drawing and its line of `RIG` in `wins/Buddy.tsx`, a new outfit a key of `Buddies::GEAR`
+  with its drawing there and its name in the five bundles. A character has no memory: its mood is today's, read again
+  with every answer.
+- A level counts finished tasks, not their size or their points, and at most 15 of one day. Places gained "today" are
+  worked out from the tasks as they stand now, so a task of an earlier day finished or set back today moves yesterday's
+  places too. The past weeks go back eight weeks, and a week is judged as its tasks stand today.
+- Last week in short is closed per device: a person who closes it on a phone still sees it on a computer.
+- The team's moment is celebrated only in a planner that is open when the answer arrives (within a few minutes of the
+  task that did it); anyone who opens it later finds the strip gold and no celebration.
 
 - The planning mode is chosen in the Time Planner's Settings only; the full admin's Settings → Planner does not show it
   (its Planner follows it, and says the server's sentence when a change is refused).

@@ -46,9 +46,11 @@ export function BuddyPicker({ me, rules }: { me: RecognitionMe; rules?: Recognit
   })
   const choose = (choice: BuddyChoice) => { if (choice !== current) { setSent(choice); save.mutate({ buddy: choice }) } }
   const wear = (choice: GearChoice) => { if (choice !== wearing) { setSentGear(choice); save.mutate({ gear: choice }) } }
-  const option = (on: boolean, locked = false) => `relative flex min-w-0 flex-col items-center gap-1 rounded-2xl border p-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-a-accent disabled:cursor-default ${on ? 'border-a-accent bg-a-accent/12' : locked ? 'border-dashed border-a-border bg-a-surface' : 'border-a-border bg-a-surface hover:border-a-text-2/40'}`
+  const option = (on: boolean, locked = false) => `relative flex min-w-0 flex-col items-center gap-1 rounded-2xl border p-2 text-center transition-colors sm:p-3 focus-visible:outline-2 focus-visible:outline-a-accent disabled:cursor-default ${on ? 'border-a-accent bg-a-accent/12' : locked ? 'border-dashed border-a-border bg-a-surface' : 'border-a-border bg-a-surface hover:border-a-text-2/40'}`
   const mark = <span className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-a-accent px-1.5 py-0.5 text-xs font-semibold text-a-accent-ink"><Check size={11} aria-hidden />{t('time.wins.buddy.yours', 'Yours')}</span>
-  const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7'
+  // Three across on a phone (a drawing shrinks to its tile), four on a tablet, all seven in a row on a wide screen.
+  const grid = 'grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 xl:grid-cols-7'
+  const fit = 'h-auto max-w-full'
 
   // The outfits are tried on by the character in use; someone without one has nothing to dress.
   const model = current !== null && current !== NO_BUDDY ? current : null
@@ -67,14 +69,14 @@ export function BuddyPicker({ me, rules }: { me: RecognitionMe; rules?: Recognit
             <button key={kind} type="button" role="radio" aria-checked={on} data-buddy={kind} disabled={save.isPending} onClick={() => choose(kind)} className={option(on)}>
               {on && mark}
               {/* The one in use is lively and dressed; the others wait until they are picked. */}
-              <Buddy kind={kind} mood={on ? 'proud' : 'ready'} gear={on ? worn : null} still={!on} size={84} />
+              <Buddy kind={kind} mood={on ? 'proud' : 'ready'} gear={on ? worn : null} still={!on} size={84} className={fit} />
               <span className="text-sm font-semibold text-a-text">{t(`time.wins.buddy.name.${kind}`, BUDDY_NAMES[kind])}</span>
             </button>
           )
         })}
         <button type="button" role="radio" aria-checked={current === NO_BUDDY} data-buddy={NO_BUDDY} disabled={save.isPending} onClick={() => choose(NO_BUDDY)} className={option(current === NO_BUDDY)}>
           {current === NO_BUDDY && mark}
-          <span aria-hidden className="grid h-[84px] w-[84px] place-items-center rounded-full bg-a-surface-2 text-a-text-2"><EyeOff size={28} /></span>
+          <span aria-hidden className="grid aspect-square w-full max-w-[84px] place-items-center rounded-full bg-a-surface-2 text-a-text-2"><EyeOff size={28} /></span>
           <span className="text-sm font-semibold text-a-text">{t('time.wins.buddy.none', 'No character')}</span>
         </button>
       </div>
@@ -95,7 +97,7 @@ export function BuddyPicker({ me, rules }: { me: RecognitionMe; rules?: Recognit
                 <button key={outfit.gear} type="button" role="radio" aria-checked={on} data-gear={outfit.gear} data-locked={outfit.unlocked ? undefined : 'true'}
                   disabled={save.isPending || !outfit.unlocked} onClick={() => wear(outfit.gear)} className={option(on, !outfit.unlocked)}>
                   {on && mark}
-                  <span aria-hidden className={outfit.unlocked ? '' : 'opacity-45'}><Buddy kind={model} gear={outfit.gear} still size={64} /></span>
+                  <span aria-hidden className={outfit.unlocked ? '' : 'opacity-45'}><Buddy kind={model} gear={outfit.gear} still size={64} className={fit} /></span>
                   <span className={`text-sm font-semibold ${outfit.unlocked ? 'text-a-text' : 'text-a-text-2'}`}>{name}</span>
                   {!outfit.unlocked && (
                     <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-a-text-2"><Lock size={11} aria-hidden />{t('time.wins.level.n', 'Level {{level}}', { level: outfit.level })}</span>
@@ -105,7 +107,7 @@ export function BuddyPicker({ me, rules }: { me: RecognitionMe; rules?: Recognit
             })}
             <button type="button" role="radio" aria-checked={wearing === NO_GEAR} data-gear={NO_GEAR} disabled={save.isPending} onClick={() => wear(NO_GEAR)} className={option(wearing === NO_GEAR)}>
               {wearing === NO_GEAR && mark}
-              <span aria-hidden className="grid h-16 w-16 place-items-center rounded-full bg-a-surface-2 text-a-text-2"><Ban size={24} /></span>
+              <span aria-hidden className="grid aspect-square w-full max-w-16 place-items-center rounded-full bg-a-surface-2 text-a-text-2"><Ban size={24} /></span>
               <span className="text-sm font-semibold text-a-text">{t('time.wins.gear.none', 'Nothing')}</span>
             </button>
           </div>
