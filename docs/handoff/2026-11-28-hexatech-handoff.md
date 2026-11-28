@@ -325,9 +325,32 @@ make the week's race worth a second look. **Still nothing is stored, and there i
   off every surface, which a test holds); a first cape read as a skirt (it now flows to one side); a leader lost the
   crown on celebrations after the one that took the lead; the picker made a phone's page very long (three across now).
 
-### Deploy
+### Deploy (28 Nov, 21:40 UTC)
 
-Recorded below once it is out.
+- Production **20a1d6b2** by the source-patch recipe on `origin/main` **fcce8e4a** (its CI green; nothing landed while
+  the round was built): source patch **2f97c72d** — the merge-base `fcce8e4a` to the branch's **4b54546f**, 46 files (3
+  added, 43 changed, none deleted: `frontend/src/time/**`, five server files — `Levels` (new), `Buddies`,
+  `PlannerProfiles`, `Recognition`, the workspace's `WorkspaceController` — `routes/api.php`, `LevelsTest` (new),
+  `BuddiesTest`, `RecognitionTest`, the runbook, `CLAUDE.md` and this handoff). Parity: the artifact's source equals
+  the branch tip, file for file. Fresh build **20a1d6b2**. No migration.
+- **On the artifact**: the scoped PHP sweep — **8,080 passed, none failed** (82 runs, the usual 31 skips); every suite
+  with the last release's counts but TimeWorkspace (95, fifteen more), AdminAccess (95, five more assertions for the
+  new route) and CrmWorkspace (one more assertion: the scan of request rules reads one more rule); TimeWorkspace 95
+  again on PostgreSQL; `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 504 files / 7,532
+  tests**; `npm run build`; the built SPA served by `php artisan serve` shows the level with what the next one
+  unlocks, the seven-tile picker with its outfits (three locked), the team's strip, levels in the rows, the month and
+  the past weeks from the built bundle (five weeks of the demo), a cap saved, the level-up celebration with the
+  character, the cameo and 44 pieces of confetti, the manager's whole table, and the earlier rounds' pages.
+- **Live by content** (checked 21:49 UTC; Cloud builds its own bundle, so the names differ from the committed build's):
+  `index-DrTIwb35.js` → `TimeApp-DjNix7sX.js` → `WinsPage-fzwPn-sD.js` ("Its outfit", "Past weeks", `data-team`,
+  `data-level`), `TodayPage-CcrZTT0G.js` (`data-recap`), the call `time/recognition/history`, the outfits' rig and
+  `nimbo` in the planner's chunks; `index-BTLQhbPG.css` holds `time-gear-cap`, `time-buddy-sky`, the cape's keyframes
+  and twenty-nine `time-*` keyframes (twenty-eight before); `/time`, `/time/wins`, `/time/wins?span=past`,
+  `/time/settings`, `/time/assistant`, `/time/register` 200; `GET api/v1/admin/time/recognition/history` 401 without a
+  login (404 before the release), `PUT …/buddy` 401; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (`dbde3f46`, its tree main's own), so the **next source-patch
+  baseline** is `git merge-base origin/main HEAD` = `20a1d6b2`.
+- CI on 20a1d6b2: recorded below once it has run.
 
 ## What the owner does by hand
 
