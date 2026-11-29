@@ -125,14 +125,21 @@ describe('My day', () => {
     expect(html).toContain('data-now="12:00"')
   })
 
-  it('draws a task flat in its type’s colour with its icon: no outline, no shadow, nearly square', () => {
-    // The colour goes to the stylesheet as one variable; the wash, the words and the edge are time.css's.
+  it('draws a task as a card of its type’s colour with its icon, from one variable', () => {
+    // The colour goes to the stylesheet as one variable; the wash, the edge and the icon's colour are time.css's.
     const block = /<div data-task="1" [^>]*>/.exec(html)?.[0] ?? ''
     expect(block).toMatch(/class="time-task group\/block absolute/)
     expect(block).toContain('--time-task:#10b981')
     expect(block).not.toMatch(/rounded-|border-a-border|shadow-a-sm|style="[^"]*background-color/)
     expect(block).toContain('title="Rooms 101–105 · Housekeeping"')
-    // A running task shows its clock where its icon would be; the chips show the type's icon (an urgent one its alarm).
+    // A running task shows its clock where its icon would be; its times are in the page's second text colour.
+    const inside = /<div data-task="1" [^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
+    expect(inside).toContain('data-task-icon="clock"')
+    expect(inside).toMatch(/<span class="block w-full truncate pl-\[17px\] text-xs leading-4 tabular-nums text-a-text-2">09:00–10:00<\/span>/)
+    // The chips show the type's icon; a high-priority task wears a red flag after its title.
+    const flag = /data-tray-task="2".*?Linen order<\/span>(<svg[^>]*>)/.exec(html)?.[1] ?? ''
+    expect(flag).toContain('data-flag="high"')
+    expect(flag).toContain('text-a-danger')
     expect(html).toMatch(/<li draggable="true" data-tray-task="5" class="time-task [^"]*" style="--time-task:#10b981"><button[^>]*><svg[^>]*data-task-icon="bed-double"/)
     // In a list a task is a flat row with its icon on a square of its colour.
     expect(html).toMatch(/<div data-task-row="9" class="group flex min-w-0 items-start gap-2.5 rounded-lg border border-a-border bg-a-surface px-2.5 py-2 /)
@@ -229,7 +236,7 @@ describe('the Planner', () => {
 
   it('draws the day as one calendar the whole width, and lets a staff member change only their own work', () => {
     // Every person a lane that grows to fill the width (nobody's lane is drawn only when a task with a time has nobody).
-    expect(html.match(/data-lane="[^"]*" class="[^"]*min-w-44 flex-1 basis-44/g)).toHaveLength(2)
+    expect(html.match(/data-lane="[^"]*" class="[^"]*min-w-40 flex-1 basis-40/g)).toHaveLength(2)
     expect(html).toMatch(/data-lane="u3".*data-lane="u4"/s)
     // In "own" planning a colleague's task opens but has no tick to press nor an edge to drag, and their hours offer no add.
     const mine = /<div data-task="1" [^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
@@ -244,6 +251,26 @@ describe('the Planner', () => {
     expect(html).toMatch(/<div role="group" aria-label="[^"]*" data-segmented="" class="inline-flex[^"]*rounded-lg border border-a-border bg-a-surface p-0.5[^"]*"><button type="button" aria-pressed="true"[^>]*rounded-md[^>]*bg-a-accent text-a-accent-ink/)
     expect(html).toMatch(/data-lane-body="u3" class="time-hours relative time-cal-add/)
     expect(html).toMatch(/data-lane-body="u4" class="time-hours relative\s+"/)
+    // The owner's design (2026-11-29): the figures are one strip with a bar for what is done and for the load; the
+    // calendar has the day's cards beside it — the AI's review first — and under it what its marks mean.
+    expect(html).toMatch(/role="group" aria-label="The day in figures" data-stat-strip=""/)
+    expect(html.match(/data-stat-bar="/g)).toHaveLength(2)
+    expect(html).toMatch(/data-stat-bar="25"[^>]*><span class="block h-full rounded-full bg-a-accent"/)
+    const rail = /<aside data-day-rail=""[^>]*>(.*?)<\/aside>/s.exec(html)?.[1] ?? ''
+    expect(rail.indexOf('AI review of the day')).toBeGreaterThan(-1)
+    expect(rail.indexOf('AI review of the day')).toBeLessThan(rail.indexOf('Worth a look'))
+    expect(rail.indexOf('Worth a look')).toBeLessThan(rail.indexOf('Note for the day'))
+    expect(rail.indexOf('Note for the day')).toBeLessThan(rail.indexOf('data-pool-link'))
+    expect(rail).toContain('time-ai-feature')
+    expect(html.indexOf('data-calendar')).toBeLessThan(html.indexOf('data-legend'))
+    expect(html.indexOf('data-legend')).toBeLessThan(html.indexOf('data-day-rail'))
+    const legend = /<div data-legend=""[^>]*>(.*?)<\/div>/s.exec(html)?.[1] ?? ''
+    expect(legend).toMatch(/Task type<\/span><span class="time-task-chip[^"]*" style="--time-task:#10b981"><svg[^>]*data-task-icon="bed-double"[^>]*>.*?<\/svg>Housekeeping/)
+    expect(legend).toMatch(/Priority<\/span>.*High.*Low/)
+    // A lane's head: the name over its load, a short bar with its figure; the half hours are named beside the hours.
+    expect(html).toMatch(/data-lane-head=""><span[^>]*>.*?<\/span><div class="min-w-0 flex-1" title="Anna Berzina">/)
+    expect(html).toMatch(/data-lane-load="ok"[^>]*>.*?<\/span><span class="shrink-0 font-a-mono text-xs leading-none text-a-text-2">25%<\/span>/)
+    expect(html).toMatch(/data-half=""[^>]*>09:30<\/span>/)
     // What has no time waits over the calendar with whose it is.
     const tray = /<section data-tray="untimed" data-tray-count="2"[^>]*>(.*?)<\/section>/.exec(html)?.[1] ?? ''
     expect(tray).toContain('Lobby flowers')

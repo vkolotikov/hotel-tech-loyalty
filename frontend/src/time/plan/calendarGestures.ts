@@ -43,7 +43,7 @@ interface Active {
 }
 
 /** The height of the sticky row of names and the width of the column of hours: a drag near them scrolls the view. */
-const HEAD = 44
+const HEAD = 52
 const HOURS = 56
 
 /**

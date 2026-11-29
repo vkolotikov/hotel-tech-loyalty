@@ -1,6 +1,6 @@
 # HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand; how a task looks)
 
-Four rounds on this day: the fifth on the Time Planner's recognition (below), after it a round over the whole
+Five rounds on this day (the fifth, at the end, gave the planner its own violet look from the owner's design): the fifth on the Time Planner's recognition (below), after it a round over the whole
 workspace's copy and layout ("The second round of the day"), then the day's calendar redone to be worked by hand
 ("The third round of the day"), and last the tasks themselves redrawn ("The fourth round of the day", further down,
 which names what production is). The four before them (the AI's look and motion,
@@ -290,6 +290,45 @@ rectangle, or more apple clean design style, colors or smth. Maybe also icons fr
   whole run).
 
 Nothing for the owner to do by hand.
+
+## The fifth round of the day: the planner's own look, from the owner's design
+
+The owner sent a picture of the Planner (deep navy with violet) and: "lets try to make in this style planner and colour
+scheme etc." Runbook: `docs/time-planner-workspace.md`, "The planner's own look (2026-11-29, from the owner's design)"
+and the rewritten first bullet of "How a task looks"; `CLAUDE.md`'s Time Planner section says the same in its first
+bullet and in "How a task looks". **Frontend only**: no server file, no migration.
+
+### What changed
+
+- **Colours**: the planner's palette is deep navy with a violet cast (dark) and a cool near-white (light); its accent
+  is its own violet (`TIME_ACCENT`) for every organisation, no longer the organisation's brand colour. Headings and
+  figures are the text face, bold. The side panel has a violet light and the current area is a violet pill.
+- **The Planner's day** follows the picture: one strip of figures with bars for done and for load; the calendar with
+  a column beside it from 1280 px (AI review, worth a look, note, pool); a legend of the types and the priority
+  flags under it; half hours named; a lane's head with its load bar; the "now" line violet.
+- **A task** is a card of glass: a fading wash of its type's colour, the colour as edge and icon, the words in the
+  page's text colours, corners of 8 px; a high or low priority is a flag after the title.
+- **Left out on purpose**: the picture's "free slots" and "+8 % vs. last week" (the server has no such figures) and
+  people's photographs (not kept); its extra menu entries (Team schedule, Resources, Projects, Automations) are areas
+  the planner does not have.
+- One shared file changed beside the workspace: `frontend/src/workspace/theme/accent.ts` (`TIME_SURFACES`, the new
+  `TIME_ACCENT`); the other workspaces' palettes and the frame are untouched. 3 strings new in five languages.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 507 files / 7,606 tests**
+  (7,605 before): the palette against `TIME_SURFACES` and every text pair in it, a card's title, times and icon over
+  the fifteen colours and the grey in both themes, and the page tests for the strip, the column, the legend, the
+  lane's head, the half hours and the flags.
+- **Real browser** (the Riga demo): 46 checks of the calendar by hand (the 44, and that the calendar and its column
+  fill the width, the figures are one strip and violet is the accent), the earlier 40 + 13, and German, Spanish,
+  French and Russian at 1440 and 390 px — all pass; every page of the tour opened without an error or a sideways
+  scroll; looked at in both themes.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+### Deploy
+
+Not deployed yet when this was written: the record follows with the deploy.
 
 ## Left open
 

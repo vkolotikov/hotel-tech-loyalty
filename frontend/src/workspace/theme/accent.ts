@@ -68,9 +68,15 @@ export const CRM_SURFACES: Record<ThemeName, { canvas: string; surface: string; 
  * time/theme/timeContrast.test.ts proves it equals the [data-time] tokens.
  */
 export const TIME_SURFACES: Record<ThemeName, { canvas: string; surface: string; surface2: string; side: string }> = {
-  light: { canvas: '#f3f5fa', surface: '#ffffff', surface2: '#ebeff7', side: '#0b1120' },
-  dark: { canvas: '#0b111d', surface: '#141c2b', surface2: '#1b2537', side: '#070b14' },
+  light: { canvas: '#f4f4fb', surface: '#ffffff', surface2: '#ececf8', side: '#0b0c1c' },
+  dark: { canvas: '#0a0c1b', surface: '#11142a', surface2: '#1a1f3d', side: '#080916' },
 }
+
+/**
+ * HexaTech Time Planner's own colour (owner 2026-11-29, from the owner's design: deep navy with violet). The planner
+ * wears it for every organisation — its accent is the product's, like its AI's violet, not the venue's brand colour.
+ */
+export const TIME_ACCENT = '#7c5cff'
 
 /** A post card's text and secondary text in Content (`--a-text` and `--c-card-text-2`). */
 const CARD_TEXT: Record<ThemeName, { text: string; text2: string }> = {

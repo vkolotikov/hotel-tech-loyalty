@@ -7,32 +7,36 @@
  */
 
 [data-time] {
-  --a-canvas: 243 245 250;
+  /* 2026-11-29, the owner's design: deep navy with violet. Headings are the text face, bold (see .font-a-display below). */
+  --a-font-display: var(--a-font-text);
+  --a-canvas: 244 244 251;
   --a-surface: 255 255 255;
-  --a-surface-2: 235 239 247;
-  --a-border: 218 224 236;
-  --a-text: 20 28 44;
-  --a-text-2: 80 94 116;
-  --a-side: 11 17 32;
-  --a-side-2: 26 34 54;
-  --a-side-text: 236 240 246;
-  --a-side-text-2: 150 163 186;
+  --a-surface-2: 236 236 248;
+  --a-border: 220 222 240;
+  --a-text: 22 24 48;
+  --a-text-2: 84 90 124;
+  --a-side: 11 12 28;
+  --a-side-2: 28 30 58;
+  --a-side-text: 238 240 252;
+  --a-side-text-2: 150 158 192;
   /* The AI: one violet for every brand; as text at least 4.5:1 on its 12 % tint and on every surface. */
   --time-ai: 109 93 214;
   --time-ai-ink: 255 255 255;
   --time-ai-text: 84 70 190;
   /* The timeline: hour lines, the half-hour's fainter line, and now. */
-  --time-hour: 218 224 236;
-  --time-half: 235 239 247;
-  --time-now: 220 38 38;
+  --time-hour: 220 222 240;
+  --time-half: 236 236 248;
+  --time-now: 124 58 237;
   /* A day's load: room, nearly full, over. */
   --time-load-ok: 21 128 61;
   --time-load-high: 180 83 9;
   --time-load-over: 220 38 38;
   /* A task's block: how much of its type's colour its wash, its stronger wash (pointed at, lifted) and its text carry. */
-  --time-task-wash: 16%;
-  --time-task-strong: 24%;
-  --time-task-ink: 44%;
+  --time-task-wash: 14%;
+  --time-task-wash-2: 6%;
+  --time-task-strong: 22%;
+  --time-task-strong-2: 10%;
+  --time-task-ink: 55%;
   /* Recognition: the medals' gold, silver and bronze (marks, 3:1 on every surface), the light on gold (a fill runs from
      it to the gold, so a medal reads as gold on a white page too), gold as text, and the ink on gold. */
   --time-gold: 180 116 8;
@@ -52,27 +56,29 @@
 }
 
 [data-time][data-theme="dark"] {
-  --a-canvas: 11 17 29;
-  --a-surface: 20 28 43;
-  --a-surface-2: 27 37 55;
-  --a-border: 42 54 76;
-  --a-text: 236 240 247;
-  --a-text-2: 156 170 194;
-  --a-side: 7 11 20;
-  --a-side-2: 22 30 46;
-  --a-side-text: 236 240 247;
-  --a-side-text-2: 146 160 184;
+  --a-canvas: 10 12 27;
+  --a-surface: 17 20 42;
+  --a-surface-2: 26 31 61;
+  --a-border: 38 44 82;
+  --a-text: 238 240 252;
+  --a-text-2: 158 166 200;
+  --a-side: 8 9 22;
+  --a-side-2: 24 26 52;
+  --a-side-text: 238 240 252;
+  --a-side-text-2: 150 158 192;
   --time-ai: 124 107 240;
   --time-ai-text: 190 180 255;
-  --time-hour: 38 50 72;
-  --time-half: 29 39 58;
-  --time-now: 248 113 113;
+  --time-hour: 32 37 70;
+  --time-half: 23 27 54;
+  --time-now: 167 139 250;
   --time-load-ok: 74 222 128;
   --time-load-high: 251 191 36;
   --time-load-over: 248 113 113;
-  --time-task-wash: 24%;
-  --time-task-strong: 30%;
-  --time-task-ink: 55%;
+  --time-task-wash: 16%;
+  --time-task-wash-2: 7%;
+  --time-task-strong: 22%;
+  --time-task-strong-2: 11%;
+  --time-task-ink: 80%;
   --time-gold: 250 204 21;
   --time-gold-hi: 253 230 138;
   --time-gold-text: 250 204 21;
@@ -94,6 +100,23 @@
 [data-time] .time-ai-border { border-color: rgb(var(--time-ai) / 0.35); }
 [data-time] .time-ai-glow { box-shadow: 0 0 0 1px rgb(var(--time-ai) / 0.35), 0 8px 28px rgb(var(--time-ai) / 0.18); }
 
+/*
+ * The frame in the planner's own look (2026-11-29, the owner's design): headings in the text face, bold; the side panel
+ * with a violet glow at its foot; the area a person is in as a violet pill.
+ */
+[data-time] .font-a-display { font-weight: 700; letter-spacing: -0.02em; }
+[data-time] [data-rail] {
+  background-image:
+    radial-gradient(130% 55% at 0% 100%, rgb(var(--time-ai) / 0.30), transparent 62%),
+    radial-gradient(90% 30% at 100% 0%, rgb(var(--time-ai) / 0.10), transparent 70%);
+}
+[data-time] [data-rail] nav a[aria-current="page"] {
+  background-image: linear-gradient(120deg, rgb(var(--a-accent)), rgb(var(--a-accent) / 0.55));
+  color: rgb(var(--a-accent-ink));
+  box-shadow: 0 8px 22px rgb(var(--a-accent) / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+[data-time] [data-rail] nav a[aria-current="page"] [data-nav-count] { background-color: rgb(var(--a-accent-ink) / 0.22); color: rgb(var(--a-accent-ink)); }
+
 /* The timeline's hour and half-hour lines, drawn as a background so a long day costs no elements. */
 [data-time] .time-hours {
   background-image:
@@ -112,22 +135,56 @@
 [data-time] .time-load-over { background-color: rgb(var(--time-load-over)); }
 
 /*
- * A task, wherever it is drawn (2026-11-29, the owner: "more modern … more rectangle … apple clean design style"): a
- * flat block in a wash of its type's colour with that colour as its edge and, darkened or lightened towards the page's
- * text, as its words — no outline, no shadow, nearly square corners. The colour arrives as --time-task (set inline
- * from the settings); the shares are the theme's (--time-task-wash, -strong, -ink), pinned for every colour a venue
- * can choose by timeContrast.test.ts. `time-task-chip` is the same wash without the edge: a type's icon in a list.
+ * A task, wherever it is drawn (2026-11-29, from the owner's design): a card of dark glass — a wash of its type's
+ * colour that fades across it, that colour as its left edge and as its icon, its words in the page's own text colours.
+ * The colour arrives as --time-task (set inline from the settings); the shares are the theme's (--time-task-wash and
+ * -wash-2 for the two ends, -strong and -strong-2 when it is pointed at, focused or lifted, -ink for the icon), pinned
+ * for every colour a venue can choose by timeContrast.test.ts. `time-task-chip` is the wash alone: an icon's square.
  */
 [data-time] .time-task, [data-time] .time-task-chip {
+  --time-task-c: var(--time-task, rgb(var(--a-text-2)));
   --time-task-fill: var(--time-task-wash);
-  background-color: color-mix(in srgb, var(--time-task, rgb(var(--a-text-2))) var(--time-task-fill), rgb(var(--a-surface)));
-  color: color-mix(in srgb, var(--time-task, rgb(var(--a-text-2))) var(--time-task-ink), rgb(var(--a-text)));
+  --time-task-fill-2: var(--time-task-wash-2);
+  background-color: color-mix(in srgb, var(--time-task-c) var(--time-task-fill), rgb(var(--a-surface)));
+  color: rgb(var(--a-text));
+  border-radius: 8px;
 }
-[data-time] .time-task { border-left: 3px solid var(--time-task, rgb(var(--a-text-2))); border-radius: 5px; }
-[data-time] .time-task-chip { border-radius: 7px; }
-[data-time] .time-task:hover, [data-time] .time-task:focus-within, [data-time] .time-task[data-lifted] { --time-task-fill: var(--time-task-strong); }
+[data-time] .time-task {
+  background-image: linear-gradient(100deg,
+    color-mix(in srgb, var(--time-task-c) var(--time-task-fill), rgb(var(--a-surface))),
+    color-mix(in srgb, var(--time-task-c) var(--time-task-fill-2), rgb(var(--a-surface))));
+  border: 1px solid color-mix(in srgb, var(--time-task-c) 24%, rgb(var(--a-border)));
+  border-left: 3px solid var(--time-task-c);
+}
+[data-time] .time-task [data-task-icon], [data-time] .time-task-chip [data-task-icon] {
+  color: color-mix(in srgb, var(--time-task-c) var(--time-task-ink), rgb(var(--a-text)));
+}
+[data-time] .time-task:hover, [data-time] .time-task:focus-within, [data-time] .time-task[data-lifted] {
+  --time-task-fill: var(--time-task-strong);
+  --time-task-fill-2: var(--time-task-strong-2);
+}
 [data-time] .time-task[data-done] { opacity: 0.55; }
 [data-time] .time-task[data-done] .time-task-title { text-decoration: line-through; }
+
+/* The AI's card where it leads a column: a violet light in its corner. */
+[data-time] .time-ai-feature {
+  background-image:
+    radial-gradient(110% 90% at 100% 0%, rgb(var(--time-ai) / 0.34), transparent 62%),
+    linear-gradient(165deg, rgb(var(--time-ai) / 0.14), transparent 70%);
+}
+
+/* A row of figures as one strip on a wide screen: the tiles lose their own frames and stand between hairlines. */
+@media (min-width: 1024px) {
+  [data-time] [data-stat-strip] {
+    display: flex; gap: 0; border: 1px solid rgb(var(--a-border)); border-radius: 1rem;
+    background-color: rgb(var(--a-surface)); box-shadow: var(--a-shadow-sm);
+  }
+  [data-time] [data-stat-strip] > * {
+    flex: 1 1 0; border: 0; border-left: 1px solid rgb(var(--a-border)); border-radius: 0;
+    background-color: transparent; box-shadow: none;
+  }
+  [data-time] [data-stat-strip] > *:first-child { border-left: 0; }
+}
 [data-time] .time-drop { outline: 2px dashed rgb(var(--a-accent) / 0.6); outline-offset: -2px; }
 [data-time] .time-scroll { scrollbar-width: thin; }
 
