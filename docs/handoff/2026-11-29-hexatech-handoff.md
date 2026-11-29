@@ -407,7 +407,8 @@ tasks in callendar". Runbook: "How a task looks", the bullets "On the calendar" 
   `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `103e9b13`.
-- CI on 103e9b13: running when this was written (started 18:06 UTC); its result is recorded here once it ends.
+- CI on 103e9b13: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46293345987 — **green** (18:28 UTC, the
+  whole run).
 
 Nothing for the owner to do by hand.
 
