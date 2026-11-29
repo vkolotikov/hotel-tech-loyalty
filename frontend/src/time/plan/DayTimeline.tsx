@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Check, CheckCircle2, Circle, Plus, SlidersHorizontal, Timer, ZoomIn, ZoomOut } from 'lucide-react'
+import { Check, CheckCircle2, Circle, Flag, Plus, SlidersHorizontal, Timer, ZoomIn, ZoomOut } from 'lucide-react'
 import { toClock, toMinutes } from '../lib/dates'
 import { duration, planned } from '../lib/format'
 import type { Task } from '../lib/types'
@@ -194,7 +194,7 @@ export function DayTimeline({
       <div className="flex w-max min-w-full">
         {/* The hours, and over them how tall an hour is drawn. */}
         <div className="sticky left-0 z-30 w-14 shrink-0 border-r border-a-border bg-a-surface">
-          <div className="sticky top-0 z-10 flex h-11 items-center justify-center gap-0.5 border-b border-a-border bg-a-surface">
+          <div className="sticky top-0 z-10 flex h-[52px] items-center justify-center gap-0.5 border-b border-a-border bg-a-surface">
             <button type="button" onClick={() => zoom(-1)} disabled={hourPx <= ZOOMS[0]} data-zoom="out"
               aria-label={t('time.plan.zoom_out', 'Smaller hours')} title={t('time.plan.zoom_out', 'Smaller hours')}
               className="grid h-6 w-6 place-items-center rounded-md text-a-text-2 hover:bg-a-surface-2 hover:text-a-text disabled:opacity-30"><ZoomOut size={13} aria-hidden /></button>
@@ -204,8 +204,14 @@ export function DayTimeline({
           </div>
           <div className="relative" style={{ height }}>
             {hours.map(h => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 font-a-mono text-xs text-a-text-2" style={{ top: topOf(h, range, hourPx) }}>
+              <span key={h} className="absolute right-2 -translate-y-1/2 font-a-mono text-xs text-a-text" style={{ top: topOf(h, range, hourPx) }}>
                 {h > range.start ? toClock(h) : ''}
+              </span>
+            ))}
+            {/* The half hours, fainter, where an hour is tall enough for both. */}
+            {hourPx >= ZOOMS[1] && hours.map(h => (
+              <span key={`${h}h`} aria-hidden data-half="" className="absolute right-2 -translate-y-1/2 font-a-mono text-xs text-a-text-2 opacity-70" style={{ top: topOf(h + 30, range, hourPx) }}>
+                {toClock(h + 30)}
               </span>
             ))}
             {nowMin !== null && nowMin >= range.start && nowMin <= range.end && (
@@ -226,20 +232,24 @@ export function DayTimeline({
           const drawing = drag?.kind === 'draw' && drag.slot.lane === lane.key ? drag.slot : null
           const typed = draft && draft.lane === lane.key ? draft : null
           return (
-            <div key={lane.key} data-lane={lane.key} className={`border-r border-a-border last:border-r-0 ${single ? 'min-w-0 flex-1' : 'min-w-44 flex-1 basis-44'}`}>
-              <div className="sticky top-0 z-20 flex h-11 items-center gap-2 border-b border-a-border bg-a-surface px-2.5" data-lane-head="">
+            <div key={lane.key} data-lane={lane.key} className={`border-r border-a-border last:border-r-0 ${single ? 'min-w-0 flex-1' : 'min-w-40 flex-1 basis-40'}`}>
+              <div className="sticky top-0 z-20 flex h-[52px] items-center gap-2.5 border-b border-a-border bg-a-surface px-3" data-lane-head="">
                 {!single && <Avatar name={lane.name} size="sm" />}
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-a-text">{lane.name}</span>
-                {!lane.works && <span className="shrink-0 rounded-full bg-a-surface-2 px-2 py-0.5 text-xs text-a-text-2">{t('time.plan.off', 'Off')}</span>}
-                {lane.works && lane.load_pct !== undefined && lane.load_pct !== null && (
-                  <>
-                    <span className="shrink-0 font-a-mono text-xs text-a-text-2" title={t('time.plan.load_of', '{{planned}} of {{capacity}}', { planned: planned(lane.planned_minutes ?? 0, units), capacity: duration(lane.capacity_minutes ?? 0, units) })}>{lane.load_pct}%</span>
-                    {/* The day's load as a line under the name, so the name keeps the lane's width. */}
-                    <span aria-hidden data-lane-load={state} className="absolute inset-x-0 -bottom-px h-[3px] bg-a-surface-2">
-                      <span className={`block h-full rounded-r-full time-load-${state === 'none' ? 'ok' : state}`} style={{ width: `${Math.min(100, lane.load_pct)}%` }} />
+                <div className="min-w-0 flex-1" title={lane.name}>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="min-w-0 truncate text-sm font-semibold leading-5 text-a-text">{lane.name}</span>
+                    {!lane.works && <span className="shrink-0 rounded-full bg-a-surface-2 px-1.5 text-xs leading-5 text-a-text-2">{t('time.plan.off', 'Off')}</span>}
+                  </span>
+                  {/* The day's load under the name: a short bar and its figure. */}
+                  {lane.works && lane.load_pct !== undefined && lane.load_pct !== null && (
+                    <span className="mt-0.5 flex items-center gap-1.5" title={t('time.plan.load_of', '{{planned}} of {{capacity}}', { planned: planned(lane.planned_minutes ?? 0, units), capacity: duration(lane.capacity_minutes ?? 0, units) })}>
+                      <span aria-hidden data-lane-load={state} className="block h-1 min-w-0 max-w-24 flex-1 overflow-hidden rounded-full bg-a-surface-2">
+                        <span className={`block h-full rounded-full time-load-${state === 'none' ? 'ok' : state}`} style={{ width: `${Math.min(100, lane.load_pct)}%` }} />
+                      </span>
+                      <span className="shrink-0 font-a-mono text-xs leading-none text-a-text-2">{lane.load_pct}%</span>
                     </span>
-                  </>
-                )}
+                  )}
+                </div>
               </div>
 
               <div role="presentation" data-lane-body={lane.key}
@@ -275,7 +285,7 @@ export function DayTimeline({
                   const changeable = Boolean(onChange) && (mayChange?.(task) ?? true)
                   const lifted = drag?.kind === 'move' && drag.id === task.id
                   const sizing = drag !== null && drag.id === task.id && drag.kind !== 'move'
-                  const urgent = !task.done && task.priority_rank === 0
+                  const flag = task.done ? null : task.priority_rank === 0 ? 'high' : task.priority_rank === 2 ? 'low' : null
                   return (
                     <div key={task.id} data-task={task.id} data-start={task.start_time ?? undefined} data-minutes={task.minutes}
                       data-done={task.done ? '' : undefined} data-lifted={sizing ? '' : undefined}
@@ -295,13 +305,12 @@ export function DayTimeline({
                         aria-keyshortcuts={changeable ? 'Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown' : undefined}
                         className={`absolute inset-0 flex flex-col justify-start overflow-hidden rounded-[inherit] py-[3px] pl-1.5 text-left focus-visible:outline-2 focus-visible:outline-a-accent ${onToggle ? 'pr-6' : 'pr-1.5'} ${changeable ? 'cursor-grab' : ''}`}>
                         <span className="flex w-full min-w-0 items-center gap-1">
-                          {task.running
-                            ? <Timer size={12} aria-hidden className="shrink-0 animate-pulse" />
-                            : urgent ? <AlertTriangle size={12} aria-hidden className="shrink-0 text-a-danger" /> : <TaskGlyph icon={look.icon} />}
+                          {task.running ? <Timer size={13} aria-hidden data-task-icon="clock" className="shrink-0 animate-pulse" /> : <TaskGlyph icon={look.icon} size={13} />}
                           <span className="time-task-title truncate text-xs font-semibold leading-4">{task.title}</span>
+                          {flag && <Flag size={11} aria-hidden data-flag={flag} className={`shrink-0 ${flag === 'high' ? 'text-a-danger' : 'text-a-st-confirmed'}`} />}
                         </span>
                         {h >= 36 && (
-                          <span className="block w-full truncate text-xs leading-4 tabular-nums">
+                          <span className="block w-full truncate pl-[17px] text-xs leading-4 tabular-nums text-a-text-2">
                             {sizing ? `${range2({ start, minutes: task.minutes })} · ${duration(task.minutes, units)}` : `${task.start_time}–${task.end_time}`}
                           </span>
                         )}
@@ -336,10 +345,10 @@ export function DayTimeline({
                       className="time-task time-cal-ghost pointer-events-none absolute inset-x-0.5 z-40 overflow-hidden py-[3px] pl-1.5 pr-1.5"
                       style={{ ...taskTint(look.color), top: topOf(moving.slot.start, range, hourPx) + 1, height: heightOf(moving.slot.minutes, hourPx) }}>
                       <span className="flex w-full min-w-0 items-center gap-1">
-                        <TaskGlyph icon={look.icon} />
+                        <TaskGlyph icon={look.icon} size={13} />
                         <span className="truncate text-xs font-semibold leading-4">{task.title}</span>
                       </span>
-                      <span className="block truncate text-xs font-semibold leading-4 tabular-nums">{range2(moving.slot)}</span>
+                      <span className="block truncate pl-[17px] text-xs font-semibold leading-4 tabular-nums text-a-accent-text">{range2(moving.slot)}</span>
                     </div>
                   )
                 })()}

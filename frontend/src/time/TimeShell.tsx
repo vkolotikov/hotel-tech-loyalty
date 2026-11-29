@@ -8,7 +8,7 @@ import { firstLetter } from '../workspace/lib/firstLetter'
 import { onShortcuts } from '../workspace/lib/shortcuts'
 import { useModuleLinks } from '../workspace/lib/useModuleLinks'
 import { FrameFooter, PhoneMenu } from '../workspace/shell/FrameFooter'
-import { TIME_SURFACES, accentTokens } from '../workspace/theme/accent'
+import { TIME_ACCENT, TIME_SURFACES, accentTokens } from '../workspace/theme/accent'
 import { Button } from '../workspace/ui/Button'
 import { Notice } from '../workspace/ui/Notice'
 import { PageBoundary } from '../workspace/ui/PageBoundary'
@@ -68,7 +68,8 @@ export function TimeShell({ children }: { children: ReactNode }) {
 
   const look = useLook()
   const [remembered] = useState(loadBrandPaint)
-  const accent = accentTokens(data ? data.accent : remembered?.accent, look.resolved, TIME_SURFACES[look.resolved])
+  // The planner's own violet for every organisation (the owner's design, 2026-11-29), worked out on its own surfaces.
+  const accent = accentTokens(TIME_ACCENT, look.resolved, TIME_SURFACES[look.resolved])
   const initial = data ? firstLetter(data.organization.name, 'H') : (remembered?.initial ?? 'H')
   const known = Boolean(data)
   const brandHex = accent.accent

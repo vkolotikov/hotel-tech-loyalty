@@ -50,7 +50,7 @@ export function ReviewCard({ ask, title, line }: { ask: Ask; title?: string; lin
   })
 
   return (
-    <section className="rounded-2xl border bg-a-surface p-4 shadow-a-sm time-ai-border">
+    <section className="rounded-2xl border bg-a-surface p-4 shadow-a-sm time-ai-border time-ai-feature">
       <div className="flex flex-wrap items-center gap-3">
         {run.isPending ? <Orb size="sm" busy /> : <span aria-hidden className="grid h-9 w-9 place-items-center rounded-xl time-ai-soft"><Sparkles size={17} /></span>}
         {/* At least 10rem for the title: in a narrow column the button wraps to its own line instead. */}

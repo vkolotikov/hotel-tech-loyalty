@@ -403,7 +403,9 @@ or add the next dated one, at the end of a session.
 - HexaTech Time Planner (`frontend/src/time/`, owner 2026-11-09: the full admin's staff Planner as its own workspace with
   AI planning, review, capture and voice). Read `docs/time-planner-workspace.md` first. It uses only `a-*` classes and the
   `time-*` classes of `time/theme/time.css`; every string is `t('time.…')` in all five locales, one bundle per area
-  (`time/i18n/<area>.<lang>.json`); Dark is where a device that never chose starts; the palette is `TIME_SURFACES`.
+  (`time/i18n/<area>.<lang>.json`); Dark is where a device that never chose starts; the palette is `TIME_SURFACES` and
+  the accent the planner's own violet, `TIME_ACCENT`, for every organisation (owner's design 2026-11-29; the runbook's
+  "The planner's own look") — not the venue's brand colour; headings are the text face, bold.
 - Every call goes through `time/lib/api.ts`, only to its `AREAS` (`time`, `planner`, `team`), always with
   `brand_id=all`. Tasks, subtasks, the backlog, templates and day notes are written only by the full admin's own
   `planner/*` endpoints; the planner's settings only through the workspace's `time/settings` (the same `crm_settings`
@@ -507,13 +509,16 @@ or add the next dated one, at the end of a session.
   what `time/lib/rights.ts` would refuse (no edges, no tick, no add on a colleague's lane); a new gesture gets its rule in
   `dragLogic` and its row in the runbook's table. The calendar's classes are `time-cal*`; a grip is a pseudo-element
   without motion of its own.
-- How a task looks (owner 2026-11-29, "more rectangle … apple clean … icons from tasks"; the runbook's "How a task
-  looks"): wherever a task is drawn it is the `time-task` class (a list row's icon square: `time-task-chip`) with its
-  colour handed over as `--time-task` (`task/TaskGlyph.tsx` `taskTint`) — never an inline background, border or text
-  colour, and no outline or shadow on a block. Which colour and icon is `settingsLogic.taskLookOf` (the type's colour,
-  the task's own icon else the type's) through `useTaskLook()`; the wash and ink shares are time.css's per theme, and
-  `timeContrast.test.ts` holds the words at 4.5:1 for every `COLOR_OPTIONS` colour — change a share there and the
-  test decides. A choice between views is `ui/Tabs` (a segmented control).
+- How a task looks (owner 2026-11-29, "apple clean … icons from tasks", then the owner's own design; the runbook's
+  "How a task looks" and "The planner's own look"): wherever a task is drawn it is the `time-task` class (a list row's
+  icon square: `time-task-chip`) with its colour handed over as `--time-task` (`task/TaskGlyph.tsx` `taskTint`) —
+  never an inline background, border or text colour. Which colour and icon is `settingsLogic.taskLookOf` (the type's
+  colour, the task's own icon else the type's) through `useTaskLook()`; a high or a low priority is a flag after the
+  title. The wash and icon shares are time.css's per theme, and `timeContrast.test.ts` holds the title and times at
+  4.5:1 and the icon at 3:1 for every `COLOR_OPTIONS` colour — change a share there and the test decides. A choice
+  between views is `ui/Tabs` (a segmented control); a row of figures as one strip is `StatRow`'s `strip`, a figure's
+  progress `StatTile`'s `bar` (the server's figure, never one worked out for the bar). A design's figure the server
+  does not answer is left out, not invented.
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

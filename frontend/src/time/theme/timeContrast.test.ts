@@ -104,18 +104,26 @@ for (const theme of ['light', 'dark'] as const) {
       // measure: the stylesheet gives the two warm bodies the sky instead of the rose for that.
     })
 
-    it('a task’s words read on its wash, and on the stronger wash when it is pointed at or lifted, in every colour a venue can pick', () => {
-      // time.css: the wash is the type's colour mixed into the surface, the words the same colour mixed into the text.
+    it('a task’s title, time and icon read on its card, plain and pointed at or lifted, in every colour a venue can pick', () => {
+      // time.css: the card is the type's colour mixed into the surface (most at its start, least at its end); the title
+      // is the page's text and the time its second text; the icon is the colour mixed into the text.
       const wash = share(theme, 'time-task-wash'), strong = share(theme, 'time-task-strong'), ink = share(theme, 'time-task-ink')
       expect(wash).toBeGreaterThan(0.1)
       expect(strong).toBeGreaterThan(wash)
+      // The card fades: its far end carries less of the colour than its start, in both states.
+      expect(share(theme, 'time-task-wash-2')).toBeLessThan(wash)
+      expect(share(theme, 'time-task-strong-2')).toBeLessThan(strong)
       // The colours the settings offer, and the grey of a task without a type (the stylesheet's fallback).
       for (const colour of [...COLOR_OPTIONS.map(rgbOf), t['a-text-2']]) {
-        const words = mix(t['a-text'], colour, ink)
+        const icon = mix(t['a-text'], colour, ink)
+        // The strongest wash is the hardest ground; the fainter end and the plain state only read better.
         for (const fill of [wash, strong]) {
-          expect(ratio(words, mix(t['a-surface'], colour, fill)), `${hex(colour)} at ${fill}`).toBeGreaterThanOrEqual(4.5)
+          const card = mix(t['a-surface'], colour, fill)
+          expect(ratio(t['a-text'], card), `title on ${hex(colour)} at ${fill}`).toBeGreaterThanOrEqual(4.5)
+          expect(ratio(t['a-text-2'], card), `time on ${hex(colour)} at ${fill}`).toBeGreaterThanOrEqual(4.5)
+          expect(ratio(icon, card), `icon on ${hex(colour)} at ${fill}`).toBeGreaterThanOrEqual(3)
         }
-        // The edge is the colour itself: a mark that stands off the wash beside it.
+        // The edge is the colour itself: a mark that stands off the card beside it.
         expect(ratio(colour, mix(t['a-surface'], colour, wash)), `${hex(colour)} edge`).toBeGreaterThanOrEqual(1.5)
       }
     })

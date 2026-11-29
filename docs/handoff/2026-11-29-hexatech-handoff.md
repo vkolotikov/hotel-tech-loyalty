@@ -1,6 +1,6 @@
 # HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand; how a task looks)
 
-Four rounds on this day: the fifth on the Time Planner's recognition (below), after it a round over the whole
+Five rounds on this day (the fifth, at the end, gave the planner its own violet look from the owner's design): the fifth on the Time Planner's recognition (below), after it a round over the whole
 workspace's copy and layout ("The second round of the day"), then the day's calendar redone to be worked by hand
 ("The third round of the day"), and last the tasks themselves redrawn ("The fourth round of the day", further down,
 which names what production is). The four before them (the AI's look and motion,
@@ -257,13 +257,73 @@ rectangle, or more apple clean design style, colors or smth. Maybe also icons fr
 
 ### Checks (this container, 29 November)
 
-- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **551 tests** pass (the whole
-  suite's count is in the deploy record below): the contrast
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 507 files / 7,605 tests**
+  (7,600 before): the contrast
   of a task's words on its two washes over the fifteen colours and the grey, in both themes; `taskLookOf`; the flat
   block, chip and row and the segmented control in the page tests.
 - **Real browser** (the Riga demo): the 44 checks of the calendar by hand, the earlier 40 + 13, and German, Spanish,
   French and Russian at 1440 and 390 px — all pass on the new look; looked at in both themes on My day, the
   Planner's day and week and the pool.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+### Deploy (29 Nov, 14:54 UTC)
+
+- Production **39b64b0a** by the source-patch recipe on `origin/main` **bc327b06** (its CI green; nothing landed while
+  the round was built): source patch **7308ffcb** — the merge-base `bc327b06` to the branch's **0620927c**, 15 files
+  (1 added, 14 changed, none deleted: `frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity:
+  the artifact's source equals the branch tip, file for file. Fresh build **39b64b0a**. **No migration, no server
+  file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 507 files / 7,605 tests** (7,600 before);
+  `npm run build`; the built SPA served by `php artisan serve` passed the 44 checks of the calendar by hand and the
+  earlier 40 + 13.
+- **Live by content** (14:57 UTC, under four minutes after the push): `index-DucBSx0p.js` → `TimeApp-CpuyS1z1.js`;
+  `TaskCard-BahiWoTU.js` holds `data-task-icon` and `time-task-chip`, `Tabs-YIy4HlRp.js` `data-segmented`,
+  `useCalendarWrites-B6qWBHoj.js` (the calendar's chunk) `data-ghost`; `index-BW1vpnqM.css` holds `time-task-chip`,
+  the shares `--time-task-wash: 16% / 24%` and `--time-task-ink: 44% / 55%`, no `time-block` any more, and the same
+  thirty-one `time-*` keyframes; `/time`, `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`,
+  `/time/settings`, `/time/assistant`, `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`,
+  `…/time/today`, `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `39b64b0a`.
+- CI on 39b64b0a: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46275377310 — **green** (15:13 UTC, the
+  whole run).
+
+Nothing for the owner to do by hand.
+
+## The fifth round of the day: the planner's own look, from the owner's design
+
+The owner sent a picture of the Planner (deep navy with violet) and: "lets try to make in this style planner and colour
+scheme etc." Runbook: `docs/time-planner-workspace.md`, "The planner's own look (2026-11-29, from the owner's design)"
+and the rewritten first bullet of "How a task looks"; `CLAUDE.md`'s Time Planner section says the same in its first
+bullet and in "How a task looks". **Frontend only**: no server file, no migration.
+
+### What changed
+
+- **Colours**: the planner's palette is deep navy with a violet cast (dark) and a cool near-white (light); its accent
+  is its own violet (`TIME_ACCENT`) for every organisation, no longer the organisation's brand colour. Headings and
+  figures are the text face, bold. The side panel has a violet light and the current area is a violet pill.
+- **The Planner's day** follows the picture: one strip of figures with bars for done and for load; the calendar with
+  a column beside it from 1280 px (AI review, worth a look, note, pool); a legend of the types and the priority
+  flags under it; half hours named; a lane's head with its load bar; the "now" line violet.
+- **A task** is a card of glass: a fading wash of its type's colour, the colour as edge and icon, the words in the
+  page's text colours, corners of 8 px; a high or low priority is a flag after the title.
+- **Left out on purpose**: the picture's "free slots" and "+8 % vs. last week" (the server has no such figures) and
+  people's photographs (not kept); its extra menu entries (Team schedule, Resources, Projects, Automations) are areas
+  the planner does not have.
+- One shared file changed beside the workspace: `frontend/src/workspace/theme/accent.ts` (`TIME_SURFACES`, the new
+  `TIME_ACCENT`); the other workspaces' palettes and the frame are untouched. 3 strings new in five languages.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 507 files / 7,606 tests**
+  (7,605 before): the palette against `TIME_SURFACES` and every text pair in it, a card's title, times and icon over
+  the fifteen colours and the grey in both themes, and the page tests for the strip, the column, the legend, the
+  lane's head, the half hours and the flags.
+- **Real browser** (the Riga demo): 46 checks of the calendar by hand (the 44, and that the calendar and its column
+  fill the width, the figures are one strip and violet is the accent), the earlier 40 + 13, and German, Spanish,
+  French and Russian at 1440 and 390 px — all pass; every page of the tour opened without an error or a sideways
+  scroll; looked at in both themes.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
 ### Deploy

@@ -579,17 +579,20 @@ bubble that a tap reaches on a phone, where it was a tooltip a phone never showe
 The owner: "improve even more … tasks design and colours, make more modern, do not need rounded, maybe more rectangle,
 or more apple clean design style … maybe also icons from tasks". **Frontend only.**
 
-- **One look wherever a task is drawn** — the calendar's blocks, the chips of the trays, the week's grid: a flat block
-  in a wash of its type's colour, that colour as its left edge and, mixed towards the page's text, as its words; no
-  outline, no shadow, corners of 5 px. The class is `time-task` (time.css); the colour reaches it as one variable,
-  `--time-task`, set inline (`task/TaskGlyph.tsx` `taskTint`). The shares are the theme's — the wash 16 % on the light
-  page and 24 % on the dark, 24 % / 30 % when the task is pointed at, focused or lifted, the words 44 % / 55 % of the
-  colour — and `theme/timeContrast.test.ts` holds the words at 4.5:1 on both washes for every colour the settings
-  offer (`COLOR_OPTIONS`) and for the grey of a task without a type.
+- **One look wherever a task is drawn** — the calendar's blocks, the chips of the trays, the week's grid. Since the
+  owner's design of the same evening (see "The planner's own look" below) it is a card of glass: a wash of its type's
+  colour that fades across it, that colour as its left edge and as its icon, a hairline of the colour around it,
+  corners of 8 px, and its words in the page's own text colours (the title the text, the times the second text). The
+  class is `time-task` (time.css); the colour reaches it as one variable, `--time-task`, set inline
+  (`task/TaskGlyph.tsx` `taskTint`). The shares are the theme's — the wash 14 % fading to 6 % on the light page and
+  16 % to 7 % on the dark, 22 % to 10 % / 11 % when the task is pointed at, focused or lifted, the icon 55 % / 80 %
+  of the colour — and `theme/timeContrast.test.ts` holds the title and the times at 4.5:1 and the icon at 3:1 on
+  both washes for every colour the settings offer (`COLOR_OPTIONS`) and for the grey of a task without a type.
 - **Its icon**: `settings/settingsLogic.ts` `taskLookOf` — the icon of the task itself when it is one of the
   settings' tasks (a deep clean, a call), else its type's; always in the type's colour (a task without a type takes
   its own task's colour, and one that is neither the calm Custom look). On the calendar a running task shows its clock
-  and an urgent one its warning where the icon would be. The type's name is the block's tooltip, not a second line.
+  where the icon would be; a high-priority task wears a red flag after its title and a low one a green flag (a normal
+  one none). The type's name is the block's tooltip, not a second line.
 - **On the calendar** a block is the icon, the title and, from half an hour up, its times; the tick sits at its
   top-right corner. A finished task is faded with its title struck through. The task in the hand keeps its look, with
   the stronger wash, a shadow and its colour as a ring.
@@ -597,6 +600,30 @@ or more apple clean design style … maybe also icons from tasks". **Frontend on
   small square of its colour (`time-task-chip`) between the tick and the title.
 - **Day / Week and the other choices of a view** (`ui/Tabs`) are one segmented control — a track with the chosen one
   filled — and the strip of a page's sections (`ui/SectionNav`) has squarer corners.
+
+### The planner's own look (2026-11-29, from the owner's design)
+
+The owner sent a picture of the Planner — deep navy with violet, a strip of figures, the calendar with the day's cards
+beside it, a legend under it — and: "lets try to make in this style planner and colour scheme". **Frontend only.**
+
+- **The colours.** The planner's palette (`TIME_SURFACES` in `workspace/theme/accent.ts`, the `[data-time]` tokens of
+  time.css, pinned by `theme/timeContrast.test.ts`) is a deep navy with a violet cast in the dark theme and a cool
+  near-white in the light. Its accent is **its own violet** (`TIME_ACCENT`, `#7c5cff`) for every organisation — the
+  product's colour, like the AI's violet — and no longer the organisation's brand colour (`primary_color`), which
+  every other workspace still wears. The "now" line and its pill are violet. To give the brand colour back, pass
+  `data.accent` to `accentTokens` in `TimeShell.tsx` again.
+- **The type.** Headings and figures are the text face, bold (`--a-font-display` is the text face under `[data-time]`,
+  and `.font-a-display` is 700 there), where the other workspaces set them in the display serif.
+- **The side panel** has a violet light at its foot, and the area a person is in is a violet pill (rules of time.css
+  on the shared frame's `[data-rail]`; the frame itself is unchanged).
+- **The Planner's day**: the figures are one strip (`ui/StatRow` `strip`) with a bar for what is done and for the
+  team's load (`StatTile`'s `bar`); from 1280 px the calendar has a column beside it — the AI's review (with a violet
+  light, `time-ai-feature`), worth a look, the day's note, the open pool — and below that width those cards go under
+  it; under the calendar a legend (`plan/Legend.tsx`) names each type of the settings with its icon and the two
+  priority flags. The calendar names the half hours beside the hours (from the usual height of an hour up), and a
+  lane's head is the name over a short bar of the day's load with its figure.
+- Nothing in the picture that the server does not answer was drawn: its "free slots" and "+8 % vs. last week" are not
+  figures the planner has, and people's photographs are not kept (the lanes show initials).
 
 ## The areas
 
@@ -694,10 +721,12 @@ P Planner, B Backlog, ? shortcuts.
   before it — and a colleague's task without edges or a tick where everyone plans their own day
   (`today/TodayPage.test.tsx`); a figure's tip as a bubble and the line that offers Undo (`ui/ui.test.tsx` `queued`,
   `staysFor`). What a test that renders to a string cannot see — the gestures themselves — was checked in a browser.
-- **How a task looks** (2026-11-29): the words on the wash at 4.5:1 in every colour a venue can pick, both themes,
-  both washes (`theme/timeContrast.test.ts`); which icon and colour a task takes (`settings/settingsLogic.test.ts`
-  `taskLookOf`); a block, a chip and a list row drawn flat from one variable, with the icon, and the segmented
-  control (`today/TodayPage.test.tsx`).
+- **How a task looks, and the planner's own look** (2026-11-29): a card's title and times at 4.5:1 and its icon at
+  3:1 in every colour a venue can pick, both themes, both washes, and the palette equal to `TIME_SURFACES`
+  (`theme/timeContrast.test.ts`); which icon and colour a task takes (`settings/settingsLogic.test.ts`
+  `taskLookOf`); a card, a chip and a list row drawn from one variable with the icon and the flag, the strip of
+  figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
+  hours and the segmented control (`today/TodayPage.test.tsx`).
 - **Frontend**: only `a-*` and `time-*` classes, only the listed areas, nothing from another workspace
   (`time/tokens.test.ts`); every word in five languages (`time/i18n/timeLocales.test.ts`); palette pinned
   (`time/theme/timeContrast.test.ts`); decisions in pure functions with tests (`*Logic.ts`, `timeline.ts`).
