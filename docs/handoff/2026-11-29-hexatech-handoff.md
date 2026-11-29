@@ -326,9 +326,29 @@ bullet and in "How a task looks". **Frontend only**: no server file, no migratio
   scroll; looked at in both themes.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
-### Deploy
+### Deploy (29 Nov, 16:30 UTC)
 
-Not deployed yet when this was written: the record follows with the deploy.
+- Production **efc10893** by the source-patch recipe on `origin/main` **39b64b0a** (its CI green; nothing landed while
+  the round was built): source patch **1e7601da** — the merge-base `39b64b0a` to the branch's **aedcc2d3**, 20 files
+  (1 added, 19 changed, none deleted: `frontend/src/time/**`, `frontend/src/workspace/theme/accent.ts`, and the
+  runbook, `CLAUDE.md` and this handoff). Parity: the artifact's source equals the branch tip, file for file. Fresh
+  build **efc10893**. **No migration, no server file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 507 files / 7,606 tests**; `npm run build`; the
+  built SPA served by `php artisan serve` passed the 46 checks of the calendar by hand and the earlier 40 + 13.
+- **Live by content** (16:33 UTC, under four minutes after the push): `index-BJAuXIbV.js` → `TimeApp-C9Xv2GZq.js`;
+  `useCalendarWrites-BDXiZZuP.js` (the calendar's chunk) holds `data-half`, `data-ghost` and `data-task-icon`,
+  `StatTile-I9piR65h.js` `data-stat-strip`, `TaskCard-BhJrlaGn.js` `time-task-chip`, `Tabs-YIy4HlRp.js`
+  `data-segmented`; `index-D6WsCTiT.css` holds `time-ai-feature`, the strip's rules and the shares
+  `--time-task-wash: 14% / 16%`, `--time-task-wash-2: 6% / 7%`, `--time-task-ink: 55% / 80%`, and the same thirty-one
+  `time-*` keyframes; `/time`, `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`, `/time/settings`,
+  `/time/assistant`, `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/time/today`,
+  `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `efc10893`.
+- CI on efc10893: running when this was written (started 16:30 UTC); its result is recorded here once it ends.
+
+Nothing for the owner to do by hand.
 
 ## Left open
 
