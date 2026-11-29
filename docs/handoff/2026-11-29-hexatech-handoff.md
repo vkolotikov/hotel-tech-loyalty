@@ -375,8 +375,8 @@ tasks in callendar". Runbook: "How a task looks", the bullets "On the calendar" 
 
 ### Checks (this container, 29 November)
 
-- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **559 tests** pass (the whole
-  suite's count is in the deploy record below): new
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 508 files / 7,613 tests**
+  (507 / 7,606 before): new
   `ui/DoneMark.test.tsx` (the ring and the badge, a finished row and chip without a strike), a finished card's
   contrast and the ring's in `timeContrast.test.ts`, and the calendar's markup in the page tests.
 - **Real browser** (the Riga demo): 52 checks of the calendar by hand — the 46, and the ring's size, the larger icon,
@@ -384,9 +384,32 @@ tasks in callendar". Runbook: "How a task looks", the bullets "On the calendar" 
   whole and unstruck with its badge, the light across the card just finished — the earlier 40 + 13, and four languages at two widths: all pass. Looked at in both themes.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
-### Deploy
+### Deploy (29 Nov, 18:06 UTC)
 
-Not deployed yet when this was written: the record follows with the deploy.
+- Production **103e9b13** by the source-patch recipe on `origin/main` **efc10893** (its CI green; nothing landed while
+  the round was built): source patch **4ebe494c** — the merge-base `efc10893` to the branch's **3ffa9795**, 14 files
+  (`frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity: the artifact's source equals the
+  branch tip, file for file. Fresh build **103e9b13**. **No migration, no server file.**
+- **A first artifact was built and not deployed** (from the branch's `7033a1f5`): everything passed on it but one
+  browser check — the light across a card just finished was missing when the server answered after the check's
+  0.3 s, because the tick waited for the answer. The tick was made to show at once, and the artifact was rebuilt from
+  `origin/main` with the new tip and every check run again on it.
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 508 files / 7,613 tests** (507 / 7,606 before);
+  `npm run build`; the built SPA served by `php artisan serve` passed the 52 checks of the calendar by hand (the
+  press shown at once with the server held back 1.5 s among them) and the earlier 40 + 13.
+- **Live by content** (18:10 UTC, under four minutes after the push): `index-BueIqpDy.js` → `TimeApp-CTbZt3fQ.js`;
+  `TaskCard-BFzl6uOP.js` holds `data-done-mark`, `useCalendarWrites-BSe-JInN.js` (the calendar's chunk) `data-fresh`;
+  `index-BMtZ5Yjb.css` holds `time-done-badge`, `time-done-sweep`, the shares `--time-done-wash: 13% / 16%`, no
+  strike on a task's title any more, and thirty-two `time-*` keyframes (the light across a finished card is the new
+  one); `/time`, `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`, `/time/settings`,
+  `/time/assistant`, `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/time/today`,
+  `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `103e9b13`.
+- CI on 103e9b13: running when this was written (started 18:06 UTC); its result is recorded here once it ends.
+
+Nothing for the owner to do by hand.
 
 ## Left open
 
