@@ -1,7 +1,8 @@
-# HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; then less copy, more icons)
+# HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand)
 
-Two rounds on this day: the fifth on the Time Planner's recognition (below), and after it a round over the whole
-workspace's copy and layout ("The second round of the day", further down). The four before them (the AI's look and motion,
+Three rounds on this day: the fifth on the Time Planner's recognition (below), after it a round over the whole
+workspace's copy and layout ("The second round of the day"), and then the day's calendar redone to be worked by hand
+("The third round of the day", further down; production is `bc327b06`). The four before them (the AI's look and motion,
 recognition, buddies, levels) are in `2026-11-28-hexatech-handoff.md`; set-up, test baselines and the deploy recipe
 are as that file and `docs/landing-page-builder.md` §6 describe. Branch `ccr-e74852c3-mco7tm`. Runbook:
 `docs/time-planner-workspace.md`, "Thanks, a goal of one's own, the best day and the Monday email (2026-11-29)"; the
@@ -207,7 +208,31 @@ admin's own `planner/tasks` calls already took everything the calendar now write
   shown; a figure tapped on a phone shows its bubble inside the screen.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
-DEPLOY_SECTION
+### Deploy (29 Nov, 14:12 UTC)
+
+- Production **bc327b06** by the source-patch recipe on `origin/main` **f2834478** (its CI green; nothing landed while
+  the round was built): source patch **39b41e33** — the merge-base `f2834478` to the branch's **f5dd0ae3**, 31 files
+  (5 added, 26 changed, none deleted: `frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity:
+  the artifact's source equals the branch tip, file for file. Fresh build **bc327b06**. **No migration, no server
+  file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's (nothing on the server changed); `tsc -b` clean; lint baseline passed; **Vitest 507 files /
+  7,600 tests**; `npm run build`; the built SPA served by `php artisan serve` passed the 44 checks of the calendar by
+  hand and the last round's 40 + 13.
+- **Live by content** (14:16 UTC, under four minutes after the push): `index-CZdsqytE.js` → `TimeApp-D4h_yBAW.js`;
+  `useCalendarWrites-BdafM-B2.js` (the calendar's chunk) holds `data-ghost`, `data-handle`, `data-draft` and
+  `data-tray`, `TodayPage-DWZ3RIId.js` `data-to-today`, `PlanPage-D7HJdReW.js` `data-week-grid` and `data-pool-link`,
+  `StatTile-E5FBM1ja.js` `data-stat-tip`; `index-BUWn9JYG.css` holds `time-cal-ghost`, `time-cal-handle` and
+  `time-now-pill` and thirty-one `time-*` keyframes (the ghost's lift is the new one); `/time`, `/time/plan`,
+  `/time/plan?view=week`, `/time/wins`, `/time/team`, `/time/settings`, `/time/assistant`, `/time/coach`,
+  `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/time/today`, `api/v1/admin/planner/tasks` 401 without a
+  login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `bc327b06`.
+- CI on bc327b06: CI_RESULT
+
+Nothing for the owner to do by hand: the change is what the calendar looks like and what a hand can do on it.
+
 
 ## Left open
 
