@@ -179,7 +179,7 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
               aria-label={t('time.wins.buddy.poke', 'Say hello to {{name}}', { name: t(`time.wins.buddy.name.${kind}`, BUDDY_NAMES[kind]) })}
               className="relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-a-accent">
               <span key={pokes} className={`block ${pokes > 0 ? 'time-buddy-poke' : ''}`}><GoalRing data={data} me={me} at="hero" /></span>
-              {pokes > 0 && <span key={`heart-${pokes}`} aria-hidden className="pointer-events-none absolute -top-1 right-2 text-xl time-gold-text time-float-up">♥</span>}
+              {pokes > 0 && <span key={`heart-${pokes}`} aria-hidden className="pointer-events-none absolute -top-1 right-2 text-xl opacity-0 time-gold-text time-float-up">♥</span>}
             </button>
           ) : <GoalRing data={data} me={me} at="hero" />}
           {/* With a character, the words are what it says: a bubble with its tail towards it, opened by its call. */}
