@@ -32,6 +32,8 @@
   --time-load-high: 180 83 9;
   --time-load-over: 220 38 38;
   /* A task's block: how much of its type's colour its wash, its stronger wash (pointed at, lifted) and its text carry. */
+  --time-done-wash: 13%;
+  --time-done-strong: 18%;
   --time-task-wash: 14%;
   --time-task-wash-2: 6%;
   --time-task-strong: 22%;
@@ -74,6 +76,8 @@
   --time-load-ok: 74 222 128;
   --time-load-high: 251 191 36;
   --time-load-over: 248 113 113;
+  --time-done-wash: 16%;
+  --time-done-strong: 22%;
   --time-task-wash: 16%;
   --time-task-wash-2: 7%;
   --time-task-strong: 22%;
@@ -163,8 +167,39 @@
   --time-task-fill: var(--time-task-strong);
   --time-task-fill-2: var(--time-task-strong-2);
 }
-[data-time] .time-task[data-done] { opacity: 0.55; }
-[data-time] .time-task[data-done] .time-task-title { text-decoration: line-through; }
+/*
+ * A finished task (owner 2026-11-29: "show better which tasks done, no underlined … finished tasks as a stimulus"): the
+ * card keeps its type's edge and a breath of its colour, and turns towards green — a green light across it, a green
+ * hairline and a filled badge with its tick. Nothing is struck through or faded; the title stays to be read.
+ */
+[data-time] .time-task[data-done] {
+  background-image: linear-gradient(100deg,
+    color-mix(in srgb, var(--time-task-c) var(--time-task-wash-2), rgb(var(--a-surface))),
+    color-mix(in srgb, rgb(var(--a-st-confirmed)) var(--time-done-wash), rgb(var(--a-surface))));
+  border-color: color-mix(in srgb, rgb(var(--a-st-confirmed)) 42%, rgb(var(--a-border)));
+  border-left-color: var(--time-task-c);
+}
+[data-time] .time-task[data-done]:hover, [data-time] .time-task[data-done]:focus-within { --time-done-wash: var(--time-done-strong); }
+[data-time] .time-done-badge {
+  background-color: rgb(var(--a-st-confirmed)); color: rgb(var(--a-surface));
+  box-shadow: 0 0 0 3px rgb(var(--a-st-confirmed) / 0.2);
+}
+/* The ring of a task not finished yet: it offers its tick when pointed at or focused. */
+[data-time] .time-tick-ring {
+  border: 2px solid rgb(var(--a-text-2)); color: transparent;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+[data-time] .time-tick:hover .time-tick-ring, [data-time] .time-tick:focus-visible .time-tick-ring {
+  border-color: rgb(var(--a-st-confirmed)); color: rgb(var(--a-st-confirmed)); background-color: rgb(var(--a-st-confirmed) / 0.14);
+}
+[data-time] .time-tick:disabled { opacity: 0.4; }
+/* A task finished a moment ago: a green light runs across its card once. */
+[data-time] .time-done-sweep {
+  position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background-image: linear-gradient(100deg, transparent 25%, rgb(var(--a-st-confirmed) / 0.38) 50%, transparent 75%);
+  animation: time-done-sweep 0.8s ease-out both;
+}
+@keyframes time-done-sweep { from { transform: translateX(-100%); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
 
 /* The AI's card where it leads a column: a violet light in its corner. */
 [data-time] .time-ai-feature {

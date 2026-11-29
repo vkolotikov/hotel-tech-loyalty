@@ -1,6 +1,7 @@
 # HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand; how a task looks)
 
-Five rounds on this day (the fifth, at the end, gave the planner its own violet look from the owner's design): the fifth on the Time Planner's recognition (below), after it a round over the whole
+Six rounds on this day (the fifth gave the planner its own violet look from the owner's design, the sixth a larger
+tick and a finished task that looks finished): the fifth on the Time Planner's recognition (below), after it a round over the whole
 workspace's copy and layout ("The second round of the day"), then the day's calendar redone to be worked by hand
 ("The third round of the day"), and last the tasks themselves redrawn ("The fourth round of the day", further down,
 which names what production is). The four before them (the AI's look and motion,
@@ -350,6 +351,39 @@ bullet and in "How a task looks". **Frontend only**: no server file, no migratio
   whole run).
 
 Nothing for the owner to do by hand.
+
+## The sixth round of the day: ticking a task, and how a finished one looks
+
+The owner, with a picture of production: "make easier or larger option to mark done tasks, and show better which tasks
+done, no underlined, make it better design so finished tasks as a stimul and it shows nicely finished, larger icons on
+tasks in callendar". Runbook: "How a task looks", the bullets "On the calendar" and "Ticking and finished tasks".
+**Frontend only.**
+
+### What changed
+
+- **The tick is larger and says what it does**: a 20 px ring in a 28 px target on a roomy card (32 px in a list's
+  row), which turns green and shows its tick when pointed at or focused (`ui/DoneMark`).
+- **A finished task is celebrated, not crossed out**: no strike, no fade. Its card keeps its type's edge and turns
+  towards green with a filled green badge; the task just ticked pops its badge and a green light runs across the
+  card once. The same badge marks finished tasks in the trays' chips, the week's grid and the lists' rows.
+- **Larger icons on the calendar**: 18 px where a card has the room (40 minutes or more, the lane to itself), 14 px on
+  short or overlapping cards so the title still fits.
+- An hour's name is left out where the present time's pill would cover it.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **558 tests** pass (the whole
+  suite's count is in the deploy record below): new
+  `ui/DoneMark.test.tsx` (the ring and the badge, a finished row and chip without a strike), a finished card's
+  contrast and the ring's in `timeContrast.test.ts`, and the calendar's markup in the page tests.
+- **Real browser** (the Riga demo): 51 checks of the calendar by hand — the 46, and the ring's size, the larger icon,
+  the tick offered in green on hover, the finished card whole and unstruck with its badge, the light across the card
+  just finished — the earlier 40 + 13, and four languages at two widths: all pass. Looked at in both themes.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+### Deploy
+
+Not deployed yet when this was written: the record follows with the deploy.
 
 ## Left open
 

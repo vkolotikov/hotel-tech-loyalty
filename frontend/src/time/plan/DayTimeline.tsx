@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, CheckCircle2, Circle, Flag, Plus, SlidersHorizontal, Timer, ZoomIn, ZoomOut } from 'lucide-react'
+import { Check, Flag, Plus, SlidersHorizontal, Timer, ZoomIn, ZoomOut } from 'lucide-react'
 import { toClock, toMinutes } from '../lib/dates'
 import { duration, planned } from '../lib/format'
 import type { Task } from '../lib/types'
 import { TaskGlyph, taskTint, useTaskLook } from '../task/TaskGlyph'
 import { Avatar } from '../ui/Avatar'
+import { DoneMark } from '../ui/DoneMark'
 import { CalendarGestures, type Drag, type GestureKind } from './calendarGestures'
 import { ZOOMS, keyStep, keyed, placeLanes, settle, slotOf, zoomOf, zoomStep, type Slot } from './dragLogic'
 import { HOUR_PX, columnsOf, heightOf, loadState, minutesAt, topOf, visibleRange } from './timeline'
@@ -76,6 +77,8 @@ export function DayTimeline({
   const [drop, setDrop] = useState<{ lane: string; minutes: number } | null>(null)
   const [draft, setDraft] = useState<(Slot & { title: string }) | null>(null)
   const [pending, setPending] = useState<ReadonlyMap<number, Slot>>(() => new Map())
+  // The task ticked a moment ago: its badge pops and a light runs across its card, once.
+  const [fresh, setFresh] = useState<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [gestures] = useState(() => new CalendarGestures())
 
@@ -93,6 +96,8 @@ export function DayTimeline({
   const hours = Array.from({ length: (range.end - range.start) / 60 }, (_, i) => range.start + i * 60)
   const height = ((range.end - range.start) / 60) * hourPx
   const nowMin = toMinutes(now)
+  // An hour's name that the present time's pill would cover is left out (the pill says the time).
+  const underNow = (minute: number) => nowMin !== null && Math.abs(minute - nowMin) * (hourPx / 60) < 14
   const byId = useMemo(() => new Map([...extra, ...all].map(task => [task.id, task])), [all, extra])
   const laneOfTask = useMemo(() => new Map(lanes.flatMap(l => l.tasks.map(task => [task.id, l.key] as const))), [lanes])
 
@@ -145,6 +150,15 @@ export function DayTimeline({
     // Only when the view is of something else: a task moved or a minute passed must not scroll it away from the hand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewKey])
+
+  const tick = (task: Task) => {
+    if (!onToggle) return
+    if (!task.done) {
+      setFresh(task.id)
+      window.setTimeout(() => setFresh(now => (now === task.id ? null : now)), 1600)
+    }
+    onToggle(task)
+  }
 
   const zoom = (direction: -1 | 1) => {
     const next = zoomStep(hourPx, direction)
@@ -205,13 +219,13 @@ export function DayTimeline({
           <div className="relative" style={{ height }}>
             {hours.map(h => (
               <span key={h} className="absolute right-2 -translate-y-1/2 font-a-mono text-xs text-a-text" style={{ top: topOf(h, range, hourPx) }}>
-                {h > range.start ? toClock(h) : ''}
+                {h > range.start && !underNow(h) ? toClock(h) : ''}
               </span>
             ))}
             {/* The half hours, fainter, where an hour is tall enough for both. */}
             {hourPx >= ZOOMS[1] && hours.map(h => (
               <span key={`${h}h`} aria-hidden data-half="" className="absolute right-2 -translate-y-1/2 font-a-mono text-xs text-a-text-2 opacity-70" style={{ top: topOf(h + 30, range, hourPx) }}>
-                {toClock(h + 30)}
+                {underNow(h + 30) ? '' : toClock(h + 30)}
               </span>
             ))}
             {nowMin !== null && nowMin >= range.start && nowMin <= range.end && (
@@ -286,6 +300,9 @@ export function DayTimeline({
                   const lifted = drag?.kind === 'move' && drag.id === task.id
                   const sizing = drag !== null && drag.id === task.id && drag.kind !== 'move'
                   const flag = task.done ? null : task.priority_rank === 0 ? 'high' : task.priority_rank === 2 ? 'low' : null
+                  // A card of 40 minutes or more at the usual height, with the lane to itself: room for a larger icon and
+                  // a larger tick. Tasks that overlap share the lane's width and keep the small ones, so a title still fits.
+                  const roomy = h >= 40 && columns === 1
                   return (
                     <div key={task.id} data-task={task.id} data-start={task.start_time ?? undefined} data-minutes={task.minutes}
                       data-done={task.done ? '' : undefined} data-lifted={sizing ? '' : undefined}
@@ -300,27 +317,34 @@ export function DayTimeline({
                         left: `calc(${(column / columns) * 100}% + 2px)`,
                         width: `calc(${100 / columns}% - 4px)`,
                       }}>
+                      {task.done && fresh === task.id && <span aria-hidden data-fresh="" className="time-done-sweep" />}
                       <button type="button" onClick={() => { if (!gestures.justDragged()) onOpen(task) }} onKeyDown={e => onKey(e, task, lane.key)}
                         aria-label={`${task.start_time}–${task.end_time} ${task.title}`} aria-describedby={changeable ? 'time-cal-keys' : undefined}
                         aria-keyshortcuts={changeable ? 'Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown' : undefined}
-                        className={`absolute inset-0 flex flex-col justify-start overflow-hidden rounded-[inherit] py-[3px] pl-1.5 text-left focus-visible:outline-2 focus-visible:outline-a-accent ${onToggle ? 'pr-6' : 'pr-1.5'} ${changeable ? 'cursor-grab' : ''}`}>
-                        <span className="flex w-full min-w-0 items-center gap-1">
-                          {task.running ? <Timer size={13} aria-hidden data-task-icon="clock" className="shrink-0 animate-pulse" /> : <TaskGlyph icon={look.icon} size={13} />}
-                          <span className="time-task-title truncate text-xs font-semibold leading-4">{task.title}</span>
-                          {flag && <Flag size={11} aria-hidden data-flag={flag} className={`shrink-0 ${flag === 'high' ? 'text-a-danger' : 'text-a-st-confirmed'}`} />}
+                        className={`absolute inset-0 flex items-start gap-1.5 overflow-hidden rounded-[inherit] pl-1.5 text-left focus-visible:outline-2 focus-visible:outline-a-accent ${roomy ? 'py-1.5' : 'py-[3px]'} ${onToggle ? (roomy ? 'pr-8' : 'pr-6') : 'pr-1.5'} ${changeable ? 'cursor-grab' : ''}`}>
+                        {/* The task's icon: larger where the card has the room for it. */}
+                        <span aria-hidden className={`grid shrink-0 place-items-center ${roomy ? 'h-8 w-5' : 'h-4 w-4'}`}>
+                          {task.running ? <Timer size={roomy ? 18 : 14} data-task-icon="clock" className="animate-pulse" /> : <TaskGlyph icon={look.icon} size={roomy ? 18 : 14} />}
                         </span>
-                        {h >= 36 && (
-                          <span className="block w-full truncate pl-[17px] text-xs leading-4 tabular-nums text-a-text-2">
-                            {sizing ? `${range2({ start, minutes: task.minutes })} · ${duration(task.minutes, units)}` : `${task.start_time}–${task.end_time}`}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex w-full min-w-0 items-center gap-1">
+                            <span className="time-task-title truncate text-xs font-semibold leading-4">{task.title}</span>
+                            {flag && <Flag size={11} aria-hidden data-flag={flag} className={`shrink-0 ${flag === 'high' ? 'text-a-danger' : 'text-a-st-confirmed'}`} />}
                           </span>
-                        )}
+                          {h >= 36 && (
+                            <span className="block w-full truncate text-xs leading-4 tabular-nums text-a-text-2">
+                              {sizing ? `${range2({ start, minutes: task.minutes })} · ${duration(task.minutes, units)}` : `${task.start_time}–${task.end_time}`}
+                            </span>
+                          )}
+                        </span>
                       </button>
                       {onToggle && (
-                        <button type="button" data-tick="" disabled={!(mayChange?.(task) ?? true)} onClick={() => onToggle(task)}
+                        <button type="button" data-tick="" disabled={!(mayChange?.(task) ?? true)} onClick={() => tick(task)}
+                          aria-pressed={task.done}
                           aria-label={`${task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}: ${task.title}`}
                           title={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
-                          className="absolute right-1 top-[3px] grid h-4 w-4 place-items-center rounded-full opacity-70 hover:opacity-100 focus-visible:opacity-100 disabled:opacity-30">
-                          {task.done ? <CheckCircle2 size={15} aria-hidden /> : <Circle size={15} aria-hidden />}
+                          className={`time-tick absolute grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-a-accent ${roomy ? 'right-1 top-1 h-7 w-7' : 'right-0.5 top-0 h-[22px] w-[22px]'}`}>
+                          <DoneMark done={task.done} small={!roomy} fresh={fresh === task.id} />
                         </button>
                       )}
                       {changeable && (
@@ -345,10 +369,10 @@ export function DayTimeline({
                       className="time-task time-cal-ghost pointer-events-none absolute inset-x-0.5 z-40 overflow-hidden py-[3px] pl-1.5 pr-1.5"
                       style={{ ...taskTint(look.color), top: topOf(moving.slot.start, range, hourPx) + 1, height: heightOf(moving.slot.minutes, hourPx) }}>
                       <span className="flex w-full min-w-0 items-center gap-1">
-                        <TaskGlyph icon={look.icon} size={13} />
+                        <TaskGlyph icon={look.icon} size={14} />
                         <span className="truncate text-xs font-semibold leading-4">{task.title}</span>
                       </span>
-                      <span className="block truncate pl-[17px] text-xs font-semibold leading-4 tabular-nums text-a-accent-text">{range2(moving.slot)}</span>
+                      <span className="block truncate pl-[18px] text-xs font-semibold leading-4 tabular-nums text-a-accent-text">{range2(moving.slot)}</span>
                     </div>
                   )
                 })()}

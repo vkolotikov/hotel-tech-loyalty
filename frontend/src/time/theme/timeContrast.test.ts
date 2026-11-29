@@ -128,6 +128,26 @@ for (const theme of ['light', 'dark'] as const) {
       }
     })
 
+    it('a finished task reads on its green light, and its badge’s tick on the badge', () => {
+      // time.css: a finished card runs from a breath of its type's colour to the "done" green mixed into the surface
+      // (more when it is pointed at); the badge is the green itself with its tick in the surface's colour.
+      const done = share(theme, 'time-done-wash'), strong = share(theme, 'time-done-strong')
+      expect(done).toBeGreaterThan(0.1)
+      expect(strong).toBeGreaterThan(done)
+      for (const fill of [done, strong]) {
+        const card = mix(t['a-surface'], t['a-st-confirmed'], fill)
+        expect(ratio(t['a-text'], card), `title at ${fill}`).toBeGreaterThanOrEqual(4.5)
+        expect(ratio(t['a-text-2'], card), `time at ${fill}`).toBeGreaterThanOrEqual(4.5)
+      }
+      // The badge stands off every card it sits on, and its tick off the badge (marks: 3:1).
+      expect(ratio(t['a-surface'], t['a-st-confirmed']), 'tick on badge').toBeGreaterThanOrEqual(3)
+      expect(ratio(t['a-st-confirmed'], mix(t['a-surface'], t['a-st-confirmed'], strong)), 'badge on a finished card').toBeGreaterThanOrEqual(3)
+      // The open ring is the second text colour: a mark on the strongest wash of any type.
+      for (const colour of COLOR_OPTIONS.map(rgbOf)) {
+        expect(ratio(t['a-text-2'], mix(t['a-surface'], colour, share(theme, 'time-task-strong'))), `ring on ${hex(colour)}`).toBeGreaterThanOrEqual(3)
+      }
+    })
+
     it('works the accent out so its text reads on the surfaces, and its ink on the accent by the 3:1 rule of bold labels', () => {
       for (const brand of BRANDS) {
         const a = accentTokens(brand, theme, TIME_SURFACES[theme])

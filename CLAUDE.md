@@ -514,7 +514,9 @@ or add the next dated one, at the end of a session.
   icon square: `time-task-chip`) with its colour handed over as `--time-task` (`task/TaskGlyph.tsx` `taskTint`) —
   never an inline background, border or text colour. Which colour and icon is `settingsLogic.taskLookOf` (the type's
   colour, the task's own icon else the type's) through `useTaskLook()`; a high or a low priority is a flag after the
-  title. The wash and icon shares are time.css's per theme, and `timeContrast.test.ts` holds the title and times at
+  title. A task is ticked through `ui/DoneMark` (a ring that offers its tick, a filled green badge when done) and a
+  finished task is never faded or struck through: its card turns towards green (`time-task[data-done]`) with the title
+  whole (owner 2026-11-29, "no underlined … finished tasks as a stimul"). The wash and icon shares are time.css's per theme, and `timeContrast.test.ts` holds the title and times at
   4.5:1 and the icon at 3:1 for every `COLOR_OPTIONS` colour — change a share there and the test decides. A choice
   between views is `ui/Tabs` (a segmented control); a row of figures as one strip is `StatRow`'s `strip`, a figure's
   progress `StatTile`'s `bar` (the server's figure, never one worked out for the bar). A design's figure the server

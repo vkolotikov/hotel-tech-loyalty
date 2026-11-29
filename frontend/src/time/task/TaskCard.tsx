@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, CheckCircle2, Circle, ListChecks, Pause, Play, Repeat, Timer } from 'lucide-react'
+import { useState } from 'react'
+import { AlertTriangle, CheckCircle2, ListChecks, Pause, Play, Repeat, Timer } from 'lucide-react'
 import { useBoot } from '../TimeProvider'
 import { timeApi } from '../lib/api'
 import { errorText } from '../lib/errors'
@@ -9,6 +10,7 @@ import { useRefresh } from '../lib/queries'
 import { mayChange, rightsOf } from '../lib/rights'
 import { plannerApi } from '../lib/tasks'
 import type { Task } from '../lib/types'
+import { DoneMark } from '../ui/DoneMark'
 import { useToast } from '../ui/Toast'
 import { TaskGlyph, taskTint, useTaskLook } from './TaskGlyph'
 
@@ -49,13 +51,17 @@ export function TaskCard({ task, onOpen, showDay = false, compact = false, actio
   const units = { h: t('time.common.h', 'h'), min: t('time.common.min', 'min') }
   const high = task.priority_rank === 0
   const changeable = mayChange(rightsOf(useBoot()), task)
+  // Ticked a moment ago: the badge pops once.
+  const [fresh, setFresh] = useState(false)
 
   return (
-    <div data-task-row={task.id} className={`group flex min-w-0 items-start gap-2.5 rounded-lg border border-a-border bg-a-surface px-2.5 py-2 transition-colors hover:border-a-text-2/40 ${task.done ? 'opacity-70' : ''}`}>
-      <button type="button" onClick={() => toggle.mutate(task)} disabled={toggle.isPending || !changeable}
+    <div data-task-row={task.id} data-done={task.done ? '' : undefined}
+      className={`group flex min-w-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors ${task.done ? 'border-a-st-confirmed/40 bg-a-st-confirmed/8' : 'border-a-border bg-a-surface hover:border-a-text-2/40'}`}>
+      <button type="button" data-tick="" onClick={() => { setFresh(!task.done); toggle.mutate(task) }} disabled={toggle.isPending || !changeable} aria-pressed={task.done}
         aria-label={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
-        className="mt-1 shrink-0 text-a-text-2 hover:text-a-st-confirmed">
-        {task.done ? <CheckCircle2 size={19} aria-hidden className="text-a-st-confirmed" /> : <Circle size={19} aria-hidden />}
+        title={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
+        className="time-tick -m-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-a-accent">
+        <DoneMark done={task.done} fresh={fresh && task.done} />
       </button>
       <span aria-hidden title={task.task_group ?? undefined} className="time-task-chip grid h-7 w-7 shrink-0 place-items-center" style={taskTint(look.color)}>
         <TaskGlyph icon={look.icon} size={15} />
@@ -63,7 +69,7 @@ export function TaskCard({ task, onOpen, showDay = false, compact = false, actio
       <button type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 self-center text-left">
         <span className="flex min-w-0 items-center gap-1.5">
           {high && !task.done && <AlertTriangle size={13} aria-label={t('time.priority.high', 'High')} className="shrink-0 text-a-danger" />}
-          <span className={`line-clamp-2 break-words text-sm font-medium ${task.done ? 'text-a-text-2 line-through' : 'text-a-text'}`}>{task.title}</span>
+          <span className="line-clamp-2 break-words text-sm font-medium text-a-text">{task.title}</span>
         </span>
         {!compact && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-a-text-2">

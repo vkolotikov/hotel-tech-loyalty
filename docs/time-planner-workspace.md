@@ -593,11 +593,21 @@ or more apple clean design style … maybe also icons from tasks". **Frontend on
   its own task's colour, and one that is neither the calm Custom look). On the calendar a running task shows its clock
   where the icon would be; a high-priority task wears a red flag after its title and a low one a green flag (a normal
   one none). The type's name is the block's tooltip, not a second line.
-- **On the calendar** a block is the icon, the title and, from half an hour up, its times; the tick sits at its
-  top-right corner. A finished task is faded with its title struck through. The task in the hand keeps its look, with
-  the stronger wash, a shadow and its colour as a ring.
+- **On the calendar** a card is the icon, the title and, from half an hour up, its times. Where the card has the
+  room — 40 minutes or more at the usual height, with the lane to itself — the icon is 18 px and the ring that ticks
+  it done a 28 px target; tasks that overlap, and short ones, keep the small icon and ring so a title still fits. The
+  task in the hand keeps its look, with the stronger wash, a shadow and its colour as a ring.
+- **Ticking and finished tasks** (the owner the same evening: "easier or larger option to mark done … show better
+  which tasks done, no underlined … finished tasks as a stimul"): the mark is `ui/DoneMark` — an open ring that turns
+  green and shows its tick as soon as it is pointed at or focused, and a filled green badge once the task is done. A
+  finished card is **not faded and not struck through**: it keeps its type's edge and a breath of its colour and
+  turns towards green (a green light across it, a green hairline, `time-task[data-done]`), its title whole. The task
+  ticked a moment ago pops its badge and a green light runs across its card once (`time-done-sweep`; both stop under
+  reduced motion). The same badge marks a finished task in a tray's chip, in the week's grid and in a list's row
+  (which turns green too). The shares (`--time-done-wash`, `-strong`) are pinned like the rest: title and times at
+  4.5:1 on the green, the badge and its tick at 3:1.
 - **In a list** (`task/TaskCard.tsx`: the pool, the backlog) a task is a flat row with corners of 8 px, its icon on a
-  small square of its colour (`time-task-chip`) between the tick and the title.
+  small square of its colour (`time-task-chip`) between the ring (a 32 px target) and the title.
 - **Day / Week and the other choices of a view** (`ui/Tabs`) are one segmented control — a track with the chosen one
   filled — and the strip of a page's sections (`ui/SectionNav`) has squarer corners.
 
@@ -726,7 +736,8 @@ P Planner, B Backlog, ? shortcuts.
   (`theme/timeContrast.test.ts`); which icon and colour a task takes (`settings/settingsLogic.test.ts`
   `taskLookOf`); a card, a chip and a list row drawn from one variable with the icon and the flag, the strip of
   figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
-  hours and the segmented control (`today/TodayPage.test.tsx`).
+  hours and the segmented control (`today/TodayPage.test.tsx`); the ring and the badge, a finished row and a
+  finished chip without a strike (`ui/DoneMark.test.tsx`), and a finished card's contrast (`timeContrast.test.ts`).
 - **Frontend**: only `a-*` and `time-*` classes, only the listed areas, nothing from another workspace
   (`time/tokens.test.ts`); every word in five languages (`time/i18n/timeLocales.test.ts`); palette pinned
   (`time/theme/timeContrast.test.ts`); decisions in pure functions with tests (`*Logic.ts`, `timeline.ts`).
