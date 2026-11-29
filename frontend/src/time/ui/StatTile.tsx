@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
+import { Tipped } from './InfoTip'
 import { TONE_CHIP, type Tone } from './tones'
 
 export type { Tone }
@@ -8,7 +9,8 @@ export type { Tone }
 /**
  * A figure with its label and a short fact beside it; a link when `to` is set. Compact since 2026-11-29 ("minimize
  * copy"): the icon at the start, the label over the figure, so a row of figures takes half the height it did. `hint`
- * is for a fact that is data ("of 8 h", "2 late"); the sentence of what the figure counts is `tip`, the tile's tooltip.
+ * is for a fact that is data ("of 8 h", "2 late"); the sentence of what the figure counts is `tip`: a bubble over the
+ * tile on hover, focus and tap (so a phone reaches it too), and a link's own tooltip.
  */
 export function StatTile({ label, value, hint, tip, icon: Icon, tone = 'neutral', to }: {
   label: string
@@ -35,7 +37,9 @@ export function StatTile({ label, value, hint, tip, icon: Icon, tone = 'neutral'
   const box = 'block min-w-0 rounded-2xl border border-a-border bg-a-surface px-3.5 py-3 shadow-a-sm'
   return to
     ? <Link to={to} title={tip} className={`${box} transition-colors hover:border-a-accent/40 focus-visible:outline-2 focus-visible:outline-a-accent`}>{body}</Link>
-    : <div title={tip} className={box}>{body}</div>
+    : tip
+      ? <Tipped as="div" text={tip} data-stat-tip="" className={box}>{body}</Tipped>
+      : <div className={box}>{body}</div>
 }
 
 /** A row of figures: two across on a phone, as many as fit on a wide screen (at most six). */

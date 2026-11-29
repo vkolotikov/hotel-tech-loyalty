@@ -10,6 +10,7 @@ import { Toggle } from './inputs'
 import { Page } from './Page'
 import { SectionNav, sectionAfter, stripScroll } from './SectionNav'
 import { StatRow, StatTile } from './StatTile'
+import { queued, staysFor } from './Toast'
 import { tipLeft } from './tipLogic'
 
 /**
@@ -119,7 +120,12 @@ describe('sections, figures and actions', () => {
   it('shows a figure with its label over it, a fact beside it, and what it counts as the tooltip', () => {
     const html = renderToStaticMarkup(<MemoryRouter><StatRow count={4} label="Today in figures"><StatTile label="Overdue" value={3} hint="2 late" tip="Open tasks from the last 30 days" icon={Bot} tone="danger" /></StatRow></MemoryRouter>)
     expect(html).toMatch(/role="group" aria-label="Today in figures" class="grid grid-cols-2[^"]*lg:grid-cols-4"/)
-    expect(html).toMatch(/<div title="Open tasks from the last 30 days" class="block[^"]*">/)
+    // What it counts is a bubble over the tile — on hover, focus and tap, so a phone reaches it — and is read out.
+    expect(html).toMatch(/<div data-stat-tip="" tabindex="0" class="group\/tip relative [^"]*block[^"]*">/)
+    expect(html).toContain('<span class="sr-only">Open tasks from the last 30 days</span>')
+    expect(html).not.toContain('title="Open tasks from the last 30 days"')
+    // A figure with nothing to explain is not a stop for the keyboard.
+    expect(renderToStaticMarkup(<StatTile label="Tasks" value={4} />)).toMatch(/^<div class="block[^"]*">/)
     expect(html).toMatch(/<p class="line-clamp-2[^"]*" title="Overdue">Overdue<\/p>/)
     expect(html).toMatch(/<span class="shrink-0 font-a-display text-2xl[^"]*">3<\/span><span class="[^"]*">2 late<\/span>/)
     // A figure that leads somewhere is a link; without a fact there is none.
@@ -159,5 +165,24 @@ describe('a form explains itself with (i)s', () => {
     expect(group).toContain(`<p id="${titleId}" class="text-sm font-semibold text-a-text">Break</p>`)
     expect(group).toContain('aria-label="Kept free in the middle of their day."')
     expect(group).toContain('<i>choices</i>')
+  })
+})
+
+describe('a line that says what happened', () => {
+  it('keeps the last two with the new one, and only one that offers something to press', () => {
+    const undo = { label: 'Undo', run: () => {} }
+    type Line = { id: number; action?: { label: string; run: () => void } }
+    const a: Line = { id: 1 }, b: Line = { id: 2 }, c: Line = { id: 3 }
+    expect(queued<Line>([a, b, c], { id: 4 }).map(t => t.id)).toEqual([2, 3, 4])
+    // A new Undo replaces the earlier one: the last change is the one to put back.
+    expect(queued<Line>([a, { id: 2, action: undo }], { id: 3, action: undo }).map(t => t.id)).toEqual([1, 3])
+    // A plain line leaves an Undo standing.
+    expect(queued<Line>([{ id: 1, action: undo }], { id: 2 }).map(t => t.id)).toEqual([1, 2])
+  })
+
+  it('stays longer when it warns or offers something to press', () => {
+    expect(staysFor({ tone: 'success' })).toBe(3500)
+    expect(staysFor({ tone: 'danger' })).toBe(6000)
+    expect(staysFor({ tone: 'success', action: { label: 'Undo', run: () => {} } })).toBe(6000)
   })
 })

@@ -86,13 +86,13 @@ describe('My day', () => {
   })
 
   it('explains each card in an (i), not in a line under its title', () => {
-    for (const sentence of ['Press an empty hour to add a task there; drag a task to move it.', 'Give them a time, or let the AI fit them into your day.', 'Everyone sees it on this day.']) {
+    for (const sentence of ['Drag one onto an hour, or let the AI fit them into your day.', 'Drag one onto an hour of today, or bring it in as it is.', 'Everyone sees it on this day.']) {
       expect(html).toContain(`aria-label="${sentence}"`)
       expect(html).not.toContain(`<p class="truncate text-xs text-a-text-2">${sentence}</p>`)
     }
     // The figures are one compact row; what each counts is its tooltip.
     expect(html).toContain('role="group" aria-label="Today in figures"')
-    expect(html).toContain('title="Open tasks from the last 30 days"')
+    expect(html).toMatch(/<div data-stat-tip="" tabindex="0" class="group\/tip[^"]*">.*?<span class="sr-only">Open tasks from the last 30 days<\/span>/)
     // The ways on are icons with their names.
     expect(html).toMatch(/<a aria-label="Team planner" title="Team planner"[^>]*href="\/time\/plan\?date=2026-11-04"/)
     expect(html).toMatch(/<button type="button" aria-label="Let the AI fit them in" title="Let the AI fit them in"/)
@@ -104,6 +104,39 @@ describe('My day', () => {
     expect(html).toContain('Without a time')
     expect(html).toContain('Linen order')
     expect(html).toContain('Monday report')
+  })
+
+  it('makes the day’s calendar the page’s centre, the whole width, worked by hand', () => {
+    // The page is wide, and the calendar is its own scrolling view of one lane: mine.
+    expect(html).toMatch(/^<div class="mx-auto w-full space-y-4[^"]*max-w-none"/)
+    expect(html).toMatch(/<section aria-label="My day on the clock"><div data-calendar="" class="time-scroll time-cal[^"]*overflow-auto/)
+    expect(html.match(/data-lane="/g)).toHaveLength(1)
+    expect(html).toMatch(/data-lane-body="u3" class="time-hours relative time-cal-add/)
+    // My timed task: a block that opens, with its tick and an edge to drag at each end; the keys are said once.
+    const block = /<div data-task="1" data-start="09:00" data-minutes="60"[^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
+    expect(block).toMatch(/<button type="button" aria-label="09:00–10:00 Rooms 101–105" aria-describedby="time-cal-keys" aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown Alt\+Shift\+ArrowUp Alt\+Shift\+ArrowDown"/)
+    expect(block).toMatch(/<button type="button" data-tick="" aria-label="Mark done: Rooms 101–105"/)
+    expect(block).toMatch(/data-handle="start" title="Drag to change when it starts"/)
+    expect(block).toMatch(/data-handle="end" title="Drag to make it longer or shorter"/)
+    expect(html.match(/id="time-cal-keys"/g)).toHaveLength(1)
+    expect(html).toMatch(/data-zoom="out"[^>]*aria-label="Smaller hours"/)
+    expect(html).toMatch(/data-zoom="in"[^>]*aria-label="Taller hours"/)
+    // The present time is on the hours' side.
+    expect(html).toContain('data-now="12:00"')
+  })
+
+  it('keeps what waits for an hour over the calendar, as chips to drag onto it', () => {
+    const untimed = /<section data-tray="untimed" data-tray-count="1"[^>]*>(.*?)<\/section>/.exec(html)?.[1] ?? ''
+    expect(untimed).toMatch(/<li draggable="true" data-tray-task="2"/)
+    expect(untimed).toContain('Linen order')
+    const overdue = /<section data-tray="overdue" data-tray-count="1"[^>]*>(.*?)<\/section>/.exec(html)?.[1] ?? ''
+    expect(overdue).toMatch(/<li draggable="true" data-tray-task="5"/)
+    // An overdue one says its day, and can be brought into today as it is.
+    expect(overdue).toMatch(/Mon,? 2 Nov|Mon,? Nov 2/)
+    expect(overdue).toMatch(/<button type="button" data-to-today="" aria-label="Bring into today: Monday report" title="Bring into today"/)
+    // The trays come before the calendar, the cards after it.
+    expect(html.indexOf('data-tray="untimed"')).toBeLessThan(html.indexOf('data-calendar'))
+    expect(html.indexOf('data-calendar')).toBeLessThan(html.indexOf('Note for the day'))
   })
 
   it('names the server’s signal and offers the pool, the week and the note', () => {
@@ -170,13 +203,33 @@ describe('the Planner', () => {
 
   it('says how the board works in the toolbar’s (i), and switches people who are off with an icon', () => {
     // One sentence of how, the venue's zone and the standard day: asked for, not printed under the board.
-    expect(html).toMatch(/aria-label="Press an empty hour to add a task; drag a task to another time or person, or a task from “Without a time” onto the day\. Times are the venue’s \(Europe\/Riga\)\. 8 h is the standard working day\."/)
+    expect(html).toMatch(/aria-label="Drag a task to another time or person, or its edge to make it longer or shorter\. Press an empty hour, or draw on it, to add one\. Tasks without a time can be dragged onto the day\. Alt with the up and down arrows moves the task a quarter of an hour; with Shift it changes its length\. Times are the venue’s \(Europe\/Riga\)\. 8 h is the standard working day\."/)
     expect(html).not.toMatch(/<p class="text-xs text-a-text-2">Press an empty hour/)
     expect(html).toMatch(/<button type="button" aria-label="Show people who are off" title="Show people who are off" aria-pressed="false"[^>]*data-show-off=""/)
     // The day's figures, each with what it counts as its tooltip.
     expect(html).toContain('role="group" aria-label="The day in figures"')
-    expect(html).toContain('title="Tasks of the day without a person"')
+    expect(html).toContain('<span class="sr-only">Tasks of the day without a person</span>')
     // The pool is one row that leads to it.
     expect(html).toMatch(/<a data-pool-link="" title="[^"]*open, [^"]*due by this day or this week\."[^>]*href="\/time\/backlog\?tab=pool"/)
+  })
+
+  it('draws the day as one calendar the whole width, and lets a staff member change only their own work', () => {
+    // Every person a lane that grows to fill the width (nobody's lane is drawn only when a task with a time has nobody).
+    expect(html.match(/data-lane="[^"]*" class="[^"]*min-w-44 flex-1 basis-44/g)).toHaveLength(2)
+    expect(html).toMatch(/data-lane="u3".*data-lane="u4"/s)
+    // In "own" planning a colleague's task opens but has no tick to press nor an edge to drag, and their hours offer no add.
+    const mine = /<div data-task="1" [^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
+    const theirs = /<div data-task="3" [^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
+    expect(mine).toContain('data-handle="end"')
+    expect(theirs).not.toContain('data-handle')
+    expect(theirs).toMatch(/<button type="button" data-tick="" disabled=""/)
+    expect(theirs).not.toContain('aria-keyshortcuts')
+    expect(html).toMatch(/data-lane-body="u3" class="time-hours relative time-cal-add/)
+    expect(html).toMatch(/data-lane-body="u4" class="time-hours relative\s+"/)
+    // What has no time waits over the calendar with whose it is.
+    const tray = /<section data-tray="untimed" data-tray-count="2"[^>]*>(.*?)<\/section>/.exec(html)?.[1] ?? ''
+    expect(tray).toContain('Lobby flowers')
+    expect(tray).toContain('Nobody yet')
+    expect(html.indexOf('data-tray="untimed"')).toBeLessThan(html.indexOf('data-calendar'))
   })
 })

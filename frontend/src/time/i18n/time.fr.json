@@ -23,7 +23,8 @@
     "save": "Enregistrer",
     "saved": "Enregistré",
     "today": "Aujourd’hui",
-    "tomorrow": "Demain"
+    "tomorrow": "Demain",
+    "undo": "Annuler"
   },
   "errors": {
     "ai_budget_used_up": "Le quota d’IA de ce mois est épuisé. L’IA revient le mois prochain, ou tout de suite avec une formule supérieure.",

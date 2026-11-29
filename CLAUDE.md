@@ -496,6 +496,17 @@ or add the next dated one, at the end of a session.
   with their name; a page's sections are `ui/SectionNav` kept in `?tab=` (Achievements: `winsTabs`); figures are
   `ui/StatTile`s in a `StatRow` (what a figure counts is its `tip`); signals go through `ui/SignalList`. A sentence
   moved into an (i) stays in all five bundles; one a person needs in order to act stays in sight.
+- The day's calendar (owner 2026-11-29, "easier to add, change, move tasks … drag and drop … full width";
+  `docs/time-planner-workspace.md` "The day's calendar, worked by hand"): one component, `plan/DayTimeline.tsx`, for the
+  Planner and My day, its own scrolling view the page's whole width. What a hand does is arithmetic in
+  `plan/dragLogic.ts` (pure, tested: quarters, the shortest task, the hours drawn, the keys, which call a change makes);
+  `plan/calendarGestures.ts` only listens (pointer events on the window, one gesture at a time — never HTML5 drag and
+  drop for a task on the calendar; the trays' chips use it to be dropped on it). Every write is `plan/useCalendarWrites`
+  through the full admin's own planner calls — `move` for a time or a person, `update` with start, end and length
+  together for a new length, the person sent only when the lane changed — and says what it did with Undo. A page hides
+  what `time/lib/rights.ts` would refuse (no edges, no tick, no add on a colleague's lane); a new gesture gets its rule in
+  `dragLogic` and its row in the runbook's table. The calendar's classes are `time-cal*`; a grip is a pseudo-element
+  without motion of its own.
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

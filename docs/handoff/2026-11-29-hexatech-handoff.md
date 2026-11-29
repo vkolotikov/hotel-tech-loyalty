@@ -159,9 +159,61 @@ Insights 376 → 270, Settings' sections 109–274 → 15–100.
 
 Nothing for the owner to do by hand: the change is what the screens say and show.
 
+## The third round of the day: the calendar, worked by hand
+
+The owner: "1. Lets do next steps or improvements, 2. and lets improve look of calendar itself and my day plan so it
+will be better design and more easier to add, change, move tasks, increase or decrease timing by drag and drop etc.
+some fancy, modern easy to use way and also full width please". Runbook: `docs/time-planner-workspace.md`, "The day's
+calendar, worked by hand (2026-11-29)" (the table of gestures and the calls they make); the code rule is a bullet of
+`CLAUDE.md`'s Time Planner section. **Frontend only**: no server file, no migration, no rule changed — the full
+admin's own `planner/tasks` calls already took everything the calendar now writes.
+
+### What changed
+
+- **One calendar for the Planner and My day** (`plan/DayTimeline.tsx`, rewritten): its own scrolling view the whole
+  width, names and hours kept in sight, lanes that fill the width, each person's load a line under their name, the
+  present time a pill with its line, opening an hour before now, three heights of an hour kept on the device.
+- **By hand**: drag a task to another time or person (a ghost follows with the new time); drag its lower or upper
+  edge to make it longer or shorter; press an empty hour, or draw a length on it, and type the title in place (the
+  sliders open the whole form); tick a task done; drop a chip from a tray onto an hour; Alt + arrows move, with Shift
+  resize; a finger resting on a task picks it up; Escape lets go. Quarters of an hour throughout.
+- **Undo**: a move or a new length is said in a line with Undo, which puts the task back by the same call.
+- **My day is wide**, the calendar its centre: what has no time and what is overdue wait over it as chips (an overdue
+  one goes onto an hour of today by a drag, or into today as it is by its button), the rest is a row of cards under
+  it. **The Planner's day** is laid out the same way. **The week's grid** keeps names and days in sight, marks today
+  and draws tasks in their type's colour.
+- **A figure's explanation reaches a phone**: `ui/StatTile`'s `tip` is a bubble on hover, focus and tap (it was a
+  tooltip a phone never showed — the first item of the last round's "left open").
+- New files: `plan/dragLogic.ts` (+ test), `plan/calendarGestures.ts`, `plan/useCalendarWrites.ts`,
+  `plan/TaskTray.tsx`. 25 strings new in five languages, 5 no longer said removed.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 507 files / 7,600 tests**
+  (506 / 7,575 before): new
+  `plan/dragLogic.test.ts` (16: every rule of a drag, a resize, a draw, the keys, the zoom, the call and the sentence,
+  the override while a write is under way), the page tests for the calendar's markup on both pages and for a
+  colleague's task where everyone plans their own day, the figure's bubble, the Undo line's rules.
+- **Real browser** (the Riga demo, a seeded day of 19 tasks): **44 checks** of the calendar by hand — a manager on
+  the Planner (move in time with the ghost and the toast, Undo; to another person, Undo; longer by the lower edge,
+  Undo; earlier by the upper edge; Escape; a press that opens; Alt + Down, Alt + Shift + Down; draw 13:00–14:30 and
+  type a title; a press for half an hour; Escape; "more options" into the form; tick; a tray chip onto 16:30; zoom
+  kept; names sticky), My day (move, Undo, an overdue task onto 18:00 today, a title typed on 12:00), a staff member
+  where everyone plans their own day, light theme (a colleague's task has no edges and does not move; mine dragged
+  over a colleague stays mine; their hours offer no add), a phone at 390 px by touch (long-press moves a task; the
+  lower grip shows), reduced motion (the ghost does not animate) — all pass, each write confirmed from the API, no
+  console error, failed request or sideways scroll. The last round's 40 + 13 checks pass on the new layout. German,
+  Spanish, French and Russian at 1440 and 390 px on My day, the Planner's day and week: nothing over the edge, no key
+  shown; a figure tapped on a phone shows its bubble inside the screen.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+DEPLOY_SECTION
+
 ## Left open
 
-- A plain tooltip (a figure's, a tab's, an icon button's name) does not show on a phone; only an (i) does, at a tap.
+- A plain tooltip (a tab's caption, an icon button's name) does not show on a phone; an (i) and a figure's tip do, at a tap.
+- The calendar: no Undo for a task dropped from a tray; no drag to another day from the day's calendar (the week's
+  grid does that); the gestures are covered by a browser check run in the session, not by a test in the repository.
 - The full admin's own Planner keeps its own look (it is not part of this workspace's round).
 - The full admin's own Planner shows nothing of recognition (needs the owner's say-so for that screen).
 - Nothing is pushed to a phone; the Monday email is the only message that leaves the planner.

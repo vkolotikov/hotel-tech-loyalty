@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlarmClock, ArrowRight, CalendarCheck, CalendarRange, CircleDashed, Inbox, Moon, Pause, Play, Plus, Sparkles, StickyNote, Sun, Timer, Wand2 } from 'lucide-react'
+import { AlarmClock, ArrowRight, CalendarCheck, CalendarPlus, CalendarRange, CircleDashed, Inbox, Moon, Pause, Play, Plus, Sparkles, StickyNote, Sun, Timer, Wand2 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { useTimeActions } from '../TimeActions'
 import { useBoot } from '../TimeProvider'
@@ -14,11 +14,14 @@ import { addDays } from '../lib/dates'
 import { errorText } from '../lib/errors'
 import { clockOf, dayLabel, duration, firstName, planned, weekdayName } from '../lib/format'
 import { useRefresh } from '../lib/queries'
+import { mayChange, meOf, rightsOf } from '../lib/rights'
 import { rankSignals } from '../lib/signals'
 import { assignmentOf, plannerApi } from '../lib/tasks'
 import type { Task } from '../lib/types'
 import { DayTimeline } from '../plan/DayTimeline'
 import { PlanDialog } from '../plan/PlanDialog'
+import { TaskTray } from '../plan/TaskTray'
+import { useCalendarWrites } from '../plan/useCalendarWrites'
 import { TaskCard, useTaskActions } from '../task/TaskCard'
 import { Card } from '../ui/Card'
 import { IconButton } from '../ui/IconButton'
@@ -38,6 +41,10 @@ import { PulseCard, PulseFact } from '../../workspace/pulse/PulseCard'
  * My day (2026-11-09): what I am on now and next, my day on the clock, what has no time yet, what is overdue, what the
  * pool offers, the week at a glance and the day's note — with the quickest ways to add work (type it, say it, or let the
  * AI read it) and to plan the day with the AI.
+ *
+ * Since 2026-11-29 the day's calendar is the page's centre, the whole width: what has no time and what is overdue wait
+ * over it as chips to drag onto an hour, and the rest (the assistant, the briefing, the pool, the week, the note) is a
+ * row of cards under it. What a hand does on the calendar is written by the Planner's own `useCalendarWrites`.
  */
 export function TodayPage() {
   const { t, i18n } = useTranslation()
@@ -53,18 +60,21 @@ export function TodayPage() {
   const units = { h: t('time.common.h', 'h'), min: t('time.common.min', 'min') }
   const data = today.data
   const me = data?.me ?? null
-  const { clock } = useTaskActions()
-  const lane = { key: boot.staff.key, user_id: boot.staff.id, name: boot.staff.name }
+  const { clock, toggle } = useTaskActions()
+  const lane = meOf(boot)
+  const rights = rightsOf(boot)
+  // Everything put on my calendar is mine: a task dragged in from a tray is given to me with its time.
+  const calendar = useCalendarWrites({ date: boot.venue.today, personOf: () => lane })
 
   const add = useMutation({
     mutationFn: (title: string) => plannerApi.create({ title, task_date: boot.venue.today, priority: 'Normal', ...assignmentOf(lane) }),
     onSuccess: () => { setQuick(''); refresh(); toast(t('time.task.created', 'Task added')) },
     onError: error => toast(errorText(t, error), 'danger'),
   })
-  const move = useMutation({
-    mutationFn: ({ task, date, start }: { task: Task; date: string | null; start?: string | null }) =>
-      plannerApi.move(task.id, { task_date: date, ...(start !== undefined ? { start_time: start } : {}), ...assignmentOf(lane) }),
-    onSuccess: refresh,
+  // An overdue task brought into today as it is (its time, if it had one, is kept by the server).
+  const bring = useMutation({
+    mutationFn: (task: Task) => plannerApi.move(task.id, { task_date: boot.venue.today, ...assignmentOf(lane) }),
+    onSuccess: () => { refresh(); toast(t('time.today.brought', 'Moved into today')) },
     onError: error => toast(errorText(t, error), 'danger'),
   })
   const take = useMutation({
@@ -86,23 +96,26 @@ export function TodayPage() {
   const allTasks = [...(me?.tasks ?? []), ...(me?.overdue ?? [])]
   const names = { person: () => boot.staff.name, task: (id: number) => allTasks.find(x => x.id === id) }
 
+  const waiting = untimed(me)
+  const overdue = me?.overdue ?? []
+  const planner = t('time.today.open_planner', 'Team planner')
+
   return (
-    <Page title={greeting} icon={part === 'evening' ? Moon : Sun} fact={dayLabel(boot.venue.today, i18n.language, 'long')}
+    <Page wide title={greeting} icon={part === 'evening' ? Moon : Sun} fact={dayLabel(boot.venue.today, i18n.language, 'long')}
       actions={(
-        <AiButton onClick={() => setPlanning(true)} title={planLabel} aria-label={planLabel}>
-          <Wand2 size={15} aria-hidden />{t('time.plan.short.me', 'Plan my day')}
-        </AiButton>
+        <>
+          <IconButton tone="neutral" icon={CalendarRange} to={`/time/plan?date=${boot.venue.today}`} label={planner} />
+          <AiButton onClick={() => setPlanning(true)} title={planLabel} aria-label={planLabel}>
+            <Wand2 size={15} aria-hidden />{t('time.plan.short.me', 'Plan my day')}
+          </AiButton>
+        </>
       )}>
       <PulseCard pulse={pulse.data} greet={false}>
-        {data?.next && (
-          <>
-            {data.next && <PulseFact value={data.next.start_time ? data.next.start_time.slice(0, 5) : '·'} label={`${t('time.today.next', 'Up next')}: ${data.next.title}`} />}
-          </>
-        )}
+        {data?.next && <PulseFact value={data.next.start_time ? data.next.start_time.slice(0, 5) : '·'} label={`${t('time.today.next', 'Up next')}: ${data.next.title}`} />}
       </PulseCard>
       <QueryState loading={today.isLoading} error={today.error} onRetry={() => void today.refetch()}>
         {data && (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* Add work the quickest way: type and press Enter, speak, or hand it to the AI. */}
             <form className="flex flex-wrap items-center gap-2 rounded-2xl border border-a-border bg-a-surface p-2 shadow-a-sm"
               onSubmit={e => { e.preventDefault(); if (quick.trim()) add.mutate(quick.trim()) }}>
@@ -126,110 +139,105 @@ export function TodayPage() {
                 tip={progress.donePct !== null ? t('time.today.done_pct', '{{pct}} % of the day’s tasks', { pct: progress.donePct }) : t('time.today.nothing_yet', 'Nothing planned yet')} />
               <StatTile icon={Timer} tone="progress" label={t('time.today.planned', 'Planned')} value={planned(me?.planned_minutes ?? 0, units)}
                 hint={me ? t('time.today.of_capacity', 'of {{capacity}} ({{pct}} %)', { capacity: duration(me.capacity_minutes, units), pct: me.load_pct ?? 0 }) : undefined} />
-              <StatTile icon={AlarmClock} tone={(me?.overdue.length ?? 0) > 0 ? 'danger' : 'neutral'} label={t('time.today.overdue', 'Overdue')} value={me?.overdue.length ?? 0}
+              <StatTile icon={AlarmClock} tone={overdue.length > 0 ? 'danger' : 'neutral'} label={t('time.today.overdue', 'Overdue')} value={overdue.length}
                 tip={t('time.today.overdue_tip', 'Open tasks from the last 30 days')} />
               <StatTile icon={Inbox} tone="accent" label={t('time.today.pool', 'In the pool for you')} value={data.backlog.pool} to="/time/backlog"
                 tip={t('time.today.bucket', '{{count}} in your bucket', { count: data.backlog.mine })} />
             </StatRow>
 
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <div className="min-w-0 space-y-5">
-                {/* Now or next. */}
-                {next && (
-                  <section className={`flex flex-wrap items-center gap-4 rounded-2xl border p-4 shadow-a-sm ${next.running ? 'border-a-st-progress/40 bg-a-st-progress/8' : 'border-a-border bg-a-surface'}`}>
-                    <span aria-hidden className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${next.running ? 'bg-a-st-progress/15 text-a-st-progress' : 'bg-a-accent/12 text-a-accent-text'}`}>
-                      {next.running ? <Timer size={20} className="animate-pulse" /> : <ArrowRight size={20} />}
-                    </span>
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openTask(next)}>
-                      <span className="block text-xs font-semibold uppercase tracking-wide text-a-text-2">{next.running ? t('time.today.now', 'On it now') : t('time.today.next', 'Up next')}</span>
-                      <span className="block truncate font-a-display text-xl text-a-text">{next.title}</span>
-                      <span className="block text-sm text-a-text-2">
-                        {next.start_time ? `${next.start_time}–${next.end_time}` : t('time.task.no_time', 'No time yet')} · {duration(next.minutes, units)}
-                        {next.running && next.started_at ? ` · ${t('time.today.since', 'since {{time}}', { time: clockOf(next.started_at, i18n.language, boot.venue.timezone) })}` : ''}
-                      </span>
-                    </button>
-                    {next.running ? (
-                      <div className="flex gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => clock.mutate({ task: next, action: 'pause' })}><Pause size={14} aria-hidden />{t('time.task.pause', 'Pause')}</Button>
-                        <Button size="sm" onClick={() => clock.mutate({ task: next, action: 'finish' })}>{t('time.task.finish', 'Finish')}</Button>
-                      </div>
-                    ) : (
-                      <Button size="sm" onClick={() => clock.mutate({ task: next, action: 'start' })}><Play size={14} aria-hidden />{t('time.task.start_clock', 'Start')}</Button>
-                    )}
-                  </section>
-                )}
-
-                <Card title={t('time.today.timeline', 'My day on the clock')} description={t('time.today.timeline_line', 'Press an empty hour to add a task there; drag a task to move it.')} icon={CalendarCheck} padded={false}
-                  action={<IconButton size="sm" tone="accent" icon={CalendarRange} to={`/time/plan?date=${boot.venue.today}`} label={t('time.today.open_planner', 'Team planner')} />}>
-                  <div className="p-3">
-                    {me ? (
-                      <DayTimeline now={data.now} hourPx={56}
-                        lanes={[{ key: me.key, name: t('time.today.me', 'Me'), works: me.works, window: me.window, tasks: timed(me), load_pct: me.load_pct, planned_minutes: me.planned_minutes, capacity_minutes: me.capacity_minutes }]}
-                        onOpen={task => openTask(task)}
-                        onCreate={(_, start) => openTask(null, { task_date: boot.venue.today, start_time: start, person: boot.staff.key })}
-                        onMove={(task, _, start) => move.mutate({ task, date: boot.venue.today, start })} />
-                    ) : <p className="p-4 text-sm text-a-text-2">{t('time.today.not_on_team', 'You are not on the planner’s team list.')}</p>}
+            {/* Now or next. */}
+            {next && (
+              <section data-next="" className={`flex flex-wrap items-center gap-4 rounded-2xl border p-4 shadow-a-sm ${next.running ? 'border-a-st-progress/40 bg-a-st-progress/8' : 'border-a-border bg-a-surface'}`}>
+                <span aria-hidden className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${next.running ? 'bg-a-st-progress/15 text-a-st-progress' : 'bg-a-accent/12 text-a-accent-text'}`}>
+                  {next.running ? <Timer size={20} className="animate-pulse" /> : <ArrowRight size={20} />}
+                </span>
+                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openTask(next)}>
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-a-text-2">{next.running ? t('time.today.now', 'On it now') : t('time.today.next', 'Up next')}</span>
+                  <span className="block truncate font-a-display text-xl text-a-text">{next.title}</span>
+                  <span className="block text-sm text-a-text-2">
+                    {next.start_time ? `${next.start_time}–${next.end_time}` : t('time.task.no_time', 'No time yet')} · {duration(next.minutes, units)}
+                    {next.running && next.started_at ? ` · ${t('time.today.since', 'since {{time}}', { time: clockOf(next.started_at, i18n.language, boot.venue.timezone) })}` : ''}
+                  </span>
+                </button>
+                {next.running ? (
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => clock.mutate({ task: next, action: 'pause' })}><Pause size={14} aria-hidden />{t('time.task.pause', 'Pause')}</Button>
+                    <Button size="sm" onClick={() => clock.mutate({ task: next, action: 'finish' })}>{t('time.task.finish', 'Finish')}</Button>
                   </div>
-                </Card>
-
-                {/* Shown while something has no time: an empty card said nothing. */}
-                {untimed(me).length > 0 && (
-                  <Card title={t('time.today.untimed', 'Without a time')} description={t('time.today.untimed_line', 'Give them a time, or let the AI fit them into your day.')} icon={CircleDashed}
-                    hint={untimed(me).length}
-                    action={untimed(me).some(x => !x.done) ? <IconButton size="sm" tone="ai" icon={Sparkles} onClick={() => setPlanning(true)} label={t('time.today.fit_ai', 'Let the AI fit them in')} /> : undefined}>
-                    <div className="space-y-2">{untimed(me).map(task => <TaskCard key={task.id} task={task} onOpen={x => openTask(x)} />)}</div>
-                  </Card>
+                ) : (
+                  <Button size="sm" onClick={() => clock.mutate({ task: next, action: 'start' })}><Play size={14} aria-hidden />{t('time.task.start_clock', 'Start')}</Button>
                 )}
-              </div>
+              </section>
+            )}
 
-              <aside className="min-w-0 space-y-5">
+            {/* What waits for an hour: the day's tasks without a time, and the open ones of earlier days. */}
+            {(waiting.length > 0 || overdue.length > 0) && (
+              <div className="flex flex-wrap gap-3">
+                <TaskTray kind="untimed" title={t('time.today.untimed', 'Without a time')} icon={CircleDashed} onOpen={x => openTask(x)}
+                  items={waiting.map(task => ({ task }))} line={t('time.today.untimed_line', 'Drag one onto an hour, or let the AI fit them into your day.')}
+                  action={waiting.some(x => !x.done) ? <IconButton size="sm" tone="ai" icon={Sparkles} onClick={() => setPlanning(true)} label={t('time.today.fit_ai', 'Let the AI fit them in')} /> : undefined} />
+                <TaskTray kind="overdue" tone="danger" title={t('time.today.overdue_title', 'Overdue')} icon={AlarmClock} onOpen={x => openTask(x)}
+                  items={overdue.map(task => ({ task, note: task.task_date ? dayLabel(task.task_date, i18n.language) : undefined }))}
+                  line={t('time.today.overdue_line', 'Drag one onto an hour of today, or bring it in as it is.')}
+                  itemAction={task => (
+                    <button type="button" data-to-today="" disabled={bring.isPending} onClick={() => bring.mutate(task)}
+                      aria-label={`${t('time.today.to_today_long', 'Bring into today')}: ${task.title}`} title={t('time.today.to_today_long', 'Bring into today')}
+                      className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded-md text-a-accent-text hover:bg-a-accent/12"><CalendarPlus size={14} aria-hidden /></button>
+                  )} />
+              </div>
+            )}
+
+            {/* My day on the clock, the whole width. */}
+            {me ? (
+              <section aria-label={t('time.today.timeline', 'My day on the clock')}>
+                <DayTimeline now={data.now} viewKey={data.date} maxHeight="max(26rem, calc(100dvh - 13rem))"
+                  lanes={[{ key: me.key, name: t('time.today.timeline', 'My day on the clock'), works: me.works, window: me.window, tasks: timed(me), load_pct: me.load_pct, planned_minutes: me.planned_minutes, capacity_minutes: me.capacity_minutes }]}
+                  extra={[...waiting, ...overdue]}
+                  onOpen={task => openTask(task)}
+                  onCreate={(_, start, minutes, title) => openTask(null, { task_date: boot.venue.today, start_time: start, person: boot.staff.key, ...(minutes ? { duration_minutes: String(minutes) } : {}), ...(title ? { title } : {}) })}
+                  onQuickAdd={calendar.quickAdd} onChange={calendar.change} onToggle={task => toggle.mutate(task)}
+                  mayChange={task => mayChange(rights, task)} />
+              </section>
+            ) : <Card><p className="py-4 text-sm text-a-text-2">{t('time.today.not_on_team', 'You are not on the planner’s team list.')}</p></Card>}
+
+            <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="min-w-0 space-y-4">
                 <AskBox />
                 <ReviewCard ask={{ kind: 'day', date: boot.venue.today, person: boot.staff.key }} title={t('time.today.briefing', 'AI briefing')}
                   line={t('time.today.briefing_line', 'A quick read of your day and what to change.')} />
+              </div>
 
-                {signals.length > 0 && (
-                  <Card title={t('time.today.heads_up', 'Heads-up')} icon={AlarmClock} tone="pending">
-                    <SignalList signals={signals} names={names} units={units} />
-                  </Card>
-                )}
+              {signals.length > 0 && (
+                <Card title={t('time.today.heads_up', 'Heads-up')} icon={AlarmClock} tone="pending">
+                  <SignalList signals={signals} names={names} units={units} />
+                </Card>
+              )}
 
-                {me && me.overdue.length > 0 && (
-                  <Card title={t('time.today.overdue_title', 'Overdue')} description={t('time.today.overdue_line', 'Bring them into today, or open them.')} icon={AlarmClock} tone="danger" hint={me.overdue.length}>
-                    <div className="space-y-2">
-                      {me.overdue.slice(0, 6).map(task => (
-                        <TaskCard key={task.id} task={task} showDay onOpen={x => openTask(x)}
-                          actions={<button type="button" onClick={() => move.mutate({ task, date: boot.venue.today, start: null })} className="rounded-full bg-a-accent/12 px-2.5 py-1 text-xs font-semibold text-a-accent-text">{t('time.today.to_today', 'Today')}</button>} />
-                      ))}
-                    </div>
-                  </Card>
-                )}
-
-                {data.pool_top.length > 0 && (
-                  <Card title={t('time.today.from_pool', 'From the pool')} description={t('time.today.from_pool_line', 'Open work your skills allow. Take one into today.')} icon={Inbox}
-                    action={<Link to="/time/backlog" className="text-sm font-semibold text-a-accent-text">{t('time.common.all', 'All')}</Link>}>
-                    <div className="space-y-2">
-                      {data.pool_top.map(task => (
-                        <TaskCard key={task.id} task={task} compact onOpen={x => openTask(x)}
-                          actions={<button type="button" disabled={take.isPending} onClick={() => take.mutate(task)} className="rounded-full bg-a-accent px-2.5 py-1 text-xs font-semibold text-a-accent-ink">{t('time.today.take', 'Take')}</button>} />
-                      ))}
-                    </div>
-                  </Card>
-                )}
-
-                <Card title={t('time.today.week', 'My week')} icon={CalendarCheck} description={t('time.today.week_line', 'Planned time day by day. Press a day to open it.')}>
-                  <div className="flex items-end gap-2" role="list" aria-label={t('time.today.week', 'My week')}>
-                    {data.week.map((d, i) => (
-                      <Link key={d.date} role="listitem" to={`/time/plan?date=${d.date}`} className="flex min-w-0 flex-1 flex-col items-center gap-1"
-                        aria-label={`${dayLabel(d.date, i18n.language)}: ${duration(d.minutes, units)}, ${d.done}/${d.tasks}`}>
-                        <span className="flex h-20 w-full items-end"><span className={`block w-full rounded-t-md ${d.date === data.date ? 'bg-a-accent' : 'bg-a-accent/35'}`} style={{ height: `${Math.max(4, weekHeights(data.week)[i])}%` }} /></span>
-                        <span className={`text-xs ${d.date === data.date ? 'font-semibold text-a-text' : 'text-a-text-2'}`}>{weekdayName(i + 1, i18n.language)}</span>
-                      </Link>
+              {data.pool_top.length > 0 && (
+                <Card title={t('time.today.from_pool', 'From the pool')} description={t('time.today.from_pool_line', 'Open work your skills allow. Take one into today.')} icon={Inbox}
+                  action={<Link to="/time/backlog" className="text-sm font-semibold text-a-accent-text">{t('time.common.all', 'All')}</Link>}>
+                  <div className="space-y-2">
+                    {data.pool_top.map(task => (
+                      <TaskCard key={task.id} task={task} compact onOpen={x => openTask(x)}
+                        actions={<button type="button" disabled={take.isPending} onClick={() => take.mutate(task)} className="rounded-full bg-a-accent px-2.5 py-1 text-xs font-semibold text-a-accent-ink">{t('time.today.take', 'Take')}</button>} />
                     ))}
                   </div>
                 </Card>
+              )}
 
-                <DayNote key={`${data.date}:${data.note ?? ''}`} date={data.date} initial={data.note ?? ''} />
-              </aside>
+              <Card title={t('time.today.week', 'My week')} icon={CalendarCheck} description={t('time.today.week_line', 'Planned time day by day. Press a day to open it.')}>
+                <div className="flex items-end gap-2" role="list" aria-label={t('time.today.week', 'My week')}>
+                  {data.week.map((d, i) => (
+                    <Link key={d.date} role="listitem" to={`/time/plan?date=${d.date}`} className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                      aria-label={`${dayLabel(d.date, i18n.language)}: ${duration(d.minutes, units)}, ${d.done}/${d.tasks}`}>
+                      <span className="flex h-20 w-full items-end"><span className={`block w-full rounded-t-md ${d.date === data.date ? 'bg-a-accent' : 'bg-a-accent/35'}`} style={{ height: `${Math.max(4, weekHeights(data.week)[i])}%` }} /></span>
+                      <span className={`text-xs ${d.date === data.date ? 'font-semibold text-a-text' : 'text-a-text-2'}`}>{weekdayName(i + 1, i18n.language)}</span>
+                    </Link>
+                  ))}
+                </div>
+              </Card>
+
+              <DayNote key={`${data.date}:${data.note ?? ''}`} date={data.date} initial={data.note ?? ''} />
             </div>
           </div>
         )}
