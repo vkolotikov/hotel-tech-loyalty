@@ -185,6 +185,27 @@ trait SetsUpTimeWorkspace
                 $t->timestamps();
             });
         }
+        // Thanks (2026-11-29), with the index that says "one a day from one person to another", as the migration builds it.
+        if (!Schema::hasTable('planner_thanks')) {
+            Schema::create('planner_thanks', function (Blueprint $t) {
+                $t->bigIncrements('id');
+                $t->unsignedBigInteger('organization_id');
+                $t->unsignedBigInteger('from_user_id');
+                $t->unsignedBigInteger('to_user_id');
+                $t->string('reason', 20);
+                $t->string('note', 200)->nullable();
+                $t->date('thanked_on');
+                $t->timestamps();
+                $t->unique(['organization_id', 'from_user_id', 'to_user_id', 'thanked_on'], 'planner_thanks_once_a_day');
+            });
+        }
+        foreach (['wants_time_week_email' => fn (Blueprint $t) => $t->boolean('wants_time_week_email')->default(false),
+            'time_week_email_last_sent_at' => fn (Blueprint $t) => $t->timestamp('time_week_email_last_sent_at')->nullable(),
+            'language' => fn (Blueprint $t) => $t->string('language', 5)->nullable()] as $column => $add) {
+            if (!Schema::hasColumn('users', $column)) {
+                Schema::table('users', $add);
+            }
+        }
         if (!Schema::hasTable('crm_settings')) {
             Schema::create('crm_settings', function (Blueprint $t) {
                 $t->bigIncrements('id');

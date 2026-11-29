@@ -26,7 +26,10 @@ use Carbon\CarbonImmutable;
  *   PLANNED_SHARE per cent of the person's working time planned; WorkWindow::capacityFor, the day board's own rule).
  * - **The streak**: days in a row with the daily goal met; a day without tasks is skipped, and today does not break it
  *   until it is over.
- * - **Badges** (BADGES: code → what it takes) for the week's work, the streak and last week's places.
+ * - **Badges** (BADGES: code → what it takes) for the week's work, the streak, last week's places, and — the one that
+ *   is not read from the tasks — the thank-yous colleagues said (Thanks).
+ * - **A goal of one's own**: a manager may give a person their own daily goal (`planner_profile.daily_goal`); the
+ *   organisation's holds for everyone else.
  * - **The week's ranking** (Monday to Sunday, the venue's days) of everyone with an account who has work that week, by
  *   points, then finished tasks, then name; equal points share a place.
  *
@@ -102,6 +105,8 @@ final class Recognition
         'streak_7'      => 7,
         'podium'        => 1,
         'champion'      => 1,
+        // Thank-yous received from colleagues in the week (Thanks): the one badge that is not read from the tasks.
+        'team_player'   => 3,
     ];
 
     /** @var array<string, array<string, array{planned: int, done: int, minutes: int}>> person → day → the day's own tasks */
@@ -127,6 +132,9 @@ final class Recognition
 
     /** Whether the organisation shows characters (Buddies). */
     private bool $buddies = true;
+
+    /** @var array<string, int> thank-yous received this week, by person (Thanks) */
+    private array $thanked = [];
 
     /** How many past weeks `history()` answers. */
     public const HISTORY_WEEKS = 8;
@@ -220,6 +228,7 @@ final class Recognition
         $weekTo = $monday->addDays(6)->toDateString();
         $this->read($day->subDays(self::LOOK_BACK)->toDateString(), VenueClock::zone($orgId));
         $this->xp = $this->levels->counts($this->people);
+        $this->thanked = Thanks::receivedBetween($weekFrom, $this->today);
 
         $ranking = $this->ranking($weekFrom, $this->today);
         $last = $this->ranking($monday->subDays(7)->toDateString(), $monday->subDay()->toDateString());
@@ -266,7 +275,8 @@ final class Recognition
                 'today'  => [
                     'planned'        => $state['planned'],
                     'done'           => $state['done'],
-                    'goal'           => $this->goal,
+                    // The person's own goal where a manager set one for them, else the organisation's.
+                    'goal'           => $this->goalOf($key),
                     'goal_met'       => $state['goal_met'],
                     'sweep'          => $state['sweep'],
                     'day_planned'    => $state['day_planned'],
@@ -287,7 +297,11 @@ final class Recognition
                     'of'           => $placed ? count($ranking) : null,
                 ],
                 'streak' => $streak,
-                'badges' => $this->badges($week, $streak, $placed ? $lastRank : null, $placed),
+                'badges' => $this->badges($week, $streak, $placed ? $lastRank : null, $placed, $this->thanked[$key] ?? 0),
+                // The best day of the weeks read (before today), to beat: nothing kept, the tasks say it.
+                'best_day' => $this->bestDay($key, $day),
+                // Thank-yous received from colleagues this week (Thanks); they are worth no points.
+                'thanks' => $this->thanked[$key] ?? 0,
                 'last_week' => $mineLast ? [
                     'points'  => $mineLast['points'],
                     'rank'    => $placed ? $mineLast['rank'] : null,
@@ -337,7 +351,7 @@ final class Recognition
                     'streak' => $streak,
                     // The same badges the person's own page counts (last week's places only where places are told).
                     'badges' => count(array_filter(
-                        $this->badges($r['score'], $streak, $placed ? ($lastRanks[$r['person']] ?? null) : null, $placed),
+                        $this->badges($r['score'], $streak, $placed ? ($lastRanks[$r['person']] ?? null) : null, $placed, $this->thanked[$r['person']] ?? 0),
                         fn ($b) => $b['earned'],
                     )),
                     // Places gained since yesterday ended; never places lost.
@@ -459,6 +473,34 @@ final class Recognition
             $mode === self::PODIUM             => array_values(array_filter($ranking, fn ($r) => $r['rank'] <= 3 || $r['person'] === $key)),
             default                            => array_values(array_filter($ranking, fn ($r) => $r['person'] === $key)),
         };
+    }
+
+    /** How many finished tasks make a person's daily goal: their own where a manager set one, else the organisation's. */
+    private function goalOf(string $key): int
+    {
+        return PlannerProfiles::goal($this->people[$key]['profile']['daily_goal'] ?? null) ?? $this->goal;
+    }
+
+    /**
+     * A person's best day before today among the days read, or none.
+     *
+     * @return array{date: string, points: int}|null
+     */
+    private function bestDay(string $key, CarbonImmutable $today): ?array
+    {
+        $best = null;
+        for ($i = 1; $i <= self::LOOK_BACK; $i++) {
+            $date = $today->subDays($i)->toDateString();
+            if (!isset($this->days[$key][$date]) && !isset($this->earned[$key][$date])) {
+                continue;
+            }
+            $points = $this->dayState($key, $date)['points'];
+            if ($points > 0 && ($best === null || $points > $best['points'])) {
+                $best = ['date' => $date, 'points' => $points];
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -590,8 +632,9 @@ final class Recognition
         $dayPlanned = $capacity > 0 && $d['minutes'] * 100 >= $capacity * self::PLANNED_SHARE;
         $everything = $d['planned'] >= 1 && $d['done'] === $d['planned'];
         // A day of few long tasks reaches the goal by finishing all of them, when the day was well filled.
-        $goalMet = $d['done'] >= $this->goal || ($everything && $dayPlanned);
-        $sweep = $everything && ($d['planned'] >= $this->goal || $dayPlanned);
+        $goal = $this->goalOf($key);
+        $goalMet = $d['done'] >= $goal || ($everything && $dayPlanned);
+        $sweep = $everything && ($d['planned'] >= $goal || $dayPlanned);
 
         $tasks = array_column($this->earned[$key][$date] ?? [], 'points');
         rsort($tasks);
@@ -691,7 +734,7 @@ final class Recognition
      * @param  array<string, int>  $week
      * @return list<array{code: string, earned: bool, have: int, need: int}>
      */
-    private function badges(array $week, int $streak, ?int $lastRank, bool $placed): array
+    private function badges(array $week, int $streak, ?int $lastRank, bool $placed, int $thanked = 0): array
     {
         $badge = fn (string $code, int $have, ?bool $earned = null) => [
             'code'   => $code,
@@ -715,6 +758,7 @@ final class Recognition
             $out[] = $badge('podium', $lastRank !== null && $lastRank <= 3 ? 1 : 0);
             $out[] = $badge('champion', $lastRank === 1 ? 1 : 0);
         }
+        $out[] = $badge('team_player', $thanked);
 
         return $out;
     }

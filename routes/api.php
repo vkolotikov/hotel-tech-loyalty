@@ -1741,6 +1741,11 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                     Route::get('recognition/history', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'recognitionHistory']);
                     // My character (Buddies, 2026-11-28): the one field of a planner profile a person writes for themselves.
                     Route::put('buddy', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'chooseBuddy']);
+                    // Thanks between colleagues (2026-11-29): kept as said, worth no points; and my own Monday email.
+                    Route::get('thanks', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'thanks']);
+                    Route::post('thanks', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'sayThanks']);
+                    Route::delete('thanks/{thanks}', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'takeBackThanks'])->whereNumber('thanks');
+                    Route::put('week-email', [\App\Http\Controllers\Api\V1\Admin\Time\WorkspaceController::class, 'weekEmail']);
                     // The planner's settings without the CRM's settings area (an organisation may have bought the Time Planner alone).
                     Route::get('settings', [\App\Http\Controllers\Api\V1\Admin\Time\SettingsController::class, 'index']);
                     Route::put('settings/{key}', [\App\Http\Controllers\Api\V1\Admin\Time\SettingsController::class, 'update'])->where('key', '[a-z_]+');

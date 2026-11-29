@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  * - `break_minutes`: kept free in the middle of their day.
  * - `job_title`, `level` (LEVELS), `strengths` and `develop` (what they are learning or should grow in): the rest of what
  *   a manager teaches the planner's AI about a person (2026-11-14, the AI assistant); the AI reads them, nothing else.
+ * - `daily_goal` (2026-11-29): how many finished tasks make this person's daily goal in recognition, where it differs
+ *   from the organisation's (a part-timer, someone whose work comes in few long tasks); null = the organisation's.
  * - `buddy` and `gear` (2026-11-28): the character a person chose for themselves (Buddies::KINDS, or `none`) and what
  *   it wears (Buddies::GEAR, or `none`), the only fields a person writes for their own profile (`chooseBuddy`); a
  *   manager's save of the rest leaves them alone.
@@ -37,7 +39,7 @@ final class PlannerProfiles
     public const LEVELS = ['trainee', 'junior', 'experienced', 'senior', 'lead'];
 
     /**
-     * @return array{skills: ?list<string>, knowledge: string, work_start: ?string, work_end: ?string, work_days: ?list<int>, break_minutes: int, job_title: string, level: ?string, strengths: string, develop: string, buddy: ?string, gear: ?string}
+     * @return array{skills: ?list<string>, knowledge: string, work_start: ?string, work_end: ?string, work_days: ?list<int>, break_minutes: int, job_title: string, level: ?string, strengths: string, develop: string, buddy: ?string, gear: ?string, daily_goal: ?int}
      */
     public static function of(Staff $staff): array
     {
@@ -65,6 +67,8 @@ final class PlannerProfiles
             'buddy'         => Buddies::choice($profile['buddy'] ?? null),
             // … and of what it wears (an outfit, `none`, or null for never chose).
             'gear'          => Buddies::gearChoice($profile['gear'] ?? null),
+            // The person's own daily goal, or null for the organisation's.
+            'daily_goal'    => self::goal($profile['daily_goal'] ?? null),
         ];
     }
 
@@ -72,13 +76,19 @@ final class PlannerProfiles
     public static function blank(): array
     {
         return ['skills' => null, 'knowledge' => '', 'work_start' => null, 'work_end' => null, 'work_days' => null, 'break_minutes' => 0,
-            'job_title' => '', 'level' => null, 'strengths' => '', 'develop' => '', 'buddy' => null, 'gear' => null];
+            'job_title' => '', 'level' => null, 'strengths' => '', 'develop' => '', 'buddy' => null, 'gear' => null, 'daily_goal' => null];
+    }
+
+    /** A personal daily goal as it is kept: a whole number from 1 to Recognition::GOAL_MAX, else none. */
+    public static function goal(mixed $value): ?int
+    {
+        return is_numeric($value) && (int) $value >= 1 && (int) $value <= Recognition::GOAL_MAX ? (int) $value : null;
     }
 
     /**
      * Saves the fields present in $data (validated by the controller); a field left out keeps its value.
      *
-     * @param  array{knowledge?: ?string, work_start?: ?string, work_end?: ?string, work_days?: ?list<int>, break_minutes?: ?int, job_title?: ?string, level?: ?string, strengths?: ?string, develop?: ?string}  $data
+     * @param  array{knowledge?: ?string, work_start?: ?string, work_end?: ?string, work_days?: ?list<int>, break_minutes?: ?int, job_title?: ?string, level?: ?string, strengths?: ?string, develop?: ?string, daily_goal?: ?int}  $data
      */
     public function write(int $userId, array $data): Staff
     {
@@ -100,6 +110,7 @@ final class PlannerProfiles
                 // The person's own (chooseBuddy): a manager's save of the rest never changes or loses them.
                 'buddy'         => $current['buddy'],
                 'gear'          => $current['gear'],
+                'daily_goal'    => array_key_exists('daily_goal', $data) ? self::goal($data['daily_goal']) : $current['daily_goal'],
             ];
             if ($profile['work_start'] !== null && $profile['work_end'] !== null
                 && WorkWindow::toMinutes($profile['work_end']) <= WorkWindow::toMinutes($profile['work_start'])) {

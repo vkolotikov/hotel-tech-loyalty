@@ -19,7 +19,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name', 'email', 'password', 'phone', 'date_of_birth',
         'nationality', 'language', 'avatar_url', 'user_type', 'organization_id',
-        'wants_daily_summary', 'wants_loyalty_digest', 'wants_content_morning_email',
+        'wants_daily_summary', 'wants_loyalty_digest', 'wants_content_morning_email', 'wants_time_week_email',
     ];
 
     protected $hidden = ['password', 'remember_token', 'email_verified_at', 'organization_id', 'platform_operator_granted_at'];
@@ -33,6 +33,8 @@ class User extends Authenticatable
         'wants_loyalty_digest' => 'boolean',
         'loyalty_digest_last_sent_at' => 'datetime',
         'wants_content_morning_email' => 'boolean',
+        'wants_time_week_email' => 'boolean',
+        'time_week_email_last_sent_at' => 'datetime',
         'wants_content_collaboration_email' => 'boolean',
         'content_morning_email_last_sent_at' => 'datetime',
     ];
