@@ -22,6 +22,7 @@ import { useTaskActions } from '../task/TaskCard'
 import { TaskGlyph, taskTint, useTaskLook } from '../task/TaskGlyph'
 import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
+import { DoneMark } from '../ui/DoneMark'
 import { IconButton } from '../ui/IconButton'
 import { InfoTip } from '../ui/InfoTip'
 import { TextArea } from '../ui/inputs'
@@ -398,9 +399,10 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                           <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
                             onClick={() => onOpen(task)} title={task.title} data-done={task.done ? '' : undefined}
                             className="time-task flex w-full min-w-0 cursor-grab items-center gap-1 px-1.5 py-[3px] text-left text-xs" style={taskTint(look.color)}>
-                            <TaskGlyph icon={look.icon} size={11} />
+                            <TaskGlyph icon={look.icon} size={13} />
                             {task.start_time ? <span className="shrink-0 tabular-nums text-a-text-2">{task.start_time}</span> : null}
-                            <span className="time-task-title truncate font-semibold">{task.title}</span>
+                            <span className="time-task-title min-w-0 flex-1 truncate font-semibold">{task.title}</span>
+                            {task.done && <DoneMark done small />}
                           </button>
                         )
                       })}
@@ -427,8 +429,9 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                         <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
                           onClick={() => onOpen(task)} title={task.title} data-done={task.done ? '' : undefined}
                           className="time-task flex w-full min-w-0 cursor-grab items-center gap-1 px-1.5 py-[3px] text-left text-xs" style={taskTint(look.color)}>
-                          <TaskGlyph icon={look.icon} size={11} />
-                          <span className="time-task-title truncate font-semibold">{task.title}</span>
+                          <TaskGlyph icon={look.icon} size={13} />
+                          <span className="time-task-title min-w-0 flex-1 truncate font-semibold">{task.title}</span>
+                          {task.done && <DoneMark done small />}
                         </button>
                       )
                     })}

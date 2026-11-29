@@ -115,7 +115,7 @@ describe('My day', () => {
     // My timed task: a block that opens, with its tick and an edge to drag at each end; the keys are said once.
     const block = /<div data-task="1" data-start="09:00" data-minutes="60"[^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
     expect(block).toMatch(/<button type="button" aria-label="09:00–10:00 Rooms 101–105" aria-describedby="time-cal-keys" aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown Alt\+Shift\+ArrowUp Alt\+Shift\+ArrowDown"/)
-    expect(block).toMatch(/<button type="button" data-tick="" aria-label="Mark done: Rooms 101–105"/)
+    expect(block).toMatch(/<button type="button" data-tick="" aria-pressed="false" aria-label="Mark done: Rooms 101–105" title="Mark done" class="time-tick [^"]*h-7 w-7[^"]*">/)
     expect(block).toMatch(/data-handle="start" title="Drag to change when it starts"/)
     expect(block).toMatch(/data-handle="end" title="Drag to make it longer or shorter"/)
     expect(html.match(/id="time-cal-keys"/g)).toHaveLength(1)
@@ -135,14 +135,17 @@ describe('My day', () => {
     // A running task shows its clock where its icon would be; its times are in the page's second text colour.
     const inside = /<div data-task="1" [^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
     expect(inside).toContain('data-task-icon="clock"')
-    expect(inside).toMatch(/<span class="block w-full truncate pl-\[17px\] text-xs leading-4 tabular-nums text-a-text-2">09:00–10:00<\/span>/)
+    expect(inside).toMatch(/<span class="block w-full truncate text-xs leading-4 tabular-nums text-a-text-2">09:00–10:00<\/span>/)
+    // On a card with the lane to itself the icon is the larger one, and so is the ring that ticks it done.
+    expect(inside).toMatch(/<svg[^>]*width="18" height="18"[^>]*data-task-icon="clock"/)
+    expect(inside).toMatch(/class="time-tick-ring grid shrink-0 place-items-center rounded-full h-5 w-5"/)
     // The chips show the type's icon; a high-priority task wears a red flag after its title.
     const flag = /data-tray-task="2".*?Linen order<\/span>(<svg[^>]*>)/.exec(html)?.[1] ?? ''
     expect(flag).toContain('data-flag="high"')
     expect(flag).toContain('text-a-danger')
     expect(html).toMatch(/<li draggable="true" data-tray-task="5" class="time-task [^"]*" style="--time-task:#10b981"><button[^>]*><svg[^>]*data-task-icon="bed-double"/)
     // In a list a task is a flat row with its icon on a square of its colour.
-    expect(html).toMatch(/<div data-task-row="9" class="group flex min-w-0 items-start gap-2.5 rounded-lg border border-a-border bg-a-surface px-2.5 py-2 /)
+    expect(html).toMatch(/<div data-task-row="9" class="group flex min-w-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors border-a-border bg-a-surface /)
     expect(html).toMatch(/<span aria-hidden="true" title="Housekeeping" class="time-task-chip grid h-7 w-7 shrink-0 place-items-center" style="--time-task:#10b981"><svg[^>]*data-task-icon="bed-double"/)
   })
 
@@ -243,7 +246,7 @@ describe('the Planner', () => {
     const theirs = /<div data-task="3" [^>]*>(.*?)<\/div>/.exec(html)?.[1] ?? ''
     expect(mine).toContain('data-handle="end"')
     expect(theirs).not.toContain('data-handle')
-    expect(theirs).toMatch(/<button type="button" data-tick="" disabled=""/)
+    expect(theirs).toMatch(/<button type="button" data-tick="" disabled="" aria-pressed="false"/)
     expect(theirs).not.toContain('aria-keyshortcuts')
     // Their task shows its type's icon (mine is on the clock and shows that instead).
     expect(theirs).toContain('data-task-icon="bed-double"')

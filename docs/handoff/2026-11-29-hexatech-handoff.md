@@ -1,6 +1,7 @@
 # HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand; how a task looks)
 
-Five rounds on this day (the fifth, at the end, gave the planner its own violet look from the owner's design): the fifth on the Time Planner's recognition (below), after it a round over the whole
+Six rounds on this day (the fifth gave the planner its own violet look from the owner's design, the sixth a larger
+tick and a finished task that looks finished): the fifth on the Time Planner's recognition (below), after it a round over the whole
 workspace's copy and layout ("The second round of the day"), then the day's calendar redone to be worked by hand
 ("The third round of the day"), and last the tasks themselves redrawn ("The fourth round of the day", further down,
 which names what production is). The four before them (the AI's look and motion,
@@ -324,6 +325,63 @@ bullet and in "How a task looks". **Frontend only**: no server file, no migratio
   fill the width, the figures are one strip and violet is the accent), the earlier 40 + 13, and German, Spanish,
   French and Russian at 1440 and 390 px — all pass; every page of the tour opened without an error or a sideways
   scroll; looked at in both themes.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+### Deploy (29 Nov, 16:30 UTC)
+
+- Production **efc10893** by the source-patch recipe on `origin/main` **39b64b0a** (its CI green; nothing landed while
+  the round was built): source patch **1e7601da** — the merge-base `39b64b0a` to the branch's **aedcc2d3**, 20 files
+  (1 added, 19 changed, none deleted: `frontend/src/time/**`, `frontend/src/workspace/theme/accent.ts`, and the
+  runbook, `CLAUDE.md` and this handoff). Parity: the artifact's source equals the branch tip, file for file. Fresh
+  build **efc10893**. **No migration, no server file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 507 files / 7,606 tests**; `npm run build`; the
+  built SPA served by `php artisan serve` passed the 46 checks of the calendar by hand and the earlier 40 + 13.
+- **Live by content** (16:33 UTC, under four minutes after the push): `index-BJAuXIbV.js` → `TimeApp-C9Xv2GZq.js`;
+  `useCalendarWrites-BDXiZZuP.js` (the calendar's chunk) holds `data-half`, `data-ghost` and `data-task-icon`,
+  `StatTile-I9piR65h.js` `data-stat-strip`, `TaskCard-BhJrlaGn.js` `time-task-chip`, `Tabs-YIy4HlRp.js`
+  `data-segmented`; `index-D6WsCTiT.css` holds `time-ai-feature`, the strip's rules and the shares
+  `--time-task-wash: 14% / 16%`, `--time-task-wash-2: 6% / 7%`, `--time-task-ink: 55% / 80%`, and the same thirty-one
+  `time-*` keyframes; `/time`, `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`, `/time/settings`,
+  `/time/assistant`, `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/time/today`,
+  `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `efc10893`.
+- CI on efc10893: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46284371508 — **green** (16:46 UTC, the
+  whole run).
+
+Nothing for the owner to do by hand.
+
+## The sixth round of the day: ticking a task, and how a finished one looks
+
+The owner, with a picture of production: "make easier or larger option to mark done tasks, and show better which tasks
+done, no underlined, make it better design so finished tasks as a stimul and it shows nicely finished, larger icons on
+tasks in callendar". Runbook: "How a task looks", the bullets "On the calendar" and "Ticking and finished tasks".
+**Frontend only.**
+
+### What changed
+
+- **The tick is larger and says what it does**: a 20 px ring in a 28 px target on a roomy card (32 px in a list's
+  row), which turns green and shows its tick when pointed at or focused (`ui/DoneMark`).
+- **A finished task is celebrated, not crossed out**: no strike, no fade. Its card keeps its type's edge and turns
+  towards green with a filled green badge; the task just ticked pops its badge and a green light runs across the
+  card once. The same badge marks finished tasks in the trays' chips, the week's grid and the lists' rows.
+- **Larger icons on the calendar**: 18 px where a card has the room (40 minutes or more, the lane to itself), 14 px on
+  short or overlapping cards so the title still fits.
+- An hour's name is left out where the present time's pill would cover it.
+- **A press shows at once**, ahead of the server's answer. This came of the first release build: its browser check
+  found the green light missing when the server took longer than 0.3 s, so that build was not deployed, the tick was
+  made to show at once (`dragLogic.settleTicks`, tested; the same in a list's row) and the artifact rebuilt.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **559 tests** pass (the whole
+  suite's count is in the deploy record below): new
+  `ui/DoneMark.test.tsx` (the ring and the badge, a finished row and chip without a strike), a finished card's
+  contrast and the ring's in `timeContrast.test.ts`, and the calendar's markup in the page tests.
+- **Real browser** (the Riga demo): 52 checks of the calendar by hand — the 46, and the ring's size, the larger icon,
+  the tick offered in green on hover, the press shown at once while the server is held back 1.5 s, the finished card
+  whole and unstruck with its badge, the light across the card just finished — the earlier 40 + 13, and four languages at two widths: all pass. Looked at in both themes.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
 ### Deploy

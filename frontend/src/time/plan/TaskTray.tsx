@@ -2,6 +2,7 @@ import type { DragEvent, ReactNode } from 'react'
 import { Flag, type LucideIcon } from 'lucide-react'
 import type { Task } from '../lib/types'
 import { TaskGlyph, taskTint, useTaskLook } from '../task/TaskGlyph'
+import { DoneMark } from '../ui/DoneMark'
 import { InfoTip } from '../ui/InfoTip'
 import { DRAG } from './DayTimeline'
 
@@ -46,10 +47,11 @@ export function TaskTray({ kind, title, line, icon: Icon, tone = 'neutral', item
               className="time-task flex h-7 max-w-full cursor-grab items-center" style={taskTint(look.color)}>
               <button type="button" onClick={() => onOpen(task)} title={note ? `${task.title} · ${note}` : task.title}
                 className="flex h-full min-w-0 max-w-64 cursor-grab items-center gap-1.5 rounded-[inherit] px-1.5 text-left text-xs focus-visible:outline-2 focus-visible:outline-a-accent">
-                <TaskGlyph icon={look.icon} />
+                <TaskGlyph icon={look.icon} size={14} />
                 <span className="time-task-title truncate font-semibold">{task.title}</span>
                 {!task.done && task.priority_rank === 0 && <Flag size={11} aria-hidden data-flag="high" className="shrink-0 text-a-danger" />}
                 {note && <span className="hidden shrink-0 text-a-text-2 sm:inline">{note}</span>}
+                {task.done && <DoneMark done small />}
               </button>
               {itemAction?.(task)}
             </li>
