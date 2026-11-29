@@ -110,6 +110,36 @@
 [data-time] .time-scroll { scrollbar-width: thin; }
 
 /*
+ * The day's calendar (2026-11-29, the owner: "easier to add, change, move tasks … drag and drop … full width"): its own
+ * scrolling view, worked by hand. An empty hour offers itself to be pressed or drawn on; a task lifts and follows the
+ * pointer as a ghost with its new time; a grip shows on the edge that makes it longer or shorter (always on a touch
+ * screen's lower edge, where nothing hovers). The grips are drawn without motion of their own.
+ */
+[data-time] .time-cal .time-block { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[data-time] .time-cal[data-dragging] { cursor: grabbing; }
+[data-time] .time-cal[data-dragging] .time-block, [data-time] .time-cal[data-dragging] .time-block button { cursor: inherit; }
+[data-time] .time-cal[data-dragging="start"], [data-time] .time-cal[data-dragging="end"], [data-time] .time-cal[data-dragging="draw"] { cursor: ns-resize; }
+[data-time] .time-cal-add { cursor: cell; }
+[data-time] .time-cal-over { background-color: rgb(var(--a-accent) / 0.05); }
+[data-time] .time-cal-new { background-color: rgb(var(--a-accent) / 0.14); outline: 1.5px dashed rgb(var(--a-accent) / 0.7); outline-offset: -1px; }
+[data-time] form.time-cal-new { background-color: rgb(var(--a-accent) / 0.1); }
+[data-time] .time-cal-ghost { animation: time-cal-lift 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: top 0.07s linear; }
+@keyframes time-cal-lift { from { transform: scale(0.97); opacity: 0.6; } to { transform: scale(1); opacity: 1; } }
+[data-time] .time-cal-handle::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 4px; margin: -2px 0 0 -11px; border-radius: 9999px;
+  background-color: rgb(var(--a-text) / 0.5); box-shadow: 0 0 0 1.5px rgb(var(--a-surface)); opacity: 0;
+}
+[data-time] .time-block:hover .time-cal-handle::after, [data-time] .time-block:focus-within .time-cal-handle::after { opacity: 1; }
+[data-time] .time-cal[data-dragging] .time-cal-handle::after { opacity: 0; }
+@media (pointer: coarse) {
+  [data-time] .time-cal-handle-end { height: 1.125rem; bottom: -0.5rem; }
+  [data-time] .time-cal-handle-end::after { opacity: 0.85; }
+}
+[data-time] .time-now-pill { background-color: rgb(var(--time-now)); color: rgb(var(--a-surface)); }
+/* The week's grid: today's column, lightly. */
+[data-time] .time-today-col { background-color: rgb(var(--a-accent) / 0.05); }
+
+/*
  * Motion (2026-11-28, the owner: "modern, animated"): the AI's screens move — a waiting line shimmers, the AI's orb
  * turns while it works, a gauge fills, bars grow, a tick pops. Every keyframe is named time-*; the frame's rule
  * (workspace.css) stops every element's animation under prefers-reduced-motion, and the block at the end of this file

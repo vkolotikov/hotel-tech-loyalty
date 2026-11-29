@@ -2,13 +2,34 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { CheckCircle2, AlertTriangle } from 'lucide-react'
 
 type ToastTone = 'success' | 'danger'
-interface Toast { id: number; text: string; tone: ToastTone }
+/** One thing a toast offers to do (Undo): its word, and what a press does. The toast goes once it is pressed. */
+export interface ToastAction { label: string; run: () => void }
+interface Toast { id: number; text: string; tone: ToastTone; action?: ToastAction }
+type Say = (text: string, tone?: ToastTone, action?: ToastAction) => void
 
-const ToastContext = createContext<(text: string, tone?: ToastTone) => void>(() => {})
-
-/** Say that something happened ("Saved", "Sent"): a short line at the foot of the screen, read out politely. */
+/**
+ * The lines shown once a new one is said: the last two stay with it, and a line with something to press replaces the
+ * one before it of the same kind (the last change is the one to undo).
+ */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useToast(): (text: string, tone?: ToastTone) => void {
+export function queued<T extends { action?: unknown }>(list: readonly T[], toast: T): T[] {
+  return [...(toast.action ? list.filter(t => !t.action) : list).slice(-2), toast]
+}
+
+/** How long a line stays, in milliseconds: longer when it warns or offers something to press. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function staysFor(toast: { tone: ToastTone; action?: unknown }): number {
+  return toast.tone === 'danger' || toast.action ? 6000 : 3500
+}
+
+const ToastContext = createContext<Say>(() => {})
+
+/**
+ * Say that something happened ("Saved", "Sent"): a short line at the foot of the screen, read out politely. With an
+ * `action` (2026-11-29: a task moved or resized by hand offers Undo) the line carries a button and stays a little longer.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useToast(): Say {
   return useContext(ToastContext)
 }
 
@@ -18,11 +39,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timers = useRef<number[]>([])
   useEffect(() => () => { timers.current.forEach(id => window.clearTimeout(id)) }, [])
 
-  const say = useCallback((text: string, tone: ToastTone = 'success') => {
+  const say = useCallback<Say>((text, tone = 'success', action) => {
     const id = next.current++
-    setToasts(list => [...list.slice(-2), { id, text, tone }])
-    timers.current.push(window.setTimeout(() => setToasts(list => list.filter(t => t.id !== id)), tone === 'danger' ? 6000 : 3500))
+    const toast = { id, text, tone, action }
+    setToasts(list => queued(list, toast))
+    timers.current.push(window.setTimeout(() => setToasts(list => list.filter(t => t.id !== id)), staysFor(toast)))
   }, [])
+  const press = (toast: Toast) => { setToasts(list => list.filter(t => t.id !== toast.id)); toast.action?.run() }
 
   return (
     <ToastContext.Provider value={say}>
@@ -34,7 +57,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {toast.tone === 'danger'
               ? <AlertTriangle size={16} aria-hidden className="shrink-0 text-a-danger" />
               : <CheckCircle2 size={16} aria-hidden className="shrink-0 text-a-st-confirmed" />}
-            {toast.text}
+            <span className="min-w-0">{toast.text}</span>
+            {toast.action && (
+              <button type="button" data-toast-action="" onClick={() => press(toast)}
+                className="-my-1 -mr-2 ml-1 shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-a-accent-text hover:bg-a-accent/10 focus-visible:outline-2 focus-visible:outline-a-accent">
+                {toast.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

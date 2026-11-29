@@ -23,7 +23,8 @@
     "save": "Save",
     "saved": "Saved",
     "today": "Today",
-    "tomorrow": "Tomorrow"
+    "tomorrow": "Tomorrow",
+    "undo": "Undo"
   },
   "errors": {
     "ai_budget_used_up": "This month's AI allowance is used up. The AI is back next month, or with a larger package.",

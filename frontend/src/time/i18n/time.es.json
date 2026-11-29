@@ -23,7 +23,8 @@
     "save": "Guardar",
     "saved": "Guardado",
     "today": "Hoy",
-    "tomorrow": "Mañana"
+    "tomorrow": "Mañana",
+    "undo": "Deshacer"
   },
   "errors": {
     "ai_budget_used_up": "El cupo de IA de este mes está agotado. La IA vuelve el mes que viene, o ya con un paquete mayor.",

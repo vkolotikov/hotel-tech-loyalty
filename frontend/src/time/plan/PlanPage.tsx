@@ -15,10 +15,11 @@ import { errorText } from '../lib/errors'
 import { dayLabel, duration, planned, weekdayName } from '../lib/format'
 import { usePeople, usePersonName, useRefresh } from '../lib/queries'
 import { rankSignals } from '../lib/signals'
-import { mayDrop, mayGive, rightsOf } from '../lib/rights'
+import { mayChange, mayDrop, mayGive, rightsOf } from '../lib/rights'
 import { assignmentOf, plannerApi } from '../lib/tasks'
 import type { Board, Task, Week } from '../lib/types'
-import { TaskCard, useGroupColor } from '../task/TaskCard'
+import { useGroupColor, useTaskActions } from '../task/TaskCard'
+import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
 import { IconButton } from '../ui/IconButton'
 import { InfoTip } from '../ui/InfoTip'
@@ -32,7 +33,10 @@ import { Tabs } from '../ui/Tabs'
 import { useToast } from '../ui/Toast'
 import { DayTimeline, DRAG } from './DayTimeline'
 import { NOBODY, allTasks, cellOf, lanesOf, readQuery, step, untimedOf, weekPeople, type View } from './boardLogic'
+import type { Slot } from './dragLogic'
 import { PlanDialog } from './PlanDialog'
+import { TaskTray } from './TaskTray'
+import { useCalendarWrites } from './useCalendarWrites'
 import { WeekPlanDialog } from './WeekPlanDialog'
 import { loadState } from './timeline'
 
@@ -109,6 +113,13 @@ export function PlanPage() {
   }
   const laneFor = (lane: string) => (lane === NOBODY ? '' : mayGive(rights, lane) ? lane : boot.staff.key)
 
+  // What a hand does on the day's calendar: moved, made longer or shorter, or typed on an hour (with Undo).
+  const calendar = useCalendarWrites({
+    date: q.date,
+    personOf: lane => { const key = lane === NOBODY ? '' : laneFor(lane); return key ? people.find(p => p.key === key) ?? null : null },
+    mayPut: (task, lane) => mayDrop(rights, task, lane === NOBODY ? null : lane),
+  })
+
   const title = q.view === 'week'
     ? t('time.plan.week_of', 'Week of {{day}}', { day: dayLabel(weekStart(q.date), i18n.language) })
     : dayLabel(q.date, i18n.language, 'long')
@@ -124,7 +135,7 @@ export function PlanPage() {
   const how = [
     q.view === 'week'
       ? t('time.plan.week_hint', 'Drag a task to another day or person; press a cell’s empty space (or its Add) to add one there; press a day to open it.')
-      : t('time.plan.board_hint', 'Press an empty hour to add a task; drag a task to another time or person, or a task from “Without a time” onto the day.'),
+      : `${t('time.plan.calendar_hint', 'Drag a task to another time or person, or its edge to make it longer or shorter. Press an empty hour, or draw on it, to add one. Tasks without a time can be dragged onto the day.')} ${t('time.plan.keys_hint', 'Alt with the up and down arrows moves the task a quarter of an hour; with Shift it changes its length.')}`,
     t('time.plan.units_note', 'Times are the venue’s ({{zone}}).', { zone: boot.venue.timezone }),
     `${duration(boot.settings.minutes_per_day, units)} ${t('time.plan.standard_day', 'is the standard working day.')}`,
   ].join(' ')
@@ -181,8 +192,11 @@ export function PlanPage() {
       </div>
 
       {q.view === 'day'
-        ? <DayView date={q.date} person={q.person} everyone={q.everyone} onMove={(task, lane, start) => tryMove(task, q.date, lane, start)}
-            onCreate={(lane, start) => openTask(null, { task_date: q.date, start_time: start, person: laneFor(lane) })}
+        ? <DayView date={q.date} person={q.person} everyone={q.everyone} onChange={calendar.change} onQuickAdd={calendar.quickAdd}
+            onCreate={(lane, start, minutes, title) => openTask(null, {
+              task_date: q.date, start_time: start, person: laneFor(lane), ...(minutes ? { duration_minutes: String(minutes) } : {}), ...(title ? { title } : {}),
+            })}
+            mayChange={task => mayChange(rights, task)} mayGive={lane => lane === NOBODY || mayGive(rights, lane)}
             onOpen={task => openTask(task)} onCapture={() => openCapture(q.date)} />
         : <WeekView start={weekStart(q.date)} person={q.person} everyone={q.everyone}
             onMove={(task, date, lane) => tryMove(task, date, lane)}
@@ -198,18 +212,22 @@ export function PlanPage() {
   )
 }
 
-function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }: {
+function DayView({ date, person, everyone, onChange, onQuickAdd, onCreate, onOpen, onCapture, mayChange: changeable, mayGive: giveable }: {
   date: string
   person: string | null
   everyone: boolean
-  onMove: (task: Task, lane: string, start: string) => void
-  onCreate: (lane: string, start: string) => void
+  onChange: (task: Task, from: Slot | null, to: Slot) => void
+  onQuickAdd: (lane: string, start: string, minutes: number, title: string) => void
+  onCreate: (lane: string, start: string, minutes?: number, title?: string) => void
   onOpen: (task: Task) => void
   onCapture: () => void
+  mayChange: (task: Task) => boolean
+  mayGive: (lane: string) => boolean
 }) {
   const { t, i18n } = useTranslation()
   const units = { h: t('time.common.h', 'h'), min: t('time.common.min', 'min') }
   const day = useQuery<Board>({ queryKey: ['time', 'day', date, person], queryFn: () => timeApi.day(date, person), refetchInterval: 60_000 })
+  const { toggle } = useTaskActions()
   const board = day.data
   const extraNames = useMemo(() => board?.people.map(p => ({ key: p.key, name: p.name })) ?? [], [board])
   const nameOf = usePersonName(extraNames)
@@ -222,7 +240,7 @@ function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }
   return (
     <QueryState loading={day.isLoading} error={day.error} onRetry={() => void day.refetch()}>
       {board && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <StatRow count={5} label={t('time.plan.figures', 'The day in figures')}>
             <StatTile icon={ListChecks} tone="success" label={t('time.plan.tasks', 'Tasks')} value={`${board.totals.done}/${board.totals.tasks}`} tip={t('time.plan.done_tip', 'Done, of all the day’s tasks')} />
             <StatTile icon={Gauge} tone={loadState(board.totals.load_pct) === 'over' ? 'danger' : 'progress'} label={t('time.plan.team_load', 'Team load')}
@@ -234,41 +252,29 @@ function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }
               tip={board.is_today ? t('time.plan.overdue_tip', 'Open from earlier days') : t('time.plan.overdue_today_tip', 'Counted for today')} />
           </StatRow>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="min-w-0 space-y-3">
-              {lanes.length === 0
-                ? <Card><p className="py-8 text-center text-sm text-a-text-2">{t('time.plan.no_lanes', 'Nobody works this day. Show people who are off to plan for them.')}</p></Card>
-                : <DayTimeline lanes={lanes} now={board.is_today ? board.now : null} extra={untimed.map(u => u.task)} onOpen={onOpen} onCreate={onCreate} onMove={onMove} />}
-            </div>
+          {/* What has no time yet waits over the calendar, to be dragged onto an hour. */}
+          <TaskTray kind="untimed" title={t('time.plan.untimed', 'Without a time')} icon={CircleDashed} onOpen={onOpen}
+            items={untimed.map(u => ({ task: u.task, note: u.name ?? t('time.plan.nobody', 'Nobody yet') }))}
+            line={t('time.plan.untimed_line', 'Drag onto a person’s hour, or let the AI fit them in.')}
+            action={<IconButton size="sm" tone="ai" icon={Sparkles} onClick={onCapture} label={t('time.plan.add_ai', 'Add with AI')} />} />
 
-            <aside className="min-w-0 space-y-5">
-              <Card title={t('time.plan.untimed', 'Without a time')} description={t('time.plan.untimed_line', 'Drag onto a person’s hour, or let the AI fit them in.')} icon={CircleDashed}
-                hint={untimed.length > 0 ? untimed.length : undefined}
-                action={<IconButton size="sm" tone="ai" icon={Sparkles} onClick={onCapture} label={t('time.plan.add_ai', 'Add with AI')} />}>
-                {untimed.length === 0
-                  ? <p className="text-sm text-a-text-2">{t('time.plan.untimed_none', 'Every task of the day has its time.')}</p>
-                  : (
-                    <ul className="space-y-2">
-                      {untimed.map(({ task, name }) => (
-                        <li key={task.id} draggable onDragStart={(e: DragEvent<HTMLLIElement>) => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }} className="cursor-grab">
-                          <TaskCard task={task} onOpen={onOpen} compact
-                            actions={<span className="max-w-24 truncate rounded-full bg-a-surface-2 px-2 py-0.5 text-xs text-a-text-2">{name ?? t('time.plan.nobody', 'Nobody yet')}</span>} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+          {lanes.length === 0
+            ? <Card><p className="py-8 text-center text-sm text-a-text-2">{t('time.plan.no_lanes', 'Nobody works this day. Show people who are off to plan for them.')}</p></Card>
+            : (
+              <DayTimeline lanes={lanes} now={board.is_today ? board.now : null} extra={untimed.map(u => u.task)} viewKey={`${date}:${person ?? ''}`}
+                onOpen={onOpen} onCreate={onCreate} onQuickAdd={onQuickAdd} onChange={onChange} onToggle={task => toggle.mutate(task)}
+                mayChange={changeable} mayGive={giveable} />
+            )}
+
+          <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            {signals.length > 0 && (
+              <Card title={t('time.plan.signals', 'Worth a look')} icon={AlarmClock} tone="pending" hint={signals.length}>
+                <SignalList signals={signals} names={names} units={units} />
               </Card>
-
-              {signals.length > 0 && (
-                <Card title={t('time.plan.signals', 'Worth a look')} icon={AlarmClock} tone="pending" hint={signals.length}>
-                  <SignalList signals={signals} names={names} units={units} />
-                </Card>
-              )}
-
-              <ReviewCard ask={{ kind: 'day', date, person }} title={t('time.plan.review', 'AI review of the day')} />
-
+            )}
+            <ReviewCard ask={{ kind: 'day', date, person }} title={t('time.plan.review', 'AI review of the day')} />
+            <div className="min-w-0 space-y-4">
               <DayNoteCard key={`${date}:${board.note ?? ''}`} date={date} note={board.note ?? ''} />
-
               <Link to="/time/backlog?tab=pool" data-pool-link="" title={t('time.plan.pool_line', '{{open}} open, {{day}} due by this day or this week.', { open: board.pool.open, day: board.pool.for_day })}
                 className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-a-border bg-a-surface px-4 py-2 shadow-a-sm transition-colors hover:border-a-accent/40 focus-visible:outline-2 focus-visible:outline-a-accent">
                 <ClipboardList size={16} aria-hidden className="shrink-0 text-a-text-2" />
@@ -277,7 +283,7 @@ function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }
                 <span aria-hidden className="shrink-0 rounded-full bg-a-surface-2 px-2 text-xs font-semibold leading-6 text-a-text">{board.pool.open}</span>
                 <ChevronRight size={16} aria-hidden className="shrink-0 text-a-text-2" />
               </Link>
-            </aside>
+            </div>
           </div>
           <p className="sr-only">{dayLabel(date, i18n.language)}</p>
         </div>
@@ -319,6 +325,7 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
   const data = week.data
   const rows = data ? weekPeople(data, everyone || person !== null) : []
   const byId = useMemo(() => new Map((data?.people ?? []).flatMap(p => p.days.flatMap(d => d.tasks)).concat((data?.unassigned ?? []).flatMap(u => u.tasks)).map(x => [x.id, x])), [data])
+  const todayDate = data?.days.find(d => d.is_today)?.date ?? null
 
   const drop = (e: DragEvent<HTMLDivElement>, date: string, lane: string) => {
     e.preventDefault()
@@ -330,24 +337,36 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
   return (
     <QueryState loading={week.isLoading} error={week.error} onRetry={() => void week.refetch()}>
       {data && (
-        <div className="time-scroll overflow-x-auto rounded-2xl border border-a-border bg-a-surface shadow-a-sm">
-          <div className="grid min-w-[980px]" style={{ gridTemplateColumns: '180px repeat(7, minmax(110px, 1fr))' }}>
-            <div className="sticky left-0 z-10 border-b border-r border-a-border bg-a-surface px-3 py-2 text-xs font-semibold text-a-text-2">
+        <div data-week-grid="" className="time-scroll overflow-auto rounded-2xl border border-a-border bg-a-surface shadow-a-sm" style={{ maxHeight: 'max(26rem, calc(100dvh - 12rem))' }}>
+          <div className="grid min-w-[980px]" style={{ gridTemplateColumns: '190px repeat(7, minmax(112px, 1fr))' }}>
+            <div className="sticky left-0 top-0 z-30 flex items-center border-b border-r border-a-border bg-a-surface px-3 py-2 text-xs font-semibold text-a-text-2">
               <span className="inline-flex items-center gap-1.5"><Users size={14} aria-hidden />{t('time.plan.people', 'People')}</span>
             </div>
-            {data.days.map(d => (
-              <button key={d.date} type="button" onClick={() => onOpenDay(d.date)}
-                className={`border-b border-r border-a-border px-2 py-2 text-left last:border-r-0 hover:bg-a-surface-2 ${d.is_today ? 'bg-a-accent/10' : ''}`}>
-                <span className="block text-xs font-semibold text-a-text">{weekdayName(d.weekday, i18n.language)} {d.date.slice(8)}</span>
-                <span className="block text-xs text-a-text-2">{d.totals.load_pct !== null ? `${d.totals.load_pct}%` : '—'} · {d.totals.done}/{d.totals.tasks}</span>
-              </button>
-            ))}
+            {data.days.map(d => {
+              const state = loadState(d.totals.load_pct)
+              return (
+                <button key={d.date} type="button" onClick={() => onOpenDay(d.date)} data-today={d.is_today ? '' : undefined}
+                  className="sticky top-0 z-20 flex items-center gap-2 border-b border-r border-a-border bg-a-surface px-2 py-1.5 text-left last:border-r-0 hover:bg-a-surface-2">
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full font-a-mono text-sm font-semibold ${d.is_today ? 'bg-a-accent text-a-accent-ink' : 'bg-a-surface-2 text-a-text'}`}>{Number(d.date.slice(8))}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-xs font-semibold ${d.is_today ? 'text-a-accent-text' : 'text-a-text'}`}>{weekdayName(d.weekday, i18n.language)}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-a-text-2">
+                      <span aria-hidden className="h-1 w-8 overflow-hidden rounded-full bg-a-surface-2"><span className={`block h-full rounded-full time-load-${state === 'none' ? 'ok' : state}`} style={{ width: `${Math.min(100, d.totals.load_pct ?? 0)}%` }} /></span>
+                      <span className="font-a-mono">{d.totals.done}/{d.totals.tasks}</span>
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
 
             {rows.map(p => (
               <div key={p.key} className="contents">
-                <div className="sticky left-0 z-10 border-b border-r border-a-border bg-a-surface px-3 py-2">
-                  <p className="truncate text-sm font-semibold text-a-text">{p.name}</p>
-                  <p className="text-xs text-a-text-2">{planned(p.planned_minutes, units)} / {duration(p.capacity_minutes, units)}{p.load_pct !== null ? ` · ${p.load_pct}%` : ''}</p>
+                <div className="sticky left-0 z-10 flex items-start gap-2 border-b border-r border-a-border bg-a-surface px-3 py-2">
+                  <Avatar name={p.name} size="sm" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-a-text">{p.name}</p>
+                    <p className="text-xs text-a-text-2">{planned(p.planned_minutes, units)} / {duration(p.capacity_minutes, units)}{p.load_pct !== null ? ` · ${p.load_pct}%` : ''}</p>
+                  </div>
                 </div>
                 {p.days.map(d => {
                   const cell = cellOf(d.tasks)
@@ -358,7 +377,7 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                       onDragOver={e => { e.preventDefault(); setOver(id) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, d.date, p.key)}
                       // One press on the cell's empty space adds a task for that person and day (a task in it opens instead).
                       onClick={e => { if (e.target === e.currentTarget) onCreate(d.date, p.key) }}
-                      className={`group/cell flex min-h-24 cursor-pointer flex-col gap-1 border-b border-r border-a-border p-1.5 last:border-r-0 hover:bg-a-surface-2/40 ${d.works ? '' : 'time-off-hours'} ${over === id ? 'time-drop' : ''}`}>
+                      className={`group/cell flex min-h-24 cursor-pointer flex-col gap-1 border-b border-r border-a-border p-1.5 last:border-r-0 hover:bg-a-surface-2/40 ${d.works ? (d.date === todayDate ? 'time-today-col' : '') : 'time-off-hours'} ${over === id ? 'time-drop' : ''}`}>
                       {d.works && d.capacity_minutes > 0 && (
                         <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-a-surface-2">
                           <span className={`block h-full time-load-${state === 'none' ? 'ok' : state}`} style={{ width: `${Math.min(100, d.load_pct ?? 0)}%` }} />
@@ -367,8 +386,8 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                       {cell.shown.map(task => (
                         <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
                           onClick={() => onOpen(task)} title={task.title}
-                          className={`block w-full truncate rounded-md border border-a-border px-1.5 py-0.5 text-left text-xs ${task.done ? 'text-a-text-2 line-through' : 'text-a-text'}`}
-                          style={{ borderLeftColor: color(task.task_group), borderLeftWidth: 3 }}>
+                          className={`time-block block w-full cursor-grab truncate rounded-md border border-a-border px-1.5 py-1 text-left text-xs transition-shadow hover:shadow-a-sm ${task.done ? 'text-a-text-2 line-through opacity-60' : 'text-a-text'}`}
+                          style={{ borderLeftColor: color(task.task_group), backgroundColor: `color-mix(in srgb, ${color(task.task_group)} 14%, rgb(var(--a-surface)))` }}>
                           {task.start_time ? <span className="font-a-mono text-a-text-2">{task.start_time} </span> : null}{task.title}
                         </button>
                       ))}
@@ -388,7 +407,7 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                 return (
                   <div key={u.date} role="presentation" onDragOver={e => { e.preventDefault(); setOver(id) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, u.date, NOBODY)}
                     onClick={e => { if (e.target === e.currentTarget) onCreate(u.date, NOBODY) }}
-                    className={`group/cell flex min-h-16 cursor-pointer flex-col gap-1 border-r border-a-border p-1.5 last:border-r-0 hover:bg-a-surface-2/40 ${over === id ? 'time-drop' : ''}`}>
+                    className={`group/cell flex min-h-16 cursor-pointer flex-col gap-1 border-r border-a-border p-1.5 last:border-r-0 hover:bg-a-surface-2/40 ${u.date === todayDate ? 'time-today-col' : ''} ${over === id ? 'time-drop' : ''}`}>
                     {cell.shown.map(task => (
                       <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
                         onClick={() => onOpen(task)} className="block w-full truncate rounded-md border border-dashed border-a-border px-1.5 py-0.5 text-left text-xs text-a-text">{task.title}</button>

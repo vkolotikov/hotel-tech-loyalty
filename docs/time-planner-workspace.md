@@ -508,13 +508,79 @@ What was removed from the bundles is what is no longer said anywhere (the lines 
 sentence that explains something is still there, in an (i) or a tooltip, in all five languages. 45 short strings are
 new (the short labels, the tabs' names, the tooltips that replaced fragments).
 
+## The day's calendar, worked by hand (2026-11-29)
+
+The owner: "improve look of calendar itself and my day plan so it will be better design and more easier to add,
+change, move tasks, increase or decrease timing by drag and drop … some fancy, modern easy to use way and also full
+width". **Frontend only**: no server file, no migration, no rule changed — everything the calendar writes goes through
+the full admin's own planner calls, which already took it.
+
+**What it is.** One component, `plan/DayTimeline.tsx`, draws the day for the Planner (a lane per person) and for My
+day (one lane, mine). It is its own scrolling view the whole width of the page: the names stay at the top and the
+hours at the side while it scrolls, the lanes grow to fill the width (and scroll sideways only when there are more
+people than fit), each person's load is a line under their name, the present time is a pill on the hours' side with
+its line across, and it opens an hour before now. Three heights of an hour (44, 64, 92 px; the two buttons in its
+corner) are kept on the device (`time:calendar-zoom`).
+
+**What a hand does on it.**
+
+| Gesture | What happens | The call |
+|---|---|---|
+| Drag a task | it lifts; a ghost follows the pointer with its new time, into another person's lane too | `PATCH planner/tasks/{id}/move` (`task_date`, `start_time`, and the person only when the lane changed) |
+| Drag its lower or upper edge | it grows or shrinks in quarters under the pointer, its new times written on it | `PUT planner/tasks/{id}` (`start_time`, `end_time`, `duration_minutes` together, as the task form writes them) |
+| Press an empty hour | half an hour there; its title is typed in place, Enter adds it | `POST planner/tasks` |
+| Draw on an empty hour | a task of that length (downwards or upwards) | the same |
+| The sliders in the title box | the whole task form, with the time, length and title so far | — |
+| A task's circle | done / not done | the planner's `toggle` |
+| Drop a chip from a tray | a task without a time, or an overdue one (My day), gets that hour (and that person) | `move` |
+| Alt + ↑ / ↓ on the task in focus | a quarter of an hour earlier or later | `move` |
+| Alt + Shift + ↑ / ↓ | a quarter shorter or longer | `update` |
+| A finger resting on a task (0.35 s) | picks it up; a shorter touch scrolls. The lower edge shows its grip without a hover | as a drag |
+| Escape while dragging | lets go, nothing changes | — |
+
+Everything snaps to a quarter of an hour; a task is never shorter than one; nothing leaves the hours drawn. A drag
+held near the view's edge scrolls it. After a move or a new length a line at the foot says what was done ("Moved to
+15:00", "Now 1 h 30 min: 14:00–15:30") with **Undo**, which puts the task back by the same call; the newest change is
+the one Undo takes back. While a write is under way the task is drawn where it was put (not where the server still
+has it), and returns if the server refuses.
+
+**Who may.** Nothing new: `time/lib/rights.ts` from the bootstrap's `staff.can.plan_team`. Where everyone plans their
+own day, a colleague's task has no edges and no tick and does not lift, their hours do not offer to add, and my task
+dragged over their lane stays in mine. The server (`PlanningMode`) refuses whatever slips through, and the task goes
+back.
+
+**How it is built.**
+
+- `plan/dragLogic.ts` — the arithmetic, pure and tested: where a block lands (`movedStart`), its length from an edge
+  (`resizedEnd`, `resizedStart`), what a press or a draw makes (`pressed`, `drawn`), whose lane a point is over
+  (`laneAt`), how the view follows a drag (`edgeScroll`), the keys (`keyStep`, `keyed`), the heights (`zoomOf`,
+  `zoomStep`), which call a change makes and what is said (`writeOf`, `saidOf`, `undoable`), and where a task is drawn
+  while its write is under way (`placeLanes`, `settle`).
+- `plan/calendarGestures.ts` — one gesture at a time, followed on the window with pointer events (not HTML5 drag and
+  drop, which gives no live position, no resize and nothing on a touch screen). It only listens, measures and reports.
+- `plan/useCalendarWrites.ts` — the writes, for both pages: `move`, `update`, `create`, the sentence and Undo.
+- `plan/TaskTray.tsx` — the chips that wait over the calendar (HTML5 draggable; the calendar takes the drop).
+- `theme/time.css` — `time-cal*` (the cursors, the dashed slot being drawn, the ghost's lift, the grips) and
+  `time-now-pill`. The grips are pseudo-elements without motion of their own; the ghost's lift is an element's
+  animation, which the frame stops under reduced motion.
+
+**The pages around it.** The Planner's day: the figures, the tray of what has no time, the calendar, then a row of
+cards (worth a look, the AI review, the note and the pool). My day is wide now: quick add, the band of progress, the
+figures, now / up next, two trays (without a time; overdue, each chip with "bring into today"), the calendar, then
+the assistant with the briefing, heads-up, the pool, my week and the note as a row of cards. The week's grid keeps its
+names and days in sight while it scrolls, marks today's column, and draws each task in its type's colour.
+
+**With it** (the owner's "next steps or improvements"): Undo for what a hand changed; the keyboard's way to move and
+resize; overdue work dragged straight onto an hour of today; and a figure's explanation (`ui/StatTile`'s `tip`) is a
+bubble that a tap reaches on a phone, where it was a tooltip a phone never showed.
+
 ## The areas
 
 | Area | Address | What it does |
 |---|---|---|
-| My day | `/time` | greeting, quick add (type, With AI, Speak), the band of progress (daily goal, points, streak, place), figures, now / up next with Start / Pause / Finish, my day on the clock (press an hour to add, drag to move), without a time, AI briefing, heads-up, overdue (to today), from the pool (Take), my week, the day's note; "Plan my day with AI" |
+| My day | `/time` | greeting, quick add (type, With AI, Speak), the band of progress (daily goal, points, streak, place), figures, now / up next with Start / Pause / Finish, what waits for an hour (without a time; overdue, each to drag onto an hour or bring into today), my day on the clock the whole width (drag to move, an edge to resize, press or draw an hour to add, tick to finish, Undo), the assistant, AI briefing, heads-up, from the pool (Take), my week, the day's note; "Plan my day with AI" |
 | Achievements | `/time/wins` (`?tab=buddy|rules`, `?span=month|past`) | **My week**: my week's points, place and streak, each day as a bar, today's goal with my character, my level and what the next one unlocks; the ranking — this week's with the team's shared goal and the team's characters on its podium, this month's, the past weeks' podiums (each as far as the organisation shows it); my badges with the next one to go for; thanks. **Buddy**: the choice of a character and its outfit. **How it works**: how points are earned, the Monday email. A manager's way to Settings → Recognition. Not in the menu when recognition is off |
-| Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as lanes of hours per person (drag to another time or person; drop untimed work on an hour), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
+| Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as one calendar the whole width, a lane per person (drag a task to another time or person, an edge to make it longer or shorter, press or draw an empty hour to add one with its title typed in place, tick to finish, drop untimed work on an hour, Undo; see "The day's calendar, worked by hand"), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
 | Backlog & pool | `/time/backlog` (`?tab=mine|pool|team`) | my bucket, the open pool by horizon (take, plan for today or tomorrow), the team's buckets (manager) |
 | Team & skills | `/time/team` | each person's hours, days, break, skills, preferred work, knowledge, shown experience and today's load; a manager edits the profile |
 | AI assistant | `/time/assistant` (`?q=` asks at once) | ask about days, weeks, the pool and the team; an answer writes itself out, with what it looked at; proposed changes applied one by one or all at once, each with a way to its day; follow-ups; what the AI knows (a gauge) and every other AI tool; in the phone's top bar too |
@@ -598,6 +664,12 @@ P Planner, B Backlog, ? shortcuts.
   badge that explains itself, the one to go for, the chips); signals that fold (`lib/lib.test.ts` `splitSignals`); My
   day, the Planner, Team, Settings, Insights (`today/TodayPage.test.tsx`, `team/TeamPage.test.tsx`,
   `settings/SettingsPage.test.tsx`, `insights/InsightsPage.test.tsx`).
+- **The day's calendar by hand** (2026-11-29): every rule of a drag, a resize, a draw, the keys, the zoom, the call
+  made, the sentence said and the override while a write is under way (`plan/dragLogic.test.ts`); the calendar's
+  markup on both pages — one scrolling view, a block with its tick and its two edges, the keys said once, the trays
+  before it — and a colleague's task without edges or a tick where everyone plans their own day
+  (`today/TodayPage.test.tsx`); a figure's tip as a bubble and the line that offers Undo (`ui/ui.test.tsx` `queued`,
+  `staysFor`). What a test that renders to a string cannot see — the gestures themselves — was checked in a browser.
 - **Frontend**: only `a-*` and `time-*` classes, only the listed areas, nothing from another workspace
   (`time/tokens.test.ts`); every word in five languages (`time/i18n/timeLocales.test.ts`); palette pinned
   (`time/theme/timeContrast.test.ts`); decisions in pure functions with tests (`*Logic.ts`, `timeline.ts`).
@@ -634,9 +706,17 @@ P Planner, B Backlog, ? shortcuts.
 - A thank-you cannot be edited, only taken back on its day; a manager cannot remove one (there is no moderation: the
   note is seen by its receiver alone). The Monday email goes to the address of the person's account and has no
   unsubscribe link of its own: it is switched off where it was switched on, on Achievements.
-- An (i) and a tooltip need a pointer, the keyboard or a tap: a sentence in an (i) shows at a tap on a phone, but a
-  plain tooltip (a figure's `tip`, a tab's caption, an icon button's name) does not — a phone user reads the label
-  and the icon, and a screen reader the name. Nothing a person needs in order to act is only in a plain tooltip.
+- An (i) and a tooltip need a pointer, the keyboard or a tap: a sentence in an (i) and a figure's `tip` show at a tap
+  on a phone, but a plain tooltip (a tab's caption, an icon button's name, a figure that is a link) does not — a phone
+  user reads the label and the icon, and a screen reader the name. Nothing a person needs in order to act is only in
+  a plain tooltip.
+- The calendar: a task from a tray dropped on an hour has no Undo (it had no place on the calendar to go back to; it
+  is opened and its time cleared instead); Undo is offered for six seconds and only for the newest change. A task
+  cannot be dragged to another day from the day's calendar (the week's grid does that), nor to "nobody" unless
+  nobody's lane is drawn (it is, once a task with a time has nobody). On a touch screen only the lower edge resizes
+  by an obvious grip; a very short task is drawn at least 22 pixels tall so it can still be held. The gestures
+  themselves were checked in a real browser when they were built (44 checks, listed in the handoff of 29 November);
+  that script is not in the repository, and the unit tests, which render to a string, cannot see a drag.
 - The (i)'s bubble is drawn under its button and can run off the bottom of a short window (the page scrolls to it).
 - Last week in short is closed per device: a person who closes it on a phone still sees it on a computer.
 - The team's moment is celebrated only in a planner that is open when the answer arrives (within a few minutes of the
