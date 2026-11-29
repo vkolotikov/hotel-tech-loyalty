@@ -50,7 +50,7 @@ describe('a page and a card say what they are for in an (i)', () => {
     const html = renderToStaticMarkup(
       <Page icon={Bot} title="Planner" line="The team’s day as lanes of hours." fact="Sunday, November 29" actions={<button type="button">Plan</button>}><p>body</p></Page>,
     )
-    expect(html).toMatch(/<h1 class="[^"]*text-\[28px\][^"]*">Planner<\/h1>/)
+    expect(html).toMatch(/<h1 title="Planner" class="[^"]*text-2xl[^"]*sm:text-\[28px\][^"]*">Planner<\/h1>/)
     expect(html).toContain('aria-label="The team’s day as lanes of hours."')
     // The sentence is nowhere as a paragraph of its own; the fact is.
     expect(html).not.toMatch(/<p[^>]*>The team’s day as lanes of hours\.<\/p>/)

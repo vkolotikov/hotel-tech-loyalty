@@ -254,7 +254,7 @@ function PersonCard({ person, canEdit, canPlan, onEdit, onPlan }: { person: Pers
       <TodayLoad person={person} />
 
       <dl className="space-y-2">
-        <Row icon={Clock} label={t('time.team.hours', 'Hours')} title={`${t('time.team.hours', 'Hours')}: ${whose}`}>
+        <Row icon={Clock} label={t('time.team.row.hours', 'Hours')} title={`${t('time.team.hours', 'Hours')}: ${whose}`}>
           <span className="font-a-mono">{hours.start}–{hours.end}</span>
           <span className="text-a-text-2">
             {' · '}

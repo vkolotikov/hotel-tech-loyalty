@@ -106,7 +106,7 @@ describe('Team & skills', () => {
     expect(days('Anna Berzina')).toMatch(/<span aria-hidden="true">Sa<\/span><span class="sr-only">Saturday \(day off\)<\/span>/)
     // A fact is a row: its icon, a short label, and the whole label as the tooltip and for a screen reader.
     expect(html).toMatch(/<dt title="May take from the pool"[^>]*>.*?<span class="truncate">Pool<\/span><span class="sr-only">: May take from the pool<\/span><\/dt>/)
-    expect(html).toMatch(/<dt title="Hours: Their own hours"/)
+    expect(html).toMatch(/<dt title="Hours: Their own hours"[^>]*>.*?<span class="truncate">Hours<\/span>/)
     expect(html).toMatch(/<dt title="Shown in their work\. Measured from the last 90 days of finished work"/)
     // Nothing noted is no row: Boris has no knowledge, preference or finished work to show.
     const boris = html.slice(html.indexOf('>Boris Ozols</h2>'), html.indexOf('>Outside Cleaner</h2>'))
