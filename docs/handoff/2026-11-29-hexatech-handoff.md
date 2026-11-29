@@ -133,6 +133,32 @@ Insights 376 → 270, Settings' sections 109–274 → 15–100.
   on a phone).
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
+### Deploy (29 Nov, 11:08 UTC)
+
+- Production **f2834478** by the source-patch recipe on `origin/main` **33a37b3e** (its CI green; nothing landed while
+  the round was built): source patch **e6a73e32** — the merge-base `33a37b3e` to the branch's **650455da**, 105 files
+  (6 added, 99 changed, none deleted: `frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity:
+  the artifact's source equals the branch tip, file for file. Fresh build **f2834478**. **No migration, no server
+  file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every suite with the last
+  release's counts and assertions (nothing on the server changed); `tsc -b` clean; lint baseline passed; **Vitest 506
+  files / 7,575 tests**; `npm run build`; the built SPA served by `php artisan serve` passed the same 40 + 13 browser
+  checks as the working tree (the tooltips, tabs, folds, icon actions, dialogs, a phone, a staff member).
+- **Live by content** (11:12 UTC, under four minutes after the push; the same at 13:11): `index-Dagncmuz.js` →
+  `TimeApp-DS7GsRE-.js`; `WinsPage-iBcAfdbr.js` holds `data-next-badge` and `data-last-week`,
+  `PlanPage-DeymQCL7.js` `data-show-off` and `data-pool-link`, `TeamPage-B_OyvcCZ.js` `data-every-day`,
+  `SignalList-G0LcMom_.js` `data-signals`, `Page-DdyrFhTK.js` `data-page-fact`, `InfoTip-BgiodjWB.js` the (i);
+  `index-E69neX8T.css` holds the (i)'s hover rule and the same thirty `time-*` keyframes; `/time`, `/time/wins`,
+  `/time/wins?tab=rules`, `/time/team`, `/time/plan`, `/time/settings`, `/time/assistant`, `/time/coach`,
+  `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/recognition`, `…/thanks` 401 without a login;
+  `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `f2834478`.
+- CI on f2834478: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46255779500 — **green** (11:25 UTC,
+  the whole run: the SQLite shards, PostgreSQL 18 with every migration, Larastan, the SPA on both Nodes, the audit).
+
+Nothing for the owner to do by hand: the change is what the screens say and show.
+
 ## Left open
 
 - A plain tooltip (a figure's, a tab's, an icon button's name) does not show on a phone; only an (i) does, at a tap.
