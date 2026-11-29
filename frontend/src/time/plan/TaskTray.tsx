@@ -1,7 +1,7 @@
 import type { DragEvent, ReactNode } from 'react'
 import { AlarmClock, type LucideIcon } from 'lucide-react'
 import type { Task } from '../lib/types'
-import { useGroupColor } from '../task/TaskCard'
+import { TaskGlyph, taskTint, useTaskLook } from '../task/TaskGlyph'
 import { InfoTip } from '../ui/InfoTip'
 import { DRAG } from './DayTimeline'
 
@@ -26,7 +26,7 @@ export function TaskTray({ kind, title, line, icon: Icon, tone = 'neutral', item
   /** A small action of each chip's own (bring it into today, say). */
   itemAction?: (task: Task) => ReactNode
 }) {
-  const color = useGroupColor()
+  const lookOf = useTaskLook()
   if (items.length === 0) return null
   return (
     <section data-tray={kind} data-tray-count={items.length} aria-label={title}
@@ -37,21 +37,23 @@ export function TaskTray({ kind, title, line, icon: Icon, tone = 'neutral', item
         <span className={`rounded-full px-1.5 text-xs font-semibold leading-5 ${tone === 'danger' ? 'bg-a-danger/12 text-a-danger' : 'bg-a-surface-2 text-a-text'}`}>{items.length}</span>
         <InfoTip text={line} />
       </div>
-      <ul className="time-scroll flex max-h-[4.75rem] min-w-0 flex-1 flex-wrap gap-1.5 overflow-y-auto">
-        {items.map(({ task, note }) => (
-          <li key={task.id} draggable data-tray-task={task.id}
-            onDragStart={(e: DragEvent<HTMLLIElement>) => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
-            className="time-block flex h-8 max-w-full cursor-grab items-center rounded-lg border border-a-border bg-a-surface hover:shadow-a-sm"
-            style={{ borderLeftColor: color(task.task_group) }}>
-            <button type="button" onClick={() => onOpen(task)} title={note ? `${task.title} · ${note}` : task.title}
-              className="flex h-full min-w-0 max-w-64 cursor-grab items-center gap-1.5 rounded-[inherit] px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-a-accent">
-              {!task.done && task.priority_rank === 0 && <AlarmClock size={12} aria-hidden className="shrink-0 text-a-danger" />}
-              <span className={`truncate font-semibold ${task.done ? 'text-a-text-2 line-through' : 'text-a-text'}`}>{task.title}</span>
-              {note && <span className="hidden shrink-0 text-a-text-2 sm:inline">{note}</span>}
-            </button>
-            {itemAction?.(task)}
-          </li>
-        ))}
+      <ul className="time-scroll flex max-h-[3.875rem] min-w-0 flex-1 flex-wrap gap-1.5 overflow-y-auto">
+        {items.map(({ task, note }) => {
+          const look = lookOf(task)
+          return (
+            <li key={task.id} draggable data-tray-task={task.id} data-done={task.done ? '' : undefined}
+              onDragStart={(e: DragEvent<HTMLLIElement>) => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
+              className="time-task flex h-7 max-w-full cursor-grab items-center" style={taskTint(look.color)}>
+              <button type="button" onClick={() => onOpen(task)} title={note ? `${task.title} · ${note}` : task.title}
+                className="flex h-full min-w-0 max-w-64 cursor-grab items-center gap-1.5 rounded-[inherit] px-1.5 text-left text-xs focus-visible:outline-2 focus-visible:outline-a-accent">
+                {!task.done && task.priority_rank === 0 ? <AlarmClock size={12} aria-hidden className="shrink-0 text-a-danger" /> : <TaskGlyph icon={look.icon} />}
+                <span className="time-task-title truncate font-semibold">{task.title}</span>
+                {note && <span className="hidden shrink-0 sm:inline">{note}</span>}
+              </button>
+              {itemAction?.(task)}
+            </li>
+          )
+        })}
       </ul>
       {action}
     </section>

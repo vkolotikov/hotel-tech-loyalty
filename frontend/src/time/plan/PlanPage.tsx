@@ -18,7 +18,8 @@ import { rankSignals } from '../lib/signals'
 import { mayChange, mayDrop, mayGive, rightsOf } from '../lib/rights'
 import { assignmentOf, plannerApi } from '../lib/tasks'
 import type { Board, Task, Week } from '../lib/types'
-import { useGroupColor, useTaskActions } from '../task/TaskCard'
+import { useTaskActions } from '../task/TaskCard'
+import { TaskGlyph, taskTint, useTaskLook } from '../task/TaskGlyph'
 import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
 import { IconButton } from '../ui/IconButton'
@@ -319,7 +320,7 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
 }) {
   const { t, i18n } = useTranslation()
   const units = { h: t('time.common.h', 'h'), min: t('time.common.min', 'min') }
-  const color = useGroupColor()
+  const lookOf = useTaskLook()
   const week = useQuery<Week>({ queryKey: ['time', 'week', start, person], queryFn: () => timeApi.week(start, person) })
   const [over, setOver] = useState<string | null>(null)
   const data = week.data
@@ -383,14 +384,18 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                           <span className={`block h-full time-load-${state === 'none' ? 'ok' : state}`} style={{ width: `${Math.min(100, d.load_pct ?? 0)}%` }} />
                         </span>
                       )}
-                      {cell.shown.map(task => (
-                        <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
-                          onClick={() => onOpen(task)} title={task.title}
-                          className={`time-block block w-full cursor-grab truncate rounded-md border border-a-border px-1.5 py-1 text-left text-xs transition-shadow hover:shadow-a-sm ${task.done ? 'text-a-text-2 line-through opacity-60' : 'text-a-text'}`}
-                          style={{ borderLeftColor: color(task.task_group), backgroundColor: `color-mix(in srgb, ${color(task.task_group)} 14%, rgb(var(--a-surface)))` }}>
-                          {task.start_time ? <span className="font-a-mono text-a-text-2">{task.start_time} </span> : null}{task.title}
-                        </button>
-                      ))}
+                      {cell.shown.map(task => {
+                        const look = lookOf(task)
+                        return (
+                          <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
+                            onClick={() => onOpen(task)} title={task.title} data-done={task.done ? '' : undefined}
+                            className="time-task flex w-full min-w-0 cursor-grab items-center gap-1 px-1.5 py-[3px] text-left text-xs" style={taskTint(look.color)}>
+                            <TaskGlyph icon={look.icon} size={11} />
+                            {task.start_time ? <span className="shrink-0 tabular-nums">{task.start_time}</span> : null}
+                            <span className="time-task-title truncate font-semibold">{task.title}</span>
+                          </button>
+                        )
+                      })}
                       {cell.more > 0 && <button type="button" onClick={() => onOpenDay(d.date)} className="self-start text-xs font-semibold text-a-accent-text">+{cell.more}</button>}
                       <AddInCell label={t('time.plan.add_here', 'Add a task for {{name}} on {{day}}', { name: p.name, day: dayLabel(d.date, i18n.language) })} onClick={() => onCreate(d.date, p.key)} />
                     </div>
@@ -408,10 +413,17 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
                   <div key={u.date} role="presentation" onDragOver={e => { e.preventDefault(); setOver(id) }} onDragLeave={() => setOver(null)} onDrop={e => drop(e, u.date, NOBODY)}
                     onClick={e => { if (e.target === e.currentTarget) onCreate(u.date, NOBODY) }}
                     className={`group/cell flex min-h-16 cursor-pointer flex-col gap-1 border-r border-a-border p-1.5 last:border-r-0 hover:bg-a-surface-2/40 ${u.date === todayDate ? 'time-today-col' : ''} ${over === id ? 'time-drop' : ''}`}>
-                    {cell.shown.map(task => (
-                      <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
-                        onClick={() => onOpen(task)} className="block w-full truncate rounded-md border border-dashed border-a-border px-1.5 py-0.5 text-left text-xs text-a-text">{task.title}</button>
-                    ))}
+                    {cell.shown.map(task => {
+                      const look = lookOf(task)
+                      return (
+                        <button key={task.id} type="button" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, String(task.id)); e.dataTransfer.effectAllowed = 'move' }}
+                          onClick={() => onOpen(task)} title={task.title} data-done={task.done ? '' : undefined}
+                          className="time-task flex w-full min-w-0 cursor-grab items-center gap-1 px-1.5 py-[3px] text-left text-xs" style={taskTint(look.color)}>
+                          <TaskGlyph icon={look.icon} size={11} />
+                          <span className="time-task-title truncate font-semibold">{task.title}</span>
+                        </button>
+                      )
+                    })}
                     {cell.more > 0 && <span className="text-xs text-a-text-2">+{cell.more}</span>}
                     <AddInCell label={t('time.plan.add_unassigned', 'Add a task for nobody yet on {{day}}', { day: dayLabel(u.date, i18n.language) })} onClick={() => onCreate(u.date, NOBODY)} />
                   </div>

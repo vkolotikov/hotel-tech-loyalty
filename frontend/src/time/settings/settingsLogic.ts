@@ -142,6 +142,21 @@ export function lookOf(name: string | null | undefined, groups: readonly GroupDe
   }
 }
 
+/**
+ * How one task is drawn everywhere (2026-11-29, the owner: "icons from tasks"): the colour of its type, and the icon of
+ * the task itself when it is one of the settings' tasks (cleaning a room, a call) — else its type's icon. A task
+ * without a type takes its own task's colour, and one that is neither is the calm Custom look.
+ */
+export function taskLookOf(
+  task: { task_group?: string | null; task_category?: string | null }, groups: readonly GroupDef[], channels: readonly ChannelDef[],
+): { icon: string; color: string } {
+  const type = lookOf(task.task_group, groups)
+  const key = (task.task_category ?? '').trim()
+  const own = key ? channels.find(c => c.key === key) : undefined
+  const typed = (task.task_group ?? '').trim() !== ''
+  return { icon: own?.icon || type.icon, color: typed ? type.color : own?.color || type.color }
+}
+
 /** The editor's rows: every type with its look filled in, as the full admin's editor shows (and saves) them. */
 export function groupEntries(groups: readonly GroupDef[]): GroupEntry[] {
   return groups.map(g => ({ name: g.name, ...lookOf(g.name, [g]), was: g.name }))

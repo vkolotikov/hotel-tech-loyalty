@@ -10,13 +10,7 @@ import { mayChange, rightsOf } from '../lib/rights'
 import { plannerApi } from '../lib/tasks'
 import type { Task } from '../lib/types'
 import { useToast } from '../ui/Toast'
-
-/** A type's colour from the settings, else a calm grey. */
-// eslint-disable-next-line react-refresh/only-export-components
-export function useGroupColor(): (group: string | null | undefined) => string {
-  const groups = useBoot().settings.groups
-  return (group) => groups.find(g => g.name === group)?.color ?? '#94a3b8'
-}
+import { TaskGlyph, taskTint, useTaskLook } from './TaskGlyph'
 
 /** Tick done / not done, and the clock (Start, Pause, Finish) of one task. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -38,8 +32,8 @@ export function useTaskActions() {
 }
 
 /**
- * One task in a list (My day, the backlog, a lane): its tick, title, time, length, type, steps and clock, and a press to
- * open it. `compact` drops the second line. A colleague's task in the `own` planning mode shows its tick without a press
+ * One task in a list (My day, the backlog, a lane): its tick, its icon in its type's colour, title, time, length, type,
+ * steps and clock, and a press to open it. A flat row with nearly square corners (2026-11-29). `compact` drops the second line. A colleague's task in the `own` planning mode shows its tick without a press
  * and no clock (PlanningMode refuses both).
  */
 export function TaskCard({ task, onOpen, showDay = false, compact = false, actions }: {
@@ -50,21 +44,23 @@ export function TaskCard({ task, onOpen, showDay = false, compact = false, actio
   actions?: React.ReactNode
 }) {
   const { t, i18n } = useTranslation()
-  const color = useGroupColor()(task.task_group)
+  const look = useTaskLook()(task)
   const { toggle, clock } = useTaskActions()
   const units = { h: t('time.common.h', 'h'), min: t('time.common.min', 'min') }
   const high = task.priority_rank === 0
   const changeable = mayChange(rightsOf(useBoot()), task)
 
   return (
-    <div className={`group flex min-w-0 items-start gap-3 rounded-xl border border-a-border bg-a-surface px-3 py-2.5 shadow-a-sm transition-colors hover:border-a-text-2/40 ${task.done ? 'opacity-70' : ''}`}
-      style={{ borderLeftColor: color, borderLeftWidth: 3 }}>
+    <div data-task-row={task.id} className={`group flex min-w-0 items-start gap-2.5 rounded-lg border border-a-border bg-a-surface px-2.5 py-2 transition-colors hover:border-a-text-2/40 ${task.done ? 'opacity-70' : ''}`}>
       <button type="button" onClick={() => toggle.mutate(task)} disabled={toggle.isPending || !changeable}
         aria-label={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
-        className="mt-0.5 shrink-0 text-a-text-2 hover:text-a-st-confirmed">
+        className="mt-1 shrink-0 text-a-text-2 hover:text-a-st-confirmed">
         {task.done ? <CheckCircle2 size={19} aria-hidden className="text-a-st-confirmed" /> : <Circle size={19} aria-hidden />}
       </button>
-      <button type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left">
+      <span aria-hidden title={task.task_group ?? undefined} className="time-task-chip grid h-7 w-7 shrink-0 place-items-center" style={taskTint(look.color)}>
+        <TaskGlyph icon={look.icon} size={15} />
+      </span>
+      <button type="button" onClick={() => onOpen(task)} className="min-w-0 flex-1 self-center text-left">
         <span className="flex min-w-0 items-center gap-1.5">
           {high && !task.done && <AlertTriangle size={13} aria-label={t('time.priority.high', 'High')} className="shrink-0 text-a-danger" />}
           <span className={`line-clamp-2 break-words text-sm font-medium ${task.done ? 'text-a-text-2 line-through' : 'text-a-text'}`}>{task.title}</span>

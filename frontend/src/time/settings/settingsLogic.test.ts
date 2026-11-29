@@ -5,7 +5,7 @@ vi.mock('../../lib/api', () => ({ api: {} }))
 import type { ChannelDef, Template } from '../lib/types'
 import {
   GENERAL, NEW_CHANNEL_LOOK, NEW_GROUP_LOOK, addChannel, addGroup, categoriesOf, channelOf, channelsFor, channelsPayload, clockValue, dayChanges,
-  dayFormOf, dayProblem, groupEntries, groupsPayload, lookOf, renamedNotes, typeRenames, moved, nameProblems, newNameProblem, replaced, sameChannels, sameDay, sameGroups,
+  dayFormOf, dayProblem, groupEntries, groupsPayload, lookOf, renamedNotes, taskLookOf, typeRenames, moved, nameProblems, newNameProblem, replaced, sameChannels, sameDay, sameGroups,
   settingsTabOf, slugOf, templateFormOf, templateGroups, templatePayload, templateProblem, toggleType, typeChips, uniqueKey, withTab, withType,
   without, type DayForm, type TemplateForm,
 } from './settingsLogic'
@@ -88,6 +88,24 @@ describe('task types', () => {
     ])
     expect(lookOf('spa', groups)).toEqual({ icon: 'heart', color: '#ec4899' })
     expect(lookOf(null, groups)).toEqual(NEW_GROUP_LOOK)
+  })
+
+  it('draws a task in its type\'s colour with its own task\'s icon, else its type\'s', () => {
+    const groups = [{ name: 'Housekeeping', icon: null, color: null }, { name: 'Spa', icon: 'heart', color: '#ec4899' }]
+    const channels = [
+      { key: 'deep_clean', label: 'Deep clean', icon: 'spray-can', color: '#22d3ee', groups: ['Housekeeping'] },
+      { key: 'call', label: 'Call', icon: 'phone', color: '#22d3ee', groups: [] },
+    ]
+    // One of the settings' tasks: its icon, in the colour of its type.
+    expect(taskLookOf({ task_group: 'Housekeeping', task_category: 'deep_clean' }, groups, channels)).toEqual({ icon: 'spray-can', color: '#10b981' })
+    expect(taskLookOf({ task_group: 'Spa', task_category: 'call' }, groups, channels)).toEqual({ icon: 'phone', color: '#ec4899' })
+    // A task of its own words (an older row's text, or none): the type's icon.
+    expect(taskLookOf({ task_group: 'Spa', task_category: 'Something typed' }, groups, channels)).toEqual({ icon: 'heart', color: '#ec4899' })
+    expect(taskLookOf({ task_group: 'Housekeeping', task_category: null }, groups, channels)).toEqual({ icon: 'bed-double', color: '#10b981' })
+    // Without a type: the task's own colour too; and neither is the calm Custom look.
+    expect(taskLookOf({ task_group: null, task_category: 'call' }, groups, channels)).toEqual({ icon: 'phone', color: '#22d3ee' })
+    expect(taskLookOf({ task_group: '', task_category: null }, groups, channels)).toEqual(NEW_GROUP_LOOK)
+    expect(taskLookOf({}, groups, channels)).toEqual(NEW_GROUP_LOOK)
   })
 
   it('moves what the AI was taught about a renamed type to its new name, never over a note of the new name', () => {
