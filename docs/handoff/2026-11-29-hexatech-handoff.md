@@ -1,0 +1,72 @@
+# HexaTech handoff — 29 November 2026 (Time Planner: thanks, a goal of one's own, the best day, the Monday email)
+
+One round on this day, the fifth on the Time Planner's recognition. The four before it (the AI's look and motion,
+recognition, buddies, levels) are in `2026-11-28-hexatech-handoff.md`; set-up, test baselines and the deploy recipe
+are as that file and `docs/landing-page-builder.md` §6 describe. Branch `ccr-e74852c3-mco7tm`. Runbook:
+`docs/time-planner-workspace.md`, "Thanks, a goal of one's own, the best day and the Monday email (2026-11-29)"; the
+code rules are a bullet of `CLAUDE.md`'s Time Planner section.
+
+## The owner's request
+
+"Lets do next steps or improvements" — after the levels round had named what it left for later: a summary by email, a
+daily goal per person, thanks between colleagues, and the full admin's own Planner.
+
+## What was built
+
+- **Thanks between colleagues** (`App\Services\Time\Thanks`, new table `planner_thanks`): a colleague, a reason out
+  of five, a few words if one likes. Kept as said and worth no points; three a day at most and one a day to the same
+  colleague; the sender can take one back on its day. Three received in a week earn a new badge, Team player. On
+  Achievements: a Thanks card and a panel to say one.
+- **A daily goal of one's own**: a manager may give a person their own goal in their planner profile (Team → the
+  person → Daily goal), for a part-timer or for work that comes in few long tasks; everyone else keeps the
+  organisation's.
+- **The best day**: the best day of the last five weeks, to beat — named on Achievements, and celebrated when today
+  passes it. Read from the tasks, like everything but thanks.
+- **The Monday email**: last week in short, to a person who switched it on themselves on Achievements — **off by
+  default**, sent on the venue's Monday at 8, once a week, telling only what the organisation's choice lets that
+  person see. `php artisan time:send-week-email`, scheduled hourly.
+- **A hello to the character**: a tap on it makes it hop. Nothing is sent or kept.
+
+## Decisions worth knowing
+
+- A thank-you is stored, the first thing of recognition that is: a person wrote it, so it cannot be read from the
+  tasks. Points, levels, badges and places are still read each time and nothing of them is kept.
+- A thank-you is worth no points. With points it would be traded; without them it means what it says.
+- Only the receiver reads a thank-you's note. A manager sees no more than anyone and cannot remove one.
+- The email is each person's own choice, not the organisation's, and nobody gets one who did not ask: a release that
+  starts sending mail to every staff member of every customer is not something to do unasked.
+- The full admin's own Planner is still unchanged: its rule needs the owner's say-so for that screen in particular.
+
+## Checks (this container, 29 November)
+
+- **PHP**: `tests/Feature/TimeWorkspace/` **109 passed** (1,083 assertions) on SQLite and on PostgreSQL (the test
+  database migrated first: the new migration runs clean) — new `ThanksTest` (7) and `WeekEmailTest` (5), two more in
+  `RecognitionTest`; AdminAccess 95, Planner 59, CrmWorkspace 196; Larastan clean on the Time code, the command, the
+  mailable and the model.
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 505 files / 7,550 tests** (new
+  `wins/thanks.test.tsx`; additions in `wins/wins.test.ts`, `wins/WinsPage.test.tsx`, `team/teamLogic.test.ts`); every
+  word in five languages, the email's in `lang/<locale>/time_week.php`.
+- **Real browser** (the Riga demo, migrated; 1440 Dark, 390 Light): a manager says thanks to a staff member (the panel
+  will not send until a colleague and a reason are chosen); she finds it on her page with its note; she says three
+  herself and is stopped at the day's limit, takes one back and has one more; the best day to beat under last week's
+  line; a tap on her character (it hops, a heart floats up); the Monday email switched on; her manager gives her a
+  goal of two in her profile and her ring and the rule's sentence follow. The email built for her from the demo's
+  data, rendered (English and Russian) and sent through the log mailer by the command (`sent=1`), and not again
+  without `--force`. No console error, failed request or sideways scroll at 390 px.
+
+## Deploy
+
+Recorded below once it is out.
+
+## What the owner does by hand
+
+Nothing. The scheduler picks the new command up with the deploy. Each person switches the Monday email on for
+themselves on Achievements; a manager gives a person their own daily goal on Team.
+
+## Left open
+
+- The full admin's own Planner shows nothing of recognition (needs the owner's say-so for that screen).
+- Nothing is pushed to a phone; the Monday email is the only message that leaves the planner.
+- Thanks have no moderation and no history beyond the last 35 days on the page (the rows are kept).
+- No prizes attached to points, no season longer than a month, no way for an organisation to add its own characters
+  or outfits.

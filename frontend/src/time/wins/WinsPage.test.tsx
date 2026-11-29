@@ -241,9 +241,9 @@ describe('Achievements', () => {
   })
 
   it('shows a badge the bundles do not know yet by its own name', () => {
-    const html = render(<WinsView data={seen({ me: me({}, {}, { badges: [...BADGES, { code: 'team_player', earned: true, have: 1, need: 1 }] }) })} />)
-    expect(text(html)).toContain('team player')
-    expect(html).toContain('data-badge="team_player"')
+    const html = render(<WinsView data={seen({ me: me({}, {}, { badges: [...BADGES, { code: 'night_owl', earned: true, have: 1, need: 1 }] }) })} />)
+    expect(text(html)).toContain('night owl')
+    expect(html).toContain('data-badge="night_owl"')
   })
 
   it('says how points are earned with the server’s figures', () => {
@@ -634,6 +634,63 @@ describe('last week in short, on My day', () => {
     expect(render(<WeekRecap />, { data: monday({ last_week_winners: [], me: me({}, {}, { last_week: null }) }) })).toBe('')
     expect(render(<WeekRecap />, { data: monday(), boot: boot(false, 'off') })).toBe('')
     expect(render(<WeekRecap />)).toBe('')
+  })
+})
+
+describe('the best day, a hello to my character, and the Monday email', () => {
+  it('names the best day to beat, and says when today has beaten it', () => {
+    const open = render(<WinsView data={seen({ me: me({}, {}, { best_day: { date: '2026-10-20', points: 129 } }) })} />)
+    expect(open).toContain('data-best="open"')
+    expect(text(open)).toContain('Best day to beat: 129 points (Tue 20 Oct)')
+    const beaten = render(<WinsView data={seen({ me: me({ points: 140 }, {}, { best_day: { date: '2026-10-20', points: 129 } }) })} />)
+    expect(beaten).toMatch(/data-best="beaten" class="[^"]*time-gold-text/)
+    expect(text(beaten)).toContain('Your best day yet! The one to beat was 129 points.')
+    // No day to beat yet, or an older answer: no line.
+    expect(render(<WinsView data={seen({ me: me({}, {}, { best_day: null }) })} />)).not.toContain('data-best')
+    expect(render(<WinsView data={seen()} />)).not.toContain('data-best')
+  })
+
+  it('lets me say hello to my character, and keeps the ring plain for someone without one', () => {
+    const html = render(<WinsView data={seen({ buddies: true, me: me({}, {}, { buddy: 'miu', buddy_choice: 'miu' }) })} />)
+    expect(html).toMatch(/<button type="button" data-poke="0" aria-label="Say hello to Miu"/)
+    // Until it is tapped nothing moves for it and no heart is drawn.
+    expect(html).not.toContain('time-buddy-poke')
+    expect(html).not.toContain('♥')
+    expect(render(<WinsView data={seen()} />)).not.toContain('data-poke')
+  })
+
+  it('names my own daily goal in how points are earned, where a manager gave me one', () => {
+    expect(text(render(<WinsView data={seen()} />))).toContain('The daily goal reached (3 finished in a day)')
+    expect(text(render(<WinsView data={seen({ me: me({ goal: 2 }) })} />))).toContain('The daily goal reached (2 finished in a day)')
+  })
+
+  it('offers my own switch for the Monday email, as the server says it stands', () => {
+    const withEmail = (on: boolean | undefined) => ({ ...boot(false), staff: { ...boot(false).staff, ...(on === undefined ? {} : { week_email: on }) } })
+    const off = render(<WinsView data={seen()} />, { boot: withEmail(false) })
+    expect(off).toContain('data-week-email="off"')
+    expect(text(off)).toContain('Email me last week in short on Mondays')
+    expect(text(off)).toContain('Only when there is something to tell.')
+    expect(off).toMatch(/data-week-email="off"><label[^>]*>.*?<input type="checkbox" role="switch" class="peer sr-only"\/>/)
+    expect(render(<WinsView data={seen()} />, { boot: withEmail(true) })).toMatch(/data-week-email="on"><label[^>]*>.*?<input type="checkbox" role="switch" class="peer sr-only" checked=""\/>/)
+    // An older answer does not say: nothing to switch. Someone outside the team list collects nothing to be told.
+    expect(render(<WinsView data={seen()} />, { boot: withEmail(undefined) })).not.toContain('data-week-email')
+    expect(render(<WinsView data={seen({ me: null })} />, { boot: withEmail(false) })).not.toContain('data-week-email')
+  })
+
+  it('celebrates the best day yet with confetti and a colleague’s thank-you quietly, without a points chip', () => {
+    const cheers = (main: Cheers['main'], extra: Partial<Cheers> = {}): Cheers => ({ main, also: [], points: 28, streak: 0, of: 4, done: 3, ...extra })
+    const best = render(<CheerView cheers={cheers({ kind: 'best', big: true })} rules={seen().rules} onClose={() => {}} />)
+    expect(best).toContain('data-cheer="best"')
+    expect(text(best)).toContain('Your best day yet!')
+    expect(text(best)).toContain('Today beats every day of the last five weeks.')
+    expect(best).toContain('data-confetti=""')
+    const thanks = render(<CheerView cheers={cheers({ kind: 'thanks', big: false }, { points: 0 })} rules={seen().rules} onClose={() => {}} />)
+    expect(thanks).toContain('data-cheer="thanks"')
+    expect(text(thanks)).toContain('A colleague thanked you')
+    expect(text(thanks)).toContain('Read it on the Achievements page.')
+    expect(thanks).not.toContain('data-confetti')
+    expect(text(thanks)).not.toContain('+0')
+    expect(thanks).toContain('lucide-heart')
   })
 })
 

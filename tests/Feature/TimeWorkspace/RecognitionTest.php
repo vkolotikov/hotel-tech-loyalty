@@ -432,6 +432,58 @@ class RecognitionTest extends TestCase
         $this->assertCount(5, $history($this->manager)['month']['ranking']);
     }
 
+    public function test_a_manager_gives_a_person_a_daily_goal_of_their_own_and_the_organisations_holds_for_the_rest(): void
+    {
+        // Two finished tasks each on Tuesday: under the organisation's goal of three, nobody's goal is met.
+        foreach ([$this->anna, $this->boris] as $who) {
+            $this->finished($who, '2026-11-03', 30);
+            $this->finished($who, '2026-11-03', 30);
+        }
+        $tuesday = fn (User $user) => $this->seenBy($user)['me']['days'][1];
+        $this->assertSame([false, false], [$tuesday($this->anna)['goal_met'], $tuesday($this->boris)['goal_met']]);
+
+        // Anna works half days: her manager sets her goal to two.
+        $this->asStaffMember()->putJson($this->timeApi('people/' . $this->anna->id), ['daily_goal' => 2])->assertStatus(403);
+        $this->asManager()->putJson($this->timeApi('people/' . $this->anna->id), ['daily_goal' => 21])->assertStatus(422);
+        $this->asManager()->putJson($this->timeApi('people/' . $this->anna->id), ['daily_goal' => 2])->assertOk()->assertJsonPath('person.profile.daily_goal', 2);
+
+        $anna = $this->seenBy($this->anna);
+        $this->assertSame([true, true, 2 * 10 + 20 + 25], [$anna['me']['days'][1]['goal_met'], $anna['me']['days'][1]['sweep'], $anna['me']['days'][1]['points']]);
+        $this->assertSame([2, 3], [$anna['me']['today']['goal'], $anna['rules']['daily_goal']], 'her own goal; the organisation\'s is still three');
+        $this->assertSame(1, $anna['me']['streak']);
+        $boris = $this->seenBy($this->boris);
+        $this->assertSame([false, 3, 20], [$boris['me']['days'][1]['goal_met'], $boris['me']['today']['goal'], $boris['me']['week']['points']]);
+        // The ranking judges each by their own goal.
+        $this->setting('planner_recognition', 'ranking');
+        $this->assertSame([['Anna Berzina', 65], ['Boris Ozols', 20]], array_map(fn ($r) => [$r['name'], $r['points']], $this->seenBy($this->manager)['ranking']));
+
+        // Her choice of character survives the manager's save, and the goal is given back to the organisation's with null.
+        $this->actingAs($this->anna, 'sanctum')->putJson($this->timeApi('buddy'), ['buddy' => 'bolt'])->assertOk();
+        $this->asManager()->putJson($this->timeApi('people/' . $this->anna->id), ['daily_goal' => null])->assertOk()->assertJsonPath('person.profile.daily_goal', null);
+        $again = $this->seenBy($this->anna)['me'];
+        $this->assertSame([3, false, 'bolt'], [$again['today']['goal'], $again['days'][1]['goal_met'], $again['buddy_choice']]);
+    }
+
+    public function test_the_best_day_of_the_weeks_read_is_told_to_beat_and_today_is_not_it(): void
+    {
+        $this->assertNull($this->seenBy($this->anna)['me']['best_day'], 'nothing earned yet');
+
+        // 16 on a Tuesday two weeks ago, 10 this Tuesday, and 20 today.
+        $this->finished($this->anna, '2026-10-20', 120);
+        $this->finished($this->anna, '2026-11-03', 30);
+        $this->finished($this->anna, '2026-11-06', 240);
+
+        $me = $this->seenBy($this->anna)['me'];
+        $this->assertSame(['date' => '2026-10-20', 'points' => 16], $me['best_day'], 'today is not counted: it is the day that can beat it');
+        $this->assertSame(20, $me['today']['points']);
+        // Tomorrow, today is the day to beat.
+        $this->travelTo(CarbonImmutable::parse('2026-11-07 10:00:00', 'UTC'));
+        $this->assertSame(['date' => '2026-11-06', 'points' => 20], $this->seenBy($this->anna)['me']['best_day']);
+        // A task of that day set back takes the record with it.
+        DB::table('planner_tasks')->where('assigned_to_user_id', $this->anna->id)->whereDate('task_date', '2026-11-06')->update(['completed' => false, 'status' => 'todo', 'completed_at' => null]);
+        $this->assertSame(['date' => '2026-10-20', 'points' => 16], $this->seenBy($this->anna)['me']['best_day']);
+    }
+
     public function test_a_manager_sets_who_sees_the_ranking_and_the_daily_goal_and_the_choice_is_audited(): void
     {
         $settings = $this->asStaffMember()->getJson($this->timeApi('settings'))->assertOk()->json();

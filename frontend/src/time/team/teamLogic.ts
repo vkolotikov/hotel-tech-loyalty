@@ -166,6 +166,8 @@ export interface TeamForm {
   /** The days ticked (1 = Monday … 7 = Sunday); all seven means every day. */
   days: number[]
   break_minutes: string
+  /** The person's own daily goal in recognition, or empty for the organisation's. */
+  daily_goal: string
   /** Skills: any type (no list) or only the ticked ones (an empty list takes nothing from the pool). */
   any_type: boolean
   skills: string[]
@@ -184,6 +186,7 @@ export function formOf(person: Person): TeamForm {
     work_end: person.profile.work_end ?? '',
     days: workDays(person.profile),
     break_minutes: String(person.profile.break_minutes ?? 0),
+    daily_goal: person.profile.daily_goal ? String(person.profile.daily_goal) : '',
     any_type: person.profile.skills === null,
     skills: person.profile.skills ?? [],
     pref_groups: [...person.prefers.groups],
@@ -212,7 +215,15 @@ export function validateHours(start: string, end: string): HoursProblem | null {
   return e > s ? null : 'hours_order'
 }
 
-export type FormProblem = HoursProblem | 'knowledge' | 'title' | 'notes' | 'days' | 'break'
+export type FormProblem = HoursProblem | 'knowledge' | 'title' | 'notes' | 'days' | 'break' | 'goal'
+
+/** A personal daily goal: a whole number of tasks from 1 to 20 (Recognition::GOAL_MAX), or empty for the organisation's. */
+export const GOAL_MAX = 20
+
+export function ownGoal(text: string): number | null {
+  const n = Number(text.trim())
+  return /^\d{1,2}$/.test(text.trim()) && n >= 1 && n <= GOAL_MAX ? n : null
+}
 
 /** The longest job title and the longest note on strengths or development (PlannerProfiles on the server). */
 export const TITLE_MAX = 80
@@ -229,12 +240,14 @@ export function formProblem(form: TeamForm, knowledgeMax: number, person: Pick<P
   if (form.days.length === 0) return 'days'
   const minutes = Number(form.break_minutes)
   if (form.break_minutes.trim() === '' || !Number.isInteger(minutes) || minutes < 0 || minutes > BREAK_MAX) return 'break'
+  if (form.daily_goal.trim() !== '' && ownGoal(form.daily_goal) === null) return 'goal'
   return null
 }
 
 export interface ProfileBody {
   knowledge: string; work_start: string | null; work_end: string | null; work_days: number[] | null; break_minutes: number
   job_title: string; level: string | null; strengths: string; develop: string
+  daily_goal: number | null
 }
 
 /** The body `PUT time/people/{user}` takes: empty hours as null (the venue's), every day as null, the days in order. */
@@ -250,6 +263,7 @@ export function profileBody(form: TeamForm): ProfileBody {
     work_end: form.work_end || null,
     work_days: days.length === 7 ? null : days,
     break_minutes: Math.max(0, Math.min(BREAK_MAX, Math.round(Number(form.break_minutes) || 0))),
+    daily_goal: ownGoal(form.daily_goal),
   }
 }
 
@@ -287,6 +301,7 @@ export function savePlan(person: Person, form: TeamForm): SavePlan {
       || (body.work_days === null) !== (was.work_days === null || was.work_days.length === 0)
       || (body.work_days !== null && !sameSet(body.work_days, was.work_days ?? []))
       || body.break_minutes !== (was.break_minutes ?? 0)
+      || body.daily_goal !== (was.daily_goal ?? null)
     if (changed) profile = body
   }
 

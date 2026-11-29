@@ -16,7 +16,7 @@ import { Select, TextArea, TextInput, Toggle } from '../ui/inputs'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
 import {
-  BREAK_MAX, BREAKS, NOTE_MAX, TITLE_MAX, WEEKDAYS, canEditProfile, canSetSkills, choices, formOf, formProblem, hasChanges, mergePrefs,
+  BREAK_MAX, BREAKS, GOAL_MAX, NOTE_MAX, TITLE_MAX, WEEKDAYS, canEditProfile, canSetSkills, choices, formOf, formProblem, hasChanges, mergePrefs,
   parsePrefs, savePlan, toggleIn, type FormProblem, type TeamForm,
 } from './teamLogic'
 
@@ -28,6 +28,7 @@ function problemText(t: TFunction, problem: FormProblem, max: number): string {
   if (problem === 'hours_both') return t('time.team.problem_hours_both', 'Give both times, or leave both empty for the venue’s hours.')
   if (problem === 'hours_order') return t('time.team.problem_hours_order', 'The day must end after it starts.')
   if (problem === 'days') return t('time.team.problem_days', 'Choose at least one work day.')
+  if (problem === 'goal') return t('time.team.problem_goal', 'A daily goal is a whole number of tasks, from 1 to {{max}}.', { max: GOAL_MAX })
   return t('time.team.problem_break', 'A break is a whole number of minutes, from 0 to {{max}}.', { max: BREAK_MAX })
 }
 
@@ -201,6 +202,24 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
                 </label>
               </div>
             </Group>
+
+            {/* Recognition's daily goal for this person, where theirs differs (2026-11-29); nothing where it is off. */}
+            {boot.settings.recognition !== 'off' && (
+              <Group title={t('time.team.goal', 'Daily goal')}
+                hint={t('time.team.goal_hint', 'How many finished tasks make their daily goal. The team’s is {{goal}}; give a number of their own for a part-timer or for work that comes in few long tasks.', { goal: boot.settings.daily_goal ?? 3 })}>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Choice on={form.daily_goal.trim() === ''} onClick={() => set('daily_goal', '')}>
+                    {t('time.team.goal_team', 'The team’s ({{goal}})', { goal: boot.settings.daily_goal ?? 3 })}
+                  </Choice>
+                  <label className="inline-flex items-center gap-2 text-sm text-a-text-2">
+                    <span className="sr-only">{t('time.team.goal_own', 'Their own daily goal, in tasks')}</span>
+                    <TextInput type="number" inputMode="numeric" min={1} max={GOAL_MAX} step={1} value={form.daily_goal} data-own-goal=""
+                      onChange={e => set('daily_goal', e.target.value)} placeholder={String(boot.settings.daily_goal ?? 3)} className="w-24!" />
+                    <span aria-hidden>{t('time.team.goal_unit', 'tasks a day')}</span>
+                  </label>
+                </div>
+              </Group>
+            )}
           </>
         )}
 

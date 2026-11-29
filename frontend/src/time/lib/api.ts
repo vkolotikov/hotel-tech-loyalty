@@ -1,6 +1,6 @@
 import { api } from '../../lib/api'
 import type {
-  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, Drafts, Insights, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, Today, Week,
+  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, Drafts, Insights, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, ThanksAnswer, Today, Week,
   WeekPlanResult,
 } from './types'
 import type { Pulse } from '../../lib/venuePulse'
@@ -133,6 +133,12 @@ export const timeApi = {
   recognitionHistory: () => get<RecognitionHistory>('time/recognition/history'),
   /** My character (Buddies) and what it wears: one of the kinds or outfits, or `none`. Either alone is enough. */
   chooseBuddy: (choice: { buddy?: string; gear?: string }) => send<{ buddy?: string; gear?: string }>('put', 'time/buddy', choice),
+  /** Thanks between colleagues (2026-11-29): what I received and said, saying one, taking one back on its day. */
+  thanks: () => get<ThanksAnswer>('time/thanks'),
+  sayThanks: (body: { to: number; reason: string; note?: string }) => send<{ id: number }>('post', 'time/thanks', body),
+  takeBackThanks: (id: number) => send<{ ok: boolean }>('delete', `time/thanks/${id}`),
+  /** My own switch for last week's summary by email on Mondays. */
+  weekEmail: (on: boolean) => send<{ on: boolean }>('put', 'time/week-email', { on }),
   /** A week's plan (2026-11-14): the pool, backlogs and overdue work to days and people, each day's times. */
   planWeek: (body: { start: string; scope: 'me' | 'team'; include_pool?: boolean; include_backlog?: boolean; include_overdue?: boolean; use_ai?: boolean; instruction?: string; lang?: string }) =>
     send<WeekPlanResult>('post', 'time/plan-week', body),

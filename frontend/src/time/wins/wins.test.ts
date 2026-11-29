@@ -5,7 +5,7 @@ import en from '../i18n/wins.en.json'
 import settingsEn from '../i18n/settings.en.json'
 import { confettiLength, confettiPieces } from './confetti'
 import {
-  BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RANKING_TABS, RECAP_DAYS, RULE_CODES, badgePct, cheersBetween, dayHeights, dotOf, earnedCount, goalPct, goalValue,
+  BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RANKING_TABS, RECAP_DAYS, RULE_CODES, badgePct, bestDay, cheersBetween, dayHeights, dotOf, earnedCount, goalPct, goalValue,
   isBadgeCode, isLevelTitle, levelOf, modeOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, recapOf, ruleRows, shareOf, sortBadges,
   teamView, xpLeft,
 } from './winsLogic'
@@ -86,9 +86,9 @@ describe('the week', () => {
 
 describe('badges', () => {
   it('knows the badges the bundles have words for', () => {
-    expect(BADGE_CODES).toHaveLength(10)
-    expect(isBadgeCode('champion')).toBe(true)
-    expect(isBadgeCode('team_player')).toBe(false)
+    expect(BADGE_CODES).toHaveLength(11)
+    expect([isBadgeCode('champion'), isBadgeCode('team_player')]).toEqual([true, true])
+    expect(isBadgeCode('night_owl')).toBe(false)
   })
 
   it('puts the earned ones first, then the nearest, and names the next one under way', () => {
@@ -298,14 +298,44 @@ describe('what is worth celebrating between two answers', () => {
     expect(cheersBetween(before, after({ badges: earned(['timekeeper', 'clean_sweep', 'streak_3']) }, { sweep: true }))?.main)
       .toEqual({ kind: 'badge', badge: 'streak_3', more: 2, big: true })
     // A badge the bundles do not know yet still counts, after the ones they do.
-    expect(cheersBetween(before, after({ badges: [...earned(['timekeeper']), badge('team_player', 1, 1)] }))?.main).toEqual({ kind: 'badge', badge: 'timekeeper', more: 1, big: true })
+    expect(cheersBetween(before, after({ badges: [...earned(['timekeeper']), badge('night_owl', 1, 1)] }))?.main).toEqual({ kind: 'badge', badge: 'timekeeper', more: 1, big: true })
     // A badge already held is not new.
     const held = seen(me({ badges: earned(['goal_getter']) }))
     expect(cheersBetween(held, after({ badges: earned(['goal_getter']) }))?.main).toBeNull()
   })
 
   it('knows the moments in the order they win the card', () => {
-    expect(CHEER_KINDS).toEqual(['level', 'badge', 'lead', 'sweep', 'goal', 'team', 'planned', 'important'])
+    expect(CHEER_KINDS).toEqual(['level', 'badge', 'lead', 'best', 'sweep', 'goal', 'team', 'thanks', 'planned', 'important'])
+  })
+
+  it('names the best day of the weeks read when today passes it, once', () => {
+    const mark = { best_day: { date: '2026-10-20', points: 40 } }
+    const was = seen(me(mark, { points: 30 }))
+    const cheers = cheersBetween(was, after(mark, { points: 50 }))
+    expect(cheers?.main).toEqual({ kind: 'best', big: true })
+    // Already past it: every further task is not a record again.
+    expect(cheersBetween(seen(me(mark, { points: 50 })), after(mark, { points: 70 }))?.main).toBeNull()
+    // Not there yet, nothing to beat, or another day to beat in the second answer (a task of that day changed).
+    expect(cheersBetween(was, after(mark, { points: 40 }))?.main).toBeNull()
+    expect(cheersBetween(seen(me({ best_day: null }, { points: 30 })), after({ best_day: null }, { points: 50 }))?.main).toBeNull()
+    expect(cheersBetween(was, after({ best_day: { date: '2026-10-21', points: 45 } }, { points: 50 }))?.main).toBeNull()
+    expect([bestDay(me(mark, { points: 50 })), bestDay(me(mark, { points: 40 })), bestDay(me({ best_day: null })), bestDay(me())])
+      .toEqual([{ date: '2026-10-20', points: 40, beaten: true }, { date: '2026-10-20', points: 40, beaten: false }, null, null])
+  })
+
+  it('tells a thank-you from a colleague, also when my own points did not move', () => {
+    expect(cheersBetween(seen(me({ thanks: 1 })), seen(me({ thanks: 2 }))))
+      .toEqual({ main: { kind: 'thanks', big: false }, also: [], points: 0, streak: 2, of: 4, done: 2 })
+    // With a moment of my own it is named beside it.
+    expect(cheersBetween(seen(me({ thanks: 0 })), after({ thanks: 1 }, { goal_met: true }))?.also).toEqual(['thanks'])
+    // One taken back, none new, or an answer that had no count yet (a release under way): nothing.
+    expect(cheersBetween(seen(me({ thanks: 2 })), seen(me({ thanks: 1 })))).toBeNull()
+    expect(cheersBetween(seen(me({ thanks: 2 })), seen(me({ thanks: 2 })))).toBeNull()
+    expect(cheersBetween(seen(me()), seen(me({ thanks: 2 })))).toBeNull()
+  })
+
+  it('celebrates nothing when a manager gave the person another daily goal in between', () => {
+    expect(cheersBetween(before, after({}, { goal: 2, goal_met: true }))).toBeNull()
   })
 
   describe('a new level', () => {

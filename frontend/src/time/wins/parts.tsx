@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { AlarmClockCheck, Award, CalendarCheck, Check, CheckCheck, Crown, Flame, Medal as MedalIcon, Rocket, Star, Target, Timer, Zap, type LucideIcon } from 'lucide-react'
+import { AlarmClockCheck, Award, HeartHandshake, CalendarCheck, Check, CheckCheck, Crown, Flame, Medal as MedalIcon, Rocket, Star, Target, Timer, Zap, type LucideIcon } from 'lucide-react'
 import { dayLabel, firstName, weekdayName } from '../lib/format'
 import type { PlaceRow, Recognition, RecognitionDay, RecognitionMe } from '../lib/types'
 import { Ring } from '../ui/motion'
@@ -24,6 +24,7 @@ const BADGE_ICONS: Record<string, LucideIcon> = {
   streak_7: Rocket,
   podium: MedalIcon,
   champion: Crown,
+  team_player: HeartHandshake,
 }
 
 const MEDAL = { sm: 'h-9 w-9', md: 'h-12 w-12', lg: 'h-16 w-16' } as const

@@ -1,5 +1,6 @@
 import type { RecognitionMode } from '../lib/types'
 import type { BuddyKind, Gear, Mood } from './buddyLogic'
+import type { Reason } from './thanksLogic'
 import type { BadgeCode, CheerKind, LevelTitle, RuleCode } from './winsLogic'
 
 /**
@@ -20,11 +21,14 @@ export const BADGE_WORDS: Record<BadgeCode, { title: string; hint: string }> = {
   streak_7: { title: 'Unstoppable', hint: 'Reach the daily goal {{need}} days in a row' },
   podium: { title: 'On the podium', hint: 'Finish a week among the top three' },
   champion: { title: 'Champion of the week', hint: 'Finish a week in first place' },
+  team_player: { title: 'Team player', hint: 'Receive {{need}} thank-yous from colleagues in a week' },
 }
 
 export const CHEER_WORDS: Record<CheerKind, { title: string; line: string }> = {
   level: { title: 'Level {{level}}: {{name}}!', line: 'Every task you finish takes you further.' },
   team: { title: 'Team goal reached!', line: 'Together you passed last week’s {{count}} points.' },
+  best: { title: 'Your best day yet!', line: 'Today beats every day of the last five weeks.' },
+  thanks: { title: 'A colleague thanked you', line: 'Read it on the Achievements page.' },
   badge: { title: 'New badge: {{badge}}', line: 'You earned it this week. It is yours on the Achievements page.' },
   lead: { title: 'You lead the week!', line: 'First place of {{of}}. Keep it up.' },
   sweep: { title: 'Clean sweep!', line: 'Everything you planned for today is done.' },
@@ -62,6 +66,15 @@ export const LEVEL_WORDS: Record<LevelTitle, string> = {
   expert: 'Expert',
   master: 'Master',
   legend: 'Legend',
+}
+
+/** What a thank-you is for (the server's Thanks::REASONS). */
+export const REASON_WORDS: Record<Reason, string> = {
+  help: 'Helped me out',
+  quality: 'Great work',
+  speed: 'Fast and reliable',
+  idea: 'A good idea',
+  teamwork: 'Team spirit',
 }
 
 /** What a character can wear. */

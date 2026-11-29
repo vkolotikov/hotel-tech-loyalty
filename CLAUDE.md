@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-11-28-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-11-29-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -478,6 +478,15 @@ or add the next dated one, at the end of a session.
   The workspace's rules for all of it are pure (`teamView`, `recapOf`, `rankingTabs`, `gearOptions`, `lookOf`); a new
   outfit is a key of `Buddies::GEAR`, a drawing with its place per character (`RIG` in `wins/Buddy.tsx`) and its name
   in all five bundles; the only thing kept on a device is the week whose recap was closed (`time:recap-closed`).
+- Thanks and the Monday email (owner 2026-11-29, "next steps"; `docs/time-planner-workspace.md` "Thanks, a goal of
+  one's own, the best day and the Monday email"): a thank-you (`planner_thanks`) is the one thing of recognition that
+  is kept, written and taken back only by `App\Services\Time\Thanks`, and worth **no points** — never let it move a
+  place or a level; its badge is read from the rows like every other. One a day from one person to another is the
+  table's unique index (answer its violation as `thanked_today`). A person's own daily goal is
+  `planner_profile.daily_goal` (a manager's, through `PlannerProfiles::write`), read only through
+  `Recognition::goalOf`. The Monday email is opt-in per person (`users.wants_time_week_email`, off by default), built
+  only from `Recognition::for()`'s own answer for that person (`WeekEmail`) so it never tells more than the page, and
+  sent only by `php artisan time:send-week-email`; its words are `lang/<locale>/time_week.php` in all five.
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

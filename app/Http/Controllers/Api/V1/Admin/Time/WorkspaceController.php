@@ -19,6 +19,7 @@ use App\Services\Time\Recognition;
 use App\Services\Time\TaskClock;
 use App\Services\Time\TaskView;
 use App\Services\Time\Team;
+use App\Services\Time\Thanks;
 use App\Services\Time\TimeAccess;
 use App\Services\Time\TimeInsights;
 use App\Services\Time\TimeRefused;
@@ -82,6 +83,8 @@ class WorkspaceController extends Controller
                 'name' => (string) $user->name,
                 'role' => TimeAccess::role($user),
                 'can'  => TimeAccess::forBootstrap($user),
+                // Whether this person asked for last week's summary by email on Mondays (their own switch).
+                'week_email' => (bool) ($user->wants_time_week_email ?? false),
             ],
             'settings'     => [
                 'window'          => ['start' => WorkWindow::toClock($window['start']), 'end' => WorkWindow::toClock($window['end'])],
@@ -277,6 +280,8 @@ class WorkspaceController extends Controller
             'level'         => 'sometimes|nullable|string|in:' . implode(',', PlannerProfiles::LEVELS),
             'strengths'     => 'sometimes|nullable|string|max:' . PlannerProfiles::NOTE_MAX,
             'develop'       => 'sometimes|nullable|string|max:' . PlannerProfiles::NOTE_MAX,
+            // The person's own daily goal in recognition (2026-11-29); null = the organisation's.
+            'daily_goal'    => 'sometimes|nullable|integer|between:1,' . Recognition::GOAL_MAX,
         ]);
         $profiles->write($user, $data);
 
@@ -321,6 +326,46 @@ class WorkspaceController extends Controller
         $profiles->chooseBuddy((int) $request->user()->id, $data['buddy'] ?? null, $gear);
 
         return response()->json(array_filter(['buddy' => $data['buddy'] ?? null, 'gear' => $gear]));
+    }
+
+    /**
+     * Thanks (2026-11-29): what I received lately, what I said today, how many I may still say, and the colleagues
+     * there are to thank (Thanks). Reads only.
+     */
+    public function thanks(Request $request, Thanks $thanks): JsonResponse
+    {
+        return response()->json($thanks->for((int) $request->attributes->get('workspace_org')->id, $request->user()));
+    }
+
+    /** I say thank you to a colleague: who, what for (a code), and a short note if I like. */
+    public function sayThanks(Request $request, Thanks $thanks): JsonResponse
+    {
+        $data = $request->validate([
+            'to'     => 'required|integer|min:1',
+            'reason' => 'required|string|in:' . implode(',', Thanks::REASONS),
+            'note'   => 'sometimes|nullable|string|max:' . Thanks::NOTE_MAX,
+        ]);
+        $row = $thanks->give((int) $request->attributes->get('workspace_org')->id, $request->user(), (int) $data['to'], $data['reason'], $data['note'] ?? null);
+
+        return response()->json(['id' => (int) $row->id], 201);
+    }
+
+    /** I take back a thank-you I said today. */
+    public function takeBackThanks(Request $request, int $thanks, Thanks $service): JsonResponse
+    {
+        $service->takeBack((int) $request->attributes->get('workspace_org')->id, $request->user(), $thanks);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** My own switch for last week's summary by email on Mondays (off unless I switch it on). */
+    public function weekEmail(Request $request): JsonResponse
+    {
+        $data = $request->validate(['on' => 'required|boolean']);
+        $user = $request->user();
+        $user->forceFill(['wants_time_week_email' => (bool) $data['on']])->save();
+
+        return response()->json(['on' => (bool) $user->wants_time_week_email]);
     }
 
     public function insights(Request $request, TimeInsights $insights): JsonResponse

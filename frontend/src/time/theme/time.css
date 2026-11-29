@@ -244,6 +244,7 @@
 @keyframes time-buddy-zzz { 0% { transform: translate(0, 4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(6px, -12px); opacity: 0; } }
 @keyframes time-buddy-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.45); opacity: 0.3; } }
 @keyframes time-buddy-cape { 0%, 100% { transform: rotate(0deg) scaleY(1); } 30% { transform: rotate(3deg) scaleY(1.03); } 70% { transform: rotate(-2.5deg) scaleY(0.98); } }
+@keyframes time-buddy-poke { 0%, 100% { transform: translateY(0) rotate(0deg); } 25% { transform: translateY(-12px) rotate(-7deg); } 55% { transform: translateY(0) rotate(5deg); } 78% { transform: translateY(-4px) rotate(-2deg); } }
 @keyframes time-buddy-peek { 0% { transform: translateY(112%); } 14%, 80% { transform: translateY(0); } 100% { transform: translateY(112%); } }
 
 [data-time] .time-buddy { display: block; overflow: visible; --time-buddy: var(--a-accent); --time-buddy-ink: var(--time-gold-ink); }
@@ -325,6 +326,7 @@
 /* In a list a character stands still: many moving at once would be noise. */
 [data-time] .time-buddy[data-still="true"] * { animation: none; }
 /* The cameo of a big celebration: the character comes up from the foot of the screen, cheers and goes. */
+[data-time] .time-buddy-poke { animation: time-buddy-poke 0.8s cubic-bezier(0.3, 0.6, 0.4, 1) both; }
 [data-time] .time-buddy-peek { animation: time-buddy-peek 4.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 /* What a character says: a bubble with its tail towards the character. */
 [data-time] .time-bubble { position: relative; border-radius: 1rem; border: 1px solid rgb(var(--a-border)); background-color: rgb(var(--a-surface)); }

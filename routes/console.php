@@ -185,6 +185,12 @@ Schedule::command('content:send-morning-email')
     ->hourly()
     ->withoutOverlapping(10);
 
+// HexaTech Time Planner's Monday email (2026-11-29): last week in short — the same hourly + venue-clock pattern, on
+// the venue's Monday at 8, once a week, its own opt-in (users.wants_time_week_email, off unless a person switches it on).
+Schedule::command('time:send-week-email')
+    ->hourlyAt(7)
+    ->withoutOverlapping(10);
+
 // HexaTech Loyalty release 4 §5, send later: email campaigns, push messages and SMS campaigns whose scheduled time
 // has come start now, each once (one conditional update `scheduled` → `sending` in its start service), to whoever is
 // eligible at that moment. The overlap lock is a guard only; the conditional update is what makes it once.

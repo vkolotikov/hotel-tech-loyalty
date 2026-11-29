@@ -69,10 +69,19 @@ export function dayHeights(days: readonly RecognitionDay[]): number[] {
   return days.map(d => (top > 0 && d.points > 0 ? Math.max(8, Math.round((d.points / top) * 100)) : 0))
 }
 
+/** My best day before today, where there is one to beat; and whether today has beaten it. */
+export interface BestDay { date: string; points: number; beaten: boolean }
+
+export function bestDay(me: Pick<RecognitionMe, 'best_day' | 'today'>): BestDay | null {
+  const best = me.best_day
+  if (!best || typeof best.points !== 'number' || best.points <= 0) return null
+  return { date: best.date, points: best.points, beaten: me.today.points > best.points }
+}
+
 /* ─── Badges ─────────────────────────────────────────────────────── */
 
 /** The badges the bundles have words for (a newer server's code is shown by its own name). */
-export const BADGE_CODES = ['priority_hero', 'goal_getter', 'clean_sweep', 'well_planned', 'on_time', 'timekeeper', 'streak_3', 'streak_7', 'podium', 'champion'] as const
+export const BADGE_CODES = ['priority_hero', 'goal_getter', 'clean_sweep', 'well_planned', 'on_time', 'timekeeper', 'streak_3', 'streak_7', 'podium', 'champion', 'team_player'] as const
 export type BadgeCode = (typeof BADGE_CODES)[number]
 
 export function isBadgeCode(code: string): code is BadgeCode {
@@ -236,7 +245,7 @@ export function ruleRows(rules: Recognition['rules']): RuleRow[] {
 
 /* ─── What is worth celebrating ──────────────────────────────────── */
 
-export const CHEER_KINDS = ['level', 'badge', 'lead', 'sweep', 'goal', 'team', 'planned', 'important'] as const
+export const CHEER_KINDS = ['level', 'badge', 'lead', 'best', 'sweep', 'goal', 'team', 'thanks', 'planned', 'important'] as const
 export type CheerKind = (typeof CHEER_KINDS)[number]
 
 /**
@@ -253,9 +262,9 @@ export interface Cheer { kind: CheerKind; badge?: string; more?: number; level?:
 export interface Cheers { main: Cheer | null; also: CheerKind[]; points: number; streak: number; of: number | null; done: number; team?: number | null }
 
 /** When several badges arrive at once, the one worth the most is named. */
-const BADGE_WEIGHT: readonly string[] = ['champion', 'podium', 'streak_7', 'streak_3', 'clean_sweep', 'goal_getter', 'priority_hero', 'well_planned', 'on_time', 'timekeeper']
+const BADGE_WEIGHT: readonly string[] = ['champion', 'podium', 'streak_7', 'team_player', 'streak_3', 'clean_sweep', 'goal_getter', 'priority_hero', 'well_planned', 'on_time', 'timekeeper']
 
-const BIG: readonly CheerKind[] = ['level', 'badge', 'lead', 'sweep', 'goal', 'team']
+const BIG: readonly CheerKind[] = ['level', 'badge', 'lead', 'best', 'sweep', 'goal', 'team']
 
 /** Whether the team reached last week's whole between two answers of the same week, with the same whole to reach. */
 function teamCrossed(before: Recognition, after: Recognition): boolean {
@@ -269,23 +278,29 @@ function teamCrossed(before: Recognition, after: Recognition): boolean {
  * What a person earned between two answers of the server. Nothing unless something went up on the same day, for the
  * same person, under the same rules (so the first answer of a session, a new day, a task un-done or a manager's change
  * of the goal celebrates nothing). The best moment wins the card: a new level, a new badge, taking the lead, a clean
- * sweep, the daily goal, the team reaching last week's whole, a well-planned day, an important task; what else came
- * with it is named on the card (`also`), and a plain task only shows its points. The team's moment is everyone's: it
- * is celebrated for a person whose own points did not move, too.
+ * best day of the weeks read, a clean sweep, the daily goal, the team reaching last week's whole, a colleague's
+ * thank-you, a well-planned day, an important task; what else came with it is named on the card (`also`), and a plain
+ * task only shows its points. The team's moment and a thank-you come from others: they are celebrated for a person
+ * whose own points did not move, too.
  */
 export function cheersBetween(before: Recognition | undefined, after: Recognition | undefined): Cheers | null {
   const a = before?.me
   const b = after?.me
   if (!before || !after || !a || !b) return null
   if (before.today !== after.today || a.person !== b.person || before.mode !== after.mode) return null
-  if ((before.rules?.daily_goal ?? null) !== (after.rules?.daily_goal ?? null)) return null
+  // The organisation's goal, or the person's own, changed in between: what was met is judged anew, not earned.
+  if ((before.rules?.daily_goal ?? null) !== (after.rules?.daily_goal ?? null) || a.today.goal !== b.today.goal) return null
   const points = b.week.points - a.week.points
   if (points < 0) return null
   const was = levelOf(a)
   const now = levelOf(b)
   const levelUp = was !== null && now !== null && now.level > was.level
   const team = teamCrossed(before, after)
-  if (points === 0 && !levelUp && !team) return null
+  const thanked = typeof a.thanks === 'number' && typeof b.thanks === 'number' && b.thanks > a.thanks
+  if (points === 0 && !levelUp && !team && !thanked) return null
+  // Today passed the best day there was to beat (the same one in both answers).
+  const mark = a.best_day && b.best_day && a.best_day.date === b.best_day.date && a.best_day.points === b.best_day.points ? b.best_day.points : null
+  const best = points > 0 && mark !== null && mark > 0 && a.today.points <= mark && b.today.points > mark
 
   const had = new Set(a.badges.filter(x => x.earned).map(x => x.code))
   const fresh = points > 0 ? b.badges.filter(x => x.earned && !had.has(x.code)).map(x => x.code)
@@ -297,9 +312,11 @@ export function cheersBetween(before: Recognition | undefined, after: Recognitio
   if (levelUp) moments.push('level')
   if (fresh.length > 0) moments.push('badge')
   if (leads) moments.push('lead')
+  if (best) moments.push('best')
   if (b.today.sweep && !a.today.sweep) moments.push('sweep')
   if (b.today.goal_met && !a.today.goal_met) moments.push('goal')
   if (team) moments.push('team')
+  if (thanked) moments.push('thanks')
   if (b.today.day_planned && !a.today.day_planned) moments.push('planned')
   if (b.today.important_done > a.today.important_done) moments.push('important')
 

@@ -16,6 +16,8 @@ export interface Bootstrap {
     name: string
     role: string | null
     can: { plan_team: boolean; edit_people: boolean; team_buckets: boolean; manage_settings: boolean; manage_templates: boolean }
+    /** Whether I asked for last week's summary by email on Mondays (2026-11-29); absent on an older answer. */
+    week_email?: boolean
   }
   settings: {
     window: { start: string; end: string }
@@ -137,6 +139,8 @@ export interface Profile {
   skills: string[] | null; knowledge: string; work_start: string | null; work_end: string | null; work_days: number[] | null; break_minutes: number
   /** What a manager teaches the AI about the person (2026-11-14); absent on an older answer. */
   job_title?: string; level?: string | null; strengths?: string; develop?: string
+  /** The person's own daily goal in recognition (2026-11-29); null or absent = the organisation's. */
+  daily_goal?: number | null
 }
 
 export interface Person {
@@ -382,6 +386,26 @@ export interface RecognitionMe {
   badges: Badge[]
   last_week: PlaceOf | null
   days: RecognitionDay[]
+  /** My best day before today among the weeks read, to beat (2026-11-29); null when there is none yet. */
+  best_day?: { date: string; points: number } | null
+  /** Thank-yous colleagues said to me this week (worth no points). */
+  thanks?: number
+}
+
+/** Someone a thank-you names: nobody when they have left the team since. */
+export interface ThanksPerson { person: string; name: string; buddy?: string | null }
+
+/** What I see of thanks (time/thanks): only `on: false` where recognition is switched off. */
+export interface ThanksAnswer {
+  on: boolean
+  today?: string
+  reasons?: string[]
+  limit?: number
+  note_max?: number
+  left?: number
+  received?: { id: number; from: ThanksPerson | null; reason: string; note: string | null; on: string }[]
+  given?: { id: number; to: ThanksPerson | null; reason: string; note: string | null }[]
+  people?: { user_id: number; name: string; buddy?: string | null; thanked: boolean }[]
 }
 
 /** What a person sees of recognition; when it is switched off only `mode` and `manager` come. */

@@ -9,6 +9,7 @@
     "priority_hero": "As de las prioridades",
     "streak_3": "En racha",
     "streak_7": "Imparable",
+    "team_player": "Buen compañero",
     "timekeeper": "Reloj en mano",
     "well_planned": "Bien planificado"
   },
@@ -21,6 +22,7 @@
     "priority_hero": "Termine {{need}} tareas de prioridad alta en una semana",
     "streak_3": "Alcance el objetivo diario {{need}} días seguidos",
     "streak_7": "Alcance el objetivo diario {{need}} días seguidos",
+    "team_player": "Reciba {{need}} agradecimientos de compañeros en una semana",
     "timekeeper": "Cronometre {{need}} tareas con «Empezar» y «Terminar» en una semana",
     "well_planned": "Planifique al menos el {{share}} % de su tiempo de trabajo {{need}} días en una semana"
   },
@@ -51,6 +53,14 @@
     "week_one": "Esta semana: {{count}} punto",
     "week_other": "Esta semana: {{count}} puntos"
   },
+  "best": {
+    "beaten": "¡Su mejor día hasta ahora! El que había que superar era de {{count}} puntos.",
+    "beaten_one": "¡Su mejor día hasta ahora! El que había que superar era de {{count}} punto.",
+    "beaten_other": "¡Su mejor día hasta ahora! El que había que superar era de {{count}} puntos.",
+    "open": "Mejor día a superar: {{count}} puntos ({{day}})",
+    "open_one": "Mejor día a superar: {{count}} punto ({{day}})",
+    "open_other": "Mejor día a superar: {{count}} puntos ({{day}})"
+  },
   "buddy": {
     "name": {
       "bolt": "Bolt",
@@ -63,6 +73,7 @@
     "none": "Sin personaje",
     "pick_line": "Elija el personaje que le acompaña. Sus compañeros lo ven junto a su nombre.",
     "pick_title": "Su personaje",
+    "poke": "Saludar a {{name}}",
     "say": {
       "busy": "¡Bien hecho!",
       "party": "¡Yuju!",
@@ -74,16 +85,19 @@
   },
   "cheer": {
     "badge": "Nueva insignia: {{badge}}",
+    "best": "¡Su mejor día hasta ahora!",
     "goal": "¡Objetivo diario alcanzado!",
     "important": "Tarea importante terminada",
     "lead": "¡Usted lidera la semana!",
     "level": "¡Nivel {{level}}: {{name}}!",
     "planned": "Su día está bien planificado",
     "sweep": "¡Pleno!",
-    "team": "¡Objetivo del equipo conseguido!"
+    "team": "¡Objetivo del equipo conseguido!",
+    "thanks": "Un compañero le ha dado las gracias"
   },
   "cheer_line": {
     "badge": "La ha ganado esta semana. Le espera en la página Logros.",
+    "best": "Hoy supera todos los días de las últimas cinco semanas.",
     "goal": "Todo lo que termine después sigue sumando puntos.",
     "important": "El trabajo de prioridad alta da puntos extra.",
     "lead": "Primer puesto de {{of}}. ¡Siga así!",
@@ -93,7 +107,8 @@
     "sweep": "Todo lo que planificó para hoy está hecho.",
     "team": "Juntos han superado los {{count}} puntos de la semana pasada.",
     "team_one": "Juntos han superado el {{count}} punto de la semana pasada.",
-    "team_other": "Juntos han superado los {{count}} puntos de la semana pasada."
+    "team_other": "Juntos han superado los {{count}} puntos de la semana pasada.",
+    "thanks": "Léalo en la página Logros."
   },
   "dot": {
     "empty": "sin tareas",
@@ -103,6 +118,12 @@
     "sweep": "todo hecho"
   },
   "earned": "Conseguida",
+  "email": {
+    "hint": "Sus puntos y su puesto, los ganadores y la semana del equipo, a la dirección de su cuenta el lunes por la mañana. Solo cuando hay algo que contar.",
+    "line": "La semana pasada en breve, en su bandeja de entrada.",
+    "title": "Correo de los lunes",
+    "toggle": "Enviarme los lunes la semana pasada en breve"
+  },
   "fact": {
     "done": "Tareas terminadas",
     "goal_days": "Días con el objetivo",
@@ -254,6 +275,39 @@
     "points_other": "{{count}} puntos entre todos",
     "reached": "¡Objetivo del equipo conseguido!",
     "title": "El equipo esta semana"
+  },
+  "thanks": {
+    "dialog_note": "Solo lo ve su compañero. Puede retirarlo hasta que termine el día.",
+    "everyone": "Hoy ha dado las gracias a todos.",
+    "for": "Por qué",
+    "given": "Hoy ha agradecido a",
+    "left": "Hoy puede dar las gracias {{count}} veces más.",
+    "left_one": "Hoy puede dar las gracias una vez más.",
+    "left_other": "Hoy puede dar las gracias {{count}} veces más.",
+    "limit": "Hoy ha dado las gracias {{limit}} veces. Mañana podrá dar más.",
+    "line": "Dé las gracias a un compañero. No vale puntos: se dice porque se siente.",
+    "nobody": "Todavía no hay ningún compañero con cuenta a quien agradecer.",
+    "none": "Nadie le ha dado las gracias en las últimas semanas. Sea el primero en agradecer a un compañero.",
+    "note": "Unas palabras (si quiere)",
+    "note_placeholder": "Gracias por cubrir mis habitaciones el martes…",
+    "reason": {
+      "help": "Me ayudó",
+      "idea": "Una buena idea",
+      "quality": "Gran trabajo",
+      "speed": "Rápido y fiable",
+      "teamwork": "Espíritu de equipo"
+    },
+    "received": "Agradecimientos recibidos",
+    "said": "Gracias enviadas",
+    "say": "Dar las gracias",
+    "send": "Enviar gracias",
+    "someone": "Un compañero",
+    "take_back": "Retirar",
+    "take_back_to": "Retirar el agradecimiento a {{name}}",
+    "taken_back": "Retirado",
+    "thanked": "Ya agradecido hoy",
+    "title": "Gracias",
+    "to": "A quién"
   },
   "this_week": "Esta semana",
   "today": "hoy",

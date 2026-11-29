@@ -87,6 +87,8 @@ The workspace's own endpoints live under `/api/v1/admin/time/`, behind the admin
 | `PUT settings/{key}` | one of them, in the full admin's shapes (lists as JSON text, the day's hours as `{start, end}`, the mode `team` or `own`, who sees the ranking as its word, the daily goal as a number, the characters `on` or `off`); `employees` and every other key are not written here (404) | manager |
 | `GET recognition` | my points, daily goal, streak, badges and level, the week's ranking as far as the organisation lets me see it, the team's points against last week's, last week's winners (`Recognition`; only `mode` and `manager` when it is switched off); each person's character and what it wears (`Buddies`) | staff |
 | `GET recognition/history` | the longer view, asked when a person opens it: this month's ranking and the past eight weeks' podiums, as far as the organisation lets me see places (`Recognition::history`) | staff |
+| `GET thanks`, `POST thanks`, `DELETE thanks/{id}` | thanks between colleagues (2026-11-29): what I received and said today, saying one (`to`, `reason`, `note`), taking one of mine back on its day (`Thanks`) | staff, for oneself |
+| `PUT week-email` | my own switch for last week in short by email on Mondays (`on`) | staff, for oneself |
 | `PUT buddy` | my own character (`hexi`, `pip`, `miu`, `ember`, `nimbo`, `bolt`) or `none`, and what it wears (`gear`: an outfit my level unlocked, or `none`; a locked one is refused, 422 `locked`) — the only fields of a planner profile a person writes for themselves (`PlannerProfiles::chooseBuddy`); either alone is enough | staff, for oneself |
 | `POST tasks/{id}/start|pause|finish` | the task's clock (`TaskClock`; in `own` mode only one's own or nobody's) | staff |
 | `POST plan` | a day's plan: `scope` `me` (anyone), `person` or `team` (anyone in `team` mode, a manager in `own` mode); `include_pool`, `include_overdue`, `include_timed`, `use_ai`, `instruction`, `lang`. AI first when it can be asked, the rules otherwise (`source`, `ai_status`). Writes nothing. 20 a minute (`time-plan`) | staff |
@@ -409,8 +411,45 @@ hairline (a bow tie, shades); what shows against the page is coloured to stand o
 and a cape in `--time-buddy-rose` (`--time-buddy-sky` on the two warm bodies), a top hat in `--time-ai`, headphones in
 `--a-text` — which `theme/timeContrast.test.ts` holds to 3:1. Nimbo wears `--time-buddy-sky`, Bolt `--time-silver`.
 
-Left for later on purpose: a summary by email or push, a daily goal of one's own per person, thanks from one colleague
-to another, and anything in the full admin's own Planner (which still shows none of this).
+Left for later then: a summary by email, a daily goal of one's own per person and thanks from one colleague to another
+(all three built the next day, below), and anything in the full admin's own Planner (which still shows none of this).
+
+### Thanks, a goal of one's own, the best day and the Monday email (2026-11-29)
+
+The owner: "let's do next steps or improvements" — the items the round before had left for later.
+
+- **Thanks** (`App\Services\Time\Thanks`, table `planner_thanks`): one colleague says thank you to another — a reason
+  out of `Thanks::REASONS` (`help`, `quality`, `speed`, `idea`, `teamwork`) and a note of up to 200 characters if they
+  like. **It is the one thing of recognition that is kept**, because a person wrote it; and it is worth **no points**
+  and moves nobody's place, so a thank-you cannot be traded for a rank. Rules, all the server's: only between people
+  on the team list who have an account, never to oneself; three a venue day from one person at most, and one a day to
+  the same colleague (the unique index `planner_thanks_once_a_day` says so last, the service first, under the sender's
+  staff row lock); the sender can take one back on the day it was said, nobody else ever. A person sees what they
+  received (the last 35 days, 20 at most) and what they said today; a manager sees no more than anyone. Switched off
+  with recognition (`recognition_off`), the rows stay for the day it is switched on again. Three received in a week
+  earn the **Team player** badge — read from the rows each time, so one taken back takes the badge with it.
+  `GET time/thanks`, `POST time/thanks` (`to`, `reason`, `note`), `DELETE time/thanks/{id}`; the recognition answer
+  carries `me.thanks`, the week's count.
+- **A daily goal of one's own**: a manager may give a person their own goal in their planner profile (Team → the
+  person → Daily goal; `planner_profile.daily_goal`, 1 to 20, through `PlannerProfiles::write`), for a part-timer or
+  for work that comes in few long tasks. Recognition judges that person's goal, clean sweep, streak and badges by it
+  (`Recognition::goalOf`); `me.today.goal` is the person's, `rules.daily_goal` stays the organisation's.
+- **The best day** (`me.best_day`): the best day before today among the 35 days read, to beat. Nothing is kept: a task
+  of that day set back takes the record with it. Achievements names it, and says when today has beaten it.
+- **The Monday email** (`php artisan time:send-week-email`, scheduled hourly at :07): last week in short — the
+  person's points and, where places are told, their place and the first three; the team's whole where it is told;
+  their level and streak — to a person who switched it on themselves (`users.wants_time_week_email`, **off by
+  default**; the switch is on Achievements, `PUT time/week-email`). It goes on the venue's Monday at 8, at most once a
+  venue week (`time_week_email_last_sent_at`), only in an organisation that has the Time Planner and recognition on,
+  and only when last week left something to tell. Every figure is `Recognition::for()`'s own answer for that person
+  (`App\Services\Time\WeekEmail`), so it tells exactly what the organisation's choice lets them see; its words are the
+  person's language (`lang/<locale>/time_week.php`). To try it for one person:
+  `php artisan time:send-week-email --user=<user id> --force`.
+- **On Achievements**: a **Thanks** card (what colleagues said, what I said today with a cross to take it back, how
+  many are left) with **Say thanks** opening a panel — a colleague, a reason, a few words; the best day under last
+  week's line; **Monday email** with my switch; and a tap on my character, which hops (nothing is sent or kept).
+  Two more moments are celebrated: the best day yet (with confetti) and a colleague's thank-you (quietly, and also
+  for someone whose own points did not move).
 
 ## The areas
 
@@ -481,6 +520,13 @@ P Planner, B Backlog, ? shortcuts.
   `recapOf`, `rankingTabs`, `pastWeeks`, the level's and the team's moments in `cheersBetween`), `wins/WinsPage.test.tsx`
   (the level strip, the picker's outfits, the team's strip, the month, the past weeks, the recap, the two new
   celebrations), `theme/timeContrast.test.ts` (what is worn against the page).
+- **Thanks, a goal of one's own, the best day and the Monday email** (2026-11-29): a thank-you said and seen, the
+  day's limit and the once-a-day rule with the index behind it, the venue's day, this team only, taking back, the Team
+  player badge, recognition off (`ThanksTest`); a person's own goal and the best day (`RecognitionTest`); the email on
+  the venue's Monday at 8 once a week, opt-in only, what each choice lets it tell, nothing to tell, the switch
+  (`WeekEmailTest`) — on SQLite and PostgreSQL; frontend `wins/thanks.test.tsx` (the card, the panel, `noThanks`,
+  `canSend`, `sayBody`), `wins/wins.test.ts` (`bestDay`, the two new moments, a changed goal), `wins/WinsPage.test.tsx`,
+  `team/teamLogic.test.ts` (`ownGoal`).
 - **The planning mode** on the full admin's planner endpoints and the workspace's, a manager's choice, `team` by default
   (`PlanningModeTest`, `SettingsTest`, `GateAndBootstrapTest`; frontend `time/lib/rights.test.ts`,
   `settings/SettingsPage.test.tsx`).
@@ -520,6 +566,9 @@ P Planner, B Backlog, ? shortcuts.
 - A level counts finished tasks, not their size or their points, and at most 15 of one day. Places gained "today" are
   worked out from the tasks as they stand now, so a task of an earlier day finished or set back today moves yesterday's
   places too. The past weeks go back eight weeks, and a week is judged as its tasks stand today.
+- A thank-you cannot be edited, only taken back on its day; a manager cannot remove one (there is no moderation: the
+  note is seen by its receiver alone). The Monday email goes to the address of the person's account and has no
+  unsubscribe link of its own: it is switched off where it was switched on, on Achievements.
 - Last week in short is closed per device: a person who closes it on a phone still sees it on a computer.
 - The team's moment is celebrated only in a planner that is open when the answer arrives (within a few minutes of the
   task that did it); anyone who opens it later finds the strip gold and no celebration.
