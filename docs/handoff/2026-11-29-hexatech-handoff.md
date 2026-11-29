@@ -257,8 +257,8 @@ rectangle, or more apple clean design style, colors or smth. Maybe also icons fr
 
 ### Checks (this container, 29 November)
 
-- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **551 tests** pass (the whole
-  suite's count is in the deploy record below): the contrast
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 507 files / 7,605 tests**
+  (7,600 before): the contrast
   of a task's words on its two washes over the fifteen colours and the grey, in both themes; `taskLookOf`; the flat
   block, chip and row and the segmented control in the page tests.
 - **Real browser** (the Riga demo): the 44 checks of the calendar by hand, the earlier 40 + 13, and German, Spanish,
@@ -266,9 +266,29 @@ rectangle, or more apple clean design style, colors or smth. Maybe also icons fr
   Planner's day and week and the pool.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
-### Deploy
+### Deploy (29 Nov, 14:54 UTC)
 
-Not deployed yet when this was written: the record follows with the deploy.
+- Production **39b64b0a** by the source-patch recipe on `origin/main` **bc327b06** (its CI green; nothing landed while
+  the round was built): source patch **7308ffcb** — the merge-base `bc327b06` to the branch's **0620927c**, 15 files
+  (1 added, 14 changed, none deleted: `frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity:
+  the artifact's source equals the branch tip, file for file. Fresh build **39b64b0a**. **No migration, no server
+  file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 507 files / 7,605 tests** (7,600 before);
+  `npm run build`; the built SPA served by `php artisan serve` passed the 44 checks of the calendar by hand and the
+  earlier 40 + 13.
+- **Live by content** (14:57 UTC, under four minutes after the push): `index-DucBSx0p.js` → `TimeApp-CpuyS1z1.js`;
+  `TaskCard-BahiWoTU.js` holds `data-task-icon` and `time-task-chip`, `Tabs-YIy4HlRp.js` `data-segmented`,
+  `useCalendarWrites-B6qWBHoj.js` (the calendar's chunk) `data-ghost`; `index-BW1vpnqM.css` holds `time-task-chip`,
+  the shares `--time-task-wash: 16% / 24%` and `--time-task-ink: 44% / 55%`, no `time-block` any more, and the same
+  thirty-one `time-*` keyframes; `/time`, `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`,
+  `/time/settings`, `/time/assistant`, `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`,
+  `…/time/today`, `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `39b64b0a`.
+- CI on 39b64b0a: running when this was written (started 14:54 UTC); its result is recorded here once it ends.
+
+Nothing for the owner to do by hand.
 
 ## Left open
 
