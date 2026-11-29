@@ -206,3 +206,18 @@ export function settle<T extends Pick<Task, 'id' | 'start_time' | 'minutes'>>(pe
   for (const [id, slot] of pending) if (changed(where.get(id) ?? null, slot)) out.set(id, slot)
   return out.size === pending.size ? pending : out
 }
+
+/* ─── A tick shown at once ───────────────────────────────────────── */
+
+/**
+ * The ticks still shown ahead of the server (owner 2026-11-29: "easier … option to mark done"): a task pressed done —
+ * or not done — is drawn that way at once, and its entry is dropped when the server's task says the same. Answers the
+ * same map when nothing is dropped. A tick the server refused is taken away by its own timer.
+ */
+export function settleTicks(ticks: ReadonlyMap<number, boolean>, tasks: readonly Pick<Task, 'id' | 'done'>[]): ReadonlyMap<number, boolean> {
+  if (ticks.size === 0) return ticks
+  const server = new Map(tasks.map(task => [task.id, task.done] as const))
+  const out = new Map<number, boolean>()
+  for (const [id, done] of ticks) if (server.get(id) !== done) out.set(id, done)
+  return out.size === ticks.size ? ticks : out
+}

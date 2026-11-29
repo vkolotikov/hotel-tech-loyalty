@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Task } from '../lib/types'
 import {
   CLICK_MINUTES, ZOOMS, changed, drawn, edgeScroll, keyStep, keyed, laneAt, minuteAt, movedStart, placeLanes, pressed, resizedEnd, resizedStart,
-  saidOf, settle, slotOf, undoable, writeOf, zoomOf, zoomStep, type Slot,
+  saidOf, settle, settleTicks, slotOf, undoable, writeOf, zoomOf, zoomStep, type Slot,
 } from './dragLogic'
 
 // 08:00–19:00 drawn, an hour 64 pixels tall.
@@ -165,5 +165,17 @@ describe('the calendar by hand', () => {
     const left = settle(pending, after)
     expect([...left.keys()]).toEqual([2])
     expect(settle(new Map(), after).size).toBe(0)
+  })
+
+  it('shows a tick at once and lets go of it when the server says the same', () => {
+    const ticks = new Map([[1, true], [2, false]])
+    // Not answered yet: the same map (a render that asks changes no state).
+    expect(settleTicks(ticks, [{ id: 1, done: false }, { id: 2, done: true }])).toBe(ticks)
+    // Task 1 is done on the server now: its entry goes, the other waits.
+    const left = settleTicks(ticks, [{ id: 1, done: true }, { id: 2, done: true }])
+    expect([...left]).toEqual([[2, false]])
+    // A task that is no longer on the day keeps its entry until its timer takes it.
+    expect(settleTicks(new Map([[9, true]]), []).size).toBe(1)
+    expect(settleTicks(new Map(), [{ id: 1, done: true }]).size).toBe(0)
   })
 })

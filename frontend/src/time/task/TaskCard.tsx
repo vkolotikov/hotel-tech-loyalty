@@ -53,15 +53,27 @@ export function TaskCard({ task, onOpen, showDay = false, compact = false, actio
   const changeable = mayChange(rightsOf(useBoot()), task)
   // Ticked a moment ago: the badge pops once.
   const [fresh, setFresh] = useState(false)
+  // The tick is shown at once, ahead of the server's answer, and let go of when the answer says the same.
+  const [ahead, setAhead] = useState<boolean | null>(null)
+  if (ahead !== null && ahead === task.done) setAhead(null)
+  const done = ahead ?? task.done
+  const tick = () => {
+    const next = !done
+    setAhead(next)
+    setFresh(next)
+    // A press the server refuses leaves no answer to settle on: the row goes back after a while.
+    window.setTimeout(() => setAhead(null), 8000)
+    toggle.mutate(task)
+  }
 
   return (
-    <div data-task-row={task.id} data-done={task.done ? '' : undefined}
-      className={`group flex min-w-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors ${task.done ? 'border-a-st-confirmed/40 bg-a-st-confirmed/8' : 'border-a-border bg-a-surface hover:border-a-text-2/40'}`}>
-      <button type="button" data-tick="" onClick={() => { setFresh(!task.done); toggle.mutate(task) }} disabled={toggle.isPending || !changeable} aria-pressed={task.done}
-        aria-label={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
-        title={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
+    <div data-task-row={task.id} data-done={done ? '' : undefined}
+      className={`group flex min-w-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors ${done ? 'border-a-st-confirmed/40 bg-a-st-confirmed/8' : 'border-a-border bg-a-surface hover:border-a-text-2/40'}`}>
+      <button type="button" data-tick="" onClick={tick} disabled={toggle.isPending || !changeable} aria-pressed={done}
+        aria-label={done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
+        title={done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
         className="time-tick -m-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-a-accent">
-        <DoneMark done={task.done} fresh={fresh && task.done} />
+        <DoneMark done={done} fresh={fresh && done} />
       </button>
       <span aria-hidden title={task.task_group ?? undefined} className="time-task-chip grid h-7 w-7 shrink-0 place-items-center" style={taskTint(look.color)}>
         <TaskGlyph icon={look.icon} size={15} />

@@ -369,16 +369,19 @@ tasks in callendar". Runbook: "How a task looks", the bullets "On the calendar" 
 - **Larger icons on the calendar**: 18 px where a card has the room (40 minutes or more, the lane to itself), 14 px on
   short or overlapping cards so the title still fits.
 - An hour's name is left out where the present time's pill would cover it.
+- **A press shows at once**, ahead of the server's answer. This came of the first release build: its browser check
+  found the green light missing when the server took longer than 0.3 s, so that build was not deployed, the tick was
+  made to show at once (`dragLogic.settleTicks`, tested; the same in a list's row) and the artifact rebuilt.
 
 ### Checks (this container, 29 November)
 
-- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **558 tests** pass (the whole
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **559 tests** pass (the whole
   suite's count is in the deploy record below): new
   `ui/DoneMark.test.tsx` (the ring and the badge, a finished row and chip without a strike), a finished card's
   contrast and the ring's in `timeContrast.test.ts`, and the calendar's markup in the page tests.
-- **Real browser** (the Riga demo): 51 checks of the calendar by hand — the 46, and the ring's size, the larger icon,
-  the tick offered in green on hover, the finished card whole and unstruck with its badge, the light across the card
-  just finished — the earlier 40 + 13, and four languages at two widths: all pass. Looked at in both themes.
+- **Real browser** (the Riga demo): 52 checks of the calendar by hand — the 46, and the ring's size, the larger icon,
+  the tick offered in green on hover, the press shown at once while the server is held back 1.5 s, the finished card
+  whole and unstruck with its badge, the light across the card just finished — the earlier 40 + 13, and four languages at two widths: all pass. Looked at in both themes.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
 ### Deploy

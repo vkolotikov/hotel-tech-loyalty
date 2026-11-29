@@ -8,7 +8,7 @@ import { TaskGlyph, taskTint, useTaskLook } from '../task/TaskGlyph'
 import { Avatar } from '../ui/Avatar'
 import { DoneMark } from '../ui/DoneMark'
 import { CalendarGestures, type Drag, type GestureKind } from './calendarGestures'
-import { ZOOMS, keyStep, keyed, placeLanes, settle, slotOf, zoomOf, zoomStep, type Slot } from './dragLogic'
+import { ZOOMS, keyStep, keyed, placeLanes, settle, settleTicks, slotOf, zoomOf, zoomStep, type Slot } from './dragLogic'
 import { HOUR_PX, columnsOf, heightOf, loadState, minutesAt, topOf, visibleRange } from './timeline'
 
 export interface TimelineLane {
@@ -79,6 +79,8 @@ export function DayTimeline({
   const [pending, setPending] = useState<ReadonlyMap<number, Slot>>(() => new Map())
   // The task ticked a moment ago: its badge pops and a light runs across its card, once.
   const [fresh, setFresh] = useState<number | null>(null)
+  // Ticks shown at once, ahead of the server's answer (a slow answer must not make a press feel ignored).
+  const [ticks, setTicks] = useState<ReadonlyMap<number, boolean>>(() => new Map())
   const scroller = useRef<HTMLDivElement>(null)
   const [gestures] = useState(() => new CalendarGestures())
 
@@ -87,6 +89,10 @@ export function DayTimeline({
   if (settled !== pending) setPending(settled)
 
   const all = useMemo(() => lanes.flatMap(l => l.tasks), [lanes])
+  // A tick the server has answered is drawn from the answer again.
+  const shownTicks = settleTicks(ticks, all)
+  if (shownTicks !== ticks) setTicks(shownTicks)
+  const isDone = (task: Task) => shownTicks.get(task.id) ?? task.done
   const windowAll = useMemo(() => {
     const starts = lanes.map(l => toMinutes(l.window.start) ?? 540)
     const ends = lanes.map(l => toMinutes(l.window.end) ?? 1080)
@@ -153,10 +159,17 @@ export function DayTimeline({
 
   const tick = (task: Task) => {
     if (!onToggle) return
-    if (!task.done) {
-      setFresh(task.id)
-      window.setTimeout(() => setFresh(now => (now === task.id ? null : now)), 1600)
-    }
+    const next = !isDone(task)
+    setTicks(before => new Map(before).set(task.id, next))
+    // A press the server refuses leaves no answer to settle on: the task goes back after a while.
+    window.setTimeout(() => setTicks(before => {
+      if (!before.has(task.id)) return before
+      const after = new Map(before)
+      after.delete(task.id)
+      return after
+    }), 8000)
+    setFresh(next ? task.id : null)
+    if (next) window.setTimeout(() => setFresh(now => (now === task.id ? null : now)), 1600)
     onToggle(task)
   }
 
@@ -299,13 +312,14 @@ export function DayTimeline({
                   const changeable = Boolean(onChange) && (mayChange?.(task) ?? true)
                   const lifted = drag?.kind === 'move' && drag.id === task.id
                   const sizing = drag !== null && drag.id === task.id && drag.kind !== 'move'
-                  const flag = task.done ? null : task.priority_rank === 0 ? 'high' : task.priority_rank === 2 ? 'low' : null
+                  const done = isDone(task)
+                  const flag = done ? null : task.priority_rank === 0 ? 'high' : task.priority_rank === 2 ? 'low' : null
                   // A card of 40 minutes or more at the usual height, with the lane to itself: room for a larger icon and
                   // a larger tick. Tasks that overlap share the lane's width and keep the small ones, so a title still fits.
                   const roomy = h >= 40 && columns === 1
                   return (
                     <div key={task.id} data-task={task.id} data-start={task.start_time ?? undefined} data-minutes={task.minutes}
-                      data-done={task.done ? '' : undefined} data-lifted={sizing ? '' : undefined}
+                      data-done={done ? '' : undefined} data-lifted={sizing ? '' : undefined}
                       title={task.task_group ? `${task.title} · ${task.task_group}` : task.title}
                       onPointerDown={e => { if (changeable && !(e.target as HTMLElement).closest('[data-handle],[data-tick]')) press('move', e, lane.key, task) }}
                       onContextMenu={e => { if (gestures.holding()) e.preventDefault() }}
@@ -317,7 +331,7 @@ export function DayTimeline({
                         left: `calc(${(column / columns) * 100}% + 2px)`,
                         width: `calc(${100 / columns}% - 4px)`,
                       }}>
-                      {task.done && fresh === task.id && <span aria-hidden data-fresh="" className="time-done-sweep" />}
+                      {done && fresh === task.id && <span aria-hidden data-fresh="" className="time-done-sweep" />}
                       <button type="button" onClick={() => { if (!gestures.justDragged()) onOpen(task) }} onKeyDown={e => onKey(e, task, lane.key)}
                         aria-label={`${task.start_time}–${task.end_time} ${task.title}`} aria-describedby={changeable ? 'time-cal-keys' : undefined}
                         aria-keyshortcuts={changeable ? 'Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown' : undefined}
@@ -340,11 +354,11 @@ export function DayTimeline({
                       </button>
                       {onToggle && (
                         <button type="button" data-tick="" disabled={!(mayChange?.(task) ?? true)} onClick={() => tick(task)}
-                          aria-pressed={task.done}
-                          aria-label={`${task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}: ${task.title}`}
-                          title={task.done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
+                          aria-pressed={done}
+                          aria-label={`${done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}: ${task.title}`}
+                          title={done ? t('time.task.undo_done', 'Mark not done') : t('time.task.mark_done', 'Mark done')}
                           className={`time-tick absolute grid place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-a-accent ${roomy ? 'right-1 top-1 h-7 w-7' : 'right-0.5 top-0 h-[22px] w-[22px]'}`}>
-                          <DoneMark done={task.done} small={!roomy} fresh={fresh === task.id} />
+                          <DoneMark done={done} small={!roomy} fresh={fresh === task.id} />
                         </button>
                       )}
                       {changeable && (

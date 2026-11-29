@@ -603,7 +603,9 @@ or more apple clean design style … maybe also icons from tasks". **Frontend on
   finished card is **not faded and not struck through**: it keeps its type's edge and a breath of its colour and
   turns towards green (a green light across it, a green hairline, `time-task[data-done]`), its title whole. The task
   ticked a moment ago pops its badge and a green light runs across its card once (`time-done-sweep`; both stop under
-  reduced motion). The same badge marks a finished task in a tray's chip, in the week's grid and in a list's row
+  reduced motion). **A press shows at once**, ahead of the server's answer (`dragLogic.settleTicks` on the calendar,
+  the same in a list's row): a slow answer never makes a tick feel ignored, and a press the server refuses goes back
+  after eight seconds. The same badge marks a finished task in a tray's chip, in the week's grid and in a list's row
   (which turns green too). The shares (`--time-done-wash`, `-strong`) are pinned like the rest: title and times at
   4.5:1 on the green, the badge and its tick at 3:1.
 - **In a list** (`task/TaskCard.tsx`: the pool, the backlog) a task is a flat row with corners of 8 px, its icon on a
