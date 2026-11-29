@@ -346,7 +346,8 @@ bullet and in "How a task looks". **Frontend only**: no server file, no migratio
   `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `efc10893`.
-- CI on efc10893: running when this was written (started 16:30 UTC); its result is recorded here once it ends.
+- CI on efc10893: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46284371508 — **green** (16:46 UTC, the
+  whole run).
 
 Nothing for the owner to do by hand.
 
