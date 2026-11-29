@@ -350,7 +350,8 @@ make the week's race worth a second look. **Still nothing is stored, and there i
   login (404 before the release), `PUT …/buddy` 401; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (`dbde3f46`, its tree main's own), so the **next source-patch
   baseline** is `git merge-base origin/main HEAD` = `20a1d6b2`.
-- CI on 20a1d6b2: recorded below once it has run.
+- CI on 20a1d6b2: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46192818179 — **green** (22:04 UTC; all
+  eight jobs: the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26, the dependency audit).
 
 ## What the owner does by hand
 
