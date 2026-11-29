@@ -33,7 +33,6 @@
   "badges_n_other": "{{count}} Abzeichen",
   "band": {
     "done": "Alles Geplante ist erledigt. Starke Leistung!",
-    "goal": "Ziel für heute",
     "goal_left": "Noch {{count}} Aufgaben bis zum heutigen Ziel",
     "goal_left_one": "Noch eine Aufgabe bis zum heutigen Ziel",
     "goal_left_other": "Noch {{count}} Aufgaben bis zum heutigen Ziel",
@@ -256,7 +255,12 @@
   "rules_line": "Für das Erledigen des Geplanten und für einen Tag, der nach Plan lief.",
   "rules_note": "Die Punkte folgen Ihren Aufgaben, wie sie jetzt sind: Wird eine Aufgabe wieder geöffnet, gehen ihre Punkte zurück. Es zählen die besten {{cap}} Aufgaben eines Tages.",
   "rules_task": "Für eine abgeschlossene Aufgabe",
+  "sections": "Bereiche der Erfolge",
   "see": "Erfolge ansehen",
+  "short": {
+    "best_day": "Bester Tag",
+    "last_week": "Letzte Woche"
+  },
   "span": {
     "label": "Welche Rangliste",
     "month": "Dieser Monat",
@@ -266,6 +270,12 @@
   "streak": "{{count}} Tage in Folge",
   "streak_one": "{{count}} Tag in Folge",
   "streak_other": "{{count}} Tage in Folge",
+  "tab": {
+    "buddy": "Figur",
+    "rules": "So funktioniert’s",
+    "rules_line": "So werden Punkte verdient, und die Montags-E-Mail",
+    "week_line": "Punkte, Rangliste, Abzeichen und Dank"
+  },
   "team": {
     "beaten": "{{points}} Punkte gemeinsam. Letzte Woche: {{last}}.",
     "goal": "Teamziel: die letzte Woche übertreffen",
@@ -288,6 +298,7 @@
     "line": "Sagen Sie einer Kollegin oder einem Kollegen Danke. Punkte gibt es dafür nicht: Man sagt es, weil man es meint.",
     "nobody": "Es gibt noch niemanden mit einem Konto, dem Sie danken könnten.",
     "none": "In den letzten Wochen hat Ihnen noch niemand gedankt. Machen Sie den Anfang und danken Sie jemandem.",
+    "none_short": "Noch kein Dank. Machen Sie den Anfang.",
     "note": "Ein paar Worte (wenn Sie mögen)",
     "note_placeholder": "Danke, dass Sie am Dienstag meine Zimmer übernommen haben…",
     "reason": {

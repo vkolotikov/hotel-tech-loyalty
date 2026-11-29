@@ -12,7 +12,9 @@ import { weekdayName } from '../lib/format'
 import { useRefresh } from '../lib/queries'
 import { plannerApi } from '../lib/tasks'
 import type { Person } from '../lib/types'
+import { Group, TipField } from '../ui/Field'
 import { Select, TextArea, TextInput, Toggle } from '../ui/inputs'
+import { InfoTip } from '../ui/InfoTip'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
 import {
@@ -40,16 +42,6 @@ export function Choice({ on, onClick, children, color, label }: { on: boolean; o
       {color && <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />}
       {children}
     </button>
-  )
-}
-
-function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold text-a-text">{title}</legend>
-      {hint && <p className="text-xs text-a-text-2">{hint}</p>}
-      {children}
-    </fieldset>
   )
 }
 
@@ -114,9 +106,9 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
         </div>
       )}>
       <div className="space-y-6">
-        <div>
-          <p className="font-semibold text-a-text">{person.name}</p>
-          <p className="text-sm text-a-text-2">{t('time.team.profile_line', 'The planner and its AI plan this person’s days from what you set here.')}</p>
+        <div className="flex items-center gap-1.5">
+          <p className="min-w-0 truncate font-a-display text-xl text-a-text">{person.name}</p>
+          <InfoTip text={t('time.team.profile_line', 'The planner and its AI plan this person’s days from what you set here.')} />
         </div>
 
         {!profile && (
@@ -125,19 +117,17 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
 
         {profile && (
           <>
-            <div className="space-y-1">
-              <Field label={t('time.team.knowledge', 'What they know')}
-                hint={t('time.team.knowledge_hint', 'Languages, certificates, equipment, specialties. The AI reads it when it plans their day.')}>
-                <TextArea rows={4} value={form.knowledge} maxLength={knowledgeMax} onChange={e => set('knowledge', e.target.value)}
+            <TipField label={t('time.team.knowledge', 'What they know')}
+              tip={t('time.team.knowledge_hint', 'Languages, certificates, equipment, specialties. The AI reads it when it plans their day.')}
+              fact={<span className={form.knowledge.length > knowledgeMax ? 'text-a-danger' : ''}>{t('time.team.knowledge_count', '{{used}} of {{max}}', { used: form.knowledge.length, max: knowledgeMax })}</span>}>
+              {id => (
+                <TextArea id={id} rows={4} value={form.knowledge} maxLength={knowledgeMax} onChange={e => set('knowledge', e.target.value)}
                   placeholder={t('time.team.knowledge_placeholder', 'Speaks Latvian and English; first-aid certificate; drives the van…')} />
-              </Field>
-              <p className={`text-right text-xs ${form.knowledge.length > knowledgeMax ? 'text-a-danger' : 'text-a-text-2'}`}>
-                {t('time.team.knowledge_count', '{{used}} of {{max}}', { used: form.knowledge.length, max: knowledgeMax })}
-              </p>
-            </div>
+              )}
+            </TipField>
 
             <Group title={t('time.team.teach', 'For the AI')}
-              hint={t('time.team.teach_hint', 'Their role, level, what they do best and what they are learning. The AI weighs it when it plans and coaches.')}>
+              tip={t('time.team.teach_hint', 'Their role, level, what they do best and what they are learning. The AI weighs it when it plans and coaches.')}>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
                 <Field label={t('time.team.job_title', 'Job title')}>
                   <TextInput value={form.job_title} maxLength={TITLE_MAX} onChange={e => set('job_title', e.target.value)}
@@ -161,7 +151,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
             </Group>
 
             <Group title={t('time.team.hours', 'Hours')}
-              hint={t('time.team.hours_hint', 'Leave both empty for the venue’s hours ({{start}}–{{end}}).', { start: venue.start, end: venue.end })}>
+              tip={t('time.team.hours_hint', 'Leave both empty for the venue’s hours ({{start}}–{{end}}).', { start: venue.start, end: venue.end })}>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t('time.team.starts', 'Starts')}>
                   <TextInput type="time" step={900} value={form.work_start} onChange={e => set('work_start', e.target.value)} />
@@ -177,7 +167,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
               )}
             </Group>
 
-            <Group title={t('time.team.days', 'Work days')} hint={t('time.team.days_hint', 'All seven means every day.')}>
+            <Group title={t('time.team.days', 'Work days')}>
               <div className="flex flex-wrap gap-1.5">
                 {WEEKDAYS.map(day => (
                   <Choice key={day} on={form.days.includes(day)} onClick={() => set('days', toggleIn(form.days, day))} label={weekdayName(day, i18n.language, 'long')}>
@@ -187,7 +177,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
               </div>
             </Group>
 
-            <Group title={t('time.team.break', 'Break')} hint={t('time.team.break_hint', 'Kept free in the middle of their day.')}>
+            <Group title={t('time.team.break', 'Break')} tip={t('time.team.break_hint', 'Kept free in the middle of their day.')}>
               <div className="flex flex-wrap items-center gap-1.5">
                 {BREAKS.map(minutes => (
                   <Choice key={minutes} on={Number(form.break_minutes) === minutes} onClick={() => set('break_minutes', String(minutes))}>
@@ -206,7 +196,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
             {/* Recognition's daily goal for this person, where theirs differs (2026-11-29); nothing where it is off. */}
             {boot.settings.recognition !== 'off' && (
               <Group title={t('time.team.goal', 'Daily goal')}
-                hint={t('time.team.goal_hint', 'How many finished tasks make their daily goal. The team’s is {{goal}}; give a number of their own for a part-timer or for work that comes in few long tasks.', { goal: boot.settings.daily_goal ?? 3 })}>
+                tip={t('time.team.goal_hint', 'How many finished tasks make their daily goal. The team’s is {{goal}}; give a number of their own for a part-timer or for work that comes in few long tasks.', { goal: boot.settings.daily_goal ?? 3 })}>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Choice on={form.daily_goal.trim() === ''} onClick={() => set('daily_goal', '')}>
                     {t('time.team.goal_team', 'The team’s ({{goal}})', { goal: boot.settings.daily_goal ?? 3 })}
@@ -225,7 +215,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
 
         {profile && (
           <Group title={t('time.team.skills', 'Types they may take from the pool')}
-            hint={t('time.team.skills_hint', 'A rule: the pool shows them only these types, and they can take only these.')}>
+            tip={t('time.team.skills_hint', 'A rule: the pool shows them only these types, and they can take only these.')}>
             {person.manager ? (
               <Notice>{t('time.team.manager_any', 'Managers take any type from the pool.')}</Notice>
             ) : !skillsHere ? (
@@ -233,7 +223,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
             ) : (
               <div className="space-y-3">
                 <Toggle label={t('time.team.any_type', 'Any type')} checked={form.any_type} onChange={on => set('any_type', on)}
-                  hint={form.any_type ? t('time.team.any_type_on', 'They may take everything in the pool.') : t('time.team.any_type_off', 'Only the types ticked below. None ticked: nothing from the pool.')} />
+                  tip={form.any_type ? t('time.team.any_type_on', 'They may take everything in the pool.') : t('time.team.any_type_off', 'Only the types ticked below. None ticked: nothing from the pool.')} />
                 {!form.any_type && (groups.length === 0 && form.skills.length === 0
                   ? <p className="text-sm text-a-text-2">{t('time.team.no_types', 'No types are set up yet.')}</p>
                   : (
@@ -250,7 +240,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
         )}
 
         <Group title={t('time.team.prefers', 'Work that fits their knowledge')}
-          hint={t('time.team.prefers_hint', 'A hint, not a rule: the planner gives them these first, and anyone can still be given anything.')}>
+          tip={t('time.team.prefers_hint', 'A hint, not a rule: the planner gives them these first, and anyone can still be given anything.')}>
           <p className="text-xs font-semibold uppercase tracking-wide text-a-text-2">{t('time.team.prefer_types', 'Types')}</p>
           {groups.length === 0 && form.pref_groups.length === 0
             ? <p className="text-sm text-a-text-2">{t('time.team.no_types', 'No types are set up yet.')}</p>

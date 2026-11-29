@@ -94,10 +94,16 @@ describe('the thanks card', () => {
 
   it('says when there is nothing yet, and stops offering at the day’s limit', () => {
     const none = render(<ThanksView answer={answer({ received: [], given: [], left: 3 })} onSay={() => {}} />)
-    expect(text(none)).toContain('Nobody has thanked you in the last weeks yet.')
+    expect(text(none)).toContain('No thanks yet. Be the first to say one.')
+    expect(none).toContain('title="Nobody has thanked you in the last weeks yet. Be the first to thank a colleague."')
     expect(none).not.toContain('You said today')
+    // How many are left is the button's tooltip and is read out; it takes no line of its own.
+    expect(none).toMatch(/<button[^>]*title="You can say 3 more today\."[^>]*data-say-thanks=""|<button[^>]*data-say-thanks=""[^>]*title="You can say 3 more today\."/)
+    expect(none).toMatch(/<p class="sr-only" data-thanks-left="3">You can say 3 more today\.<\/p>/)
     const full = render(<ThanksView answer={answer({ left: 0 })} onSay={() => {}} />)
     expect(text(full)).toContain('You have said thanks 3 times today. More tomorrow.')
+    // Why the button is off stays in sight.
+    expect(full).toMatch(/<p class="mt-3 text-xs text-a-text-2" data-thanks-left="0">/)
     expect(full).toMatch(/<button[^>]*disabled=""[^>]*data-say-thanks=""|<button[^>]*data-say-thanks=""[^>]*disabled=""/)
     expect(text(render(<ThanksView answer={answer({ people: [] })} onSay={() => {}} />))).toContain('There is no colleague with an account to thank yet.')
   })

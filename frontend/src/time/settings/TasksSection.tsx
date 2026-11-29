@@ -13,7 +13,7 @@ import { Confirm } from '../ui/Confirm'
 import { TextInput } from '../ui/inputs'
 import { Pill } from '../ui/Pill'
 import { useToast } from '../ui/Toast'
-import { Hint, LookPicker, LookTile, RowButtons, SaveBar } from './parts'
+import { LookPicker, LookTile, RowButtons, SaveBar } from './parts'
 import {
   addChannel, channelsPayload, moved, nameProblems, newNameProblem, replaced, sameChannels, toggleType, typeChips, without, type NameProblem,
 } from './settingsLogic'
@@ -54,7 +54,7 @@ export function TasksSection({ can }: { can: boolean }) {
   return (
     <div className="space-y-4">
       <Card title={t('time.settings.tasks.title', 'Tasks')} icon={ListChecks}
-        description={t('time.settings.tasks.line', 'What each type of work consists of.')}>
+        description={`${t('time.settings.tasks.line', 'What each type of work consists of.')} ${t('time.settings.tasks.types_hint', 'Tag a task with the types it belongs to; a task with no type is offered for every type.')}`}>
         <div className="space-y-3">
           {list.length === 0 && <p className="py-4 text-center text-sm text-a-text-2">{t('time.settings.tasks.none', 'No tasks yet. Add the first one below, then tag it with the types it belongs to.')}</p>}
           <ul className="space-y-2">
@@ -120,7 +120,6 @@ export function TasksSection({ can }: { can: boolean }) {
               <Button type="submit" variant="secondary" disabled={off || !adding.trim() || addProblem !== null}><Plus size={15} aria-hidden />{t('time.common.add', 'Add')}</Button>
             </form>
           )}
-          <Hint>{t('time.settings.tasks.types_hint', 'Tag a task with the types it belongs to; a task with no type is offered for every type.')}</Hint>
         </div>
       </Card>
 

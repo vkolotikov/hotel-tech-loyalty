@@ -151,9 +151,16 @@ describe('Settings', () => {
     expect(html).toContain('Switched off')
     expect(html).toContain('A manager always sees the whole ranking.')
     expect(html).toMatch(/<output aria-live="polite"[^>]*>3<\/output>/)
-    expect(html).toMatch(/<button type="button" class="[^"]*" aria-label="One task fewer">/)
-    expect(html).toMatch(/<button type="button" class="[^"]*" aria-label="One task more">/)
-    expect(html).toContain('href="/time/wins"')
+    expect(html).toMatch(/<button type="button" class="[^"]*" aria-label="One task fewer" title="One task fewer">/)
+    expect(html).toMatch(/<button type="button" class="[^"]*" aria-label="One task more" title="One task more">/)
+    // What the goal counts stands beside it; how points are earned is one press away, on Achievements' own section.
+    expect(html).toContain('finished tasks a day')
+    expect(html).toMatch(/<a aria-label="See how points are earned" title="See how points are earned"[^>]*href="\/time\/wins\?tab=rules"/)
+    // The choice in use carries a tick, named for a screen reader.
+    expect(html).toMatch(/data-mode="podium"[^>]*>.*?<span title="In use" data-chosen=""[^>]*>.*?<span class="sr-only">In use<\/span>/)
+    // One tick among the four (the planning section, mounted beside it, has its own).
+    const modes = html.slice(html.indexOf('data-mode="ranking"'), html.indexOf('The daily goal'))
+    expect((modes.match(/data-chosen=""/g) ?? []).length).toBe(1)
 
     const own = render('/time/settings?tab=recognition', true, undefined, { recognition: 'own', daily_goal: 5 })
     expect([...own.matchAll(/role="radio" aria-checked="(true|false)" data-mode="(\w+)"/g)].map(m => `${m[2]}:${m[1]}`))
@@ -162,8 +169,8 @@ describe('Settings', () => {
   })
 
   it('keeps the daily goal between 1 and 20, hides it when recognition is off, and shows staff the choice read-only', () => {
-    expect(render('/time/settings?tab=recognition', true, undefined, { daily_goal: 1 })).toMatch(/<button type="button" class="[^"]*" disabled="" aria-label="One task fewer">/)
-    expect(render('/time/settings?tab=recognition', true, undefined, { daily_goal: 20 })).toMatch(/<button type="button" class="[^"]*" disabled="" aria-label="One task more">/)
+    expect(render('/time/settings?tab=recognition', true, undefined, { daily_goal: 1 })).toMatch(/<button type="button" class="[^"]*" disabled="" aria-label="One task fewer"/)
+    expect(render('/time/settings?tab=recognition', true, undefined, { daily_goal: 20 })).toMatch(/<button type="button" class="[^"]*" disabled="" aria-label="One task more"/)
 
     const off = render('/time/settings?tab=recognition', true, undefined, { recognition: 'off' })
     expect(off).toMatch(/role="radio" aria-checked="true" data-mode="off"/)

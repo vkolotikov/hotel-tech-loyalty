@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, daysBetween, isDay, isoWeekday, monthStart, snap, toClock, toMinutes, weekStart } from './dates'
 import { dayLabel, duration, firstName, initials, percent, weekdayName } from './format'
-import { rankSignals, signalText, signalTone } from './signals'
+import { SIGNALS_FIRST, rankSignals, signalText, signalTone, splitSignals } from './signals'
 import { EMPTY_FORM, assignmentOf, endOf, formProblem, payloadOf, priorityOf } from './tasks'
 import { timeUrl } from './api'
 
@@ -127,5 +127,22 @@ describe('signals in words', () => {
     expect(signalTone('overlap')).toBe('danger')
     expect(signalTone('light_day')).toBe('info')
     expect(rankSignals([{ code: 'light_day' }, { code: 'unassigned' }, { code: 'overlap' }]).map(s => s.code)).toEqual(['overlap', 'unassigned', 'light_day'])
+  })
+})
+
+describe('a long list of signals folds', () => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+  it('shows the first four and keeps the rest behind a press', () => {
+    expect(SIGNALS_FIRST).toBe(4)
+    expect(splitSignals(list(8))).toEqual({ shown: [0, 1, 2, 3], more: [4, 5, 6, 7] })
+    expect(splitSignals(list(6))).toEqual({ shown: [0, 1, 2, 3], more: [4, 5] })
+  })
+
+  it('shows them all when a press would open only one line, or there are few', () => {
+    expect(splitSignals(list(5))).toEqual({ shown: [0, 1, 2, 3, 4], more: [] })
+    expect(splitSignals(list(4))).toEqual({ shown: [0, 1, 2, 3], more: [] })
+    expect(splitSignals(list(0))).toEqual({ shown: [], more: [] })
+    expect(splitSignals(list(7), 2)).toEqual({ shown: [0, 1], more: [2, 3, 4, 5, 6] })
   })
 })

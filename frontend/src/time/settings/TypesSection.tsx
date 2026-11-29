@@ -11,7 +11,7 @@ import { Card } from '../ui/Card'
 import { Confirm } from '../ui/Confirm'
 import { TextInput } from '../ui/inputs'
 import { useToast } from '../ui/Toast'
-import { Hint, LookPicker, LookTile, RowButtons, SaveBar } from './parts'
+import { LookPicker, LookTile, RowButtons, SaveBar } from './parts'
 import {
   addGroup, groupEntries, groupsPayload, moved, nameProblems, newNameProblem, renamedNotes, replaced, sameGroups, typeRenames, without, type GroupEntry,
   type NameProblem,
@@ -60,7 +60,7 @@ export function TypesSection({ can }: { can: boolean }) {
   return (
     <div className="space-y-4">
       <Card title={t('time.settings.types.title', 'Task types')} icon={Shapes}
-        description={t('time.settings.types.line', 'Your kinds of work, in the planner’s order.')}>
+        description={`${t('time.settings.types.line', 'Your kinds of work, in the planner’s order.')} ${t('time.settings.types.rename_hint', 'Renaming a type keeps what the AI was taught about it. Renaming or removing a type leaves the tasks that already have it as they are.')}`}>
         <div className="space-y-3">
           {list.length === 0 && <p className="py-4 text-center text-sm text-a-text-2">{t('time.settings.types.none', 'No task types yet. Add the first one below.')}</p>}
           <ul className="space-y-2">
@@ -109,7 +109,6 @@ export function TypesSection({ can }: { can: boolean }) {
               <Button type="submit" variant="secondary" disabled={off || !adding.trim() || addProblem !== null}><Plus size={15} aria-hidden />{t('time.common.add', 'Add')}</Button>
             </form>
           )}
-          <Hint>{t('time.settings.types.rename_hint', 'Renaming a type keeps what the AI was taught about it. Renaming or removing a type leaves the tasks that already have it as they are.')}</Hint>
         </div>
       </Card>
 

@@ -1,6 +1,7 @@
 {
   "add_anytime": "Aufgabe für jederzeit hinzufügen",
   "add_day": "Aufgabe mit Fälligkeitstag hinzufügen",
+  "add_mine": "Aufgabe zu meinem Backlog hinzufügen",
   "add_week": "Aufgabe für diese Woche hinzufügen",
   "all_types": "Alle Typen",
   "anytime_line": "Sobald jemand Zeit hat.",
@@ -22,6 +23,7 @@
   "fig_pool_hint": "Offene Aufgaben, die zu Ihren Fähigkeiten passen",
   "fig_stale": "Seit einer Woche unberührt",
   "fig_stale_hint": "Seit 7 Tagen oder länger nicht geändert",
+  "figures": "Der Backlog in Zahlen",
   "give_to": "Wer „{{title}}“ hat",
   "given": "An {{name}} übergeben",
   "horizon_empty": "Hier ist gerade nichts.",
@@ -68,6 +70,5 @@
   "types": "Typ",
   "was_due": "War fällig bis {{day}}",
   "week_line": "Irgendwann diese Woche.",
-  "who_has": "Wer hat sie",
-  "with_ai": "Mit KI hinzufügen"
+  "who_has": "Wer hat sie"
 }

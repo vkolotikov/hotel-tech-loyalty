@@ -11,6 +11,7 @@ import { usePeople, useRefresh } from '../lib/queries'
 import { assignmentOf, plannerApi } from '../lib/tasks'
 import type { Review, ReviewAction } from '../lib/types'
 import { staggerDelay } from '../lib/motion'
+import { InfoTip } from '../ui/InfoTip'
 import { Orb, ShimmerLines } from '../ui/motion'
 import { useToast } from '../ui/Toast'
 
@@ -52,10 +53,10 @@ export function ReviewCard({ ask, title, line }: { ask: Ask; title?: string; lin
     <section className="rounded-2xl border bg-a-surface p-4 shadow-a-sm time-ai-border">
       <div className="flex flex-wrap items-center gap-3">
         {run.isPending ? <Orb size="sm" busy /> : <span aria-hidden className="grid h-9 w-9 place-items-center rounded-xl time-ai-soft"><Sparkles size={17} /></span>}
-        {/* At least 12rem for the words: in a narrow column the button wraps to its own line instead. */}
-        <div className="min-w-0 flex-1 basis-48">
-          <h2 className="text-sm font-semibold text-a-text">{title ?? t('time.review.title', 'AI review')}</h2>
-          <p className="text-xs text-a-text-2">{line ?? t('time.review.line', 'What works, what is at risk, and what to change.')}</p>
+        {/* At least 10rem for the title: in a narrow column the button wraps to its own line instead. */}
+        <div className="flex min-w-0 flex-1 basis-40 items-center gap-1.5">
+          <h2 className="min-w-0 text-sm font-semibold text-a-text">{title ?? t('time.review.title', 'AI review')}</h2>
+          <InfoTip text={line ?? t('time.review.line', 'What works, what is at risk, and what to change.')} />
         </div>
         <Button size="sm" variant={review ? 'secondary' : 'primary'} onClick={() => run.mutate()} loading={run.isPending} disabled={!boot.ai.ready}>
           {review ? <><RefreshCw size={14} aria-hidden />{t('time.review.again', 'Review again')}</> : t('time.review.run', 'Review with AI')}

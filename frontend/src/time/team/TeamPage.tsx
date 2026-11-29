@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
-  BookOpen, CalendarCheck, CalendarDays, Clock, Flame, Gauge, GraduationCap, Pencil, SearchX, ShieldCheck, Star, Tag, Tags,
+  BookOpen, CalendarCheck, CalendarDays, ChevronDown, Clock, Flame, Gauge, GraduationCap, Lock, Pencil, SearchX, ShieldCheck, Star, Tag, Tags,
   Users, Wand2,
 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
@@ -19,12 +19,13 @@ import { AiButton } from '../ui/AiButton'
 import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
 import { EmptyState } from '../ui/EmptyState'
+import { IconButton } from '../ui/IconButton'
 import { SearchInput } from '../ui/inputs'
 import { Page } from '../ui/Page'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { SectionNav, type Section } from '../ui/SectionNav'
-import { StatTile } from '../ui/StatTile'
+import { StatRow, StatTile } from '../ui/StatTile'
 import { Toolbar } from '../ui/Toolbar'
 import { ProfilePanel } from './ProfilePanel'
 import {
@@ -85,25 +86,31 @@ export function TeamPage() {
     { key: 'types', icon: Tags, tone: 'progress', title: t('time.team.by_type', 'By type of work'), caption: t('time.team.by_type_caption', 'Who may take, prefers and has done each type') },
   ]
 
+  const planLabel = canPlan ? t('time.team.plan_team', 'Plan the team’s day with AI') : t('time.team.plan_me', 'Plan my day with AI')
+
   return (
-    <Page title={t('time.nav.team', 'Team & skills')} line={t('time.team.line', 'What the planner knows about each person. Its AI plans their days from this.')}
+    <Page icon={Users} title={t('time.nav.team', 'Team & skills')} line={t('time.team.line', 'What the planner knows about each person. Its AI plans their days from this.')}
       actions={(
-        <AiButton onClick={() => setPlanning(canPlan ? { scope: 'team' } : { scope: 'me' })}>
-          <Wand2 size={15} aria-hidden />{canPlan ? t('time.team.plan_team', 'Plan the team’s day with AI') : t('time.team.plan_me', 'Plan my day with AI')}
+        <AiButton onClick={() => setPlanning(canPlan ? { scope: 'team' } : { scope: 'me' })} title={planLabel} aria-label={planLabel}>
+          <Wand2 size={15} aria-hidden />{canPlan ? t('time.team.plan_team_short', 'Plan the team’s day') : t('time.plan.short.me', 'Plan my day')}
         </AiButton>
       )}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatRow count={4} label={t('time.team.figures', 'The team in figures')}>
         <StatTile icon={Users} tone="accent" label={t('time.team.fig_people', 'People')} value={loaded ? figures.people : '—'}
-          hint={t('time.team.fig_people_hint', 'With an account: {{count}}', { count: figures.accounts })} />
-        <StatTile icon={CalendarCheck} tone="success" label={t('time.team.fig_working', 'Working today')} value={loaded ? figures.working : '—'}
-          hint={t('time.team.fig_working_hint', 'of {{total}} on the team', { total: figures.people })} />
+          tip={t('time.team.fig_people_hint', 'With an account: {{count}}', { count: figures.accounts })} />
+        <StatTile icon={CalendarCheck} tone="success" label={t('time.team.fig_working', 'Working today')} value={loaded ? `${figures.working}/${figures.people}` : '—'}
+          tip={t('time.team.fig_working_hint', 'of {{total}} on the team', { total: figures.people })} />
         <StatTile icon={Gauge} tone={load === 'over' ? 'danger' : load === 'high' ? 'pending' : 'progress'} label={t('time.team.fig_load', 'Team load today')}
-          value={figures.load !== null ? `${figures.load} %` : '—'} hint={t('time.team.fig_load_hint', 'Planned of everyone’s hours')} />
+          value={figures.load !== null ? `${figures.load} %` : '—'} tip={t('time.team.fig_load_hint', 'Planned of everyone’s hours')} />
         <StatTile icon={Flame} tone={figures.over > 0 ? 'danger' : 'neutral'} label={t('time.team.fig_over', 'Over their hours today')} value={loaded ? figures.over : '—'}
-          hint={t('time.team.fig_over_hint', 'More planned than their day holds')} />
-      </div>
+          tip={t('time.team.fig_over_hint', 'More planned than their day holds')} />
+      </StatRow>
 
-      {!canEdit && <Notice>{t('time.team.read_only', 'A manager edits planner profiles. This is what the planner knows about each person.')}</Notice>}
+      {!canEdit && (
+        <Notice>
+          <span className="flex items-center gap-2"><Lock size={14} aria-hidden className="shrink-0" />{t('time.team.read_only_short', 'Read only: a manager edits planner profiles.')}</span>
+        </Notice>
+      )}
 
       <SectionNav label={t('time.team.sections', 'Team sections')} idPrefix={PREFIX} panelId={PANEL} sections={sections} value={tab} onChange={choose} />
 
@@ -160,12 +167,18 @@ function EmptyTeam({ canAdd }: { canAdd: boolean }) {
 
 /* ─── A person ─────────────────────────────────────────────────────── */
 
-function Fact({ icon: Icon, title, hint, children }: { icon: LucideIcon; title: string; hint?: string; children: ReactNode }) {
+/**
+ * One fact of a person or a type as a row: its icon and a short label (the whole label is the tooltip), then the value.
+ * Since 2026-11-29 ("minimize copy, more icons") a card is six such rows rather than six headed blocks.
+ */
+function Row({ icon: Icon, label, title, children }: { icon: LucideIcon; label: string; title?: string; children: ReactNode }) {
   return (
-    <div className="min-w-0">
-      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-a-text-2"><Icon size={13} aria-hidden />{title}</p>
-      {hint && <p className="text-xs text-a-text-2">{hint}</p>}
-      <div className="mt-1.5">{children}</div>
+    <div className="grid grid-cols-[5.25rem_minmax(0,1fr)] items-start gap-x-3">
+      <dt title={title ?? label} className="flex min-h-6 items-center gap-1.5 text-xs font-medium text-a-text-2">
+        <Icon size={14} aria-hidden className="shrink-0" /><span className="truncate">{label}</span>
+        {title && title !== label && <span className="sr-only">: {title}</span>}
+      </dt>
+      <dd className="min-w-0 text-sm text-a-text">{children}</dd>
     </div>
   )
 }
@@ -179,10 +192,10 @@ function TypeChip({ name, color }: { name: string; color: string | null | undefi
   )
 }
 
-function TodayLoad({ person, canPlan, onPlan }: { person: Person; canPlan: boolean; onPlan: () => void }) {
+function TodayLoad({ person }: { person: Person }) {
   const { t } = useTranslation()
   const units = { h: t('time.common.h', 'h'), min: t('time.common.min', 'min') }
-  const box = 'rounded-xl bg-a-surface-2 px-3 py-2.5'
+  const box = 'rounded-xl bg-a-surface-2 px-3 py-2'
   if (!person.today) return <p className={`${box} text-sm text-a-text-2`}>{t('time.team.not_on_board', 'Not on today’s board.')}</p>
   if (!person.today.works) return <p className={`${box} text-sm text-a-text-2`}>{t('time.team.off_today', 'Not working today.')}</p>
   const bar = loadBar(person.today)
@@ -190,24 +203,16 @@ function TodayLoad({ person, canPlan, onPlan }: { person: Person; canPlan: boole
   return (
     <div className={box}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-sm font-semibold text-a-text">
-          {t('time.common.today', 'Today')} <span className="font-a-mono font-normal text-a-text-2">{person.today.window.start}–{person.today.window.end}</span>
-        </p>
+        <p className="text-sm font-semibold text-a-text">{t('time.common.today', 'Today')}</p>
         <p className={`text-xs ${bar.state === 'over' ? 'font-semibold text-a-danger' : 'text-a-text-2'}`}>
           {bar.pct !== null
             ? t('time.team.load_line', '{{planned}} of {{capacity}} · {{pct}} %', { planned, capacity: duration(person.today.capacity_minutes, units), pct: bar.pct })
             : t('time.team.load_planned', '{{planned}} planned', { planned })}
         </p>
       </div>
-      <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-a-surface">
+      <div aria-hidden className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-a-surface">
         <div className={`h-full rounded-full ${FILL[bar.state]}`} style={{ width: `${bar.width}%` }} />
       </div>
-      {canPlan && person.has_account && (
-        <button type="button" onClick={onPlan} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold time-ai-text"
-          aria-label={t('time.team.plan_person_for', 'Plan {{name}}’s day with AI', { name: person.name })}>
-          <Wand2 size={13} aria-hidden />{t('time.team.plan_person', 'Plan their day with AI')}
-        </button>
-      )}
     </div>
   )
 }
@@ -226,53 +231,55 @@ function PersonCard({ person, canEdit, canPlan, onEdit, onPlan }: { person: Pers
   const titleId = `time-person-${person.key.replace(/[^a-zA-Z0-9_-]/g, '-')}`
   const line = [person.profile.job_title?.trim() || null, roleText(t, person), person.department].filter(Boolean).join(' · ')
   const prefers = person.prefers.groups.length + person.prefers.tasks.length > 0
+  const whose = hours.own ? t('time.team.own_hours', 'Their own hours') : t('time.team.venue_hours', 'The venue’s hours')
+  const noAccount = t('time.team.no_account_line', 'Without an account the AI does not plan their day; tasks can still be given to them by hand.')
 
   return (
-    <article aria-labelledby={titleId} className="min-w-0 space-y-4 rounded-2xl border border-a-border bg-a-surface p-4 shadow-a-sm">
+    <article aria-labelledby={titleId} className="min-w-0 space-y-3 rounded-2xl border border-a-border bg-a-surface p-4 shadow-a-sm">
       <header className="flex items-start gap-3">
         <Avatar name={person.name} size="lg" tone={person.manager ? 'accent' : 'neutral'} />
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="truncate font-a-display text-xl text-a-text">{person.name}</h2>
-          {line && <p className="truncate text-sm text-a-text-2">{line}</p>}
+          {line && <p className="truncate text-sm text-a-text-2" title={person.has_account ? undefined : noAccount}>{line}</p>}
+          {!person.has_account && <p className="sr-only">{noAccount}</p>}
         </div>
-        {canEdit && (
-          <Button size="sm" variant="secondary" onClick={onEdit} aria-label={t('time.team.edit_person', 'Edit {{name}}’s planner profile', { name: person.name })}>
-            <Pencil size={14} aria-hidden />{t('time.team.edit', 'Edit')}
-          </Button>
-        )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          {canPlan && person.has_account && person.today?.works && (
+            <IconButton tone="ai" icon={Wand2} onClick={onPlan} label={t('time.team.plan_person_for', 'Plan {{name}}’s day with AI', { name: person.name })} />
+          )}
+          {canEdit && <IconButton icon={Pencil} onClick={onEdit} label={t('time.team.edit_person', 'Edit {{name}}’s planner profile', { name: person.name })} />}
+        </div>
       </header>
 
-      {!person.has_account && <p className="text-xs text-a-text-2">{t('time.team.no_account_line', 'Without an account the AI does not plan their day; tasks can still be given to them by hand.')}</p>}
+      <TodayLoad person={person} />
 
-      <TodayLoad person={person} canPlan={canPlan} onPlan={onPlan} />
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Fact icon={Clock} title={t('time.team.hours', 'Hours')}>
-          <p className="font-a-mono text-sm text-a-text">{hours.start}–{hours.end}</p>
-          <p className="text-xs text-a-text-2">
-            {hours.own ? t('time.team.own_hours', 'Their own hours') : t('time.team.venue_hours', 'The venue’s hours')}
+      <dl className="space-y-2">
+        <Row icon={Clock} label={t('time.team.hours', 'Hours')} title={`${t('time.team.hours', 'Hours')}: ${whose}`}>
+          <span className="font-a-mono">{hours.start}–{hours.end}</span>
+          <span className="text-a-text-2">
             {' · '}
             {person.profile.break_minutes > 0
               ? t('time.team.break_of', 'Break {{length}}', { length: duration(person.profile.break_minutes, units) })
               : t('time.team.no_break_line', 'No break set')}
-          </p>
-        </Fact>
+          </span>
+        </Row>
 
-        <Fact icon={CalendarDays} title={t('time.team.days', 'Work days')}>
-          <ul className="flex flex-wrap gap-1" aria-label={t('time.team.days', 'Work days')}>
+        <Row icon={CalendarDays} label={t('time.team.row.days', 'Days')} title={t('time.team.days', 'Work days')}>
+          <ul className="flex flex-wrap gap-1" aria-label={t('time.team.days', 'Work days')} data-every-day={person.profile.work_days === null ? 'true' : undefined}>
             {WEEKDAYS.map(day => {
               const on = days.includes(day)
               return (
-                <li key={day} className={`rounded-full px-2 py-0.5 text-xs ${on ? 'bg-a-accent/12 font-semibold text-a-accent-text' : 'bg-a-surface-2 text-a-text-2 line-through'}`}>
-                  {weekdayName(day, i18n.language)}{!on && <span className="sr-only"> {t('time.team.day_off', '(day off)')}</span>}
+                <li key={day} title={weekdayName(day, i18n.language, 'long')}
+                  className={`grid h-6 min-w-7 place-items-center rounded-md px-1 text-xs ${on ? 'bg-a-accent/12 font-semibold text-a-accent-text' : 'bg-a-surface-2 text-a-text-2 opacity-60'}`}>
+                  <span aria-hidden>{weekdayName(day, i18n.language).slice(0, 2)}</span>
+                  <span className="sr-only">{weekdayName(day, i18n.language, 'long')}{!on && ` ${t('time.team.day_off', '(day off)')}`}</span>
                 </li>
               )
             })}
           </ul>
-          {person.profile.work_days === null && <p className="mt-1 text-xs text-a-text-2">{t('time.team.every_day', 'Every day')}</p>}
-        </Fact>
+        </Row>
 
-        <Fact icon={ShieldCheck} title={t('time.team.pool_rule', 'May take from the pool')}>
+        <Row icon={ShieldCheck} label={t('time.team.row.pool', 'Pool')} title={t('time.team.pool_rule', 'May take from the pool')}>
           {skills === 'manager' && <Pill tone="accent">{t('time.team.any_manager', 'Any type (a manager)')}</Pill>}
           {skills === 'any' && <Pill tone="success">{t('time.team.any_type', 'Any type')}</Pill>}
           {skills === 'none' && <Pill tone="danger">{t('time.team.no_types_rule', 'Nothing from the pool')}</Pill>}
@@ -281,48 +288,49 @@ function PersonCard({ person, canEdit, canPlan, onEdit, onPlan }: { person: Pers
               {(person.profile.skills ?? []).map(name => <TypeChip key={name} name={name} color={colorOf(name)} />)}
             </ul>
           )}
-        </Fact>
+        </Row>
 
-        <Fact icon={Star} title={t('time.team.fits', 'Fits their knowledge')}>
-          {prefers ? (
+        {prefers && (
+          <Row icon={Star} label={t('time.team.row.fits', 'Fits')} title={t('time.team.fits', 'Fits their knowledge')}>
             <ul className="flex flex-wrap gap-1">
               {person.prefers.groups.map(name => <TypeChip key={`g:${name}`} name={name} color={colorOf(name)} />)}
               {person.prefers.tasks.map(key => <TypeChip key={`t:${key}`} name={channelOf(key)?.label ?? key} color={channelOf(key)?.color} />)}
             </ul>
-          ) : <p className="text-sm text-a-text-2">{t('time.team.no_prefers', 'No preference noted')}</p>}
-        </Fact>
-      </div>
-
-      <Fact icon={BookOpen} title={t('time.team.knowledge', 'What they know')}>
-        {person.profile.knowledge.trim()
-          ? <p className="line-clamp-4 whitespace-pre-line break-words text-sm text-a-text">{person.profile.knowledge}</p>
-          : <p className="text-sm text-a-text-2">{t('time.team.no_knowledge', 'Nothing noted yet.')}</p>}
-      </Fact>
-
-      <Fact icon={GraduationCap} title={t('time.team.shown', 'Shown in their work')} hint={t('time.team.shown_hint', 'Measured from the last 90 days of finished work')}>
-        {person.experience.done === 0 ? (
-          <p className="text-sm text-a-text-2">{t('time.team.shown_none', 'No finished work in the last 90 days.')}</p>
-        ) : (
-          <div className="space-y-1.5">
-            <p className="text-sm font-semibold text-a-text">
-              {t('time.team.shown_total', '{{done}} finished · {{pct}} % on time', { done: person.experience.done, pct: percent(person.experience.on_time, person.experience.done) ?? 0 })}
-            </p>
-            <ul className="space-y-1">
-              {experience.slice(0, 4).map(row => (
-                <li key={row.group ?? '—'} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-1.5 text-a-text">
-                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: (row.group && colorOf(row.group)) ?? '#94a3b8' }} />
-                    <span className="truncate">{row.group ?? t('time.team.no_type', 'No type')}</span>
-                  </span>
-                  <span className="text-xs text-a-text-2">
-                    {t('time.team.shown_row', '{{done}} done · {{pct}} % on time · ~{{length}}', { done: row.done, pct: row.onTimePct ?? 0, length: duration(row.avgMinutes, units) })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          </Row>
         )}
-      </Fact>
+
+        {person.profile.knowledge.trim() && (
+          <Row icon={BookOpen} label={t('time.team.row.knows', 'Knows')} title={t('time.team.knowledge', 'What they know')}>
+            <p className="line-clamp-2 whitespace-pre-line break-words" title={person.profile.knowledge}>{person.profile.knowledge}</p>
+          </Row>
+        )}
+
+        {person.experience.done > 0 && (
+          <Row icon={GraduationCap} label={t('time.team.row.history', 'History')}
+            title={`${t('time.team.shown', 'Shown in their work')}. ${t('time.team.shown_hint', 'Measured from the last 90 days of finished work')}`}>
+            {/* The total at a glance; by type on a press. */}
+            <details className="group/more">
+              <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold [&::-webkit-details-marker]:hidden">
+                {t('time.team.shown_total', '{{done}} finished · {{pct}} % on time', { done: person.experience.done, pct: percent(person.experience.on_time, person.experience.done) ?? 0 })}
+                <ChevronDown size={14} aria-hidden className="shrink-0 text-a-text-2 transition-transform group-open/more:rotate-180" />
+              </summary>
+              <ul className="mt-1.5 space-y-1">
+                {experience.slice(0, 4).map(row => (
+                  <li key={row.group ?? '—'} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: (row.group && colorOf(row.group)) ?? '#94a3b8' }} />
+                      <span className="truncate">{row.group ?? t('time.team.no_type', 'No type')}</span>
+                    </span>
+                    <span className="text-xs text-a-text-2">
+                      {t('time.team.shown_row', '{{done}} done · {{pct}} % on time · ~{{length}}', { done: row.done, pct: row.onTimePct ?? 0, length: duration(row.avgMinutes, units) })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </Row>
+        )}
+      </dl>
     </article>
   )
 }
@@ -371,29 +379,30 @@ function TypeCard({ type }: { type: TypeRoster }) {
   const { t } = useTranslation()
   return (
     <Card title={type.name} icon={Tag}
-      description={t('time.team.type_line', 'May take it: {{may}} · Prefer it: {{prefer}}', { may: type.mayTake.length, prefer: type.prefer.length })}>
-      <div className="space-y-4">
-        <Fact icon={ShieldCheck} title={t('time.team.type_may', 'May take it from the pool')}>
+      hint={t('time.team.type_line', 'May take it: {{may}} · Prefer it: {{prefer}}', { may: type.mayTake.length, prefer: type.prefer.length })}>
+      <dl className="space-y-3">
+        <Row icon={ShieldCheck} label={t('time.team.row.pool', 'Pool')} title={t('time.team.type_may', 'May take it from the pool')}>
           {type.everyone && type.mayTake.length > 0
-            ? <p className="text-sm text-a-text">{t('time.team.type_everyone', 'Everyone on the team')}</p>
+            ? <p>{t('time.team.type_everyone', 'Everyone on the team')}</p>
             : <NameList people={type.mayTake} empty={t('time.team.type_nobody', 'Nobody: no one’s skills include it.')} />}
-        </Fact>
-        <Fact icon={Star} title={t('time.team.type_prefer', 'It fits their knowledge')}>
+        </Row>
+        <Row icon={Star} label={t('time.team.row.fits', 'Fits')} title={t('time.team.type_prefer', 'It fits their knowledge')}>
           <NameList people={type.prefer} empty={t('time.team.type_prefer_none', 'Nobody noted yet.')} />
-        </Fact>
-        <Fact icon={GraduationCap} title={t('time.team.type_most', 'Most done')} hint={t('time.team.shown_hint', 'Measured from the last 90 days of finished work')}>
-          {type.experienced.length === 0 ? <p className="text-sm text-a-text-2">{t('time.team.type_most_none', 'Nobody has finished one yet.')}</p> : (
+        </Row>
+        <Row icon={GraduationCap} label={t('time.team.row.history', 'History')}
+          title={`${t('time.team.type_most', 'Most done')}. ${t('time.team.shown_hint', 'Measured from the last 90 days of finished work')}`}>
+          {type.experienced.length === 0 ? <p className="text-a-text-2">{t('time.team.type_most_none', 'Nobody has finished one yet.')}</p> : (
             <ul className="space-y-1">
               {type.experienced.map(x => (
-                <li key={x.person.key} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                  <span className="truncate text-a-text">{x.person.name}</span>
+                <li key={x.person.key} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="truncate">{x.person.name}</span>
                   <span className="text-xs text-a-text-2">{t('time.team.type_most_row', '{{done}} done · {{pct}} % on time', { done: x.done, pct: x.onTimePct ?? 0 })}</span>
                 </li>
               ))}
             </ul>
           )}
-        </Fact>
-      </div>
+        </Row>
+      </dl>
     </Card>
   )
 }

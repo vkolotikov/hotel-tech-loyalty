@@ -97,15 +97,17 @@ describe('My day’s band of progress', () => {
     expect(html).toContain('data-goal-met="false"')
     expect(html).toContain('time-ring-accent')
     expect(html).toContain('stroke-dashoffset="33"')
-    expect(words).toContain('Today’s goal')
+    // What earns the next points is the one sentence; the label over it comes only once the goal is met.
     expect(words).toContain('1 more tasks to reach today’s goal')
-    expect(words).toContain('Today: 46 points')
-    expect(words).toContain('3 days in a row')
-    expect(words).toContain('This week: 182 points')
-    expect(words).toContain('Place 2 of 4')
-    expect(words).toContain('Day planned: 45 %')
-    expect(html).toContain('title="Plan at least 60 % of your working time for the planning bonus"')
-    expect(html).toContain('href="/time/wins"')
+    expect(words).not.toContain('Today’s goal')
+    // Each figure is its icon and its number; the sentence is its tooltip and what a screen reader says.
+    expect(html).toMatch(/data-chip="today" title="Today: 46 points"[^>]*>.*?<span aria-hidden="true">46<\/span><span class="sr-only">Today: 46 points<\/span>/)
+    expect(html).toMatch(/data-streak="3" title="3 days in a row"[^>]*>.*?<span aria-hidden="true">3<\/span><span class="sr-only">3 days in a row<\/span>/)
+    expect(html).toMatch(/data-chip="week" title="This week: 182 points · Place 2 of 4"/)
+    expect(html).toMatch(/<span aria-hidden="true">182<span class="text-a-text-2"> · #2<\/span><\/span><span class="sr-only">This week: 182 points · Place 2 of 4<\/span>/)
+    expect(html).toMatch(/data-chip="planned" title="Day planned: 45 %\. Plan at least 60 % of your working time for the planning bonus"[^>]*>.*?<span aria-hidden="true">45 %<\/span>/)
+    // The way to Achievements is an icon with its name.
+    expect(html).toMatch(/<a aria-label="Achievements" title="Achievements"[^>]*href="\/time\/wins"/)
     // The week as seven dots: a star for Monday's clean sweep, a tick for Tuesday's goal, today ringed.
     expect((html.match(/<li /g) ?? []).length).toBe(7)
     expect(html).toContain('Mon 2 Nov: everything done')
@@ -234,10 +236,22 @@ describe('Achievements', () => {
     expect([...html.matchAll(/data-badge="(\w+)" data-earned="(true|false)"/g)].map(m => `${m[1]}:${m[2]}`).slice(0, 5))
       .toEqual(['goal_getter:true', 'streak_3:true', 'podium:true', 'on_time:false', 'streak_7:false'])
     expect((html.match(/class="time-medal[^"]*" data-earned="true"|data-earned="true" class="time-medal/g) ?? []).length).toBe(3)
-    expect(words).toContain('Goal getter Reach the daily goal on 3 days of a week Earned')
-    expect(words).toContain('Right on time Finish 5 or more tasks in a week, 90 % of them on their day or earlier 4 of 5')
-    expect(words).toContain('Well planned Plan at least 60 % of your working time on 3 days of a week 0 of 3')
-    expect(words).toContain('Unstoppable Reach the daily goal 7 days in a row 3 of 7')
+    // How many are earned is said beside the title.
+    expect(html).toMatch(/data-card-hint=""[^>]*>3 \/ 10</)
+    // A badge is its medal, its name and how far it is; how to earn it is read out, and shown when it is asked for
+    // (pointed at, focused, tapped): once for a screen reader, once in the bubble that is hidden until then.
+    const badgeOf = (code: string) => { const from = html.indexOf(`data-badge="${code}"`); return html.slice(from, html.indexOf('</li>', from)) }
+    const earned = badgeOf('goal_getter')
+    expect(html).toMatch(/<li data-badge="goal_getter" data-earned="true"[^>]*tabindex="0"/)
+    expect(text(earned)).toContain('Goal getter Earned Reach the daily goal on 3 days of a week')
+    expect(earned).toMatch(/<span class="sr-only">Reach the daily goal on 3 days of a week<\/span><span aria-hidden="true" class="[^"]*hidden[^"]*group-hover\/tip:block group-focus-within\/tip:block[^"]*">Reach the daily goal on 3 days of a week<\/span>/)
+    const open = badgeOf('well_planned')
+    expect(open).toMatch(/<span aria-hidden="true">0\/3<\/span><span class="sr-only">0 of 3<\/span>/)
+    expect(text(open)).toContain('Well planned 0/3 0 of 3 Plan at least 60 % of your working time on 3 days of a week')
+    expect(text(badgeOf('streak_7'))).toContain('Unstoppable 3/7 3 of 7 Reach the daily goal 7 days in a row')
+    // The one to go for is named above them, with what it takes in words.
+    const banner = html.slice(html.indexOf('data-next-badge="on_time"'), html.indexOf('<ul class="grid'))
+    expect(text(banner)).toContain('Next up Right on time Finish 5 or more tasks in a week, 90 % of them on their day or earlier 4/5 4 of 5')
   })
 
   it('shows a badge the bundles do not know yet by its own name', () => {
@@ -246,8 +260,10 @@ describe('Achievements', () => {
     expect(html).toContain('data-badge="night_owl"')
   })
 
-  it('says how points are earned with the server’s figures', () => {
-    const words = text(render(<WinsView data={seen()} />))
+  it('says how points are earned with the server’s figures, in its own section', () => {
+    // My week does not carry the rules; they are a section of their own.
+    expect(text(render(<WinsView data={seen()} />))).not.toContain('+5 Every finished task')
+    const words = text(render(<WinsView data={seen()} />, { path: '/time/wins?tab=rules' }))
     expect(words).toContain('How points are earned')
     expect(words).toContain('+5 Every finished task')
     expect(words).toContain('+1 For each planned quarter of an hour of the task, up to 12 points')
@@ -311,7 +327,7 @@ describe('the characters in the screens', () => {
     const html = render(<WinsView data={withBuddy('ember')} />)
     expect(html).toContain('data-buddy-ring="ember"')
     expect(html).toMatch(/width="104" height="104"[^>]*data-kind="ember" data-mood="busy"/)
-    expect(html).toMatch(/data-says="busy" class="min-w-0 px-3\.5 py-2\.5 time-bubble"/)
+    expect(html).toMatch(/data-says="busy" title="Today: 46 points" class="min-w-0 px-3\.5 py-2\.5 time-bubble"/)
     expect(text(html)).toContain('Nice! 1 more tasks to reach today’s goal')
     // Without a character the words stand as they did, with no bubble and no call.
     const plain = render(<WinsView data={withBuddy(null, 'none')} />)
@@ -341,13 +357,16 @@ describe('the characters in the screens', () => {
   })
 
   it('offers the choice of a character, the one in use marked, and "no character" for a choice of none', () => {
-    const html = render(<WinsView data={withBuddy('ember', null)} />)
+    // The choice is a section of its own; My week keeps the character in the ring and leaves the picker out.
+    expect(render(<WinsView data={withBuddy('ember', null)} />)).not.toContain('role="radiogroup" aria-label="Your buddy"')
+    const html = render(<WinsView data={withBuddy('ember', null)} />, { path: '/time/wins?tab=buddy' })
+    expect(html).toMatch(/aria-selected="true"[^>]*data-section="buddy"/)
     expect(text(html)).toContain('Your buddy')
     expect(text(html)).toContain('Your colleagues see it beside your name.')
     // Never chosen: the one the account was given is the one in use.
     expect([...html.matchAll(/role="radio" aria-checked="(true|false)" data-buddy="(\w+)"/g)].map(m => `${m[2]}:${m[1]}`))
       .toEqual(['hexi:false', 'pip:false', 'miu:false', 'ember:true', 'nimbo:false', 'bolt:false', 'none:false'])
-    const picker = html.slice(html.indexOf('role="radiogroup" aria-label="Your buddy"'), html.indexOf('aria-label="The top three"'))
+    const picker = html.slice(html.indexOf('role="radiogroup" aria-label="Your buddy"'))
     expect((picker.match(/Yours/g) ?? []).length).toBe(1)
     for (const name of ['Hexi', 'Pip', 'Miu', 'Ember', 'Nimbo', 'Bolt', 'No character']) expect(text(picker)).toContain(name)
     // The one in use moves; the others wait.
@@ -356,7 +375,7 @@ describe('the characters in the screens', () => {
     // An answer without the list of outfits (an older server) offers none.
     expect(picker).not.toContain('data-outfits')
 
-    const none = render(<WinsView data={withBuddy(null, 'none')} />)
+    const none = render(<WinsView data={withBuddy(null, 'none')} />, { path: '/time/wins?tab=buddy' })
     expect([...none.matchAll(/role="radio" aria-checked="(true|false)" data-buddy="(\w+)"/g)].map(m => `${m[2]}:${m[1]}`))
       .toEqual(['hexi:false', 'pip:false', 'miu:false', 'ember:false', 'nimbo:false', 'bolt:false', 'none:true'])
   })
@@ -403,8 +422,8 @@ describe('levels and outfits', () => {
     expect(none).not.toContain('data-next-gear')
     expect(render(<WinsView data={{ ...levelled(), buddies: false }} />)).not.toContain('data-next-gear')
     expect(render(<WinsView data={seen()} />)).not.toContain('data-level=')
-    expect(text(render(<WinsView data={seen()} />))).not.toContain('Your level grows')
-    expect(text(render(<WinsView data={levelled()} />))).toContain('Your level grows with every task you ever finished (up to 15 a day) and never starts again.')
+    expect(text(render(<WinsView data={seen()} />, { path: '/time/wins?tab=rules' }))).not.toContain('Your level grows')
+    expect(text(render(<WinsView data={levelled()} />, { path: '/time/wins?tab=rules' }))).toContain('Your level grows with every task you ever finished (up to 15 a day) and never starts again.')
   })
 
   it('carries the level to My day’s band, and dresses my character there and on Achievements', () => {
@@ -436,10 +455,11 @@ describe('levels and outfits', () => {
   })
 
   it('offers the outfits my level unlocked, the others with the level that brings them, and what is worn marked', () => {
-    const html = render(<WinsView data={levelled()} />)
-    const outfits = html.slice(html.indexOf('data-outfits'), html.indexOf('aria-label="The top three"'))
+    const html = render(<WinsView data={levelled()} />, { path: '/time/wins?tab=buddy' })
+    const outfits = html.slice(html.indexOf('data-outfits'))
     expect(text(outfits)).toContain('Its outfit')
-    expect(text(outfits)).toContain('Your level unlocks outfits. You are at level 4.')
+    // What unlocks them is the title's (i).
+    expect(outfits).toContain('aria-label="Your level unlocks outfits. You are at level 4."')
     // Never chosen: the newest unlocked is the one worn.
     expect([...outfits.matchAll(/role="radio" aria-checked="(true|false)" data-gear="(\w+)"( data-locked="true")?( disabled="")?/g)].map(m => `${m[2]}:${m[1]}${m[3] ? ':locked' : ''}${m[4] ? ':disabled' : ''}`))
       .toEqual(['bowtie:false', 'cap:true', 'shades:false:locked:disabled', 'headphones:false:locked:disabled', 'tophat:false:locked:disabled', 'cape:false:locked:disabled', 'none:false'])
@@ -452,13 +472,13 @@ describe('levels and outfits', () => {
     expect(html).toMatch(/data-buddy="pip"[^>]*>.*?width="84" height="84"[^>]*data-kind="pip" data-mood="proud" data-gear="cap" class/)
 
     // A choice of nothing is a choice: nothing is worn, and "Nothing" is marked.
-    const bare = render(<WinsView data={levelled({ gear: null, gear_choice: 'none' })} />)
+    const bare = render(<WinsView data={levelled({ gear: null, gear_choice: 'none' })} />, { path: '/time/wins?tab=buddy' })
     expect([...bare.matchAll(/role="radio" aria-checked="true" data-gear="(\w+)"/g)].map(m => m[1])).toEqual(['none'])
     expect(bare).toMatch(/width="84" height="84"[^>]*data-kind="pip" data-mood="proud" class/)
   })
 
   it('offers no outfits to someone who chose no character', () => {
-    const html = render(<WinsView data={levelled({ buddy: null, buddy_choice: 'none', gear: null, gear_choice: 'cap' })} />)
+    const html = render(<WinsView data={levelled({ buddy: null, buddy_choice: 'none', gear: null, gear_choice: 'cap' })} />, { path: '/time/wins?tab=buddy' })
     expect(html).toContain('data-buddy="none"')
     expect(html).not.toContain('data-outfits')
   })
@@ -485,8 +505,9 @@ describe('the team’s goal, the month and the past weeks', () => {
     const html = render(<WinsView data={withTeam({ points: 410, last_week: 520 })} />)
     const strip = html.slice(html.indexOf('data-team="open"'), html.indexOf('aria-label="The top three"'))
     expect(text(strip)).toContain('Team goal: beat last week')
-    expect(text(strip)).toContain('410 of 520 points together. 110 to go.')
-    expect(text(strip)).toContain('78 %')
+    expect(strip).toContain('title="410 of 520 points together. 110 to go."')
+    expect(strip).toContain('<p class="sr-only">410 of 520 points together. 110 to go.</p>')
+    expect(strip).toMatch(/<span aria-hidden="true"[^>]*>410<span class="text-sm text-a-text-2"> \/ 520<\/span><\/span>/)
     expect(strip).toMatch(/time-grow bg-a-accent" style="width:78%"/)
 
     const reached = render(<WinsView data={withTeam({ points: 640, last_week: 520 })} />)
@@ -586,11 +607,12 @@ describe('the team’s goal, the month and the past weeks', () => {
   it('marks the badge to go for next: the nearest one under way', () => {
     const html = render(<WinsView data={seen()} />)
     expect([...html.matchAll(/data-badge="(\w+)" data-earned="false" data-next="true"/g)].map(m => m[1])).toEqual(['on_time'])
-    expect(html).toMatch(/data-next="true"[^>]*>.*?Next up/)
+    expect(html).toMatch(/data-next-badge="on_time"[^>]*>.*?Next up/)
     expect((html.match(/Next up/g) ?? []).length).toBe(1)
-    // Nothing under way: nothing is marked.
+    // Nothing under way: nothing is marked and nothing is named.
     const idle = seen({ me: me({}, {}, { badges: BADGES.map(b => (b.earned ? b : { ...b, have: 0 })) }) })
     expect(render(<WinsView data={idle} />)).not.toContain('data-next=')
+    expect(render(<WinsView data={idle} />)).not.toContain('data-next-badge')
   })
 })
 
@@ -640,10 +662,13 @@ describe('last week in short, on My day', () => {
 describe('the best day, a hello to my character, and the Monday email', () => {
   it('names the best day to beat, and says when today has beaten it', () => {
     const open = render(<WinsView data={seen({ me: me({}, {}, { best_day: { date: '2026-10-20', points: 129 } }) })} />)
-    expect(open).toContain('data-best="open"')
-    expect(text(open)).toContain('Best day to beat: 129 points (Tue 20 Oct)')
+    expect(open).toMatch(/data-best="open" title="Best day to beat: 129 points \(Tue 20 Oct\)"/)
+    expect(text(open)).toContain('Best day 129 Best day to beat: 129 points (Tue 20 Oct)')
+    // Last week beside it, the same way.
+    expect(open).toMatch(/data-last-week="" title="Last week: 240 points, place 1"/)
+    expect(text(open)).toContain('Last week 240 · #1 Last week: 240 points, place 1')
     const beaten = render(<WinsView data={seen({ me: me({ points: 140 }, {}, { best_day: { date: '2026-10-20', points: 129 } }) })} />)
-    expect(beaten).toMatch(/data-best="beaten" class="[^"]*time-gold-text/)
+    expect(beaten).toMatch(/data-best="beaten" title="Your best day yet! The one to beat was 129 points\." class="[^"]*time-gold-soft/)
     expect(text(beaten)).toContain('Your best day yet! The one to beat was 129 points.')
     // No day to beat yet, or an older answer: no line.
     expect(render(<WinsView data={seen({ me: me({}, {}, { best_day: null }) })} />)).not.toContain('data-best')
@@ -660,21 +685,25 @@ describe('the best day, a hello to my character, and the Monday email', () => {
   })
 
   it('names my own daily goal in how points are earned, where a manager gave me one', () => {
-    expect(text(render(<WinsView data={seen()} />))).toContain('The daily goal reached (3 finished in a day)')
-    expect(text(render(<WinsView data={seen({ me: me({ goal: 2 }) })} />))).toContain('The daily goal reached (2 finished in a day)')
+    expect(text(render(<WinsView data={seen()} />, { path: '/time/wins?tab=rules' }))).toContain('The daily goal reached (3 finished in a day)')
+    expect(text(render(<WinsView data={seen({ me: me({ goal: 2 }) })} />, { path: '/time/wins?tab=rules' }))).toContain('The daily goal reached (2 finished in a day)')
   })
 
   it('offers my own switch for the Monday email, as the server says it stands', () => {
     const withEmail = (on: boolean | undefined) => ({ ...boot(false), staff: { ...boot(false).staff, ...(on === undefined ? {} : { week_email: on }) } })
-    const off = render(<WinsView data={seen()} />, { boot: withEmail(false) })
+    // It sits with how it all works, not on My week.
+    const rules = '/time/wins?tab=rules'
+    expect(render(<WinsView data={seen()} />, { boot: withEmail(false) })).not.toContain('data-week-email')
+    const off = render(<WinsView data={seen()} />, { boot: withEmail(false), path: rules })
     expect(off).toContain('data-week-email="off"')
     expect(text(off)).toContain('Email me last week in short on Mondays')
-    expect(text(off)).toContain('Only when there is something to tell.')
-    expect(off).toMatch(/data-week-email="off"><label[^>]*>.*?<input type="checkbox" role="switch" class="peer sr-only"\/>/)
-    expect(render(<WinsView data={seen()} />, { boot: withEmail(true) })).toMatch(/data-week-email="on"><label[^>]*>.*?<input type="checkbox" role="switch" class="peer sr-only" checked=""\/>/)
+    // What it sends is the switch's (i), outside its label.
+    expect(off).toMatch(/<\/label><span[^>]*><button type="button" aria-label="Your points and place, the winners and the team’s week, to your account’s address on Monday morning\. Only when there is something to tell\."/)
+    expect(off).toMatch(/data-week-email="off"><div[^>]*><label[^>]*>.*?<input type="checkbox" role="switch" class="peer sr-only"\/>/)
+    expect(render(<WinsView data={seen()} />, { boot: withEmail(true), path: rules })).toMatch(/data-week-email="on"><div[^>]*><label[^>]*>.*?<input type="checkbox" role="switch" class="peer sr-only" checked=""\/>/)
     // An older answer does not say: nothing to switch. Someone outside the team list collects nothing to be told.
-    expect(render(<WinsView data={seen()} />, { boot: withEmail(undefined) })).not.toContain('data-week-email')
-    expect(render(<WinsView data={seen({ me: null })} />, { boot: withEmail(false) })).not.toContain('data-week-email')
+    expect(render(<WinsView data={seen()} />, { boot: withEmail(undefined), path: rules })).not.toContain('data-week-email')
+    expect(render(<WinsView data={seen({ me: null })} />, { boot: withEmail(false), path: rules })).not.toContain('data-week-email')
   })
 
   it('celebrates the best day yet with confetti and a colleague’s thank-you quietly, without a points chip', () => {

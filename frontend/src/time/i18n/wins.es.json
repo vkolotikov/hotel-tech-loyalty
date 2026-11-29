@@ -33,7 +33,6 @@
   "badges_n_other": "{{count}} insignias",
   "band": {
     "done": "Todo lo planificado está hecho. ¡Buen trabajo!",
-    "goal": "Objetivo de hoy",
     "goal_left": "Faltan {{count}} tareas para el objetivo de hoy",
     "goal_left_one": "Falta una tarea para el objetivo de hoy",
     "goal_left_other": "Faltan {{count}} tareas para el objetivo de hoy",
@@ -256,7 +255,12 @@
   "rules_line": "Por terminar lo planificado y por un día que salió según el plan.",
   "rules_note": "Los puntos siguen a sus tareas tal como están ahora: una tarea que vuelve a pendiente devuelve sus puntos. Cuentan las {{cap}} mejores tareas de un día.",
   "rules_task": "Por una tarea terminada",
+  "sections": "Secciones de logros",
   "see": "Ver logros",
+  "short": {
+    "best_day": "Mejor día",
+    "last_week": "Semana pasada"
+  },
   "span": {
     "label": "Qué clasificación",
     "month": "Este mes",
@@ -266,6 +270,12 @@
   "streak": "{{count}} días seguidos",
   "streak_one": "{{count}} día seguido",
   "streak_other": "{{count}} días seguidos",
+  "tab": {
+    "buddy": "Personaje",
+    "rules": "Cómo funciona",
+    "rules_line": "Cómo se ganan los puntos, y el correo de los lunes",
+    "week_line": "Puntos, clasificación, insignias y agradecimientos"
+  },
   "team": {
     "beaten": "{{points}} puntos entre todos. Semana pasada: {{last}}.",
     "goal": "Objetivo del equipo: superar la semana pasada",
@@ -288,6 +298,7 @@
     "line": "Dé las gracias a un compañero. No vale puntos: se dice porque se siente.",
     "nobody": "Todavía no hay ningún compañero con cuenta a quien agradecer.",
     "none": "Nadie le ha dado las gracias en las últimas semanas. Sea el primero en agradecer a un compañero.",
+    "none_short": "Aún no hay agradecimientos. Sea el primero en dar uno.",
     "note": "Unas palabras (si quiere)",
     "note_placeholder": "Gracias por cubrir mis habitaciones el martes…",
     "reason": {

@@ -1,6 +1,6 @@
-import { createElement, type ReactNode } from 'react'
+import { createElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Trash2 } from 'lucide-react'
 import { COLOR_OPTIONS, ICON_OPTIONS, getIcon } from '../../lib/plannerMeta'
 import { Button } from '../../workspace/ui/Button'
 
@@ -109,7 +109,11 @@ export function SaveBar({ problem, busy, onSave, onDiscard }: { problem: string 
   )
 }
 
-/** A short line under an editor (what a change does, or does not do). */
-export function Hint({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-a-text-2">{children}</p>
+/** The option in use: a tick in the accent (its words are read out and are its tooltip). */
+export function ChosenMark({ label }: { label: string }) {
+  return (
+    <span title={label} data-chosen="" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-a-accent text-a-accent-ink">
+      <Check size={14} aria-hidden /><span className="sr-only">{label}</span>
+    </span>
+  )
 }

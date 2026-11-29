@@ -6,7 +6,7 @@ import settingsEn from '../i18n/settings.en.json'
 import { confettiLength, confettiPieces } from './confetti'
 import {
   BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RANKING_TABS, RECAP_DAYS, RULE_CODES, badgePct, bestDay, cheersBetween, dayHeights, dotOf, earnedCount, goalPct, goalValue,
-  isBadgeCode, isLevelTitle, levelOf, modeOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, recapOf, ruleRows, shareOf, sortBadges,
+  isBadgeCode, isLevelTitle, levelOf, modeOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, recapOf, ruleRows, shareOf, sortBadges, winsTab, winsTabs,
   teamView, xpLeft,
 } from './winsLogic'
 import { BADGE_WORDS, CHEER_WORDS, MODE_WORDS, RULE_WORDS } from './words'
@@ -185,6 +185,28 @@ describe('the spans of the ranking', () => {
 
   it('says how many places a row gained today, and never a loss', () => {
     expect([movedUp({ moved: 2 }), movedUp({ moved: 0 }), movedUp({}), movedUp({ moved: -1 })]).toEqual([2, 0, 0, 0])
+  })
+})
+
+describe('the page’s sections', () => {
+  const someone = { person: 'u3' } as never
+
+  it('offers my week, my character and how it works; the character only where one can be chosen', () => {
+    expect(winsTabs({ me: someone, buddies: true })).toEqual(['week', 'buddy', 'rules'])
+    // Characters switched off, an older answer that says nothing of them, or nobody on the team list to choose one.
+    expect(winsTabs({ me: someone, buddies: false })).toEqual(['week', 'rules'])
+    expect(winsTabs({ me: someone })).toEqual(['week', 'rules'])
+    expect(winsTabs({ me: null, buddies: true })).toEqual(['week', 'rules'])
+  })
+
+  it('opens the section the address asks for when there is one, else my week', () => {
+    const all = winsTabs({ me: someone, buddies: true })
+    expect(winsTab(null, all)).toBe('week')
+    expect(winsTab('buddy', all)).toBe('buddy')
+    expect(winsTab('rules', all)).toBe('rules')
+    expect(winsTab('anything', all)).toBe('week')
+    // A link to the character where none is offered lands on my week, not on an empty page.
+    expect(winsTab('buddy', winsTabs({ me: someone, buddies: false }))).toBe('week')
   })
 })
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlarmClock, ArrowRight, CalendarCheck, CircleDashed, Inbox, Pause, Play, Plus, Sparkles, StickyNote, Timer, Wand2 } from 'lucide-react'
+import { AlarmClock, ArrowRight, CalendarCheck, CalendarRange, CircleDashed, Inbox, Moon, Pause, Play, Plus, Sparkles, StickyNote, Sun, Timer, Wand2 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { useTimeActions } from '../TimeActions'
 import { useBoot } from '../TimeProvider'
@@ -14,18 +14,20 @@ import { addDays } from '../lib/dates'
 import { errorText } from '../lib/errors'
 import { clockOf, dayLabel, duration, firstName, planned, weekdayName } from '../lib/format'
 import { useRefresh } from '../lib/queries'
-import { rankSignals, signalText, signalTone } from '../lib/signals'
+import { rankSignals } from '../lib/signals'
 import { assignmentOf, plannerApi } from '../lib/tasks'
 import type { Task } from '../lib/types'
 import { DayTimeline } from '../plan/DayTimeline'
 import { PlanDialog } from '../plan/PlanDialog'
 import { TaskCard, useTaskActions } from '../task/TaskCard'
 import { Card } from '../ui/Card'
+import { IconButton } from '../ui/IconButton'
 import { TextArea, TextInput } from '../ui/inputs'
 import { AiButton } from '../ui/AiButton'
 import { Page } from '../ui/Page'
 import { QueryState } from '../ui/QueryState'
-import { StatTile } from '../ui/StatTile'
+import { SignalList } from '../ui/SignalList'
+import { StatRow, StatTile } from '../ui/StatTile'
 import { useToast } from '../ui/Toast'
 import { ProgressBand } from '../wins/ProgressBand'
 import { WeekRecap } from '../wins/WeekRecap'
@@ -71,11 +73,13 @@ export function TodayPage() {
     onError: error => toast(errorText(t, error), 'danger'),
   })
 
+  const part = partOfDay(data?.now ?? null)
   const greeting = {
     morning: t('time.today.morning', 'Good morning, {{name}}', { name: firstName(boot.staff.name) }),
     afternoon: t('time.today.afternoon', 'Good afternoon, {{name}}', { name: firstName(boot.staff.name) }),
     evening: t('time.today.evening', 'Good evening, {{name}}', { name: firstName(boot.staff.name) }),
-  }[partOfDay(data?.now ?? null)]
+  }[part]
+  const planLabel = t('time.today.plan', 'Plan my day with AI')
   const progress = progressOf(me)
   const next = data?.next ?? null
   const signals = rankSignals(data?.signals ?? [], 5)
@@ -83,10 +87,10 @@ export function TodayPage() {
   const names = { person: () => boot.staff.name, task: (id: number) => allTasks.find(x => x.id === id) }
 
   return (
-    <Page title={greeting} line={`${dayLabel(boot.venue.today, i18n.language, 'long')}${data?.now ? ` · ${data.now}` : ''}`}
+    <Page title={greeting} icon={part === 'evening' ? Moon : Sun} fact={dayLabel(boot.venue.today, i18n.language, 'long')}
       actions={(
-        <AiButton onClick={() => setPlanning(true)}>
-          <Wand2 size={15} aria-hidden />{t('time.today.plan', 'Plan my day with AI')}
+        <AiButton onClick={() => setPlanning(true)} title={planLabel} aria-label={planLabel}>
+          <Wand2 size={15} aria-hidden />{t('time.plan.short.me', 'Plan my day')}
         </AiButton>
       )}>
       <PulseCard pulse={pulse.data} greet={false}>
@@ -116,16 +120,17 @@ export function TodayPage() {
             <WeekRecap />
             <ProgressBand />
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatRow count={4} label={t('time.today.figures', 'Today in figures')}>
               <StatTile icon={CalendarCheck} tone="success" label={t('time.today.done', 'Done today')} value={`${progress.done}/${progress.total}`}
-                hint={progress.donePct !== null ? t('time.today.done_pct', '{{pct}} % of the day’s tasks', { pct: progress.donePct }) : t('time.today.nothing_yet', 'Nothing planned yet')} />
+                hint={progress.donePct !== null ? t('time.common.pct', '{{pct}} %', { pct: progress.donePct }) : undefined}
+                tip={progress.donePct !== null ? t('time.today.done_pct', '{{pct}} % of the day’s tasks', { pct: progress.donePct }) : t('time.today.nothing_yet', 'Nothing planned yet')} />
               <StatTile icon={Timer} tone="progress" label={t('time.today.planned', 'Planned')} value={planned(me?.planned_minutes ?? 0, units)}
                 hint={me ? t('time.today.of_capacity', 'of {{capacity}} ({{pct}} %)', { capacity: duration(me.capacity_minutes, units), pct: me.load_pct ?? 0 }) : undefined} />
               <StatTile icon={AlarmClock} tone={(me?.overdue.length ?? 0) > 0 ? 'danger' : 'neutral'} label={t('time.today.overdue', 'Overdue')} value={me?.overdue.length ?? 0}
-                hint={t('time.today.overdue_hint', 'from the last 30 days')} />
+                tip={t('time.today.overdue_tip', 'Open tasks from the last 30 days')} />
               <StatTile icon={Inbox} tone="accent" label={t('time.today.pool', 'In the pool for you')} value={data.backlog.pool} to="/time/backlog"
-                hint={t('time.today.bucket', '{{count}} in your bucket', { count: data.backlog.mine })} />
-            </div>
+                tip={t('time.today.bucket', '{{count}} in your bucket', { count: data.backlog.mine })} />
+            </StatRow>
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
               <div className="min-w-0 space-y-5">
@@ -155,7 +160,7 @@ export function TodayPage() {
                 )}
 
                 <Card title={t('time.today.timeline', 'My day on the clock')} description={t('time.today.timeline_line', 'Press an empty hour to add a task there; drag a task to move it.')} icon={CalendarCheck} padded={false}
-                  action={<Link to={`/time/plan?date=${boot.venue.today}`} className="text-sm font-semibold text-a-accent-text">{t('time.today.open_planner', 'Team planner')}</Link>}>
+                  action={<IconButton size="sm" tone="accent" icon={CalendarRange} to={`/time/plan?date=${boot.venue.today}`} label={t('time.today.open_planner', 'Team planner')} />}>
                   <div className="p-3">
                     {me ? (
                       <DayTimeline now={data.now} hourPx={56}
@@ -167,12 +172,14 @@ export function TodayPage() {
                   </div>
                 </Card>
 
-                <Card title={t('time.today.untimed', 'Without a time')} description={t('time.today.untimed_line', 'Give them a time, or let the AI fit them into your day.')} icon={CircleDashed}
-                  action={untimed(me).some(x => !x.done) ? <Button size="sm" variant="secondary" onClick={() => setPlanning(true)}><Sparkles size={14} aria-hidden />{t('time.today.fit', 'Fit them in')}</Button> : undefined}>
-                  {untimed(me).length === 0
-                    ? <p className="text-sm text-a-text-2">{t('time.today.untimed_none', 'Everything today has its time.')}</p>
-                    : <div className="space-y-2">{untimed(me).map(task => <TaskCard key={task.id} task={task} onOpen={x => openTask(x)} />)}</div>}
-                </Card>
+                {/* Shown while something has no time: an empty card said nothing. */}
+                {untimed(me).length > 0 && (
+                  <Card title={t('time.today.untimed', 'Without a time')} description={t('time.today.untimed_line', 'Give them a time, or let the AI fit them into your day.')} icon={CircleDashed}
+                    hint={untimed(me).length}
+                    action={untimed(me).some(x => !x.done) ? <IconButton size="sm" tone="ai" icon={Sparkles} onClick={() => setPlanning(true)} label={t('time.today.fit_ai', 'Let the AI fit them in')} /> : undefined}>
+                    <div className="space-y-2">{untimed(me).map(task => <TaskCard key={task.id} task={task} onOpen={x => openTask(x)} />)}</div>
+                  </Card>
+                )}
               </div>
 
               <aside className="min-w-0 space-y-5">
@@ -182,19 +189,12 @@ export function TodayPage() {
 
                 {signals.length > 0 && (
                   <Card title={t('time.today.heads_up', 'Heads-up')} icon={AlarmClock} tone="pending">
-                    <ul className="space-y-2">
-                      {signals.map((s, i) => (
-                        <li key={i} className="flex gap-2 text-sm">
-                          <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${signalTone(s.code) === 'danger' ? 'bg-a-danger' : signalTone(s.code) === 'info' ? 'bg-a-st-progress' : 'bg-a-st-pending'}`} />
-                          <span className="text-a-text">{signalText(t, s, names, units)}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <SignalList signals={signals} names={names} units={units} />
                   </Card>
                 )}
 
                 {me && me.overdue.length > 0 && (
-                  <Card title={t('time.today.overdue_title', 'Overdue')} description={t('time.today.overdue_line', 'Bring them into today, or open them.')} icon={AlarmClock} tone="danger">
+                  <Card title={t('time.today.overdue_title', 'Overdue')} description={t('time.today.overdue_line', 'Bring them into today, or open them.')} icon={AlarmClock} tone="danger" hint={me.overdue.length}>
                     <div className="space-y-2">
                       {me.overdue.slice(0, 6).map(task => (
                         <TaskCard key={task.id} task={task} showDay onOpen={x => openTask(x)}
@@ -216,11 +216,7 @@ export function TodayPage() {
                   </Card>
                 )}
 
-                <Card title={t('time.today.week', 'My week')} icon={CalendarCheck}>
-                  {/* An empty week says so instead of drawing seven bare bars. */}
-                  {data.week.every(d => d.tasks === 0) && (
-                    <p className="mb-2 text-sm text-a-text-2">{t('time.today.week_empty', 'Nothing planned this week yet. Press a day to plan it.')}</p>
-                  )}
+                <Card title={t('time.today.week', 'My week')} icon={CalendarCheck} description={t('time.today.week_line', 'Planned time day by day. Press a day to open it.')}>
                   <div className="flex items-end gap-2" role="list" aria-label={t('time.today.week', 'My week')}>
                     {data.week.map((d, i) => (
                       <Link key={d.date} role="listitem" to={`/time/plan?date=${d.date}`} className="flex min-w-0 flex-1 flex-col items-center gap-1"

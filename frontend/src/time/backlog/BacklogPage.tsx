@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
   AlarmClock, CalendarCheck, CalendarClock, CalendarPlus, CalendarRange, Hourglass, Inbox, Infinity as Anytime, Layers,
-  PanelRightOpen, Plus, SearchX, Sparkles, Undo2, UserRound, Users,
+  PanelRightOpen, Plus, SearchX, Undo2, UserRound, Users,
 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { useTimeActions } from '../TimeActions'
@@ -20,11 +20,12 @@ import type { Task } from '../lib/types'
 import { TaskCard } from '../task/TaskCard'
 import { Card } from '../ui/Card'
 import { EmptyState } from '../ui/EmptyState'
+import { IconButton } from '../ui/IconButton'
 import { SearchInput, Select } from '../ui/inputs'
 import { Page } from '../ui/Page'
 import { QueryState } from '../ui/QueryState'
 import { SectionNav, type Section } from '../ui/SectionNav'
-import { StatTile } from '../ui/StatTile'
+import { StatRow, StatTile } from '../ui/StatTile'
 import { Tabs } from '../ui/Tabs'
 import { useToast } from '../ui/Toast'
 import { FilterChip, Toolbar } from '../ui/Toolbar'
@@ -60,7 +61,7 @@ function dueTone(state: Due['state'] | 'none'): string {
 export function BacklogPage() {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
-  const { openTask, openCapture } = useTimeActions()
+  const { openTask } = useTimeActions()
   const [params, setParams] = useSearchParams()
   const canTeam = boot.staff.can.team_buckets
   const tab = backlogTab(params.get('tab'), canTeam)
@@ -105,30 +106,25 @@ export function BacklogPage() {
   ) : undefined
 
   return (
-    <Page title={t('time.nav.backlog', 'Backlog & pool')} line={t('time.backlog.line', 'The work without a day: yours to plan, and the open pool anyone may take from.')}
+    <Page icon={Inbox} title={t('time.nav.backlog', 'Backlog & pool')} line={t('time.backlog.line', 'The work without a day: yours to plan, and the open pool anyone may take from.')}
       actions={(
-        <>
-          <Button variant="secondary" onClick={() => openCapture()} className="time-ai-soft time-ai-border">
-            <Sparkles size={15} aria-hidden />{t('time.backlog.with_ai', 'Add with AI')}
-          </Button>
-          <Button onClick={() => openTask(null, newTaskDefaults(tab, boot.staff.key))}>
-            <Plus size={15} aria-hidden />{t('time.task.new', 'New task')}
-          </Button>
-        </>
+        // Into the bucket or the pool shown (the header's New task plans for today).
+        <Button onClick={() => openTask(null, newTaskDefaults(tab, boot.staff.key))}>
+          <Plus size={15} aria-hidden />{t('time.task.new', 'New task')}
+        </Button>
       )}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatRow count={4} label={t('time.backlog.figures', 'The backlog in figures')}>
         <StatTile icon={Inbox} tone="accent" label={t('time.backlog.fig_mine', 'In my bucket')} value={shown(figures.mine, Boolean(mine.data))}
-          hint={t('time.backlog.fig_mine_hint', 'Yours, without a day')} to="/time/backlog" />
+          tip={t('time.backlog.fig_mine_hint', 'Yours, without a day')} to="/time/backlog" />
         <StatTile icon={Layers} tone="progress" label={t('time.backlog.fig_pool', 'In the open pool')} value={shown(figures.pool, Boolean(pool.data))}
-          hint={t('time.backlog.fig_pool_hint', 'Open work your skills allow')} to="/time/backlog?tab=pool" />
+          tip={t('time.backlog.fig_pool_hint', 'Open work your skills allow')} to="/time/backlog?tab=pool" />
         <StatTile icon={CalendarClock} tone={figures.late > 0 ? 'danger' : 'pending'} label={t('time.backlog.fig_due', 'Due by a day this week')}
           value={shown(figures.dueThisWeek, both)}
-          hint={figures.late > 0
-            ? t('time.backlog.fig_due_late', '{{count}} already late', { count: figures.late })
-            : t('time.backlog.due_by', 'Due by {{day}}', { day: dayLabel(figures.weekEnd, i18n.language) })} />
+          hint={figures.late > 0 ? t('time.backlog.fig_due_late', '{{count}} already late', { count: figures.late }) : undefined}
+          tip={t('time.backlog.due_by', 'Due by {{day}}', { day: dayLabel(figures.weekEnd, i18n.language) })} />
         <StatTile icon={Hourglass} tone={figures.stale > 0 ? 'pending' : 'neutral'} label={t('time.backlog.fig_stale', 'Untouched for a week')}
-          value={shown(figures.stale, both)} hint={t('time.backlog.fig_stale_hint', 'Not changed in 7 days or more')} />
-      </div>
+          value={shown(figures.stale, both)} tip={t('time.backlog.fig_stale_hint', 'Not changed in 7 days or more')} />
+      </StatRow>
 
       <SectionNav label={t('time.backlog.sections', 'Backlog sections')} idPrefix={PREFIX} panelId={PANEL} sections={sections} value={tab} onChange={choose} />
 
@@ -360,7 +356,8 @@ function MineSection({ tasks, filters, onClear }: { tasks: Task[]; filters: Filt
 
   return (
     <Card title={t('time.backlog.mine', 'My bucket')} description={t('time.backlog.mine_line', 'Plan each for a day, or hand it back.')} icon={Inbox}
-      action={tasks.length > 0 ? <Button size="sm" variant="ghost" onClick={add}><Plus size={14} aria-hidden />{t('time.common.add', 'Add')}</Button> : undefined}>
+      hint={tasks.length > 0 ? tasks.length : undefined}
+      action={tasks.length > 0 ? <IconButton size="sm" tone="accent" icon={Plus} onClick={add} label={t('time.backlog.add_mine', 'Add a task to my bucket')} /> : undefined}>
       {tasks.length === 0 ? (
         <EmptyState icon={Inbox} title={t('time.backlog.mine_empty', 'Your bucket is empty')}
           line={t('time.backlog.mine_empty_line', 'Add a task to do some day soon, or take one from the open pool.')}
@@ -396,15 +393,14 @@ function PoolSection({ tasks, filters, onClear }: { tasks: Task[]; filters: Filt
   }
   if (shown.length === 0) return <Card><NoMatch onClear={onClear} /></Card>
 
-  const addButton = (horizon: Horizon, label: string) => (
-    <Button size="sm" variant="ghost" onClick={() => add(horizon)} aria-label={label}><Plus size={14} aria-hidden />{t('time.common.add', 'Add')}</Button>
-  )
+  const addButton = (horizon: Horizon, label: string) => <IconButton size="sm" tone="accent" icon={Plus} onClick={() => add(horizon)} label={label} />
   const nothing = <p className="text-sm text-a-text-2">{t('time.backlog.horizon_empty', 'Nothing here right now.')}</p>
   const groupTitle = (g: DueGroup<Task>) => (g.date ? dueText(t, { date: g.date, state: g.state === 'none' ? 'later' : g.state }, i18n.language) : t('time.backlog.no_due', 'No day set'))
 
   return (
     <div className="space-y-5">
       <Card title={t('time.backlog.by_day', 'Due by a day')} description={t('time.backlog.by_day_line', 'Each by its own day, soonest first.')}
+        hint={groups.day.reduce((n, g) => n + g.tasks.length, 0) || undefined}
         icon={CalendarClock} tone={late ? 'danger' : 'pending'} action={addButton('day', t('time.backlog.add_day', 'Add a task due by a day'))}>
         {groups.day.length === 0 ? nothing : (
           <div className="space-y-4">
@@ -424,7 +420,7 @@ function PoolSection({ tasks, filters, onClear }: { tasks: Task[]; filters: Filt
         )}
       </Card>
 
-      <Card title={t('time.horizon.week', 'This week')} description={t('time.backlog.week_line', 'Some time this week.')} icon={CalendarRange} tone="progress"
+      <Card title={t('time.horizon.week', 'This week')} description={t('time.backlog.week_line', 'Some time this week.')} hint={groups.week.length || undefined} icon={CalendarRange} tone="progress"
         action={addButton('week', t('time.backlog.add_week', 'Add a task for this week'))}>
         {groups.week.length === 0 ? nothing : (
           <ul className="space-y-2">
@@ -436,7 +432,7 @@ function PoolSection({ tasks, filters, onClear }: { tasks: Task[]; filters: Filt
         )}
       </Card>
 
-      <Card title={t('time.horizon.general', 'Anytime')} description={t('time.backlog.anytime_line', 'Whenever someone has room.')} icon={Anytime} tone="neutral"
+      <Card title={t('time.horizon.general', 'Anytime')} description={t('time.backlog.anytime_line', 'Whenever someone has room.')} hint={groups.general.length || undefined} icon={Anytime} tone="neutral"
         action={addButton('general', t('time.backlog.add_anytime', 'Add a task for anytime'))}>
         {groups.general.length === 0 ? nothing : (
           <ul className="space-y-2">
@@ -478,7 +474,7 @@ function TeamSection({ data, filters, onClear }: { data: { pool: Task[]; buckets
 
   return (
     <div className="space-y-5">
-      <Card title={t('time.backlog.pool', 'Open pool')} description={loadLine(data.pool)} icon={Layers} tone="progress">
+      <Card title={t('time.backlog.pool', 'Open pool')} hint={loadLine(data.pool)} icon={Layers} tone="progress">
         {shown.pool.length === 0 ? <p className="text-sm text-a-text-2">{t('time.backlog.horizon_empty', 'Nothing here right now.')}</p> : (
           <ul className="space-y-2">
             {shown.pool.map(task => <Row key={task.id} task={task} actions={layout => <GiveSelect task={task} current="" buckets={data.buckets} a={a} layout={layout} />} />)}
@@ -488,7 +484,7 @@ function TeamSection({ data, filters, onClear }: { data: { pool: Task[]; buckets
 
       <div className="grid items-start gap-5 md:grid-cols-2">
         {shown.buckets.map(bucket => (
-          <Card key={bucket.key} title={bucket.name} description={loadLine(data.buckets.find(b => b.key === bucket.key)?.tasks ?? [])} icon={UserRound}>
+          <Card key={bucket.key} title={bucket.name} hint={loadLine(data.buckets.find(b => b.key === bucket.key)?.tasks ?? [])} icon={UserRound}>
             {bucket.tasks.length === 0 ? nothing : (
               <ul className="space-y-2">
                 {bucket.tasks.map(task => <Row key={task.id} task={task} actions={layout => <GiveSelect task={task} current={bucket.key} buckets={data.buckets} a={a} layout={layout} />} />)}

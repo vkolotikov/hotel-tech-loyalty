@@ -43,7 +43,6 @@ export function DurationsSection({ data, manager }: { data: CoachOverview; manag
   }
   return (
     <div className="space-y-5">
-      <Notice tone="info">{t('time.coach.lengths_note', 'Real lengths come from clocked tasks; with fewer than three clocked, the planned length stands in. A length written down is what the planner and the AI plan with.')}</Notice>
       <DurationCard title={t('time.coach.by_type', 'By task type')} icon={Layers} rows={types} kind="type" manager={manager} />
       <DurationCard title={t('time.coach.by_task', 'By task')} icon={ListChecks} rows={tasks} kind="task" manager={manager} />
     </div>
@@ -68,7 +67,8 @@ function DurationCard({ title, icon, rows, kind, manager }: { title: string; ico
   })
   if (rows.length === 0) return null
   return (
-    <Card title={title} icon={icon} padded={false}>
+    <Card title={title} icon={icon} padded={false}
+      description={t('time.coach.lengths_note', 'Real lengths come from clocked tasks; with fewer than three clocked, the planned length stands in. A length written down is what the planner and the AI plan with.')}>
       {/* relative: the header's screen-reader-only label is positioned, and must scroll with the table, not widen the page. */}
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[56rem] text-sm">

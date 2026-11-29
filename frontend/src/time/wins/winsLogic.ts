@@ -187,6 +187,25 @@ export function pastWeeks(history: Pick<RecognitionHistory, 'weeks'> | undefined
   return (history?.weeks ?? []).filter(week => week.podium.length > 0 || week.me !== null)
 }
 
+/* ─── The page's sections ────────────────────────────────────────── */
+
+/**
+ * Achievements in sections (2026-11-29, "more logical … clean"): my week (the points, the ranking, the badges and
+ * thanks), my character and its outfit, and how it all works (the rules, the Monday email). Kept in the address (`?tab=`).
+ */
+export const WINS_TABS = ['week', 'buddy', 'rules'] as const
+export type WinsTab = (typeof WINS_TABS)[number]
+
+/** The sections there are to open: the character's only for someone on the team list where characters are shown. */
+export function winsTabs(data: Pick<Recognition, 'me' | 'buddies'>): WinsTab[] {
+  return WINS_TABS.filter(tab => tab !== 'buddy' || (Boolean(data.me) && data.buddies === true))
+}
+
+/** The section an address asks for, when there is one; else my week. */
+export function winsTab(asked: string | null, tabs: readonly WinsTab[]): WinsTab {
+  return asked !== null && (tabs as readonly string[]).includes(asked) ? (asked as WinsTab) : 'week'
+}
+
 /* ─── The team's week ────────────────────────────────────────────── */
 
 /**

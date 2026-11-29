@@ -58,6 +58,7 @@
   "draft": "Mit KI entwerfen",
   "draft_hint": "Von der KI entworfen. Bitte lesen und korrigieren, bevor Sie speichern.",
   "drafted": "Die KI hat ausgefüllt, was sie konnte. Lesen Sie es durch, korrigieren Sie Falsches und speichern Sie dann.",
+  "figures": "Die Wochen in Zahlen",
   "fill_in": "Ausfüllen",
   "finished": "Erledigt",
   "finished_hint": "von {{count}} Aufgaben in den letzten {{weeks}} Wochen",

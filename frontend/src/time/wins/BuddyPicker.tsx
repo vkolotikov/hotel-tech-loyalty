@@ -7,6 +7,7 @@ import { errorText } from '../lib/errors'
 import { useRefresh } from '../lib/queries'
 import type { Recognition, RecognitionMe } from '../lib/types'
 import { Card } from '../ui/Card'
+import { InfoTip } from '../ui/InfoTip'
 import { useToast } from '../ui/Toast'
 import { Buddy } from './Buddy'
 import { BUDDY_KINDS, NO_BUDDY, NO_GEAR, buddyOf, choiceOf, gearInUse, gearOptions, type BuddyChoice, type GearChoice } from './buddyLogic'
@@ -83,12 +84,12 @@ export function BuddyPicker({ me, rules }: { me: RecognitionMe; rules?: Recognit
 
       {model && outfits.length > 0 && (
         <div data-outfits="" className="mt-5 border-t border-a-border pt-4">
-          <h3 className="text-sm font-semibold text-a-text">{t('time.wins.gear.title', 'Its outfit')}</h3>
-          <p className="text-xs text-a-text-2">
-            {level
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-a-text">{t('time.wins.gear.title', 'Its outfit')}</h3>
+            <InfoTip text={level
               ? t('time.wins.gear.line', 'Your level unlocks outfits. You are at level {{level}}.', { level: level.level })
-              : t('time.wins.gear.line_plain', 'Your level unlocks outfits.')}
-          </p>
+              : t('time.wins.gear.line_plain', 'Your level unlocks outfits.')} />
+          </div>
           <div role="radiogroup" aria-label={t('time.wins.gear.title', 'Its outfit')} className={`mt-3 ${grid}`}>
             {outfits.map(outfit => {
               const on = wearing === outfit.gear

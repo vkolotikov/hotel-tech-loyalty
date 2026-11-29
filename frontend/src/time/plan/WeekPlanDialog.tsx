@@ -14,6 +14,7 @@ import { dayLabel, duration } from '../lib/format'
 import { useRefresh } from '../lib/queries'
 import type { ApplyResult, WeekPlanResult } from '../lib/types'
 import { TextArea, Toggle } from '../ui/inputs'
+import { InfoTip } from '../ui/InfoTip'
 import { Tabs } from '../ui/Tabs'
 import { LoadBar } from '../ui/motion'
 import { SidePanel } from '../ui/SidePanel'
@@ -80,9 +81,6 @@ export function WeekPlanDialog({ monday, team, onClose }: { monday: string; team
       )}>
       {!plan && make.isPending ? <PlanProgress kind="week" ai={options.use_ai} /> : !plan ? (
         <div className="space-y-4">
-          <p className="text-sm text-a-text-2">{team
-            ? t('time.plan.week_line_team', 'The pool, everyone’s backlog and overdue work, shared across the days of the week: each task to the person whose skills, knowledge and experience fit it, before its due day, within each day’s room. Then each day gets its times.')
-            : t('time.plan.week_line_mine', 'Your backlog, overdue work and what you may take from the pool, spread over the days of the week within your free time.')}</p>
           {!boot.ai.ready && <Notice tone="info">{t(`time.ai_state.${boot.ai.state}`, t('time.ai_state.unknown', 'The AI cannot be asked just now.'))} {t('time.plan.rules_instead', 'The planner’s rules make the plan instead.')}</Notice>}
           <div className="space-y-2">
             <span className="block text-xs font-medium text-a-text-2">{t('time.plan.which_week', 'Which week')}</span>
@@ -93,10 +91,16 @@ export function WeekPlanDialog({ monday, team, onClose }: { monday: string; team
               ]} />
           </div>
           <div className="space-y-3 rounded-2xl border border-a-border p-3">
-            <Toggle label={t('time.plan.opt_ai', 'Plan with AI')} hint={t('time.plan.opt_ai_hint', 'Off: the rules plan (skills, preferences, experience, free time).')} checked={options.use_ai} disabled={!boot.ai.ready} onChange={v => setOptions(o => ({ ...o, use_ai: v }))} />
-            <Toggle label={t('time.plan.opt_pool_week', 'Share out the pool')} hint={t('time.plan.opt_pool_hint', 'Open tasks nobody has taken, that the skills allow.')} checked={options.include_pool} onChange={v => setOptions(o => ({ ...o, include_pool: v }))} />
-            <Toggle label={t('time.plan.opt_backlog', 'Give backlog work a day')} hint={t('time.plan.opt_backlog_hint', 'Tasks people already have but no day yet; they stay theirs.')} checked={options.include_backlog} onChange={v => setOptions(o => ({ ...o, include_backlog: v }))} />
-            <Toggle label={t('time.plan.opt_overdue', 'Bring in overdue work')} hint={t('time.plan.opt_overdue_hint', 'Unfinished tasks from the last 30 days.')} checked={options.include_overdue} onChange={v => setOptions(o => ({ ...o, include_overdue: v }))} />
+            <div className="flex items-center gap-1 text-xs font-medium text-a-text-2">
+              {t('time.plan.options', 'What to plan')}
+              <InfoTip text={team
+                ? t('time.plan.week_line_team', 'The pool, everyone’s backlog and overdue work, shared across the days of the week: each task to the person whose skills, knowledge and experience fit it, before its due day, within each day’s room. Then each day gets its times.')
+                : t('time.plan.week_line_mine', 'Your backlog, overdue work and what you may take from the pool, spread over the days of the week within your free time.')} />
+            </div>
+            <Toggle label={t('time.plan.opt_ai', 'Plan with AI')} tip={t('time.plan.opt_ai_hint', 'Off: the rules plan (skills, preferences, experience, free time).')} checked={options.use_ai} disabled={!boot.ai.ready} onChange={v => setOptions(o => ({ ...o, use_ai: v }))} />
+            <Toggle label={t('time.plan.opt_pool_week', 'Share out the pool')} tip={t('time.plan.opt_pool_hint', 'Open tasks nobody has taken, that the skills allow.')} checked={options.include_pool} onChange={v => setOptions(o => ({ ...o, include_pool: v }))} />
+            <Toggle label={t('time.plan.opt_backlog', 'Give backlog work a day')} tip={t('time.plan.opt_backlog_hint', 'Tasks people already have but no day yet; they stay theirs.')} checked={options.include_backlog} onChange={v => setOptions(o => ({ ...o, include_backlog: v }))} />
+            <Toggle label={t('time.plan.opt_overdue', 'Bring in overdue work')} tip={t('time.plan.opt_overdue_hint', 'Unfinished tasks from the last 30 days.')} checked={options.include_overdue} onChange={v => setOptions(o => ({ ...o, include_overdue: v }))} />
           </div>
           {options.use_ai && (
             <div>

@@ -58,6 +58,7 @@
   "draft": "Borrador con IA",
   "draft_hint": "Borrador de la IA. Léalo y corríjalo antes de guardar.",
   "drafted": "La IA completó lo que pudo. Revíselo, corrija lo que no sea correcto y guarde.",
+  "figures": "Las semanas en cifras",
   "fill_in": "Completar",
   "finished": "Terminadas",
   "finished_hint": "de {{count}} tareas en las últimas {{weeks}} semanas",

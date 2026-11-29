@@ -96,20 +96,38 @@ describe('Team & skills', () => {
     expect(html).toContain('4 h of 7 h 30 min · 53 %')
     // Boris: a manager takes any type, every day, the venue's hours.
     expect(html).toContain('Any type (a manager)')
-    expect(html).toContain('Every day')
     expect(html).toContain('The venue’s hours')
+    // Every day of the week is lit for someone with no days of their own; Anna's weekend is not.
+    expect((html.match(/data-every-day="true"/g) ?? []).length).toBe(2)
+    const days = (name: string) => { const card = html.slice(html.indexOf(`>${name}</h2>`)); return card.slice(card.indexOf('aria-label="Work days"'), card.indexOf('</ul>', card.indexOf('aria-label="Work days"'))) }
+    expect((days('Boris Ozols').match(/\(day off\)/g) ?? []).length).toBe(0)
+    expect((days('Anna Berzina').match(/\(day off\)/g) ?? []).length).toBe(2)
+    expect(days('Anna Berzina')).toMatch(/<span aria-hidden="true">Mo<\/span><span class="sr-only">Monday<\/span>/)
+    expect(days('Anna Berzina')).toMatch(/<span aria-hidden="true">Sa<\/span><span class="sr-only">Saturday \(day off\)<\/span>/)
+    // A fact is a row: its icon, a short label, and the whole label as the tooltip and for a screen reader.
+    expect(html).toMatch(/<dt title="May take from the pool"[^>]*>.*?<span class="truncate">Pool<\/span><span class="sr-only">: May take from the pool<\/span><\/dt>/)
+    expect(html).toMatch(/<dt title="Hours: Their own hours"/)
+    expect(html).toMatch(/<dt title="Shown in their work\. Measured from the last 90 days of finished work"/)
+    // Nothing noted is no row: Boris has no knowledge, preference or finished work to show.
+    const boris = html.slice(html.indexOf('>Boris Ozols</h2>'), html.indexOf('>Outside Cleaner</h2>'))
+    expect(boris).not.toContain('What they know')
+    expect(boris).not.toContain('Fits their knowledge')
+    expect(boris).not.toContain('Shown in their work')
     // The cleaner has no account.
     expect(html).toContain('Without an account the AI does not plan their day')
     expect(html).toContain('Not on today’s board.')
-    // A manager edits and plans.
-    expect(html).toContain('Edit Anna Berzina’s planner profile')
-    expect(html).toContain('Plan the team’s day with AI')
-    expect(html).not.toContain('A manager edits planner profiles.')
+    // A manager edits and plans: each an icon with its name.
+    expect(html).toMatch(/<button type="button" aria-label="Edit Anna Berzina’s planner profile" title="Edit Anna Berzina’s planner profile"/)
+    expect(html).toMatch(/<button type="button" aria-label="Plan Anna Berzina’s day with AI" title="Plan Anna Berzina’s day with AI"/)
+    // Nobody without an account is planned by the AI, so there is nothing to press for them.
+    expect(html).not.toContain('Plan Outside Cleaner’s day with AI')
+    expect(html).toMatch(/title="Plan the team’s day with AI" aria-label="Plan the team’s day with AI"[^>]*>.*?Plan the team’s day</)
+    expect(html).not.toContain('Read only')
   })
 
   it('is read-only for staff, with a note that a manager edits profiles', () => {
     const html = render('/time/team', false)
-    expect(html).toContain('A manager edits planner profiles.')
+    expect(html).toContain('Read only: a manager edits planner profiles.')
     expect(html).not.toContain('planner profile"')
     expect(html).not.toContain('Edit Anna Berzina')
     expect(html).toContain('Plan my day with AI')

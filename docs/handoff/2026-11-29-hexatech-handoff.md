@@ -1,6 +1,7 @@
-# HexaTech handoff — 29 November 2026 (Time Planner: thanks, a goal of one's own, the best day, the Monday email)
+# HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; then less copy, more icons)
 
-One round on this day, the fifth on the Time Planner's recognition. The four before it (the AI's look and motion,
+Two rounds on this day: the fifth on the Time Planner's recognition (below), and after it a round over the whole
+workspace's copy and layout ("The second round of the day", further down). The four before them (the AI's look and motion,
 recognition, buddies, levels) are in `2026-11-28-hexatech-handoff.md`; set-up, test baselines and the deploy recipe
 are as that file and `docs/landing-page-builder.md` §6 describe. Branch `ccr-e74852c3-mco7tm`. Runbook:
 `docs/time-planner-workspace.md`, "Thanks, a goal of one's own, the best day and the Monday email (2026-11-29)"; the
@@ -89,8 +90,50 @@ daily goal per person, thanks between colleagues, and the full admin's own Plann
 Nothing. The scheduler picks the new command up with the deploy. Each person switches the Monday email on for
 themselves on Achievements; a manager gives a person their own daily goal on Team.
 
+## The second round of the day: less copy, more icons
+
+The owner: "Can we try to minimize copy in planner, make it easier to use more logical, no need unnecessary
+descriptions etc. more icons minimal copy great modern clean user friendly design". Runbook:
+`docs/time-planner-workspace.md`, "Less copy, more icons (2026-11-29)"; the code rule is a bullet of `CLAUDE.md`'s Time
+Planner section. **Frontend only**: no server file, no migration, no figure and no rule changed.
+
+### What changed
+
+- **A sentence of explanation is an (i)** (`time/ui/InfoTip`): a page's `line`, a card's `description`, a field's and
+  a switch's hint. Named with the sentence for a screen reader; shown on hover, on focus and at a tap; kept inside the
+  page on a phone (`ui/tipLogic.ts`). What stays in sight beside a title is data (the day shown, a count).
+- **One row for a page's header** with the area's icon (`ui/Page`); **sections as one strip of tabs**
+  (`ui/SectionNav`); **compact figures** (`ui/StatTile`, `StatRow`); **icon-only actions with their names**
+  (`ui/IconButton`); a long list of signals folds after four (`ui/SignalList`).
+- **Achievements in three sections** — My week, Buddy, How it works (`?tab=`) — half as tall; badges as medals that
+  say how they are earned when pointed at, focused or tapped, the one to go for named above them.
+- **Team & skills**: a person's card is six icon rows instead of six headed blocks; edit and "plan their day" are icons.
+- **My day, the Planner, Backlog, Insights, the AI assistant and coach, Settings and the plan, capture and task
+  dialogs**: descriptions into (i)s, fragments into tooltips, empty cards gone, footnotes into the toolbar's (i).
+
+### Measured
+
+Visible words over the nineteen pages of the tour, counted the same way before and after in a browser (text a person
+sees): **5,449 → 2,703 (−50 %)**. Achievements 657 → 238 (2,496 → 1,384 px tall), Team & skills 745 → 327 (2,156 →
+1,413 px), AI coach 279 → 99, AI assistant 203 → 81, the Planner's day 340 → 198, My day 281 → 184, Backlog 120 → 56,
+Insights 376 → 270, Settings' sections 109–274 → 15–100.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 506 files / 7,575 tests**
+  (505 / 7,550 before): new `time/ui/ui.test.tsx` (the (i), the page, the card, the tabs, the figures, the icon
+  button, the fields), a sweep rule in `time/tokens.test.ts` (no shared page header, no hint under a shared field),
+  `winsTabs` / `winsTab`, `splitSignals`, `stripScroll`, and the page tests brought to the new layout. Every word in
+  five languages: 44 short strings new, the strings no longer said anywhere removed from all five.
+- **Real browser** (the Riga demo): 40 checks of the tooltips, tabs, folds and icon actions (wide dark as a manager;
+  a phone at 390 px, light, by touch; a staff member with reduced motion; wide light) and 13 of the plan, capture and
+  task dialogs and the tab strip on a phone — all pass; no console error, failed request or sideways scroll.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
 ## Left open
 
+- A plain tooltip (a figure's, a tab's, an icon button's name) does not show on a phone; only an (i) does, at a tap.
+- The full admin's own Planner keeps its own look (it is not part of this workspace's round).
 - The full admin's own Planner shows nothing of recognition (needs the owner's say-so for that screen).
 - Nothing is pushed to a phone; the Monday email is the only message that leaves the planner.
 - Thanks have no moderation and no history beyond the last 35 days on the page (the rows are kept).

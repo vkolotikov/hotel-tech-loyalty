@@ -68,3 +68,13 @@ export function rankSignals(signals: Signal[], max = 8): Signal[] {
   const order = { danger: 0, warning: 1, info: 2 }
   return [...signals].sort((a, b) => order[signalTone(a.code)] - order[signalTone(b.code)]).slice(0, max)
 }
+
+/** How many signals a list shows before the rest folds away. */
+export const SIGNALS_FIRST = 4
+
+/** A list of signals cut in two: what is shown at once, and what waits behind "+n more" (2026-11-29, "minimize copy"). */
+export function splitSignals<T>(signals: readonly T[], first = SIGNALS_FIRST): { shown: T[]; more: T[] } {
+  // One left over is shown rather than hidden behind a press that would open a single line.
+  if (signals.length <= first + 1) return { shown: [...signals], more: [] }
+  return { shown: signals.slice(0, first), more: signals.slice(first) }
+}

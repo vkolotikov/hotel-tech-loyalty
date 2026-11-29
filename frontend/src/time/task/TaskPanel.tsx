@@ -22,6 +22,7 @@ import type { Task } from '../lib/types'
 import { templateGroups } from '../settings/settingsLogic'
 import { Confirm } from '../ui/Confirm'
 import { Select, TextArea, TextInput } from '../ui/inputs'
+import { TipField } from '../ui/Field'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
 import { TaskGrid, TypeGrid } from './TaskPickers'
@@ -326,9 +327,9 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
               <Chip on={form.task_date === ''} onClick={() => setForm(f => ({ ...f, task_date: '', start_time: '' }))}>{t('time.task.no_day', 'No day yet')}</Chip>
             </div>
           </div>
-          <Field label={t('time.task.start', 'Start')} hint={end ? t('time.task.ends', 'Ends at {{time}}', { time: end }) : undefined}>
-            <TextInput type="time" step={300} value={form.start_time} disabled={!form.task_date} onChange={e => set('start_time', e.target.value)} />
-          </Field>
+          <TipField label={t('time.task.start', 'Start')} fact={end ? t('time.task.ends', 'Ends at {{time}}', { time: end }) : undefined}>
+            {id => <TextInput id={id} type="time" step={300} value={form.start_time} disabled={!form.task_date} onChange={e => set('start_time', e.target.value)} />}
+          </TipField>
         </div>
 
         <div>
@@ -394,9 +395,9 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
               </Select>
             </Field>
             {form.recurring !== 'none' && (
-              <Field label={t('time.task.until', 'Until')} hint={t('time.task.until_hint', 'At most 90 times.')}>
-                <TextInput type="date" value={form.recurring_until} min={form.task_date} onChange={e => set('recurring_until', e.target.value)} />
-              </Field>
+              <TipField label={t('time.task.until', 'Until')} tip={t('time.task.until_hint', 'At most 90 times.')}>
+                {id => <TextInput id={id} type="date" value={form.recurring_until} min={form.task_date} onChange={e => set('recurring_until', e.target.value)} />}
+              </TipField>
             )}
           </div>
         )}

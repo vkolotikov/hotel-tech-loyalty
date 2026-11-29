@@ -63,17 +63,18 @@ export function ThanksView({ answer, onSay }: { answer: ThanksAnswer; onSay: () 
     onError: error => { refresh(); toast(errorText(t, error), 'danger') },
   })
   const someone = t('time.wins.thanks.someone', 'A colleague')
+  const leftWords = t('time.wins.thanks.left', 'You can say {{count}} more today.', { count: answer.left ?? 0 })
 
   return (
     <Card title={t('time.wins.thanks.title', 'Thanks')} icon={Heart} tone="gold"
       description={t('time.wins.thanks.line', 'Say thank you to a colleague. It is worth no points: it is said because it is meant.')}
       action={(
-        <Button onClick={onSay} disabled={blocked !== null} data-say-thanks="">
-          <Heart size={15} aria-hidden />{t('time.wins.thanks.say', 'Say thanks')}
+        <Button size="sm" onClick={onSay} disabled={blocked !== null} data-say-thanks="" title={blocked === null ? leftWords : undefined}>
+          <Heart size={14} aria-hidden />{t('time.wins.thanks.say', 'Say thanks')}
         </Button>
       )}>
       {received.length === 0 ? (
-        <p className="text-sm text-a-text-2">{t('time.wins.thanks.none', 'Nobody has thanked you in the last weeks yet. Be the first to thank a colleague.')}</p>
+        <p className="text-sm text-a-text-2" title={t('time.wins.thanks.none', 'Nobody has thanked you in the last weeks yet. Be the first to thank a colleague.')}>{t('time.wins.thanks.none_short', 'No thanks yet. Be the first to say one.')}</p>
       ) : (
         <ul className="space-y-2.5" aria-label={t('time.wins.thanks.received', 'Thanks you received')}>
           {received.map(row => (
@@ -110,11 +111,12 @@ export function ThanksView({ answer, onSay }: { answer: ThanksAnswer; onSay: () 
           </ul>
         </div>
       )}
-      <p className="mt-3 text-xs text-a-text-2" data-thanks-left={answer.left ?? 0}>
+      {/* Why the button is off is said; how many are left is the button's tooltip (and read out). */}
+      <p className={blocked === null ? 'sr-only' : 'mt-3 text-xs text-a-text-2'} data-thanks-left={answer.left ?? 0}>
         {blocked === 'limit' ? t('time.wins.thanks.limit', 'You have said thanks {{limit}} times today. More tomorrow.', { limit: answer.limit ?? 3 })
           : blocked === 'everyone' ? t('time.wins.thanks.everyone', 'You have thanked everyone today.')
             : blocked === 'nobody' ? t('time.wins.thanks.nobody', 'There is no colleague with an account to thank yet.')
-              : t('time.wins.thanks.left', 'You can say {{count}} more today.', { count: answer.left ?? 0 })}
+              : leftWords}
       </p>
     </Card>
   )

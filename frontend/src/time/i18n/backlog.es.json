@@ -1,6 +1,7 @@
 {
   "add_anytime": "Añadir una tarea para cualquier momento",
   "add_day": "Añadir una tarea para un día concreto",
+  "add_mine": "Añadir una tarea a mis pendientes",
   "add_week": "Añadir una tarea para esta semana",
   "all_types": "Todos los tipos",
   "anytime_line": "Cuando alguien tenga hueco.",
@@ -22,6 +23,7 @@
   "fig_pool_hint": "Tareas abiertas acordes a sus habilidades",
   "fig_stale": "Sin tocar desde hace una semana",
   "fig_stale_hint": "Sin cambios en 7 días o más",
+  "figures": "Los pendientes en cifras",
   "give_to": "Quién tiene «{{title}}»",
   "given": "Asignada a {{name}}",
   "horizon_empty": "Ahora mismo no hay nada aquí.",
@@ -68,6 +70,5 @@
   "types": "Tipo",
   "was_due": "Era para el {{day}}",
   "week_line": "En algún momento de esta semana.",
-  "who_has": "Quién la tiene",
-  "with_ai": "Añadir con IA"
+  "who_has": "Quién la tiene"
 }

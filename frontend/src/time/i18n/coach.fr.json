@@ -58,6 +58,7 @@
   "draft": "Ébauche par l’IA",
   "draft_hint": "Ébauche de l’IA. Relisez et corrigez avant d’enregistrer.",
   "drafted": "L’IA a rempli ce qu’elle pouvait. Relisez, corrigez ce qui ne va pas, puis enregistrez.",
+  "figures": "Les semaines en chiffres",
   "fill_in": "Compléter",
   "finished": "Terminées",
   "finished_hint": "sur {{count}} tâches des {{weeks}} dernières semaines",

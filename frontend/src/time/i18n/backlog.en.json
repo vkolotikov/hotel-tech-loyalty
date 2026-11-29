@@ -1,6 +1,7 @@
 {
   "add_anytime": "Add a task for anytime",
   "add_day": "Add a task due by a day",
+  "add_mine": "Add a task to my bucket",
   "add_week": "Add a task for this week",
   "all_types": "All types",
   "anytime_line": "Whenever someone has room.",
@@ -22,6 +23,7 @@
   "fig_pool_hint": "Open work your skills allow",
   "fig_stale": "Untouched for a week",
   "fig_stale_hint": "Not changed in 7 days or more",
+  "figures": "The backlog in figures",
   "give_to": "Who has “{{title}}”",
   "given": "Given to {{name}}",
   "horizon_empty": "Nothing here right now.",
@@ -68,6 +70,5 @@
   "types": "Type",
   "was_due": "Was due by {{day}}",
   "week_line": "Some time this week.",
-  "who_has": "Who has it",
-  "with_ai": "Add with AI"
+  "who_has": "Who has it"
 }

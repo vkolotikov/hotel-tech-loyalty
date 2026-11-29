@@ -12,6 +12,9 @@ import { AREAS } from './lib/api'
  *  3. Nothing from the other workspaces: they share src/workspace, never each other.
  *  4. Every rule of the stylesheet is scoped under [data-time]; its keyframes are named time-*, and what moves on a
  *     pseudo-element stops under reduced motion (the frame's rule stops the elements).
+ *  5. A sentence of explanation is an (i) (owner 2026-11-29, "minimize copy … no need unnecessary descriptions"): the
+ *     page header is the workspace's own compact ui/Page (never the shared PageHeader, which prints its line), and a
+ *     labelled control with an explanation is ui/Field's TipField (never the shared Field's `hint`, a line under it).
  */
 const DIR = path.resolve(__dirname)
 
@@ -72,6 +75,19 @@ describe('time workspace sweep', () => {
     for (const selector of animatedPseudo.filter(sel => !/\[data-busy/.test(sel))) {
       for (const part of selector.split(',')) expect(stopped, `reduced motion stops ${part.trim()}`).toContain(part.trim())
     }
+  })
+
+  it('keeps explanations in (i)s: no shared page header, and no hint printed under a shared field', () => {
+    const offenders = files.filter(file => /\.tsx$/.test(file)).flatMap(file => {
+      const source = fs.readFileSync(file, 'utf8')
+      const rel = path.relative(DIR, file)
+      return [
+        ...(/workspace\/ui\/PageHeader/.test(source) ? [`${rel}: imports the shared PageHeader`] : []),
+        // `<Field label=… hint=…>` on the shared Field (TipField has no `hint`; its sentence is `tip`).
+        ...[...source.matchAll(/<Field\b[^>]*?\bhint=/gs)].map(() => `${rel}: a hint under a shared Field`),
+      ]
+    })
+    expect(offenders).toEqual([])
   })
 
   it('sets no text smaller than 12 px', () => {
