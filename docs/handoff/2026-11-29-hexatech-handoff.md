@@ -286,7 +286,8 @@ rectangle, or more apple clean design style, colors or smth. Maybe also icons fr
   `…/time/today`, `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `39b64b0a`.
-- CI on 39b64b0a: running when this was written (started 14:54 UTC); its result is recorded here once it ends.
+- CI on 39b64b0a: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46275377310 — **green** (15:13 UTC, the
+  whole run).
 
 Nothing for the owner to do by hand.
 
