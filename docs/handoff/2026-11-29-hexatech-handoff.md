@@ -81,7 +81,8 @@ daily goal per person, thanks between colleagues, and the full admin's own Plann
   was 404 before the release); `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `33a37b3e`.
-- CI on 33a37b3e: recorded below once it has run.
+- CI on 33a37b3e: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46244637877 — **green** (09:09 UTC, the
+  whole run: the SQLite shards, PostgreSQL 18 with every migration, Larastan, the SPA on both Nodes, the audit).
 
 ## What the owner does by hand
 
