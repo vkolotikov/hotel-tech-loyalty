@@ -54,9 +54,34 @@ daily goal per person, thanks between colleagues, and the full admin's own Plann
   data, rendered (English and Russian) and sent through the log mailer by the command (`sent=1`), and not again
   without `--force`. No console error, failed request or sideways scroll at 390 px.
 
-## Deploy
+## Deploy (29 Nov, 08:52 UTC)
 
-Recorded below once it is out.
+- Production **33a37b3e** by the source-patch recipe on `origin/main` **20a1d6b2** (its CI green; nothing landed while
+  the round was built): source patch **ab624a1c** — the merge-base `20a1d6b2` to the branch's **ea9547a9**, 60 files
+  (18 added, 42 changed, none deleted: `frontend/src/time/**`; `Thanks`, `WeekEmail`, `Recognition`,
+  `PlannerProfiles`, the workspace's controller; the command, the mailable and its template, `lang/*/time_week.php`;
+  the `PlannerThanks` model and two casts on `User`; `routes/api.php` and `routes/console.php`; the tests; the
+  runbook, `CLAUDE.md` and the handoffs). Parity: the artifact's source equals the branch tip, file for file. Fresh
+  build **33a37b3e**.
+- **One migration**, `2026_11_29_100000_add_planner_thanks_and_week_email` (a new table, two columns on `users` with
+  defaults; nothing existing is changed). It ran clean on the PostgreSQL test database and on the demo's. On
+  production it runs with the deploy; from outside only the endpoints can be seen answering (below), not the table.
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs); every suite with the last
+  release's counts but TimeWorkspace (109, fourteen more) and a few more assertions in AdminAccess (the new routes),
+  CrmWorkspace and Loyalty (their scans read the new rules and migration); TimeWorkspace 109 again on PostgreSQL;
+  `tsc -b` clean; lint baseline passed; **Vitest 505 files / 7,550 tests**; `npm run build`; the built SPA served by
+  `php artisan serve`: the Thanks card, a thank-you said by the manager and found by the staff member with her badge
+  at 1 of 3, the tap on the character, the email switched on, the goal field in a person's profile, the best day,
+  the earlier rounds' pages; `php artisan schedule:list` names `time:send-week-email` at minute 7 of every hour.
+- **Live by content** (08:56 UTC, three minutes after the push): `index-DcUxPBKM.js` → `TimeApp-Bc9WfvR2.js` →
+  `WinsPage-HFK_scFM.js`; the planner's chunks hold `data-say-thanks`, the calls `time/thanks` and `time/week-email`,
+  `data-best`, `data-own-goal` and `team_player`; `index-Bu48a0GS.css` holds `time-buddy-poke` and thirty `time-*`
+  keyframes (twenty-nine before); `/time`, `/time/wins`, `/time/team`, `/time/settings`, `/time/assistant`,
+  `/time/register` 200; `GET` and `POST api/v1/admin/time/thanks` and `PUT …/week-email` 401 without a login (`thanks`
+  was 404 before the release); `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `33a37b3e`.
+- CI on 33a37b3e: recorded below once it has run.
 
 ## What the owner does by hand
 
