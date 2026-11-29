@@ -1,0 +1,1 @@
+import{er as e}from"./index-D_5nJwAZ.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
