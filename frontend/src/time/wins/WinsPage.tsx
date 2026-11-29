@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, Award, Check, Crown, Flame, Lock, Medal as MedalIcon, Settings2, Sparkles, Star, Trophy, Users } from 'lucide-react'
+import { ArrowUp, Award, Check, Crown, Flame, Lock, Mail, Medal as MedalIcon, Settings2, Sparkles, Star, Trophy, Users } from 'lucide-react'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../TimeProvider'
+import { timeApi } from '../lib/api'
+import { errorText } from '../lib/errors'
 import { dayLabel, firstName, weekdayName } from '../lib/format'
 import { barWidth, staggerDelay } from '../lib/motion'
 import { useRecognition, useRecognitionHistory } from '../lib/queries'
@@ -14,17 +18,20 @@ import { Page } from '../ui/Page'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { Tabs } from '../ui/Tabs'
+import { useToast } from '../ui/Toast'
+import { Toggle } from '../ui/inputs'
 import { CountUp } from '../ui/motion'
 import { Buddy } from './Buddy'
 import { BuddyPicker } from './BuddyPicker'
+import { ThanksCard } from './ThanksCard'
 import { buddiesOn, lookOf, moodOf, nextUnlock, podiumBuddy } from './buddyLogic'
 import { GoalRing, LevelChip, Medal, PlaceChip, PlaceMark, StreakChip } from './parts'
 import { useBadgeWords, useLevelWords } from './useBadgeWords'
 import {
-  badgePct, dayHeights, dotOf, earnedCount, levelOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, ruleRows, shareOf, sortBadges,
+  badgePct, bestDay, dayHeights, dotOf, earnedCount, levelOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, ruleRows, shareOf, sortBadges,
   teamView, xpLeft, type RankingTab, type RuleRow,
 } from './winsLogic'
-import { BUDDY_SAYS, RULE_WORDS } from './words'
+import { BUDDY_NAMES, BUDDY_SAYS, RULE_WORDS } from './words'
 
 /**
  * Achievements (2026-11-28, the owner: "badges … a week rating system … so they are interested to fill and do tasks"):
@@ -74,9 +81,15 @@ export function WinsView({ data }: { data: Recognition }) {
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         <div className="contents lg:block lg:min-w-0 lg:space-y-5">
           <div className="order-1 min-w-0"><RankingCard data={data} /></div>
-          <div className="order-3 min-w-0"><RulesCard data={data} /></div>
+          <div className="order-4 min-w-0"><RulesCard data={data} /></div>
+          {me && <div className="order-5 min-w-0"><WeekEmailCard /></div>}
         </div>
-        {me && <div className="order-2 min-w-0"><BadgesCard data={data} me={me} /></div>}
+        {me && (
+          <div className="contents lg:block lg:min-w-0 lg:space-y-5">
+            <div className="order-2 min-w-0"><BadgesCard data={data} me={me} /></div>
+            <div className="order-3 min-w-0"><ThanksCard /></div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -92,6 +105,9 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
   const kind = lookOf(data, me)?.kind ?? null
   const mood = moodOf(today)
   const range = data.week ? `${dayLabel(data.week.from, lang)} – ${dayLabel(data.week.to, lang)}` : ''
+  const best = bestDay(me)
+  // A tap on the character: it hops and a heart floats up (a small hello; nothing is sent or kept).
+  const [pokes, setPokes] = useState(0)
   const headline = step.code === 'plan' ? t('time.wins.band.plan', 'Plan your day to start earning points')
     : step.code === 'goal' ? t('time.wins.band.goal_left', '{{count}} more tasks to reach today’s goal', { count: step.left })
       : step.code === 'sweep' ? t('time.wins.band.sweep_left', 'Finish the last {{count}} tasks for a clean sweep', { count: step.left })
@@ -127,6 +143,13 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
                 : t('time.wins.last_week', 'Last week: {{count}} points', { count: me.last_week.points })}
             </p>
           )}
+          {best && (
+            <p data-best={best.beaten ? 'beaten' : 'open'} className={`mt-1 text-sm ${best.beaten ? 'font-semibold time-gold-text' : 'text-a-text-2'}`}>
+              {best.beaten
+                ? t('time.wins.best.beaten', 'Your best day yet! The one to beat was {{count}} points.', { count: best.points })
+                : t('time.wins.best.open', 'Best day to beat: {{count}} points ({{day}})', { count: best.points, day: dayLabel(best.date, lang) })}
+            </p>
+          )}
         </div>
 
         <ol className="flex h-36 items-end gap-2 sm:gap-3" aria-label={t('time.wins.week_days', 'This week, day by day')}>
@@ -151,7 +174,14 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
         </ol>
 
         <div className="flex min-w-0 items-center gap-4 lg:justify-end">
-          <GoalRing data={data} me={me} at="hero" />
+          {kind ? (
+            <button type="button" data-poke={pokes} onClick={() => setPokes(n => n + 1)}
+              aria-label={t('time.wins.buddy.poke', 'Say hello to {{name}}', { name: t(`time.wins.buddy.name.${kind}`, BUDDY_NAMES[kind]) })}
+              className="relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-a-accent">
+              <span key={pokes} className={`block ${pokes > 0 ? 'time-buddy-poke' : ''}`}><GoalRing data={data} me={me} at="hero" /></span>
+              {pokes > 0 && <span key={`heart-${pokes}`} aria-hidden className="pointer-events-none absolute -top-1 right-2 text-xl time-gold-text time-float-up">♥</span>}
+            </button>
+          ) : <GoalRing data={data} me={me} at="hero" />}
           {/* With a character, the words are what it says: a bubble with its tail towards it, opened by its call. */}
           <div data-says={kind ? mood : undefined} className={kind ? 'min-w-0 px-3.5 py-2.5 time-bubble' : 'min-w-0'}>
             <p className={`text-xs font-semibold uppercase tracking-wide ${today.goal_met ? 'time-gold-text' : 'text-a-text-2'}`}>
@@ -527,13 +557,42 @@ function BadgesCard({ data, me }: { data: Recognition; me: RecognitionMe }) {
   )
 }
 
+/**
+ * My own switch for last week in short by email on Mondays (2026-11-29): off unless I switch it on, sent to my
+ * account's address, and only when last week left something to tell (`php artisan time:send-week-email`).
+ */
+function WeekEmailCard() {
+  const { t } = useTranslation()
+  const boot = useBoot()
+  const toast = useToast()
+  const client = useQueryClient()
+  const on = boot.staff.week_email
+  const save = useMutation({
+    mutationFn: (next: boolean) => timeApi.weekEmail(next),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['time'] }); toast(t('time.common.saved', 'Saved')) },
+    onError: error => toast(errorText(t, error), 'danger'),
+  })
+  // An older answer does not say: nothing to switch that could not be saved.
+  if (on === undefined) return null
+  return (
+    <Card title={t('time.wins.email.title', 'Monday email')} icon={Mail} tone="gold" description={t('time.wins.email.line', 'Last week in short, in your inbox.')}>
+      <div data-week-email={on ? 'on' : 'off'}>
+        <Toggle checked={on} disabled={save.isPending} onChange={next => save.mutate(next)}
+          label={t('time.wins.email.toggle', 'Email me last week in short on Mondays')}
+          hint={t('time.wins.email.hint', 'Your points and place, the winners and the team’s week, to your account’s address on Monday morning. Only when there is something to tell.')} />
+      </div>
+    </Card>
+  )
+}
+
 /** How points are earned: the server's own figures, for a task and for a day. */
 function RulesCard({ data }: { data: Recognition }) {
   const { t } = useTranslation()
   const rules = data.rules
   const rows = ruleRows(rules)
   if (!rules || rows.length === 0) return null
-  const vars = { cap: rules.points.time_cap ?? 0, goal: rules.daily_goal, share: rules.planned_share }
+  // The daily goal's sentence names the person's own goal where a manager gave them one.
+  const vars = { cap: rules.points.time_cap ?? 0, goal: data.me?.today.goal ?? rules.daily_goal, share: rules.planned_share }
   const list = (kind: RuleRow['kind']) => (
     <ul className="mt-2 space-y-2">
       {rows.filter(row => row.kind === kind).map(row => (

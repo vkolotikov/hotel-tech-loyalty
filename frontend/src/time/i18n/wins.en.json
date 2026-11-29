@@ -9,6 +9,7 @@
     "priority_hero": "Priority hero",
     "streak_3": "On a roll",
     "streak_7": "Unstoppable",
+    "team_player": "Team player",
     "timekeeper": "Timekeeper",
     "well_planned": "Well planned"
   },
@@ -21,6 +22,7 @@
     "priority_hero": "Finish {{need}} high-priority tasks in a week",
     "streak_3": "Reach the daily goal {{need}} days in a row",
     "streak_7": "Reach the daily goal {{need}} days in a row",
+    "team_player": "Receive {{need}} thank-yous from colleagues in a week",
     "timekeeper": "Time {{need}} tasks with Start and Finish in a week",
     "well_planned": "Plan at least {{share}} % of your working time on {{need}} days of a week"
   },
@@ -51,6 +53,14 @@
     "week_one": "This week: {{count}} point",
     "week_other": "This week: {{count}} points"
   },
+  "best": {
+    "beaten": "Your best day yet! The one to beat was {{count}} points.",
+    "beaten_one": "Your best day yet! The one to beat was {{count}} point.",
+    "beaten_other": "Your best day yet! The one to beat was {{count}} points.",
+    "open": "Best day to beat: {{count}} points ({{day}})",
+    "open_one": "Best day to beat: {{count}} point ({{day}})",
+    "open_other": "Best day to beat: {{count}} points ({{day}})"
+  },
   "buddy": {
     "name": {
       "bolt": "Bolt",
@@ -63,6 +73,7 @@
     "none": "No character",
     "pick_line": "Pick the character that keeps you company. Your colleagues see it beside your name.",
     "pick_title": "Your buddy",
+    "poke": "Say hello to {{name}}",
     "say": {
       "busy": "Nice!",
       "party": "Woohoo!",
@@ -74,16 +85,19 @@
   },
   "cheer": {
     "badge": "New badge: {{badge}}",
+    "best": "Your best day yet!",
     "goal": "Daily goal reached!",
     "important": "Important task done",
     "lead": "You lead the week!",
     "level": "Level {{level}}: {{name}}!",
     "planned": "Your day is well planned",
     "sweep": "Clean sweep!",
-    "team": "Team goal reached!"
+    "team": "Team goal reached!",
+    "thanks": "A colleague thanked you"
   },
   "cheer_line": {
     "badge": "You earned it this week. It is yours on the Achievements page.",
+    "best": "Today beats every day of the last five weeks.",
     "goal": "Everything you finish after it still earns points.",
     "important": "High-priority work earns extra points.",
     "lead": "First place of {{of}}. Keep it up.",
@@ -93,7 +107,8 @@
     "sweep": "Everything you planned for today is done.",
     "team": "Together you passed last week’s {{count}} points.",
     "team_one": "Together you passed last week’s {{count}} point.",
-    "team_other": "Together you passed last week’s {{count}} points."
+    "team_other": "Together you passed last week’s {{count}} points.",
+    "thanks": "Read it on the Achievements page."
   },
   "dot": {
     "empty": "no tasks",
@@ -103,6 +118,12 @@
     "sweep": "everything done"
   },
   "earned": "Earned",
+  "email": {
+    "hint": "Your points and place, the winners and the team’s week, to your account’s address on Monday morning. Only when there is something to tell.",
+    "line": "Last week in short, in your inbox.",
+    "title": "Monday email",
+    "toggle": "Email me last week in short on Mondays"
+  },
   "fact": {
     "done": "Tasks finished",
     "goal_days": "Days with the goal",
@@ -254,6 +275,39 @@
     "points_other": "{{count}} points together",
     "reached": "Team goal reached!",
     "title": "The team this week"
+  },
+  "thanks": {
+    "dialog_note": "Only your colleague sees it. You can take it back until the day ends.",
+    "everyone": "You have thanked everyone today.",
+    "for": "What for",
+    "given": "You said today",
+    "left": "You can say {{count}} more today.",
+    "left_one": "You can say one more today.",
+    "left_other": "You can say {{count}} more today.",
+    "limit": "You have said thanks {{limit}} times today. More tomorrow.",
+    "line": "Say thank you to a colleague. It is worth no points: it is said because it is meant.",
+    "nobody": "There is no colleague with an account to thank yet.",
+    "none": "Nobody has thanked you in the last weeks yet. Be the first to thank a colleague.",
+    "note": "A few words (if you like)",
+    "note_placeholder": "Thanks for covering my rooms on Tuesday…",
+    "reason": {
+      "help": "Helped me out",
+      "idea": "A good idea",
+      "quality": "Great work",
+      "speed": "Fast and reliable",
+      "teamwork": "Team spirit"
+    },
+    "received": "Thanks you received",
+    "said": "Thanks said",
+    "say": "Say thanks",
+    "send": "Send thanks",
+    "someone": "A colleague",
+    "take_back": "Take back",
+    "take_back_to": "Take back the thanks to {{name}}",
+    "taken_back": "Taken back",
+    "thanked": "Thanked today",
+    "title": "Thanks",
+    "to": "To whom"
   },
   "this_week": "This week",
   "today": "today",

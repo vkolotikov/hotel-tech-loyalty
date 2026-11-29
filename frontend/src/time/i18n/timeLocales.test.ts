@@ -7,6 +7,7 @@ import { REASONS, SKIPPED, UNPLACED } from '../plan/planLogic'
 import { SOURCES } from '../assistant/assistantLogic'
 import { READINESS } from '../coach/coachLogic'
 import { BUDDY_KINDS, GEAR, MOODS } from '../wins/buddyLogic'
+import { REASONS as THANKS_REASONS } from '../wins/thanksLogic'
 import { BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RULE_CODES } from '../wins/winsLogic'
 import { timeBundles, LANGS } from './index'
 
@@ -52,6 +53,8 @@ const built = [
   ...LEVEL_TITLES.map(title => `time.wins.level.title.${title}`),
   ...GEAR.map(gear => `time.wins.gear.name.${gear}`),
   'time.wins.cheer_line.level_gear',
+  // Thanks (2026-11-29): what a thank-you is for.
+  ...THANKS_REASONS.map(reason => `time.wins.thanks.reason.${reason}`),
   ...['planning', 'people', 'reports', 'setup', 'ai'].map(g => `time.nav.groups.${g}`),
   // The AI assistant and coach (2026-11-14): the words their codes pick.
   ...['plan_tomorrow_team', 'fill_week', 'best_at', 'last_week', 'longer_than_planned', 'plan_my_day', 'pool_for_me', 'my_week'].map(k => `time.assistant.suggest.${k}`),

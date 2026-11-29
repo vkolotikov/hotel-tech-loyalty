@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Person } from '../lib/types'
 import {
-  canEditProfile, canSetSkills, choices, experienceRows, filterPeople, formOf, formProblem, hasChanges, hoursOf, loadBar,
+  canEditProfile, canSetSkills, choices, experienceRows, filterPeople, formOf, formProblem, hasChanges, hoursOf, loadBar, ownGoal,
   mayTake, mergePrefs, parsePrefs, profileBody, roleKind, sameSet, savePlan, skillsKind, skillsOf, teamFigures, teamTab,
   toggleIn, typeRoster, validateHours, workDays, type TeamForm,
 } from './teamLogic'
@@ -114,7 +114,7 @@ describe('the planner profile form', () => {
   it('starts from the person as they are', () => {
     expect(formOf(ANNA)).toEqual({
       knowledge: 'Speaks Latvian and German', job_title: '', level: '', strengths: '', develop: '',
-      work_start: '08:00', work_end: '16:00', days: [1, 2, 3, 4, 5], break_minutes: '30',
+      work_start: '08:00', work_end: '16:00', days: [1, 2, 3, 4, 5], break_minutes: '30', daily_goal: '',
       any_type: false, skills: ['Housekeeping'], pref_groups: ['Housekeeping'], pref_tasks: ['deep_clean'],
     })
     expect(formOf({ ...ANNA, profile: { ...ANNA.profile, job_title: 'Room attendant', level: 'senior', strengths: 'Suites', develop: 'Desk' } }))
@@ -146,8 +146,18 @@ describe('the planner profile form', () => {
 
   it('builds the profile body: empty hours and every day as null, days in order', () => {
     expect(profileBody(form({ knowledge: '  First aid  ', work_start: '', work_end: '', days: [7, 1, 3, 3], break_minutes: '45' }))).toEqual({
-      knowledge: 'First aid', job_title: '', level: null, strengths: '', develop: '', work_start: null, work_end: null, work_days: [1, 3, 7], break_minutes: 45,
+      knowledge: 'First aid', job_title: '', level: null, strengths: '', develop: '', work_start: null, work_end: null, work_days: [1, 3, 7], break_minutes: 45, daily_goal: null,
     })
+    // A goal of their own is sent as its number; anything that is not one is none (the form says so before a save).
+    expect(profileBody(form({ daily_goal: ' 2 ' })).daily_goal).toBe(2)
+    expect([ownGoal('1'), ownGoal('20'), ownGoal('0'), ownGoal('21'), ownGoal('2.5'), ownGoal('two'), ownGoal('')]).toEqual([1, 20, null, null, null, null, null])
+    expect(formProblem(form({ daily_goal: '0' }), 1000, ANNA)).toBe('goal')
+    expect(formProblem(form({ daily_goal: '4' }), 1000, ANNA)).toBeNull()
+    expect(formOf({ ...ANNA, profile: { ...ANNA.profile, daily_goal: 4 } }).daily_goal).toBe('4')
+    // Changing only the goal is a change to save; giving it back to the team's is one too.
+    expect(savePlan(ANNA, form({ daily_goal: '2' })).profile?.daily_goal).toBe(2)
+    expect(savePlan({ ...ANNA, profile: { ...ANNA.profile, daily_goal: 2 } }, form({ daily_goal: '' })).profile?.daily_goal).toBeNull()
+    expect(savePlan({ ...ANNA, profile: { ...ANNA.profile, daily_goal: 2 } }, form({ daily_goal: '2' })).profile).toBeNull()
     expect(profileBody(form({ job_title: ' Receptionist ', level: 'junior', strengths: ' Calm ' }))).toMatchObject({ job_title: 'Receptionist', level: 'junior', strengths: 'Calm' })
     expect(profileBody(form({ days: [1, 2, 3, 4, 5, 6, 7] })).work_days).toBeNull()
   })

@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CalendarCheck, CheckCheck, Crown, Flame, Star, Target, TrendingUp, Trophy, Users, X, Zap, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, CheckCheck, Crown, Flame, Heart, Sparkles, Star, Target, TrendingUp, Trophy, Users, X, Zap, type LucideIcon } from 'lucide-react'
 import { motionOk } from '../lib/motion'
 import { useRecognition } from '../lib/queries'
 import type { Recognition } from '../lib/types'
@@ -61,6 +61,8 @@ export function Celebration() {
 const KIND_ICON: Record<Exclude<CheerKind, 'badge'>, LucideIcon> = {
   level: TrendingUp,
   team: Users,
+  best: Sparkles,
+  thanks: Heart,
   lead: Crown,
   sweep: CheckCheck,
   goal: Target,
