@@ -17,12 +17,13 @@ import { useRefresh } from '../lib/queries'
 import { plannerApi } from '../lib/tasks'
 import type { CoachOverview, Strategy, StrategyFix, TaskNote, TypeNote } from '../lib/types'
 import { Card } from '../ui/Card'
+import { IconButton } from '../ui/IconButton'
 import { CountUp, Orb, Ring, ShimmerLines } from '../ui/motion'
 import { Pill } from '../ui/Pill'
 import { Page } from '../ui/Page'
 import { QueryState } from '../ui/QueryState'
 import { SectionNav, type Section } from '../ui/SectionNav'
-import { StatTile } from '../ui/StatTile'
+import { StatRow, StatTile } from '../ui/StatTile'
 import { Tabs } from '../ui/Tabs'
 import { Toolbar } from '../ui/Toolbar'
 import { useToast } from '../ui/Toast'
@@ -83,19 +84,21 @@ export function CoachPage() {
   ]
 
   return (
-    <Page title={t('time.coach.title', 'AI coach')}
+    <Page icon={GraduationCap} title={t('time.coach.title', 'AI coach')}
       line={t('time.coach.line', 'Teach the AI about the business, the work and the team; see what the past weeks say and what to change.')}
-      actions={<Link to="/time/assistant" className="inline-flex items-center gap-2 rounded-full border border-a-border bg-a-surface px-4 py-2.5 text-sm font-semibold text-a-text hover:bg-a-surface-2"><Bot size={15} aria-hidden />{t('time.coach.ask', 'Ask the assistant')}</Link>}>
-      <Toolbar>
-        <span className="inline-flex items-center gap-2 px-1 text-sm font-medium text-a-text-2"><CalendarCheck size={15} aria-hidden />{t('time.coach.learn_from', 'Learn from')}</span>
-        <Tabs label={t('time.coach.learn_from', 'Learn from')} value={String(weeks)} onChange={v => setWeeks(Number(v))}
-          items={WEEK_CHOICES.map(n => ({ key: String(n), label: t('time.coach.weeks', 'Last {{count}} weeks', { count: n }) }))} />
-      </Toolbar>
-
+      actions={<IconButton icon={Bot} tone="ai" to="/time/assistant" label={t('time.coach.ask', 'Ask the assistant')} />}>
       <QueryState loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} rows={6}>
         {data && (
           <div className={`space-y-5 transition-opacity ${query.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={query.isPlaceholderData || undefined}>
             <SectionNav label={t('time.coach.sections', 'Coach sections')} idPrefix={PREFIX} panelId={PANEL} sections={sections} value={tab} onChange={go} />
+            {/* The weeks the figures are read from; teaching the AI does not depend on them. */}
+            {tab !== 'knowledge' && (
+              <Toolbar>
+                <span title={t('time.coach.learn_from', 'Learn from')} className="hidden px-1 text-a-text-2 sm:inline-flex"><CalendarCheck size={16} aria-hidden /></span>
+                <Tabs label={t('time.coach.learn_from', 'Learn from')} value={String(weeks)} onChange={v => setWeeks(Number(v))}
+                  items={WEEK_CHOICES.map(n => ({ key: String(n), label: t('time.coach.weeks', 'Last {{count}} weeks', { count: n }) }))} />
+              </Toolbar>
+            )}
             <div id={PANEL} role="tabpanel" aria-labelledby={`${PREFIX}-${tab}`} className="animate-a-fade" key={tab}>
               {tab === 'overview' && <Overview data={data} weeks={weeks} manager={manager} onTeach={() => go('knowledge')} />}
               {tab === 'durations' && <DurationsSection data={data} manager={manager} />}
@@ -117,16 +120,17 @@ function Overview({ data, weeks, manager, onTeach }: { data: CoachOverview; week
   const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : <CountUp value={v} format={n => t('time.coach.pct', '{{pct}} %', { pct: n })} />)
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatRow count={4} label={t('time.coach.figures', 'The weeks in figures')}>
         <StatTile icon={ListChecks} tone="accent" label={t('time.coach.finished', 'Finished')} value={<CountUp value={totals.done} />}
-          hint={t('time.coach.finished_hint', 'of {{count}} tasks in the last {{weeks}} weeks', { count: totals.tasks, weeks })} />
+          hint={`/ ${totals.tasks}`}
+          tip={t('time.coach.finished_hint', 'of {{count}} tasks in the last {{weeks}} weeks', { count: totals.tasks, weeks })} />
         <StatTile icon={CalendarCheck} tone="success" label={t('time.coach.on_time', 'On time')} value={pct(totals.on_time_pct)}
-          hint={t('time.coach.late_open', '{{count}} still open after their day', { count: totals.late_open })} />
+          tip={t('time.coach.late_open', '{{count}} still open after their day', { count: totals.late_open })} />
         <StatTile icon={Clock} tone="pending" label={t('time.coach.clocked', 'Clocked')} value={pct(totals.clocked_pct)}
-          hint={t('time.coach.clocked_hint', 'of finished tasks were timed')} />
+          tip={t('time.coach.clocked_hint', 'of finished tasks were timed')} />
         <StatTile icon={Timer} tone="progress" label={t('time.coach.accuracy', 'Real against planned')} value={pct(totals.accuracy_pct)}
-          hint={totals.accuracy_pct === null ? t('time.coach.accuracy_none', 'Clock some tasks to learn real lengths') : t('time.coach.accuracy_hint', '100 % means the plans were right')} />
-      </div>
+          tip={totals.accuracy_pct === null ? t('time.coach.accuracy_none', 'Clock some tasks to learn real lengths') : t('time.coach.accuracy_hint', '100 % means the plans were right')} />
+      </StatRow>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <ReadinessCard data={data} manager={manager} onTeach={onTeach} />
         {manager ? <StrategyCard data={data} weeks={weeks} /> : <StaffCard />}
@@ -159,16 +163,16 @@ function ReadinessCard({ data, manager, onTeach }: { data: CoachOverview; manage
             const done = item.pct >= 100
             const count = itemCount(t, item)
             return (
-              <li key={item.code} className="flex items-start gap-2.5 animate-a-rise" style={{ animationDelay: `${staggerDelay(items.indexOf(item), 40)}ms` }}>
+              <li key={item.code} className="flex items-center gap-2.5 animate-a-rise" style={{ animationDelay: `${staggerDelay(items.indexOf(item), 40)}ms` }}>
                 {done
-                  ? <CheckCircle2 size={17} aria-hidden className="mt-0.5 shrink-0 text-a-st-confirmed" />
-                  : <Circle size={17} aria-hidden className="mt-0.5 shrink-0 text-a-text-2" />}
-                <div className="min-w-0 flex-1">
+                  ? <CheckCircle2 size={17} aria-hidden className="shrink-0 text-a-st-confirmed" />
+                  : <Circle size={17} aria-hidden className="shrink-0 text-a-text-2" />}
+                <div className="min-w-0 flex-1" title={done ? undefined : t(`time.coach.item_hint.${item.code}`, words.hint)}>
                   <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className={done ? 'text-a-text' : 'font-semibold text-a-text'}>{t(`time.coach.item.${item.code}`, words.title)}</span>
                     {count && <span className="text-xs text-a-text-2">{count}</span>}
                   </p>
-                  {!done && <p className="text-xs text-a-text-2">{t(`time.coach.item_hint.${item.code}`, words.hint)}</p>}
+                  {!done && <p className="sr-only">{t(`time.coach.item_hint.${item.code}`, words.hint)}</p>}
                 </div>
                 {!done && manager && where === 'knowledge' && (
                   <button type="button" onClick={onTeach} className="shrink-0 text-xs font-semibold text-a-accent-text hover:underline">{t('time.coach.fill_in', 'Fill in')}</button>
@@ -232,7 +236,7 @@ function StrategyCard({ data, weeks }: { data: CoachOverview; weeks: number }) {
 
   return (
     <Card title={t('time.coach.strategy', 'Strategy')} icon={Lightbulb} tone="ai"
-      description={t('time.coach.strategy_line', 'The AI reads the figures and what you taught it, and says what to change.')}
+      description={`${t('time.coach.strategy_line', 'The AI reads the figures and what you taught it, and says what to change.')} ${t('time.coach.strategy_intro', 'Who to train, which lengths to change, how to share the work better — each with the reason, and a fix you can make at once where there is one.')}`}
       action={strategy && <Button size="sm" variant="secondary" onClick={() => make.mutate()} loading={make.isPending} disabled={!boot.ai.ready}><Wand2 size={14} aria-hidden />{t('time.coach.again', 'Again')}</Button>}>
       {!boot.ai.ready && <Notice tone="info">{t(`time.ai_state.${boot.ai.state}`, t('time.ai_state.unknown', 'The AI cannot be asked just now.'))}</Notice>}
       {make.isPending && !strategy ? (
@@ -253,9 +257,7 @@ function StrategyCard({ data, weeks }: { data: CoachOverview; weeks: number }) {
         </div>
       ) : !strategy ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-a-text-2">{enough
-            ? t('time.coach.strategy_intro', 'Who to train, which lengths to change, how to share the work better — each with the reason, and a fix you can make at once where there is one.')
-            : t('time.coach.strategy_empty', 'There is little to go on yet. Teach the AI and let the team work a week, then ask again.')}</p>
+          {!enough && <p className="text-sm text-a-text-2">{t('time.coach.strategy_empty', 'There is little to go on yet. Teach the AI and let the team work a week, then ask again.')}</p>}
           <Button onClick={() => make.mutate()} loading={make.isPending} disabled={!boot.ai.ready}><Sparkles size={15} aria-hidden />{t('time.coach.make', 'Make a strategy')}</Button>
         </div>
       ) : (
@@ -288,9 +290,9 @@ function StrategyCard({ data, weeks }: { data: CoachOverview; weeks: number }) {
 function StaffCard() {
   const { t } = useTranslation()
   return (
-    <Card title={t('time.coach.staff_title', 'Your assistant')} icon={Sparkles} tone="ai" description={t('time.coach.staff_line', 'Plan your day and see how your work goes.')}>
-      <p className="text-sm text-a-text-2">{t('time.coach.staff_body', 'Ask the assistant to plan your day, to suggest what to take from the pool, or how long your tasks really take. Your manager teaches it about the work and the team.')}</p>
-      <Link to="/time/assistant" className="mt-3 inline-flex items-center gap-2 rounded-full bg-a-accent px-4 py-2 text-sm font-semibold text-a-accent-ink"><Bot size={15} aria-hidden />{t('time.coach.ask', 'Ask the assistant')}</Link>
+    <Card title={t('time.coach.staff_title', 'Your assistant')} icon={Sparkles} tone="ai"
+      description={`${t('time.coach.staff_line', 'Plan your day and see how your work goes.')} ${t('time.coach.staff_body', 'Ask the assistant to plan your day, to suggest what to take from the pool, or how long your tasks really take. Your manager teaches it about the work and the team.')}`}>
+      <Link to="/time/assistant" className="inline-flex items-center gap-2 rounded-full bg-a-accent px-4 py-2 text-sm font-semibold text-a-accent-ink"><Bot size={15} aria-hidden />{t('time.coach.ask', 'Ask the assistant')}</Link>
     </Card>
   )
 }

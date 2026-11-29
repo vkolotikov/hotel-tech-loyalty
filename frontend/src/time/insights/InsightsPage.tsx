@@ -10,7 +10,7 @@ import { ReviewCard } from '../ai/ReviewCard'
 import { timeApi } from '../lib/api'
 import { dayLabel, hours } from '../lib/format'
 import { usePeople, usePersonName } from '../lib/queries'
-import { rankSignals, signalText, signalTone } from '../lib/signals'
+import { rankSignals } from '../lib/signals'
 import type { Insights } from '../lib/types'
 import { loadState } from '../plan/timeline'
 import { Card } from '../ui/Card'
@@ -18,8 +18,9 @@ import { EmptyState } from '../ui/EmptyState'
 import { Select, TextInput } from '../ui/inputs'
 import { Page } from '../ui/Page'
 import { QueryState } from '../ui/QueryState'
+import { SignalList } from '../ui/SignalList'
 import { SectionNav, type Section } from '../ui/SectionNav'
-import { StatTile, type Tone } from '../ui/StatTile'
+import { StatRow, StatTile, type Tone } from '../ui/StatTile'
 import { Tabs } from '../ui/Tabs'
 import { FilterChip, Toolbar } from '../ui/Toolbar'
 import { Delta } from './charts'
@@ -76,17 +77,23 @@ export function InsightsPage() {
     { key: 'days', icon: CalendarDays, tone: 'success', title: t('time.insights.tab.days', 'Days'), caption: t('time.insights.caption.days', 'Day by day, and the pool') },
   ]
 
+  // What the arrows on the figures compare with: the same number of days just before the period.
+  const before = data ? previousRange(data.from, data.days) : null
+
   return (
-    <Page title={t('time.nav.insights', 'Insights')}
-      line={t('time.insights.line', 'How the team’s time went: what was planned, finished and clocked, and where it slipped.')}
-      below={<p className="text-sm font-semibold text-a-text">{dayLabel(shown.from, lang, 'long')} – {dayLabel(shown.to, lang, 'long')}</p>}>
+    <Page icon={BarChart3} title={t('time.nav.insights', 'Insights')}
+      line={[
+        t('time.insights.line', 'How the team’s time went: what was planned, finished and clocked, and where it slipped.'),
+        ...(before && data && !isEmpty(data) ? [t('time.insights.compare_line', 'Arrows compare with {{from}} – {{to}}, the same number of days just before.', { from: dayLabel(before.from, lang), to: dayLabel(before.to, lang) })] : []),
+      ].join(' ')}
+      fact={`${dayLabel(shown.from, lang)} – ${dayLabel(shown.to, lang)}`}>
       <Toolbar
         chips={person ? (
           <FilterChip label={t('time.insights.person_chip', 'Person: {{name}}', { name: personName ?? '' })} removeLabel={t('time.insights.remove_filter', 'Remove filter')}
             onRemove={() => update(prev => withParam(prev, 'person', null))} />
         ) : undefined}>
-        <span className="inline-flex items-center gap-2 px-1 text-sm font-medium text-a-text-2">
-          <CalendarRange size={15} aria-hidden />{t('time.insights.period', 'Period')}
+        <span title={t('time.insights.period', 'Period')} className="hidden px-1 text-a-text-2 sm:inline-flex">
+          <CalendarRange size={16} aria-hidden />
         </span>
         <Tabs label={t('time.insights.period', 'Period')} value={range.kind} onChange={chooseRange}
           items={RANGES.map(kind => ({ key: kind, label: rangeLabels[kind] }))} />
@@ -156,43 +163,43 @@ function Figures({ data }: { data: Insights }) {
   const pct = (value: number | null | undefined) => (value === null || value === undefined ? '—' : t('time.insights.pct', '{{pct}} %', { pct: value }))
   const load = loadState(totals.load_pct)
   const loadTone: Tone = load === 'over' ? 'danger' : load === 'high' ? 'pending' : load === 'ok' ? 'success' : 'neutral'
-  const before = previousRange(data.from, data.days)
   const dot = <span aria-hidden> · </span>
 
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile icon={ListChecks} tone="accent" label={t('time.insights.tasks', 'Tasks')} value={totals.tasks}
-          hint={<>{t('time.insights.done_count', '{{done}} done', { done: totals.done })}{countChange(totals.tasks, previous.tasks) && dot}<Delta change={countChange(totals.tasks, previous.tasks)} unit="count" upIsGood={null} /></>} />
-        <StatTile icon={CheckCircle2} tone="success" label={t('time.insights.completion', 'Finished')} value={pct(totals.completion_pct)}
-          hint={pointsChange(totals.completion_pct, previous.completion_pct)
-            ? <Delta change={pointsChange(totals.completion_pct, previous.completion_pct)} unit="points" upIsGood />
-            : t('time.insights.of_tasks', 'of the period’s tasks')} />
-        <StatTile icon={CalendarCheck} tone="progress" label={t('time.insights.on_time', 'On time')} value={pct(totals.on_time_pct)}
-          hint={<>{t('time.insights.late_count', '{{late}} late', { late: totals.late })}{pointsChange(totals.on_time_pct, previous.on_time_pct) && dot}<Delta change={pointsChange(totals.on_time_pct, previous.on_time_pct)} unit="points" upIsGood /></>} />
-        <StatTile icon={AlarmClock} tone={totals.overdue > 0 ? 'danger' : 'neutral'} label={t('time.insights.overdue', 'Overdue, still open')} value={totals.overdue}
-          hint={countChange(totals.overdue, previous.overdue)
-            ? <Delta change={countChange(totals.overdue, previous.overdue)} unit="count" upIsGood={false} />
-            : t('time.insights.overdue_hint', 'open after their day')} />
-        <StatTile icon={Timer} tone="progress" label={t('time.insights.planned', 'Planned')} value={hrs(totals.planned_minutes)}
-          hint={countChange(totals.planned_minutes, previous.planned_minutes)
-            ? <Delta change={countChange(totals.planned_minutes, previous.planned_minutes)} unit="minutes" upIsGood={null} />
-            : t('time.insights.planned_hint', 'the tasks’ planned time')} />
-        <StatTile icon={Clock} tone="pending" label={t('time.insights.tracked', 'Clocked')} value={hrs(totals.tracked_minutes)}
-          hint={totals.accuracy_pct !== null
-            ? t('time.insights.accuracy_hint', 'Tasks took {{pct}} % of their planned time', { pct: totals.accuracy_pct })
-            : t('time.insights.no_tracked', 'No task was clocked yet')} />
-        <StatTile icon={Gauge} tone={loadTone} label={t('time.insights.load', 'Load')} value={pct(totals.load_pct)}
-          hint={totals.capacity_minutes
-            ? t('time.insights.load_hint', '{{planned}} of {{capacity}} the team could work', { planned: hrs(totals.planned_minutes), capacity: hrs(totals.capacity_minutes) })
-            : t('time.insights.no_capacity', 'Nobody had working hours in this period')} />
-        <StatTile icon={Inbox} tone={pool.d7 > 0 ? 'pending' : 'accent'} label={t('time.insights.pool', 'In the pool now')} value={pool.open} to="/time/backlog"
-          hint={t('time.insights.pool_hint', '{{count}} waiting over a week', { count: pool.d7 })} />
-      </div>
-      <p className="px-1 text-xs text-a-text-2">
-        {t('time.insights.compare_line', 'Arrows compare with {{from}} – {{to}}, the same number of days just before.', { from: dayLabel(before.from, lang), to: dayLabel(before.to, lang) })}
-      </p>
-    </div>
+    <StatRow count={4} label={t('time.insights.figures', 'The period in figures')}>
+      <StatTile icon={ListChecks} tone="accent" label={t('time.insights.tasks', 'Tasks')} value={totals.tasks}
+        hint={<>{t('time.insights.done_count', '{{done}} done', { done: totals.done })}{countChange(totals.tasks, previous.tasks) && dot}<Delta change={countChange(totals.tasks, previous.tasks)} unit="count" upIsGood={null} /></>} />
+      <StatTile icon={CheckCircle2} tone="success" label={t('time.insights.completion', 'Finished')} value={pct(totals.completion_pct)}
+        tip={t('time.insights.of_tasks', 'of the period’s tasks')}
+        hint={pointsChange(totals.completion_pct, previous.completion_pct)
+          ? <Delta change={pointsChange(totals.completion_pct, previous.completion_pct)} unit="points" upIsGood />
+          : undefined} />
+      <StatTile icon={CalendarCheck} tone="progress" label={t('time.insights.on_time', 'On time')} value={pct(totals.on_time_pct)}
+        hint={<>{t('time.insights.late_count', '{{late}} late', { late: totals.late })}{pointsChange(totals.on_time_pct, previous.on_time_pct) && dot}<Delta change={pointsChange(totals.on_time_pct, previous.on_time_pct)} unit="points" upIsGood /></>} />
+      <StatTile icon={AlarmClock} tone={totals.overdue > 0 ? 'danger' : 'neutral'} label={t('time.insights.overdue', 'Overdue, still open')} value={totals.overdue}
+        tip={t('time.insights.overdue_hint', 'open after their day')}
+        hint={countChange(totals.overdue, previous.overdue)
+          ? <Delta change={countChange(totals.overdue, previous.overdue)} unit="count" upIsGood={false} />
+          : undefined} />
+      <StatTile icon={Timer} tone="progress" label={t('time.insights.planned', 'Planned')} value={hrs(totals.planned_minutes)}
+        tip={t('time.insights.planned_hint', 'the tasks’ planned time')}
+        hint={countChange(totals.planned_minutes, previous.planned_minutes)
+          ? <Delta change={countChange(totals.planned_minutes, previous.planned_minutes)} unit="minutes" upIsGood={null} />
+          : undefined} />
+      <StatTile icon={Clock} tone="pending" label={t('time.insights.tracked', 'Clocked')} value={hrs(totals.tracked_minutes)}
+        tip={totals.accuracy_pct !== null
+          ? t('time.insights.accuracy_hint', 'Tasks took {{pct}} % of their planned time', { pct: totals.accuracy_pct })
+          : t('time.insights.no_tracked', 'No task was clocked yet')}
+        hint={totals.accuracy_pct !== null ? pct(totals.accuracy_pct) : undefined} />
+      <StatTile icon={Gauge} tone={loadTone} label={t('time.insights.load', 'Load')} value={pct(totals.load_pct)}
+        tip={totals.capacity_minutes
+          ? t('time.insights.load_hint', '{{planned}} of {{capacity}} the team could work', { planned: hrs(totals.planned_minutes), capacity: hrs(totals.capacity_minutes) })
+          : t('time.insights.no_capacity', 'Nobody had working hours in this period')}
+        hint={totals.capacity_minutes ? t('time.insights.planned_of', '{{planned}} of {{capacity}}', { planned: hrs(totals.planned_minutes), capacity: hrs(totals.capacity_minutes) }) : undefined} />
+      <StatTile icon={Inbox} tone={pool.d7 > 0 ? 'pending' : 'accent'} label={t('time.insights.pool', 'In the pool now')} value={pool.open} to="/time/backlog"
+        tip={t('time.insights.pool_hint', '{{count}} waiting over a week', { count: pool.d7 })}
+        hint={pool.d7 > 0 ? t('time.insights.pool_old', '{{count}} over a week', { count: pool.d7 }) : undefined} />
+    </StatRow>
   )
 }
 
@@ -205,19 +212,10 @@ function SignalsCard({ data }: { data: Insights }) {
   const signals = rankSignals(data.signals, 8)
   const names = { person: (key: string) => nameOf(key), task: () => undefined }
   return (
-    <Card title={t('time.insights.signals', 'Worth a look')} description={t('time.insights.signals_line', 'What stands out in this period.')} icon={Lightbulb} tone="pending">
+    <Card title={t('time.insights.signals', 'Worth a look')} description={t('time.insights.signals_line', 'What stands out in this period.')} icon={Lightbulb} tone="pending" hint={signals.length || undefined}>
       {signals.length === 0
         ? <p className="text-sm text-a-text-2">{t('time.insights.signals_none', 'Nothing stands out: the period looks healthy.')}</p>
-        : (
-          <ul className="space-y-2">
-            {signals.map((s, i) => (
-              <li key={i} className="flex gap-2 text-sm">
-                <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${signalTone(s.code) === 'danger' ? 'bg-a-danger' : signalTone(s.code) === 'info' ? 'bg-a-st-progress' : 'bg-a-st-pending'}`} />
-                <span className="text-a-text">{signalText(t, s, names, units)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        : <SignalList signals={signals} names={names} units={units} />}
     </Card>
   )
 }

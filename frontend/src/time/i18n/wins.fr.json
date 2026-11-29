@@ -33,7 +33,6 @@
   "badges_n_other": "{{count}} badges",
   "band": {
     "done": "Tout ce qui était prévu est fait. Bravo !",
-    "goal": "Objectif du jour",
     "goal_left": "Encore {{count}} tâches pour atteindre l’objectif du jour",
     "goal_left_one": "Encore une tâche pour atteindre l’objectif du jour",
     "goal_left_other": "Encore {{count}} tâches pour atteindre l’objectif du jour",
@@ -256,7 +255,12 @@
   "rules_line": "Pour avoir terminé ce qui était prévu, et pour une journée qui s’est déroulée comme prévu.",
   "rules_note": "Les points suivent vos tâches telles qu’elles sont maintenant : une tâche remise à faire rend ses points. Les {{cap}} meilleures tâches d’une journée comptent.",
   "rules_task": "Pour une tâche terminée",
+  "sections": "Sections des réussites",
   "see": "Voir les réussites",
+  "short": {
+    "best_day": "Meilleure journée",
+    "last_week": "Semaine dernière"
+  },
   "span": {
     "label": "Quel classement",
     "month": "Ce mois-ci",
@@ -266,6 +270,12 @@
   "streak": "{{count}} jours de suite",
   "streak_one": "{{count}} jour de suite",
   "streak_other": "{{count}} jours de suite",
+  "tab": {
+    "buddy": "Compagnon",
+    "rules": "Comment ça marche",
+    "rules_line": "Comment gagner des points, et l’e-mail du lundi",
+    "week_line": "Points, classement, badges et remerciements"
+  },
   "team": {
     "beaten": "{{points}} points ensemble. Semaine dernière : {{last}}.",
     "goal": "Objectif d’équipe : dépasser la semaine dernière",
@@ -288,6 +298,7 @@
     "line": "Dites merci à un collègue. Cela ne rapporte aucun point : on le dit parce qu’on le pense.",
     "nobody": "Il n’y a pas encore de collègue avec un compte à remercier.",
     "none": "Personne ne vous a remercié ces dernières semaines. Soyez le premier à remercier un collègue.",
+    "none_short": "Pas encore de remerciement. Soyez le premier à en dire un.",
     "note": "Quelques mots (si vous voulez)",
     "note_placeholder": "Merci d’avoir pris mes chambres mardi…",
     "reason": {

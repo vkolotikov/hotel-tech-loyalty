@@ -3,10 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowRight, ArrowUp, Award, BarChart3, CalendarCheck, CalendarClock, CalendarRange, ChevronRight, GraduationCap, Inbox, Mic, RotateCcw, Sparkles, Timer,
+  ArrowRight, ArrowUp, Award, BarChart3, Bot, CalendarCheck, CalendarClock, CalendarRange, ChevronRight, GraduationCap, Inbox, Mic, RotateCcw, Sparkles, Timer,
   TrendingUp, Wand2, type LucideIcon,
 } from 'lucide-react'
-import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
 import { useTimeActions } from '../TimeActions'
 import { useBoot } from '../TimeProvider'
@@ -19,6 +18,7 @@ import { staggerDelay } from '../lib/motion'
 import { useRefresh } from '../lib/queries'
 import type { AssistantProposal } from '../lib/types'
 import { Card } from '../ui/Card'
+import { IconButton } from '../ui/IconButton'
 import { CountUp, Dots, Orb, Ring, ShimmerLines } from '../ui/motion'
 import { Page } from '../ui/Page'
 import { useToast } from '../ui/Toast'
@@ -183,9 +183,9 @@ export function AssistantPage() {
   const score = readiness.data?.readiness.score ?? null
 
   return (
-    <Page wide title={t('time.assistant.title', 'AI assistant')}
-      line={t('time.assistant.line', 'Ask about the team’s days and weeks. It looks things up in the planner and proposes changes you apply.')}
-      actions={messages.length > 0 ? <Button variant="secondary" onClick={restart}><RotateCcw size={14} aria-hidden />{t('time.assistant.new', 'New conversation')}</Button> : undefined}>
+    <Page wide icon={Bot} title={t('time.assistant.title', 'AI assistant')}
+      line={`${t('time.assistant.line', 'Ask about the team’s days and weeks. It looks things up in the planner and proposes changes you apply.')} ${t('time.assistant.hello_line', 'I know the team’s skills, hours and history, the pool and the plan. I suggest; you decide what is applied.')}`}
+      actions={messages.length > 0 ? <IconButton icon={RotateCcw} onClick={restart} label={t('time.assistant.new', 'New conversation')} /> : undefined}>
       {!ready && <Notice tone="info">{t(`time.ai_state.${boot.ai.state}`, t('time.ai_state.unknown', 'The AI cannot be asked just now.'))}</Notice>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-label={t('time.assistant.conversation', 'Conversation')}
@@ -195,10 +195,7 @@ export function AssistantPage() {
               {messages.length === 0 && (
                 <div className="mx-auto max-w-2xl space-y-5 py-4 text-center time-ai-wash sm:py-8">
                   <Orb size="lg" className="mx-auto" />
-                  <div className="space-y-1.5">
-                    <p className="font-a-display text-2xl text-a-text">{t('time.assistant.hello', 'What shall we plan, {{name}}?', { name: firstName(boot.staff.name) })}</p>
-                    <p className="mx-auto max-w-lg text-sm text-a-text-2">{t('time.assistant.hello_line', 'I know the team’s skills, hours and history, the pool and the plan. I suggest; you decide what is applied.')}</p>
-                  </div>
+                  <p className="font-a-display text-2xl text-a-text">{t('time.assistant.hello', 'What shall we plan, {{name}}?', { name: firstName(boot.staff.name) })}</p>
                   <ul aria-label={t('time.assistant.starters', 'Questions to start with')} className="grid gap-2.5 text-left sm:grid-cols-2">
                     {suggestions(manager, boot.staff.can.plan_team, firstType).map((key, i) => {
                       const Icon = SUGGESTION_ICONS[key]
@@ -246,7 +243,8 @@ export function AssistantPage() {
               <textarea ref={box} rows={1} value={draft} maxLength={MESSAGE_MAX} disabled={!ready}
                 onChange={e => setDraft(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft) } }}
-                aria-label={t('time.assistant.ask', 'Ask the assistant')} placeholder={t('time.assistant.placeholder', 'Ask anything about the plan, the team or the pool…')}
+                aria-label={t('time.assistant.ask', 'Ask the assistant')} title={t('time.assistant.enter_hint', 'Enter sends, Shift + Enter starts a new line.')}
+                placeholder={t('time.assistant.placeholder', 'Ask anything about the plan, the team or the pool…')}
                 className="min-h-9 min-w-0 flex-1 resize-none self-center bg-transparent py-1.5 text-sm text-a-text placeholder:text-a-text-2 focus:outline-hidden disabled:opacity-60" />
               {boot.features.voice && <VoiceButton language={i18n.language} onText={words => setDraft(before => appendWords(before, words))} />}
               <button type="submit" disabled={!draft.trim() || !ready || ask.isPending} aria-label={t('time.assistant.send', 'Send')} title={t('time.assistant.send', 'Send')}
@@ -254,28 +252,25 @@ export function AssistantPage() {
                 <ArrowUp size={16} aria-hidden />
               </button>
             </div>
-            <p className="mt-1.5 flex justify-between gap-3 px-1 text-xs text-a-text-2">
-              <span>{t('time.assistant.enter_hint', 'Enter sends, Shift + Enter starts a new line.')}</span>
-              {draft.length > MESSAGE_MAX * 0.8 && <span className={draft.length >= MESSAGE_MAX ? 'text-a-danger' : ''}>{t('time.assistant.counter', '{{used}} of {{max}}', { used: draft.length, max: MESSAGE_MAX })}</span>}
-            </p>
+            {/* Only near the limit: how much room is left. */}
+            {draft.length > MESSAGE_MAX * 0.8 && (
+              <p className={`mt-1.5 px-1 text-right text-xs ${draft.length >= MESSAGE_MAX ? 'text-a-danger' : 'text-a-text-2'}`}>{t('time.assistant.counter', '{{used}} of {{max}}', { used: draft.length, max: MESSAGE_MAX })}</p>
+            )}
           </form>
         </section>
 
         <aside className="min-w-0 space-y-5">
           <Card title={t('time.assistant.knows', 'What the AI knows')} icon={GraduationCap} tone="ai"
-            description={t('time.assistant.knows_line', 'The more you teach it, the better it plans.')}>
+            description={`${t('time.assistant.knows_line', 'The more you teach it, the better it plans.')} ${score !== null ? `${score} % ${t('time.assistant.ready_line', 'of what it could know about your business, work and team.')}` : ''}`.trim()}>
             <div className="flex items-center gap-4">
               {score !== null
                 ? (
-                  <Ring value={score} size={84} stroke={8} label={t('time.assistant.ready_label', '{{pct}} % ready', { pct: score })}>
-                    <span className="font-a-display text-xl text-a-text"><CountUp value={score} format={n => `${n}%`} /></span>
+                  <Ring value={score} size={72} stroke={7} label={t('time.assistant.ready_label', '{{pct}} % ready', { pct: score })}>
+                    <span className="font-a-display text-lg text-a-text"><CountUp value={score} format={n => `${n}%`} /></span>
                   </Ring>
                 )
-                : <span aria-hidden className="h-[84px] w-[84px] shrink-0 rounded-full time-shimmer" />}
-              <div className="min-w-0 space-y-1.5">
-                <p className="text-sm text-a-text-2">{t('time.assistant.ready_line', 'of what it could know about your business, work and team.')}</p>
-                <Link to="/time/coach" className="inline-flex items-center gap-1 text-sm font-semibold text-a-accent-text hover:underline">{t('time.assistant.open_coach', 'Teach it in the AI coach')}<ChevronRight size={14} aria-hidden /></Link>
-              </div>
+                : <span aria-hidden className="h-[72px] w-[72px] shrink-0 rounded-full time-shimmer" />}
+              <Link to="/time/coach" className="inline-flex min-w-0 items-center gap-1 text-sm font-semibold text-a-accent-text hover:underline">{t('time.assistant.open_coach', 'Teach it in the AI coach')}<ChevronRight size={14} aria-hidden className="shrink-0" /></Link>
             </div>
           </Card>
           <ToolsCard manager={boot.staff.can.plan_team} />
@@ -289,14 +284,12 @@ export function AssistantPage() {
 function ToolsCard({ manager }: { manager: boolean }) {
   const { t } = useTranslation()
   const { openCapture } = useTimeActions()
-  const row = 'group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-a-surface-2'
+  const row = 'group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-a-surface-2'
   const body = (Icon: LucideIcon, title: string, line: string) => (
     <>
-      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl time-ai-soft"><Icon size={17} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-a-text">{title}</span>
-        <span className="block text-xs text-a-text-2">{line}</span>
-      </span>
+      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg time-ai-soft"><Icon size={16} /></span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-a-text" title={line}>{title}</span>
+      <span className="sr-only">{line}</span>
       <ChevronRight size={15} aria-hidden className="shrink-0 text-a-text-2 transition-transform group-hover:translate-x-0.5" />
     </>
   )

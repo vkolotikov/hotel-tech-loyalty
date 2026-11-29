@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Building2, ClipboardList, Clock, ListChecks, Shapes, Trophy, Users } from 'lucide-react'
+import { Building2, ClipboardList, Clock, ListChecks, Lock, Settings2, Shapes, Trophy, Users } from 'lucide-react'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../TimeProvider'
 import { Page } from '../ui/Page'
@@ -44,9 +44,13 @@ export function SettingsPage() {
   ]
 
   return (
-    <Page title={t('time.nav.settings', 'Settings')} line={t('time.settings.line', 'The planner’s settings, shared with the full admin’s Planner.')}>
+    <Page icon={Settings2} title={t('time.nav.settings', 'Settings')} line={t('time.settings.line', 'The planner’s settings, shared with the full admin’s Planner.')}>
       {!can && (
-        <Notice tone="info">{t('time.settings.read_only', 'Only a manager can change the working day, who plans, the types and the tasks; you can see them here. Templates are everyone’s.')}</Notice>
+        <Notice tone="info">
+          <span className="flex items-center gap-2" title={t('time.settings.read_only', 'Only a manager can change the working day, who plans, the types and the tasks; you can see them here. Templates are everyone’s.')}>
+            <Lock size={14} aria-hidden className="shrink-0" />{t('time.settings.read_only_short', 'Read only: a manager changes these. Templates are everyone’s.')}
+          </span>
+        </Notice>
       )}
       <SectionNav label={t('time.settings.sections', 'Settings sections')} idPrefix={PREFIX} panelId={PANEL} sections={sections} value={tab}
         onChange={next => setSearch(prev => withTab(prev, next), { replace: true })} />

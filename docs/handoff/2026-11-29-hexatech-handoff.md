@@ -1,6 +1,7 @@
-# HexaTech handoff — 29 November 2026 (Time Planner: thanks, a goal of one's own, the best day, the Monday email)
+# HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; then less copy, more icons)
 
-One round on this day, the fifth on the Time Planner's recognition. The four before it (the AI's look and motion,
+Two rounds on this day: the fifth on the Time Planner's recognition (below), and after it a round over the whole
+workspace's copy and layout ("The second round of the day", further down). The four before them (the AI's look and motion,
 recognition, buddies, levels) are in `2026-11-28-hexatech-handoff.md`; set-up, test baselines and the deploy recipe
 are as that file and `docs/landing-page-builder.md` §6 describe. Branch `ccr-e74852c3-mco7tm`. Runbook:
 `docs/time-planner-workspace.md`, "Thanks, a goal of one's own, the best day and the Monday email (2026-11-29)"; the
@@ -54,17 +55,88 @@ daily goal per person, thanks between colleagues, and the full admin's own Plann
   data, rendered (English and Russian) and sent through the log mailer by the command (`sent=1`), and not again
   without `--force`. No console error, failed request or sideways scroll at 390 px.
 
-## Deploy
+## Deploy (29 Nov, 08:52 UTC)
 
-Recorded below once it is out.
+- Production **33a37b3e** by the source-patch recipe on `origin/main` **20a1d6b2** (its CI green; nothing landed while
+  the round was built): source patch **ab624a1c** — the merge-base `20a1d6b2` to the branch's **ea9547a9**, 60 files
+  (18 added, 42 changed, none deleted: `frontend/src/time/**`; `Thanks`, `WeekEmail`, `Recognition`,
+  `PlannerProfiles`, the workspace's controller; the command, the mailable and its template, `lang/*/time_week.php`;
+  the `PlannerThanks` model and two casts on `User`; `routes/api.php` and `routes/console.php`; the tests; the
+  runbook, `CLAUDE.md` and the handoffs). Parity: the artifact's source equals the branch tip, file for file. Fresh
+  build **33a37b3e**.
+- **One migration**, `2026_11_29_100000_add_planner_thanks_and_week_email` (a new table, two columns on `users` with
+  defaults; nothing existing is changed). It ran clean on the PostgreSQL test database and on the demo's. On
+  production it runs with the deploy; from outside only the endpoints can be seen answering (below), not the table.
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs); every suite with the last
+  release's counts but TimeWorkspace (109, fourteen more) and a few more assertions in AdminAccess (the new routes),
+  CrmWorkspace and Loyalty (their scans read the new rules and migration); TimeWorkspace 109 again on PostgreSQL;
+  `tsc -b` clean; lint baseline passed; **Vitest 505 files / 7,550 tests**; `npm run build`; the built SPA served by
+  `php artisan serve`: the Thanks card, a thank-you said by the manager and found by the staff member with her badge
+  at 1 of 3, the tap on the character, the email switched on, the goal field in a person's profile, the best day,
+  the earlier rounds' pages; `php artisan schedule:list` names `time:send-week-email` at minute 7 of every hour.
+- **Live by content** (08:56 UTC, three minutes after the push): `index-DcUxPBKM.js` → `TimeApp-Bc9WfvR2.js` →
+  `WinsPage-HFK_scFM.js`; the planner's chunks hold `data-say-thanks`, the calls `time/thanks` and `time/week-email`,
+  `data-best`, `data-own-goal` and `team_player`; `index-Bu48a0GS.css` holds `time-buddy-poke` and thirty `time-*`
+  keyframes (twenty-nine before); `/time`, `/time/wins`, `/time/team`, `/time/settings`, `/time/assistant`,
+  `/time/register` 200; `GET` and `POST api/v1/admin/time/thanks` and `PUT …/week-email` 401 without a login (`thanks`
+  was 404 before the release); `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `33a37b3e`.
+- CI on 33a37b3e: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46244637877 — **green** (09:09 UTC, the
+  whole run: the SQLite shards, PostgreSQL 18 with every migration, Larastan, the SPA on both Nodes, the audit).
 
 ## What the owner does by hand
 
 Nothing. The scheduler picks the new command up with the deploy. Each person switches the Monday email on for
 themselves on Achievements; a manager gives a person their own daily goal on Team.
 
+## The second round of the day: less copy, more icons
+
+The owner: "Can we try to minimize copy in planner, make it easier to use more logical, no need unnecessary
+descriptions etc. more icons minimal copy great modern clean user friendly design". Runbook:
+`docs/time-planner-workspace.md`, "Less copy, more icons (2026-11-29)"; the code rule is a bullet of `CLAUDE.md`'s Time
+Planner section. **Frontend only**: no server file, no migration, no figure and no rule changed.
+
+### What changed
+
+- **A sentence of explanation is an (i)** (`time/ui/InfoTip`): a page's `line`, a card's `description`, a field's and
+  a switch's hint. Named with the sentence for a screen reader; shown on hover, on focus and at a tap; kept inside the
+  page on a phone (`ui/tipLogic.ts`). What stays in sight beside a title is data (the day shown, a count).
+- **One row for a page's header** with the area's icon (`ui/Page`); **sections as one strip of tabs**
+  (`ui/SectionNav`); **compact figures** (`ui/StatTile`, `StatRow`); **icon-only actions with their names**
+  (`ui/IconButton`); a long list of signals folds after four (`ui/SignalList`).
+- **Achievements in three sections** — My week, Buddy, How it works (`?tab=`) — half as tall; badges as medals that
+  say how they are earned when pointed at, focused or tapped, the one to go for named above them.
+- **Team & skills**: a person's card is six icon rows instead of six headed blocks; edit and "plan their day" are icons.
+- **My day, the Planner, Backlog, Insights, the AI assistant and coach, Settings and the plan, capture and task
+  dialogs**: descriptions into (i)s, fragments into tooltips, empty cards gone, footnotes into the toolbar's (i).
+
+### Measured
+
+Visible words over the nineteen pages of the tour, counted the same way before and after in a browser (text a person
+sees): **5,449 → 2,703 (−50 %)**. Achievements 657 → 238 (2,496 → 1,384 px tall), Team & skills 745 → 327 (2,156 →
+1,413 px), AI coach 279 → 99, AI assistant 203 → 81, the Planner's day 340 → 198, My day 281 → 184, Backlog 120 → 56,
+Insights 376 → 270, Settings' sections 109–274 → 15–100.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 506 files / 7,575 tests**
+  (505 / 7,550 before): new `time/ui/ui.test.tsx` (the (i), the page, the card, the tabs, the figures, the icon
+  button, the fields), a sweep rule in `time/tokens.test.ts` (no shared page header, no hint under a shared field),
+  `winsTabs` / `winsTab`, `splitSignals`, `stripScroll`, and the page tests brought to the new layout. Every word in
+  five languages: 45 short strings new, the strings no longer said anywhere removed from all five.
+- **Real browser** (the Riga demo): 40 checks of the tooltips, tabs, folds and icon actions (wide dark as a manager;
+  a phone at 390 px, light, by touch; a staff member with reduced motion; wide light) and 13 of the plan, capture and
+  task dialogs and the tab strip on a phone — all pass; no console error, failed request or sideways scroll. The
+  trimmed pages opened in German, Spanish, French and Russian at 1440 and 390 px: nothing cut, no key shown, nothing
+  over the edge (two fixes came of it: a short label for a person's hours row, and page titles that take two lines
+  on a phone).
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
 ## Left open
 
+- A plain tooltip (a figure's, a tab's, an icon button's name) does not show on a phone; only an (i) does, at a tap.
+- The full admin's own Planner keeps its own look (it is not part of this workspace's round).
 - The full admin's own Planner shows nothing of recognition (needs the owner's say-so for that screen).
 - Nothing is pushed to a phone; the Monday email is the only message that leaves the planner.
 - Thanks have no moderation and no history beyond the last 35 days on the page (the rows are kept).

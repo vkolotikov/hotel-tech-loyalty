@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  AlarmClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CircleDashed, ClipboardList, Gauge, ListChecks, Plus, StickyNote, UserX, Users, Wand2,
+  AlarmClock, CalendarOff, CalendarRange, ChevronLeft, ChevronRight, CircleDashed, ClipboardList, Gauge, ListChecks, Plus, Sparkles, StickyNote, UserX, Users, Wand2,
 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { useTimeActions } from '../TimeActions'
@@ -14,17 +14,20 @@ import { addDays, weekStart } from '../lib/dates'
 import { errorText } from '../lib/errors'
 import { dayLabel, duration, planned, weekdayName } from '../lib/format'
 import { usePeople, usePersonName, useRefresh } from '../lib/queries'
-import { rankSignals, signalText, signalTone } from '../lib/signals'
+import { rankSignals } from '../lib/signals'
 import { mayDrop, mayGive, rightsOf } from '../lib/rights'
 import { assignmentOf, plannerApi } from '../lib/tasks'
 import type { Board, Task, Week } from '../lib/types'
 import { TaskCard, useGroupColor } from '../task/TaskCard'
 import { Card } from '../ui/Card'
+import { IconButton } from '../ui/IconButton'
+import { InfoTip } from '../ui/InfoTip'
 import { TextArea } from '../ui/inputs'
 import { AiButton } from '../ui/AiButton'
 import { Page } from '../ui/Page'
 import { QueryState } from '../ui/QueryState'
-import { StatTile } from '../ui/StatTile'
+import { SignalList } from '../ui/SignalList'
+import { StatRow, StatTile } from '../ui/StatTile'
 import { Tabs } from '../ui/Tabs'
 import { useToast } from '../ui/Toast'
 import { DayTimeline, DRAG } from './DayTimeline'
@@ -110,34 +113,49 @@ export function PlanPage() {
     ? t('time.plan.week_of', 'Week of {{day}}', { day: dayLabel(weekStart(q.date), i18n.language) })
     : dayLabel(q.date, i18n.language, 'long')
   const personName = usePersonName()(q.person)
+  // The AI's buttons say what is planned; "with AI" is their colour and wand, and their tooltip.
+  const ai = {
+    weekTeam: { short: t('time.plan.short.week_team', 'Plan the team’s week'), full: t('time.plan.plan_week_team_ai', 'Plan the team’s week with AI') },
+    weekMe: { short: t('time.plan.short.week_me', 'Plan my week'), full: t('time.plan.plan_week_me_ai', 'Plan my week with AI') },
+    team: { short: t('time.plan.short.team', 'Plan the team'), full: t('time.plan.plan_team_ai', 'Plan the team with AI') },
+    me: { short: t('time.plan.short.me', 'Plan my day'), full: t('time.plan.plan_me_ai', 'Plan my day with AI') },
+    person: { short: t('time.plan.short.person', 'Plan their day'), full: t('time.plan.plan_person_ai', 'Plan their day with AI') },
+  }
+  const how = [
+    q.view === 'week'
+      ? t('time.plan.week_hint', 'Drag a task to another day or person; press a cell’s empty space (or its Add) to add one there; press a day to open it.')
+      : t('time.plan.board_hint', 'Press an empty hour to add a task; drag a task to another time or person, or a task from “Without a time” onto the day.'),
+    t('time.plan.units_note', 'Times are the venue’s ({{zone}}).', { zone: boot.venue.timezone }),
+    `${duration(boot.settings.minutes_per_day, units)} ${t('time.plan.standard_day', 'is the standard working day.')}`,
+  ].join(' ')
 
   return (
-    <Page wide title={t('time.plan.title', 'Planner')} line={personName ? `${title} · ${personName}` : title}
+    <Page wide icon={CalendarRange} title={t('time.plan.title', 'Planner')} fact={personName ? `${title} · ${personName}` : title}
       actions={q.view === 'week' ? (
         weekOpen ? (
           <>
             {boot.staff.can.plan_team && !q.person && (
-              <AiButton onClick={() => setWeekPlan('team')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_week_team_ai', 'Plan the team’s week with AI')}</AiButton>
+              <AiButton onClick={() => setWeekPlan('team')} title={ai.weekTeam.full} aria-label={ai.weekTeam.full}><Wand2 size={15} aria-hidden />{ai.weekTeam.short}</AiButton>
             )}
             {(q.person === null || q.person === boot.staff.key) && (
               boot.staff.can.plan_team && !q.person
-                ? <Button variant="secondary" onClick={() => setWeekPlan('me')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_week_me_ai', 'Plan my week with AI')}</Button>
-                : <AiButton onClick={() => setWeekPlan('me')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_week_me_ai', 'Plan my week with AI')}</AiButton>
+                ? <Button variant="secondary" onClick={() => setWeekPlan('me')} title={ai.weekMe.full} aria-label={ai.weekMe.full}><Wand2 size={15} aria-hidden />{ai.weekMe.short}</Button>
+                : <AiButton onClick={() => setWeekPlan('me')} title={ai.weekMe.full} aria-label={ai.weekMe.full}><Wand2 size={15} aria-hidden />{ai.weekMe.short}</AiButton>
             )}
           </>
         ) : undefined
       ) : (
         <>
           {boot.staff.can.plan_team && !q.person && (
-            <AiButton onClick={() => setPlanning('team')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_team_ai', 'Plan the team with AI')}</AiButton>
+            <AiButton onClick={() => setPlanning('team')} title={ai.team.full} aria-label={ai.team.full}><Wand2 size={15} aria-hidden />{ai.team.short}</AiButton>
           )}
           {(q.person === null || q.person === boot.staff.key) && (
             boot.staff.can.plan_team
-              ? <Button variant="secondary" onClick={() => setPlanning('me')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_me_ai', 'Plan my day with AI')}</Button>
-              : <AiButton onClick={() => setPlanning('me')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_me_ai', 'Plan my day with AI')}</AiButton>
+              ? <Button variant="secondary" onClick={() => setPlanning('me')} title={ai.me.full} aria-label={ai.me.full}><Wand2 size={15} aria-hidden />{ai.me.short}</Button>
+              : <AiButton onClick={() => setPlanning('me')} title={ai.me.full} aria-label={ai.me.full}><Wand2 size={15} aria-hidden />{ai.me.short}</AiButton>
           )}
           {q.person && q.person !== boot.staff.key && boot.staff.can.plan_team && (
-            <AiButton onClick={() => setPlanning('person')}><Wand2 size={15} aria-hidden />{t('time.plan.plan_person_ai', 'Plan their day with AI')}</AiButton>
+            <AiButton onClick={() => setPlanning('person')} title={ai.person.full} aria-label={ai.person.full}><Wand2 size={15} aria-hidden />{ai.person.short}</AiButton>
           )}
         </>
       )}>
@@ -156,10 +174,10 @@ export function PlanPage() {
           <option value="">{t('time.plan.everyone', 'The whole team')}</option>
           {people.map(p => <option key={p.key} value={p.key}>{p.name}</option>)}
         </select>
-        <label className="ml-auto inline-flex items-center gap-2 text-sm text-a-text-2">
-          <input type="checkbox" checked={q.everyone} onChange={e => go({ all: e.target.checked ? '1' : null })} className="h-4 w-4 accent-[rgb(var(--a-accent))]" />
-          {t('time.plan.show_off', 'Show people who are off')}
-        </label>
+        <div className="ml-auto flex items-center gap-1.5">
+          <IconButton icon={CalendarOff} pressed={q.everyone} onClick={() => go({ all: q.everyone ? null : '1' })} label={t('time.plan.show_off', 'Show people who are off')} data-show-off="" />
+          <InfoTip align="right" text={how} />
+        </div>
       </div>
 
       {q.view === 'day'
@@ -176,7 +194,6 @@ export function PlanPage() {
         <PlanDialog date={q.date < boot.venue.today ? boot.venue.today : q.date} scope={planning}
           person={planning === 'person' ? q.person ?? undefined : undefined} onClose={() => setPlanning(null)} />
       )}
-      <p className="text-xs text-a-text-2">{t('time.plan.units_note', 'Times are the venue’s ({{zone}}).', { zone: boot.venue.timezone })} {duration(boot.settings.minutes_per_day, units)} {t('time.plan.standard_day', 'is the standard working day.')}</p>
     </Page>
   )
 }
@@ -206,28 +223,28 @@ function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }
     <QueryState loading={day.isLoading} error={day.error} onRetry={() => void day.refetch()}>
       {board && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            <StatTile icon={ListChecks} tone="success" label={t('time.plan.tasks', 'Tasks')} value={`${board.totals.done}/${board.totals.tasks}`} hint={t('time.plan.done_hint', 'done of all')} />
+          <StatRow count={5} label={t('time.plan.figures', 'The day in figures')}>
+            <StatTile icon={ListChecks} tone="success" label={t('time.plan.tasks', 'Tasks')} value={`${board.totals.done}/${board.totals.tasks}`} tip={t('time.plan.done_tip', 'Done, of all the day’s tasks')} />
             <StatTile icon={Gauge} tone={loadState(board.totals.load_pct) === 'over' ? 'danger' : 'progress'} label={t('time.plan.team_load', 'Team load')}
               value={board.totals.load_pct !== null ? `${board.totals.load_pct}%` : '—'}
               hint={t('time.plan.load_of', '{{planned}} of {{capacity}}', { planned: planned(board.totals.planned_minutes, units), capacity: duration(board.totals.capacity_minutes, units) })} />
-            <StatTile icon={UserX} tone={board.totals.unassigned > 0 ? 'pending' : 'neutral'} label={t('time.plan.unassigned', 'Nobody yet')} value={board.totals.unassigned} hint={t('time.plan.unassigned_hint', 'tasks of the day without a person')} />
-            <StatTile icon={CircleDashed} tone="neutral" label={t('time.plan.untimed', 'Without a time')} value={untimed.filter(u => !u.task.done).length} hint={t('time.plan.untimed_hint', 'drag them onto the day')} />
+            <StatTile icon={UserX} tone={board.totals.unassigned > 0 ? 'pending' : 'neutral'} label={t('time.plan.unassigned', 'Nobody yet')} value={board.totals.unassigned} tip={t('time.plan.unassigned_tip', 'Tasks of the day without a person')} />
+            <StatTile icon={CircleDashed} tone="neutral" label={t('time.plan.untimed', 'Without a time')} value={untimed.filter(u => !u.task.done).length} tip={t('time.plan.untimed_tip', 'Drag them onto the day')} />
             <StatTile icon={AlarmClock} tone={board.totals.overdue > 0 ? 'danger' : 'neutral'} label={t('time.plan.overdue', 'Overdue')} value={board.totals.overdue}
-              hint={board.is_today ? t('time.plan.overdue_hint', 'open from earlier days') : t('time.plan.overdue_today_only', 'counted for today')} />
-          </div>
+              tip={board.is_today ? t('time.plan.overdue_tip', 'Open from earlier days') : t('time.plan.overdue_today_tip', 'Counted for today')} />
+          </StatRow>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-3">
               {lanes.length === 0
                 ? <Card><p className="py-8 text-center text-sm text-a-text-2">{t('time.plan.no_lanes', 'Nobody works this day. Show people who are off to plan for them.')}</p></Card>
                 : <DayTimeline lanes={lanes} now={board.is_today ? board.now : null} extra={untimed.map(u => u.task)} onOpen={onOpen} onCreate={onCreate} onMove={onMove} />}
-              <p className="text-xs text-a-text-2">{t('time.plan.board_hint', 'Press an empty hour to add a task; drag a task to another time or person, or a task from “Without a time” onto the day.')}</p>
             </div>
 
             <aside className="min-w-0 space-y-5">
               <Card title={t('time.plan.untimed', 'Without a time')} description={t('time.plan.untimed_line', 'Drag onto a person’s hour, or let the AI fit them in.')} icon={CircleDashed}
-                action={<Button size="sm" variant="secondary" onClick={onCapture}>{t('time.plan.add_ai', 'Add with AI')}</Button>}>
+                hint={untimed.length > 0 ? untimed.length : undefined}
+                action={<IconButton size="sm" tone="ai" icon={Sparkles} onClick={onCapture} label={t('time.plan.add_ai', 'Add with AI')} />}>
                 {untimed.length === 0
                   ? <p className="text-sm text-a-text-2">{t('time.plan.untimed_none', 'Every task of the day has its time.')}</p>
                   : (
@@ -243,15 +260,8 @@ function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }
               </Card>
 
               {signals.length > 0 && (
-                <Card title={t('time.plan.signals', 'Worth a look')} icon={AlarmClock} tone="pending">
-                  <ul className="space-y-2">
-                    {signals.map((s, i) => (
-                      <li key={i} className="flex gap-2 text-sm">
-                        <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${signalTone(s.code) === 'danger' ? 'bg-a-danger' : signalTone(s.code) === 'info' ? 'bg-a-st-progress' : 'bg-a-st-pending'}`} />
-                        <span className="text-a-text">{signalText(t, s, names, units)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                <Card title={t('time.plan.signals', 'Worth a look')} icon={AlarmClock} tone="pending" hint={signals.length}>
+                  <SignalList signals={signals} names={names} units={units} />
                 </Card>
               )}
 
@@ -259,10 +269,14 @@ function DayView({ date, person, everyone, onMove, onCreate, onOpen, onCapture }
 
               <DayNoteCard key={`${date}:${board.note ?? ''}`} date={date} note={board.note ?? ''} />
 
-              <Card title={t('time.plan.pool', 'The open pool')} icon={ClipboardList}
-                action={<Link to="/time/backlog?tab=pool" className="text-sm font-semibold text-a-accent-text">{t('time.common.all', 'All')}</Link>}>
-                <p className="text-sm text-a-text-2">{t('time.plan.pool_line', '{{open}} open, {{day}} due by this day or this week.', { open: board.pool.open, day: board.pool.for_day })}</p>
-              </Card>
+              <Link to="/time/backlog?tab=pool" data-pool-link="" title={t('time.plan.pool_line', '{{open}} open, {{day}} due by this day or this week.', { open: board.pool.open, day: board.pool.for_day })}
+                className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-a-border bg-a-surface px-4 py-2 shadow-a-sm transition-colors hover:border-a-accent/40 focus-visible:outline-2 focus-visible:outline-a-accent">
+                <ClipboardList size={16} aria-hidden className="shrink-0 text-a-text-2" />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-a-text">{t('time.plan.pool', 'The open pool')}</span>
+                <span className="sr-only">{t('time.plan.pool_line', '{{open}} open, {{day}} due by this day or this week.', { open: board.pool.open, day: board.pool.for_day })}</span>
+                <span aria-hidden className="shrink-0 rounded-full bg-a-surface-2 px-2 text-xs font-semibold leading-6 text-a-text">{board.pool.open}</span>
+                <ChevronRight size={16} aria-hidden className="shrink-0 text-a-text-2" />
+              </Link>
             </aside>
           </div>
           <p className="sr-only">{dayLabel(date, i18n.language)}</p>
@@ -386,10 +400,6 @@ function WeekView({ start, person, everyone, onMove, onOpenDay, onOpen, onCreate
               })}
             </div>
           </div>
-          <p className="flex items-center gap-1.5 border-t border-a-border px-3 py-2 text-xs text-a-text-2">
-            <CalendarRange size={13} aria-hidden />{t('time.plan.week_hint', 'Drag a task to another day or person; press a cell’s empty space (or its Add) to add one there; press a day to open it.')}
-            <CalendarDays size={13} aria-hidden className="ml-auto" />{addDays(start, 6) && dayLabel(addDays(start, 6), i18n.language)}
-          </p>
         </div>
       )}
     </QueryState>

@@ -487,6 +487,15 @@ or add the next dated one, at the end of a session.
   `Recognition::goalOf`. The Monday email is opt-in per person (`users.wants_time_week_email`, off by default), built
   only from `Recognition::for()`'s own answer for that person (`WeekEmail`) so it never tells more than the page, and
   sent only by `php artisan time:send-week-email`; its words are `lang/<locale>/time_week.php` in all five.
+- Less copy, more icons (owner 2026-11-29, "minimize copy … no need unnecessary descriptions … more icons … clean";
+  `docs/time-planner-workspace.md` "Less copy, more icons"): a page's sentence is `ui/Page`'s `line` and a card's
+  `description`, both (i)s (`ui/InfoTip`: named with the sentence, shown on hover, focus and tap), never a visible
+  paragraph; what stays beside a title is data (`fact`, a card's or a figure's `hint`). A labelled control's
+  explanation is `ui/Field`'s `TipField` / `Group` or `Toggle`'s `tip` (the (i) outside the label), never the shared
+  `Field`'s `hint` nor the shared `PageHeader` (`tokens.test.ts` refuses both). Icon-only actions are `ui/IconButton`
+  with their name; a page's sections are `ui/SectionNav` kept in `?tab=` (Achievements: `winsTabs`); figures are
+  `ui/StatTile`s in a `StatRow` (what a figure counts is its `tip`); signals go through `ui/SignalList`. A sentence
+  moved into an (i) stays in all five bundles; one a person needs in order to act stays in sight.
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

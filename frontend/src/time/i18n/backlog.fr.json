@@ -1,6 +1,7 @@
 {
   "add_anytime": "Ajouter une tâche pour n’importe quand",
   "add_day": "Ajouter une tâche pour un jour donné",
+  "add_mine": "Ajouter une tâche à ma liste à planifier",
   "add_week": "Ajouter une tâche pour cette semaine",
   "all_types": "Tous les types",
   "anytime_line": "Dès que quelqu’un a du temps.",
@@ -9,8 +10,8 @@
   "by_day_line": "Chacune pour son jour, les plus proches d’abord.",
   "clear": "Effacer les filtres",
   "count": "{{count}} tâches",
-  "count_one": "{{count}} tâche",
   "count_many": "{{count}} de tâches",
+  "count_one": "{{count}} tâche",
   "count_other": "{{count}} tâches",
   "due_by": "Échéance : {{day}}",
   "due_today": "À faire aujourd’hui",
@@ -23,6 +24,7 @@
   "fig_pool_hint": "Tâches ouvertes adaptées à vos compétences",
   "fig_stale": "Intouchées depuis une semaine",
   "fig_stale_hint": "Non modifiées depuis 7 jours ou plus",
+  "figures": "La liste à planifier en chiffres",
   "give_to": "Qui a « {{title}} »",
   "given": "Confiée à {{name}}",
   "horizon_empty": "Rien ici pour le moment.",
@@ -69,6 +71,5 @@
   "types": "Type",
   "was_due": "Échéance dépassée : {{day}}",
   "week_line": "Dans le courant de la semaine.",
-  "who_has": "Qui l’a",
-  "with_ai": "Ajouter avec l’IA"
+  "who_has": "Qui l’a"
 }

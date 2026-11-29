@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowUp, Award, Check, Crown, Flame, Lock, Mail, Medal as MedalIcon, Settings2, Sparkles, Star, Trophy, Users } from 'lucide-react'
+import { ArrowRight, ArrowUp, Award, Check, Crown, Flame, HelpCircle, History, Lock, Mail, Medal as MedalIcon, Settings2, Smile, Sparkles, Star, Trophy, Users, Zap } from 'lucide-react'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../TimeProvider'
 import { timeApi } from '../lib/api'
@@ -14,9 +14,12 @@ import type { PlaceRow, RankRow, Recognition, RecognitionHistory, RecognitionMe 
 import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
 import { EmptyState } from '../ui/EmptyState'
+import { IconButton } from '../ui/IconButton'
+import { Tipped } from '../ui/InfoTip'
 import { Page } from '../ui/Page'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
+import { SectionNav, type Section } from '../ui/SectionNav'
 import { Tabs } from '../ui/Tabs'
 import { useToast } from '../ui/Toast'
 import { Toggle } from '../ui/inputs'
@@ -24,36 +27,36 @@ import { CountUp } from '../ui/motion'
 import { Buddy } from './Buddy'
 import { BuddyPicker } from './BuddyPicker'
 import { ThanksCard } from './ThanksCard'
-import { buddiesOn, lookOf, moodOf, nextUnlock, podiumBuddy } from './buddyLogic'
+import { lookOf, moodOf, nextUnlock, podiumBuddy } from './buddyLogic'
 import { GoalRing, LevelChip, Medal, PlaceChip, PlaceMark, StreakChip } from './parts'
 import { useBadgeWords, useLevelWords } from './useBadgeWords'
 import {
   badgePct, bestDay, dayHeights, dotOf, earnedCount, levelOf, movedUp, nextBadge, nextStep, pastWeeks, podiumOf, rankingTabs, rankingView, ruleRows, shareOf, sortBadges,
-  teamView, xpLeft, type RankingTab, type RuleRow,
+  teamView, winsTab, winsTabs, xpLeft, type RankingTab, type RuleRow, type WinsTab,
 } from './winsLogic'
 import { BUDDY_NAMES, BUDDY_SAYS, RULE_WORDS } from './words'
 
+const PANEL = 'time-wins-panel'
+const PREFIX = 'time-wins-section'
+
 /**
  * Achievements (2026-11-28, the owner: "badges … a week rating system … so they are interested to fill and do tasks"):
- * my week's points and place, the week day by day, today's goal (with my character and what it says), my level and
- * what the next one unlocks, the choice of a character and its outfit, the ranking — this week's with the team's
- * shared goal, this month's and the past weeks' podiums — my badges and how points are earned. Every figure is the
- * server's (time/recognition and its longer view, App\Services\Time\Recognition); who sees the ranking is the
- * organisation's choice, and the page only shows what the answers hold.
+ * in three sections since 2026-11-29 ("more logical … clean", `?tab=`). My week: the points and the place, the week day
+ * by day, today's goal (with my character and what it says), my level, the ranking — this week's with the team's shared
+ * goal, this month's and the past weeks' podiums — my badges and thanks. Buddy: the choice of a character and its
+ * outfit. How it works: how points are earned, and the Monday email. Every figure is the server's (time/recognition and
+ * its longer view, App\Services\Time\Recognition); who sees the ranking is the organisation's choice, and the page only
+ * shows what the answers hold.
  */
 export function WinsPage() {
   const { t } = useTranslation()
   const boot = useBoot()
   const rec = useRecognition()
   const manager = boot.staff.can.manage_settings
-  const settings = manager ? (
-    <Link to="/time/settings?tab=recognition" className="inline-flex items-center gap-2 rounded-full border border-a-border bg-a-surface px-3 py-1.5 text-sm font-semibold text-a-text hover:bg-a-surface-2">
-      <Settings2 size={15} aria-hidden />{t('time.wins.open_settings', 'Recognition settings')}
-    </Link>
-  ) : undefined
 
   return (
-    <Page title={t('time.nav.wins', 'Achievements')} line={t('time.wins.line', 'Points and badges for planning your day and finishing what you planned.')} actions={settings}>
+    <Page icon={Trophy} title={t('time.nav.wins', 'Achievements')} line={t('time.wins.line', 'Points and badges for planning your day and finishing what you planned.')}
+      actions={manager ? <IconButton icon={Settings2} to="/time/settings?tab=recognition" label={t('time.wins.open_settings', 'Recognition settings')} /> : undefined}>
       {rec.off ? (
         <EmptyState icon={Trophy} title={t('time.wins.off_title', 'Recognition is switched off')}
           line={manager
@@ -68,26 +71,48 @@ export function WinsPage() {
   )
 }
 
-/** The page's body over one answer of the server. */
+/** The page's body over one answer of the server: the sections, and the one that is open. */
 export function WinsView({ data }: { data: Recognition }) {
   const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
   const me = data.me ?? null
+  const tabs = winsTabs(data)
+  const tab = winsTab(params.get('tab'), tabs)
+  const open = (next: WinsTab) => setParams(before => {
+    const after = new URLSearchParams(before)
+    if (next === 'week') after.delete('tab')
+    else after.set('tab', next)
+    return after
+  }, { replace: true })
+  const all: Record<WinsTab, Section<WinsTab>> = {
+    week: { key: 'week', icon: Trophy, tone: 'gold', title: t('time.wins.my_week', 'My week'), caption: t('time.wins.tab.week_line', 'Points, the ranking, badges and thanks') },
+    buddy: { key: 'buddy', icon: Smile, tone: 'gold', title: t('time.wins.tab.buddy', 'Buddy'), caption: t('time.wins.buddy.pick_line', 'Pick the character that keeps you company. Your colleagues see it beside your name.') },
+    rules: { key: 'rules', icon: HelpCircle, tone: 'neutral', title: t('time.wins.tab.rules', 'How it works'), caption: t('time.wins.tab.rules_line', 'How points are earned, and the Monday email') },
+  }
+
   return (
-    <div className="space-y-5">
-      {me ? <Hero data={data} me={me} /> : <Notice tone="info">{t('time.wins.not_on_team', 'You are not on the planner’s team list, so you collect no points.')}</Notice>}
-      {me && buddiesOn(data) && <BuddyPicker me={me} rules={data.rules} />}
-      {/* Two columns on a wide screen: the ranking over how points are earned, the badges beside them. On a phone the
-          left column dissolves (`contents`) and the order is the ranking, the badges, then the rules. */}
-      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-        <div className="contents lg:block lg:min-w-0 lg:space-y-5">
-          <div className="order-1 min-w-0"><RankingCard data={data} /></div>
-          <div className="order-4 min-w-0"><RulesCard data={data} /></div>
-          {me && <div className="order-5 min-w-0"><WeekEmailCard /></div>}
-        </div>
-        {me && (
-          <div className="contents lg:block lg:min-w-0 lg:space-y-5">
-            <div className="order-2 min-w-0"><BadgesCard data={data} me={me} /></div>
-            <div className="order-3 min-w-0"><ThanksCard /></div>
+    <div className="space-y-4">
+      <SectionNav label={t('time.wins.sections', 'Achievements sections')} idPrefix={PREFIX} panelId={PANEL} sections={tabs.map(key => all[key])} value={tab} onChange={open} />
+      <div id={PANEL} role="tabpanel" aria-labelledby={`${PREFIX}-${tab}`} className="space-y-4 animate-a-fade" key={tab}>
+        {tab === 'week' && (
+          <>
+            {me ? <Hero data={data} me={me} /> : <Notice tone="info">{t('time.wins.not_on_team', 'You are not on the planner’s team list, so you collect no points.')}</Notice>}
+            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+              <RankingCard data={data} />
+              {me && (
+                <div className="min-w-0 space-y-4">
+                  <BadgesCard data={data} me={me} />
+                  <ThanksCard />
+                </div>
+              )}
+            </div>
+          </>
+        )}
+        {tab === 'buddy' && me && <BuddyPicker me={me} rules={data.rules} />}
+        {tab === 'rules' && (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start">
+            <RulesCard data={data} />
+            {me && <WeekEmailCard />}
           </div>
         )}
       </div>
@@ -106,6 +131,13 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
   const mood = moodOf(today)
   const range = data.week ? `${dayLabel(data.week.from, lang)} – ${dayLabel(data.week.to, lang)}` : ''
   const best = bestDay(me)
+  const fact = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs'
+  const lastWeek = !me.last_week ? '' : me.last_week.rank !== null
+    ? t('time.wins.last_week_place', 'Last week: {{count}} points, place {{rank}}', { count: me.last_week.points, rank: me.last_week.rank })
+    : t('time.wins.last_week', 'Last week: {{count}} points', { count: me.last_week.points })
+  const bestWords = !best ? '' : best.beaten
+    ? t('time.wins.best.beaten', 'Your best day yet! The one to beat was {{count}} points.', { count: best.points })
+    : t('time.wins.best.open', 'Best day to beat: {{count}} points ({{day}})', { count: best.points, day: dayLabel(best.date, lang) })
   // A tap on the character: it hops and a heart floats up (a small hello; nothing is sent or kept).
   const [pokes, setPokes] = useState(0)
   const headline = step.code === 'plan' ? t('time.wins.band.plan', 'Plan your day to start earning points')
@@ -136,20 +168,23 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
             )}
             <StreakChip streak={me.streak} />
           </div>
-          {me.last_week && me.last_week.points > 0 && (
-            <p className="mt-3 text-sm text-a-text-2">
-              {me.last_week.rank !== null
-                ? t('time.wins.last_week_place', 'Last week: {{count}} points, place {{rank}}', { count: me.last_week.points, rank: me.last_week.rank })
-                : t('time.wins.last_week', 'Last week: {{count}} points', { count: me.last_week.points })}
-            </p>
-          )}
-          {best && (
-            <p data-best={best.beaten ? 'beaten' : 'open'} className={`mt-1 text-sm ${best.beaten ? 'font-semibold time-gold-text' : 'text-a-text-2'}`}>
-              {best.beaten
-                ? t('time.wins.best.beaten', 'Your best day yet! The one to beat was {{count}} points.', { count: best.points })
-                : t('time.wins.best.open', 'Best day to beat: {{count}} points ({{day}})', { count: best.points, day: dayLabel(best.date, lang) })}
-            </p>
-          )}
+          {/* What to beat, each as a chip: last week's points and place, and the best day of the weeks behind. */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {me.last_week && me.last_week.points > 0 && (
+              <span data-last-week="" title={lastWeek} className={`${fact} bg-a-surface/70 text-a-text-2`}>
+                <History size={13} aria-hidden />
+                <span aria-hidden>{t('time.wins.short.last_week', 'Last week')} <b className="font-semibold text-a-text">{me.last_week.points}</b>{me.last_week.rank !== null && ` · #${me.last_week.rank}`}</span>
+                <span className="sr-only">{lastWeek}</span>
+              </span>
+            )}
+            {best && (
+              <span data-best={best.beaten ? 'beaten' : 'open'} title={bestWords} className={`${fact} ${best.beaten ? 'font-semibold time-gold-soft' : 'bg-a-surface/70 text-a-text-2'}`}>
+                <Zap size={13} aria-hidden />
+                <span aria-hidden>{t('time.wins.short.best_day', 'Best day')} <b className="font-semibold text-a-text">{best.points}</b></span>
+                <span className="sr-only">{bestWords}</span>
+              </span>
+            )}
+          </div>
         </div>
 
         <ol className="flex h-36 items-end gap-2 sm:gap-3" aria-label={t('time.wins.week_days', 'This week, day by day')}>
@@ -183,15 +218,13 @@ function Hero({ data, me }: { data: Recognition; me: RecognitionMe }) {
             </button>
           ) : <GoalRing data={data} me={me} at="hero" />}
           {/* With a character, the words are what it says: a bubble with its tail towards it, opened by its call. */}
-          <div data-says={kind ? mood : undefined} className={kind ? 'min-w-0 px-3.5 py-2.5 time-bubble' : 'min-w-0'}>
-            <p className={`text-xs font-semibold uppercase tracking-wide ${today.goal_met ? 'time-gold-text' : 'text-a-text-2'}`}>
-              {today.goal_met ? t('time.wins.band.goal_met', 'Daily goal reached') : t('time.wins.band.goal', 'Today’s goal')}
-            </p>
+          <div data-says={kind ? mood : undefined} title={t('time.wins.band.today', 'Today: {{count}} points', { count: today.points })}
+            className={kind ? 'min-w-0 px-3.5 py-2.5 time-bubble' : 'min-w-0'}>
+            {today.goal_met && <p className="text-xs font-semibold uppercase tracking-wide time-gold-text">{t('time.wins.band.goal_met', 'Daily goal reached')}</p>}
             <p className="text-sm font-semibold text-a-text">
               {kind && <span className="time-gold-text">{t(`time.wins.buddy.say.${mood}`, BUDDY_SAYS[mood])} </span>}{headline}
             </p>
-            <p className="mt-1 text-sm text-a-text-2">{t('time.wins.band.today', 'Today: {{count}} points', { count: today.points })}</p>
-            <Link to="/time" className="mt-1 inline-block text-sm font-semibold text-a-accent-text">{t('time.wins.open_day', 'Open my day')}</Link>
+            <Link to="/time" className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-a-accent-text">{t('time.wins.open_day', 'Open my day')}<ArrowRight size={14} aria-hidden /></Link>
           </div>
         </div>
       </div>
@@ -301,6 +334,9 @@ function TeamStrip({ data }: { data: Recognition }) {
   const { t } = useTranslation()
   const team = teamView(data.team)
   if (!team) return null
+  const words = team.last === null ? t('time.wins.team.points', '{{count}} points together', { count: team.points })
+    : team.reached ? t('time.wins.team.beaten', '{{points}} points together. Last week: {{last}}.', { points: team.points, last: team.last })
+      : t('time.wins.team.of', '{{points}} of {{last}} points together. {{count}} to go.', { points: team.points, last: team.last, count: team.left ?? 0 })
   return (
     <div data-team={team.reached ? 'reached' : team.last !== null ? 'open' : 'counting'}
       className={`mb-4 rounded-xl border p-3 ${team.reached ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface-2/50'}`}>
@@ -308,19 +344,17 @@ function TeamStrip({ data }: { data: Recognition }) {
         <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${team.reached ? 'time-gold-fill' : 'bg-a-accent/15 text-a-accent-text'}`}>
           {team.reached ? <Sparkles size={17} className="time-pop" /> : <Users size={17} />}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-a-text">
+        <div className="min-w-0 flex-1" title={words}>
+          <p className="text-sm font-semibold leading-snug text-a-text">
             {team.reached ? t('time.wins.team.reached', 'Team goal reached!')
               : team.last !== null ? t('time.wins.team.goal', 'Team goal: beat last week')
                 : t('time.wins.team.title', 'The team this week')}
           </p>
-          <p className="text-xs text-a-text-2">
-            {team.last === null ? t('time.wins.team.points', '{{count}} points together', { count: team.points })
-              : team.reached ? t('time.wins.team.beaten', '{{points}} points together. Last week: {{last}}.', { points: team.points, last: team.last })
-                : t('time.wins.team.of', '{{points}} of {{last}} points together. {{count}} to go.', { points: team.points, last: team.last, count: team.left ?? 0 })}
-          </p>
+          <p className="sr-only">{words}</p>
         </div>
-        {team.pct !== null && <span className={`shrink-0 font-a-display text-xl leading-none ${team.reached ? 'time-gold-figure' : 'text-a-text'}`}>{team.pct} %</span>}
+        <span aria-hidden className={`shrink-0 whitespace-nowrap font-a-display text-xl leading-none ${team.reached ? 'time-gold-figure' : 'text-a-text'}`}>
+          {team.points}{team.last !== null && <span className="text-sm text-a-text-2"> / {team.last}</span>}
+        </span>
       </div>
       {team.pct !== null && (
         <div aria-hidden className="mt-2.5 h-2 overflow-hidden rounded-full bg-a-surface-2">
@@ -410,9 +444,10 @@ function Rows({ flags, rows, label }: { flags: Pick<Recognition, 'buddies'>; row
                 )}
               </span>
             )}
-            <span className="shrink-0 text-right">
-              <span className="block text-sm font-bold text-a-text">{t('time.wins.points', '{{count}} points', { count: row.points })}</span>
-              <span className="block text-xs text-a-text-2">{t('time.wins.finished_n', '{{count}} finished', { count: row.done })}</span>
+            <span className="shrink-0 text-right" title={`${t('time.wins.points', '{{count}} points', { count: row.points })} · ${t('time.wins.finished_n', '{{count}} finished', { count: row.done })}`}>
+              <span aria-hidden className="block text-sm font-bold tabular-nums text-a-text">{row.points}</span>
+              <span aria-hidden className="inline-flex items-center gap-0.5 text-xs tabular-nums text-a-text-2"><Check size={11} />{row.done}</span>
+              <span className="sr-only">{t('time.wins.points', '{{count}} points', { count: row.points })}, {t('time.wins.finished_n', '{{count}} finished', { count: row.done })}</span>
             </span>
           </li>
         )
@@ -526,31 +561,49 @@ function BadgesCard({ data, me }: { data: Recognition; me: RecognitionMe }) {
   const badges = sortBadges(me.badges)
   // The one nearest to being earned that something already counts towards: the next to go for.
   const next = nextBadge(me.badges)?.code ?? null
+  const upNext = badges.find(badge => badge.code === next) ?? null
   return (
-    <Card title={t('time.wins.badges', 'Badges')} icon={Award} tone="gold"
+    <Card title={t('time.wins.badges', 'Badges')} icon={Award} tone="gold" hint={`${earnedCount(badges)} / ${badges.length}`}
       description={t('time.wins.badges_line', '{{earned}} of {{total}} earned. They are earned anew every week.', { earned: earnedCount(badges), total: badges.length })}>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {/* The one to go for, in words: what it takes and how far it has got. */}
+      {upNext && (
+        <div data-next-badge={upNext.code} className="mb-3 flex items-center gap-3 rounded-xl border border-a-accent/50 bg-a-accent/5 p-2.5">
+          <Medal code={upNext.code} earned={false} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span className="text-xs font-semibold uppercase tracking-wide text-a-accent-text">{t('time.wins.next_badge', 'Next up')}</span>
+              <span className="font-semibold text-a-text">{words.name(upNext.code)}</span>
+            </p>
+            <p className="text-xs text-a-text-2">{words.hint(upNext.code, upNext.need)}</p>
+          </div>
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-a-text">
+            <span aria-hidden>{upNext.have}/{upNext.need}</span>
+            <span className="sr-only">{t('time.wins.progress', '{{have}} of {{need}}', { have: upNext.have, need: upNext.need })}</span>
+          </span>
+        </div>
+      )}
+      {/* Every badge as its medal, its name and how far it is; how to earn one shows when it is pointed at, focused or tapped. */}
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
         {badges.map((badge, i) => (
-          <li key={badge.code} data-badge={badge.code} data-earned={badge.earned ? 'true' : 'false'} data-next={badge.code === next ? 'true' : undefined}
-            className={`relative flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-3 text-center animate-a-rise ${badge.earned ? 'time-gold-border time-gold-wash' : badge.code === next ? 'border-a-accent/60 bg-a-accent/5' : 'border-a-border bg-a-surface'}`}
-            style={{ animationDelay: `${staggerDelay(i)}ms` }}>
-            {badge.code === next && (
-              <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-a-accent px-2 text-xs font-semibold leading-5 text-a-accent-ink">{t('time.wins.next_badge', 'Next up')}</span>
-            )}
-            <Medal code={badge.code} earned={badge.earned} size="lg" />
-            <span className="text-sm font-semibold leading-snug text-a-text">{words.name(badge.code)}</span>
-            <span className="text-xs leading-snug text-a-text-2">{words.hint(badge.code, badge.need)}</span>
+          <Tipped key={badge.code} as="li" data-badge={badge.code} data-earned={badge.earned ? 'true' : 'false'} data-next={badge.code === next ? 'true' : undefined}
+            style={{ animationDelay: `${staggerDelay(i)}ms` }} align={i % 3 === 2 ? 'right' : 'left'} text={words.hint(badge.code, badge.need)}
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-2 py-2.5 text-center animate-a-rise ${badge.earned ? 'time-gold-border time-gold-wash' : badge.code === next ? 'border-a-accent/60 bg-a-accent/5' : 'border-a-border bg-a-surface'}`}>
+            <Medal code={badge.code} earned={badge.earned} size="md" />
+            <span className="text-xs font-semibold leading-snug text-a-text">{words.name(badge.code)}</span>
             {badge.earned ? (
-              <span className="mt-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold time-gold-soft"><Check size={12} aria-hidden />{t('time.wins.earned', 'Earned')}</span>
+              <span className="mt-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold time-gold-soft"><Check size={12} aria-hidden /><span className="sr-only">{t('time.wins.earned', 'Earned')}</span></span>
             ) : (
-              <span className="mt-auto block w-full pt-1">
+              <span className="mt-auto block w-full pt-0.5">
                 <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-a-surface-2">
                   <span className="block h-full rounded-full bg-a-accent time-grow" style={{ width: `${barWidth(badgePct(badge))}%` }} />
                 </span>
-                <span className="mt-1 block text-xs font-semibold text-a-text-2">{t('time.wins.progress', '{{have}} of {{need}}', { have: badge.have, need: badge.need })}</span>
+                <span className="mt-0.5 block text-xs font-semibold tabular-nums text-a-text-2">
+                  <span aria-hidden>{badge.have}/{badge.need}</span>
+                  <span className="sr-only">{t('time.wins.progress', '{{have}} of {{need}}', { have: badge.have, need: badge.need })}</span>
+                </span>
               </span>
             )}
-          </li>
+          </Tipped>
         ))}
       </ul>
     </Card>
@@ -579,7 +632,7 @@ function WeekEmailCard() {
       <div data-week-email={on ? 'on' : 'off'}>
         <Toggle checked={on} disabled={save.isPending} onChange={next => save.mutate(next)}
           label={t('time.wins.email.toggle', 'Email me last week in short on Mondays')}
-          hint={t('time.wins.email.hint', 'Your points and place, the winners and the team’s week, to your account’s address on Monday morning. Only when there is something to tell.')} />
+          tip={t('time.wins.email.hint', 'Your points and place, the winners and the team’s week, to your account’s address on Monday morning. Only when there is something to tell.')} />
       </div>
     </Card>
   )

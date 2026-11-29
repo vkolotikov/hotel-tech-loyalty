@@ -58,6 +58,7 @@
   "draft": "Draft with AI",
   "draft_hint": "Drafted by the AI. Read it and correct it before you save.",
   "drafted": "The AI filled in what it could. Read it through, change what is wrong, then save.",
+  "figures": "The weeks in figures",
   "fill_in": "Fill in",
   "finished": "Finished",
   "finished_hint": "of {{count}} tasks in the last {{weeks}} weeks",

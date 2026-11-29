@@ -33,7 +33,6 @@
   "badges_n_other": "{{count}} badges",
   "band": {
     "done": "Everything planned is done. Great work!",
-    "goal": "Today’s goal",
     "goal_left": "{{count}} more tasks to reach today’s goal",
     "goal_left_one": "One more task to reach today’s goal",
     "goal_left_other": "{{count}} more tasks to reach today’s goal",
@@ -256,7 +255,12 @@
   "rules_line": "For finishing what was planned, and for a day that went to plan.",
   "rules_note": "Points follow your tasks as they are now: a task set back to not done gives its points back. The best {{cap}} tasks of a day count.",
   "rules_task": "For a finished task",
+  "sections": "Achievements sections",
   "see": "See achievements",
+  "short": {
+    "best_day": "Best day",
+    "last_week": "Last week"
+  },
   "span": {
     "label": "Which ranking",
     "month": "This month",
@@ -266,6 +270,12 @@
   "streak": "{{count}} days in a row",
   "streak_one": "{{count}} day in a row",
   "streak_other": "{{count}} days in a row",
+  "tab": {
+    "buddy": "Buddy",
+    "rules": "How it works",
+    "rules_line": "How points are earned, and the Monday email",
+    "week_line": "Points, the ranking, badges and thanks"
+  },
   "team": {
     "beaten": "{{points}} points together. Last week: {{last}}.",
     "goal": "Team goal: beat last week",
@@ -288,6 +298,7 @@
     "line": "Say thank you to a colleague. It is worth no points: it is said because it is meant.",
     "nobody": "There is no colleague with an account to thank yet.",
     "none": "Nobody has thanked you in the last weeks yet. Be the first to thank a colleague.",
+    "none_short": "No thanks yet. Be the first to say one.",
     "note": "A few words (if you like)",
     "note_placeholder": "Thanks for covering my rooms on Tuesday…",
     "reason": {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, CalendarDays, Clock3, Inbox, Layers, Users } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Inbox, Layers, Users } from 'lucide-react'
 import { useBoot } from '../TimeProvider'
 import { dayLabel, hours, weekdayName } from '../lib/format'
 import type { Insights } from '../lib/types'
@@ -8,6 +8,7 @@ import { LookTile } from '../settings/parts'
 import { lookOf } from '../settings/settingsLogic'
 import { Avatar } from '../ui/Avatar'
 import { Card } from '../ui/Card'
+import { IconButton } from '../ui/IconButton'
 import { Pill } from '../ui/Pill'
 import { Columns, LoadBar, ShareBar } from './charts'
 import {
@@ -142,7 +143,7 @@ export function WorkSection({ data }: { data: Insights }) {
   return (
     <div className="space-y-5">
       <Card title={t('time.insights.types_title', 'Task types')} icon={Layers}
-        description={t('time.insights.types_line', 'Planned and clocked time by type.')}>
+        description={`${t('time.insights.types_line', 'Planned and clocked time by type.')} ${t('time.insights.accuracy_line', 'Accuracy is clocked time against planned, over the tasks that were clocked: above 100 % took longer than planned.')}`}>
         {groups.length === 0 ? <p className="text-sm text-a-text-2">{t('time.insights.types_none', 'No work in this period.')}</p> : (
           <ul className="divide-y divide-a-border">
             {groups.map(g => {
@@ -174,11 +175,6 @@ export function WorkSection({ data }: { data: Insights }) {
               )
             })}
           </ul>
-        )}
-        {groups.length > 0 && (
-          <p className="mt-3 border-t border-a-border pt-3 text-xs text-a-text-2">
-            {t('time.insights.accuracy_line', 'Accuracy is clocked time against planned, over the tasks that were clocked: above 100 % took longer than planned.')}
-          </p>
         )}
       </Card>
 
@@ -263,7 +259,7 @@ export function DaysSection({ data }: { data: Insights }) {
 
       <Card title={t('time.insights.pool_title', 'The pool now')} icon={Inbox}
         description={t('time.insights.pool_line', 'Work with no day and nobody yet, by age.')}
-        action={<Link to="/time/backlog" className="text-sm font-semibold text-a-accent-text">{t('time.insights.open_pool', 'Open')}</Link>}>
+        action={<IconButton size="sm" tone="accent" icon={ArrowUpRight} to="/time/backlog" label={t('time.insights.open_pool_full', 'Open the backlog')} />}>
         {data.pool.open === 0 ? (
           <p className="text-sm text-a-text-2">{t('time.insights.pool_empty', 'The pool is empty: nothing is waiting.')}</p>
         ) : (

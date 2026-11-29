@@ -90,7 +90,8 @@ describe('Insights', () => {
     // The period by the venue's today, the default preset pressed.
     expect(html).toMatch(/Last 7 days/)
     expect(html).toMatch(/aria-pressed="true"[^>]*>Last 7 days/)
-    expect(html).toMatch(/Thursday,? 5 November/)
+    // The period shown is the header's fact, in short days.
+    expect(html).toMatch(/data-page-fact=""[^>]*>Thu,? (5 Nov|Nov 5) – Wed,? (11 Nov|Nov 11)</)
     // Figures: tasks with their change, the server's percentages, hours, load and the pool.
     expect(html).toContain('40 done')
     expect(html).toContain('+6')

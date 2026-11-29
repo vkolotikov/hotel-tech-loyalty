@@ -13,6 +13,7 @@ import { dayLabel, duration } from '../lib/format'
 import { useRefresh } from '../lib/queries'
 import type { ApplyResult, PlanResult } from '../lib/types'
 import { TextArea, Toggle } from '../ui/inputs'
+import { InfoTip } from '../ui/InfoTip'
 import { Avatar } from '../ui/Avatar'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
@@ -83,14 +84,17 @@ export function PlanDialog({ date, scope, person, onClose }: { date: string; sco
       )}>
       {!plan && make.isPending ? <PlanProgress kind="day" ai={options.use_ai} /> : !plan ? (
         <div className="space-y-4">
-          <p className="text-sm text-a-text-2">{scope === 'team'
-            ? t('time.plan.line_team', 'Who does what and when: the AI matches each task to the person whose skills, knowledge and experience fit it, within their hours and capacity, and keeps high priority work early.')
-            : t('time.plan.line_mine', 'Your open tasks fitted into your free time, high priority first, around what is already timed.')}</p>
           {!boot.ai.ready && <Notice tone="info">{t(`time.ai_state.${boot.ai.state}`, t('time.ai_state.unknown', 'The AI cannot be asked just now.'))} {t('time.plan.rules_instead', 'The planner’s rules make the plan instead.')}</Notice>}
           <div className="space-y-3 rounded-2xl border border-a-border p-3">
-            <Toggle label={t('time.plan.opt_ai', 'Plan with AI')} hint={t('time.plan.opt_ai_hint', 'Off: the rules plan (skills, preferences, experience, free time).')} checked={options.use_ai} disabled={!boot.ai.ready} onChange={v => setOptions(o => ({ ...o, use_ai: v }))} />
-            <Toggle label={t('time.plan.opt_overdue', 'Bring in overdue work')} hint={t('time.plan.opt_overdue_hint', 'Unfinished tasks from the last 30 days.')} checked={options.include_overdue} onChange={v => setOptions(o => ({ ...o, include_overdue: v }))} />
-            <Toggle label={t('time.plan.opt_pool', 'Fill free time from the pool')} hint={t('time.plan.opt_pool_hint', 'Open tasks nobody has taken, that the skills allow.')} checked={options.include_pool} onChange={v => setOptions(o => ({ ...o, include_pool: v }))} />
+            <div className="flex items-center gap-1 text-xs font-medium text-a-text-2">
+              {t('time.plan.options', 'What to plan')}
+              <InfoTip text={scope === 'team'
+                ? t('time.plan.line_team', 'Who does what and when: the AI matches each task to the person whose skills, knowledge and experience fit it, within their hours and capacity, and keeps high priority work early.')
+                : t('time.plan.line_mine', 'Your open tasks fitted into your free time, high priority first, around what is already timed.')} />
+            </div>
+            <Toggle label={t('time.plan.opt_ai', 'Plan with AI')} tip={t('time.plan.opt_ai_hint', 'Off: the rules plan (skills, preferences, experience, free time).')} checked={options.use_ai} disabled={!boot.ai.ready} onChange={v => setOptions(o => ({ ...o, use_ai: v }))} />
+            <Toggle label={t('time.plan.opt_overdue', 'Bring in overdue work')} tip={t('time.plan.opt_overdue_hint', 'Unfinished tasks from the last 30 days.')} checked={options.include_overdue} onChange={v => setOptions(o => ({ ...o, include_overdue: v }))} />
+            <Toggle label={t('time.plan.opt_pool', 'Fill free time from the pool')} tip={t('time.plan.opt_pool_hint', 'Open tasks nobody has taken, that the skills allow.')} checked={options.include_pool} onChange={v => setOptions(o => ({ ...o, include_pool: v }))} />
             <Toggle label={t('time.plan.opt_timed', 'Re-plan tasks that already have a time')} checked={options.include_timed} onChange={v => setOptions(o => ({ ...o, include_timed: v }))} />
           </div>
           {options.use_ai && (

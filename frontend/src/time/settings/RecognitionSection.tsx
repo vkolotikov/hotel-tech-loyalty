@@ -1,20 +1,21 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, EyeOff, Medal, Minus, Plus, Smile, Target, Trophy, User, type LucideIcon } from 'lucide-react'
+import { EyeOff, HelpCircle, Medal, Minus, Plus, Smile, Target, Trophy, User, type LucideIcon } from 'lucide-react'
 import { useBoot } from '../TimeProvider'
 import { errorText } from '../lib/errors'
 import { useRefresh } from '../lib/queries'
 import { plannerApi } from '../lib/tasks'
 import type { RecognitionMode } from '../lib/types'
 import { Card } from '../ui/Card'
+import { IconButton } from '../ui/IconButton'
 import { Toggle } from '../ui/inputs'
 import { useToast } from '../ui/Toast'
 import { Buddy } from '../wins/Buddy'
 import { BUDDY_KINDS } from '../wins/buddyLogic'
 import { GOAL_MAX, GOAL_MIN, MODES, modeOf } from '../wins/winsLogic'
 import { MODE_WORDS } from '../wins/words'
+import { ChosenMark } from './parts'
 
 const MODE_ICON: Record<RecognitionMode, LucideIcon> = { ranking: Trophy, podium: Medal, own: User, off: EyeOff }
 
@@ -52,7 +53,7 @@ export function RecognitionSection({ can }: { can: boolean }) {
   return (
     <div className="space-y-4">
       <Card title={t('time.settings.recognition.title', 'Who sees the week’s ranking')} icon={Trophy} tone="gold"
-        description={t('time.settings.recognition.line', 'Points and badges are each person’s own. Choose how much of the comparison your team sees.')}>
+        description={`${t('time.settings.recognition.line', 'Points and badges are each person’s own. Choose how much of the comparison your team sees.')} ${t('time.settings.recognition.note', 'Only finished work is counted and shown; nobody’s late or unfinished tasks appear anywhere. A manager always sees the whole ranking.')}`}>
         <div role="radiogroup" aria-label={t('time.settings.recognition.title', 'Who sees the week’s ranking')} className="grid gap-3 md:grid-cols-2">
           {MODES.map(mode => {
             const on = current === mode
@@ -66,34 +67,27 @@ export function RecognitionSection({ can }: { can: boolean }) {
                   <span className="block text-sm font-semibold text-a-text">{t(`time.settings.recognition.mode.${mode}`, MODE_WORDS[mode].title)}</span>
                   <span className="mt-0.5 block text-sm text-a-text-2">{t(`time.settings.recognition.mode_line.${mode}`, MODE_WORDS[mode].line)}</span>
                 </span>
-                {on && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-a-accent px-2 py-0.5 text-xs font-semibold text-a-accent-ink"><Check size={12} aria-hidden />{t('time.settings.planning.chosen', 'In use')}</span>}
+                {on && <ChosenMark label={t('time.settings.planning.chosen', 'In use')} />}
               </button>
             )
           })}
         </div>
-        <p className="mt-4 text-sm text-a-text-2">
-          {t('time.settings.recognition.note', 'Only finished work is counted and shown; nobody’s late or unfinished tasks appear anywhere. A manager always sees the whole ranking.')}
-        </p>
       </Card>
 
       {current !== 'off' && (
         <Card title={t('time.settings.recognition.goal_title', 'The daily goal')} icon={Target} tone="gold"
-          description={t('time.settings.recognition.goal_line', 'How many finished tasks of a day reach the goal.')}>
-          <div className="flex flex-wrap items-center gap-4">
+          description={`${t('time.settings.recognition.goal_line', 'How many finished tasks of a day reach the goal.')} ${t('time.settings.recognition.goal_note', 'A day of few long tasks also reaches it when everything planned is finished on a well-filled day. The streak counts the days in a row with the goal reached.')}`}
+          action={<IconButton size="sm" icon={HelpCircle} to="/time/wins?tab=rules" label={t('time.settings.recognition.see_rules', 'See how points are earned')} />}>
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2" role="group" aria-label={t('time.settings.recognition.goal_title', 'The daily goal')}>
               <button type="button" className={step} disabled={off || goal <= GOAL_MIN} onClick={() => setGoal(goal - 1)}
-                aria-label={t('time.settings.recognition.goal_less', 'One task fewer')}><Minus size={16} aria-hidden /></button>
+                aria-label={t('time.settings.recognition.goal_less', 'One task fewer')} title={t('time.settings.recognition.goal_less', 'One task fewer')}><Minus size={16} aria-hidden /></button>
               <output aria-live="polite" className="min-w-14 text-center font-a-display text-4xl leading-none text-a-text">{goal}</output>
               <button type="button" className={step} disabled={off || goal >= GOAL_MAX} onClick={() => setGoal(goal + 1)}
-                aria-label={t('time.settings.recognition.goal_more', 'One task more')}><Plus size={16} aria-hidden /></button>
+                aria-label={t('time.settings.recognition.goal_more', 'One task more')} title={t('time.settings.recognition.goal_more', 'One task more')}><Plus size={16} aria-hidden /></button>
             </div>
-            <p className="min-w-0 flex-1 basis-64 text-sm text-a-text-2">
-              {t('time.settings.recognition.goal_note', 'A day of few long tasks also reaches it when everything planned is finished on a well-filled day. The streak counts the days in a row with the goal reached.')}
-            </p>
+            <p className="text-sm text-a-text-2">{t('time.settings.recognition.goal_unit', 'finished tasks a day', { count: goal })}</p>
           </div>
-          <p className="mt-4 text-sm">
-            <Link to="/time/wins" className="font-semibold text-a-accent-text">{t('time.settings.recognition.see_rules', 'See how points are earned')}</Link>
-          </p>
         </Card>
       )}
 
@@ -104,7 +98,7 @@ export function RecognitionSection({ can }: { can: boolean }) {
             <div className="min-w-0 flex-1 basis-72">
               <Toggle checked={buddies} disabled={off} onChange={on => save.mutate({ key: 'planner_buddies', value: on ? 'on' : 'off' })}
                 label={t('time.settings.recognition.buddies_toggle', 'Show the characters')}
-                hint={t('time.settings.recognition.buddies_hint', 'Switched off, nobody is shown a character and nobody is offered one. Points and badges stay as they are.')} />
+                tip={t('time.settings.recognition.buddies_hint', 'Switched off, nobody is shown a character and nobody is offered one. Points and badges stay as they are.')} />
             </div>
             <div aria-hidden data-buddies={buddies ? 'on' : 'off'} className={`flex flex-wrap items-end gap-1 ${buddies ? '' : 'opacity-40'}`}>
               {BUDDY_KINDS.map(kind => <Buddy key={kind} kind={kind} mood="ready" still size={48} />)}

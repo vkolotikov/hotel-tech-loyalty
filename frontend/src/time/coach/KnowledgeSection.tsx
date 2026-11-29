@@ -16,6 +16,7 @@ import type { AiContext, CoachOverview, Drafts, TaskNote, TypeNote } from '../li
 import { Card } from '../ui/Card'
 import { Pill } from '../ui/Pill'
 import { Select, TextArea, TextInput } from '../ui/inputs'
+import { TipField } from '../ui/Field'
 import { useToast } from '../ui/Toast'
 import {
   GOALS_MAX, MINUTES_MAX, MINUTES_MIN, NOTE_MAX, TEXT_MAX, knowledgeProblem, mergeNotes, personDraftBody, taskEntry, taskRows, typeEntry, typeRows,
@@ -147,6 +148,7 @@ export function KnowledgeSection({ data }: { data: CoachOverview }) {
   }, [tasks])
 
   const draftHint = t('time.coach.draft_hint', 'Drafted by the AI. Read it and correct it before you save.')
+  const draftMark = <Pill tone="ai" title={draftHint}><Sparkles size={11} aria-hidden />{t('time.coach.ai_draft', 'AI draft')}</Pill>
   const draftButton = (kind: 'people' | 'types' | 'business') => (
     <Button size="sm" variant="secondary" onClick={() => draft.mutate(kind)} loading={draft.isPending && draft.variables === kind} disabled={!boot.ai.ready || draft.isPending}>
       <Sparkles size={14} aria-hidden />{t('time.coach.draft', 'Draft with AI')}
@@ -161,18 +163,24 @@ export function KnowledgeSection({ data }: { data: CoachOverview }) {
       <Card title={t('time.coach.business', 'The business')} icon={Building2} tone="accent"
         description={t('time.coach.business_line', 'What the AI should know before it plans anyone’s day.')} action={draftButton('business')}>
         <div className="space-y-4">
-          <Field label={t('time.coach.about', 'About the business')} hint={drafted.context.has('about') ? draftHint : t('time.coach.about_hint', 'What the venue does, its size, its busy days and hours, what guests expect.')}>
-            <TextArea rows={4} value={context.about} maxLength={TEXT_MAX} className={drafted.context.has('about') ? DRAFTED : ''} onChange={e => editContext('about', e.target.value)}
-              placeholder={t('time.coach.about_placeholder', 'A 40-room boutique hotel by the sea; check-out by 11, check-in from 15; weekends are full…')} />
-          </Field>
-          <Field label={t('time.coach.rules', 'House rules')} hint={drafted.context.has('rules') ? draftHint : t('time.coach.rules_hint', 'What must always happen, in what order, and what nobody may do alone.')}>
-            <TextArea rows={4} value={context.rules} maxLength={TEXT_MAX} className={drafted.context.has('rules') ? DRAFTED : ''} onChange={e => editContext('rules', e.target.value)}
-              placeholder={t('time.coach.rules_placeholder', 'Rooms are cleaned before 14:00; trainees never close the till alone; the spa opens at 9…')} />
-          </Field>
-          <Field label={t('time.coach.goals', 'Goals')} hint={drafted.context.has('goals') ? draftHint : t('time.coach.goals_hint', 'What the plans should aim for this season.')}>
-            <TextArea rows={2} value={context.goals} maxLength={GOALS_MAX} className={drafted.context.has('goals') ? DRAFTED : ''} onChange={e => editContext('goals', e.target.value)}
-              placeholder={t('time.coach.goals_placeholder', 'Fewer late check-ins; train two more people on the front desk…')} />
-          </Field>
+          <TipField label={t('time.coach.about', 'About the business')} tip={t('time.coach.about_hint', 'What the venue does, its size, its busy days and hours, what guests expect.')} fact={drafted.context.has('about') ? draftMark : undefined}>
+            {id => (
+              <TextArea id={id} rows={4} value={context.about} maxLength={TEXT_MAX} className={drafted.context.has('about') ? DRAFTED : ''} onChange={e => editContext('about', e.target.value)}
+                placeholder={t('time.coach.about_placeholder', 'A 40-room boutique hotel by the sea; check-out by 11, check-in from 15; weekends are full…')} />
+            )}
+          </TipField>
+          <TipField label={t('time.coach.rules', 'House rules')} tip={t('time.coach.rules_hint', 'What must always happen, in what order, and what nobody may do alone.')} fact={drafted.context.has('rules') ? draftMark : undefined}>
+            {id => (
+              <TextArea id={id} rows={4} value={context.rules} maxLength={TEXT_MAX} className={drafted.context.has('rules') ? DRAFTED : ''} onChange={e => editContext('rules', e.target.value)}
+                placeholder={t('time.coach.rules_placeholder', 'Rooms are cleaned before 14:00; trainees never close the till alone; the spa opens at 9…')} />
+            )}
+          </TipField>
+          <TipField label={t('time.coach.goals', 'Goals')} tip={t('time.coach.goals_hint', 'What the plans should aim for this season.')} fact={drafted.context.has('goals') ? draftMark : undefined}>
+            {id => (
+              <TextArea id={id} rows={2} value={context.goals} maxLength={GOALS_MAX} className={drafted.context.has('goals') ? DRAFTED : ''} onChange={e => editContext('goals', e.target.value)}
+                placeholder={t('time.coach.goals_placeholder', 'Fewer late check-ins; train two more people on the front desk…')} />
+            )}
+          </TipField>
         </div>
       </Card>
 
@@ -238,9 +246,9 @@ export function KnowledgeSection({ data }: { data: CoachOverview }) {
                     : <Button size="sm" onClick={() => savePerson.mutate(d)} loading={savePerson.isPending && savePerson.variables?.person === d.person} disabled={savePerson.isPending}>{t('time.common.save', 'Save')}</Button>}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={t('time.team.job_title', 'Job title')} hint={d.now.job_title ? t('time.coach.now', 'Now: {{text}}', { text: d.now.job_title }) : undefined}>
-                    <TextInput value={d.job_title} maxLength={80} onChange={e => editPerson(d.person, { job_title: e.target.value })} />
-                  </Field>
+                  <TipField label={t('time.team.job_title', 'Job title')} fact={d.now.job_title ? t('time.coach.now', 'Now: {{text}}', { text: d.now.job_title }) : undefined}>
+                    {id => <TextInput id={id} value={d.job_title} maxLength={80} onChange={e => editPerson(d.person, { job_title: e.target.value })} />}
+                  </TipField>
                   <Field label={t('time.team.knowledge', 'What they know')}>
                     <TextArea rows={2} value={d.knowledge} maxLength={1000} onChange={e => editPerson(d.person, { knowledge: e.target.value })} />
                   </Field>

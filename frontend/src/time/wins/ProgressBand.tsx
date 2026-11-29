@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, CalendarCheck, Star, Trophy } from 'lucide-react'
+import { CalendarCheck, ChevronRight, Star, Trophy } from 'lucide-react'
 import { useRecognition } from '../lib/queries'
 import type { Recognition } from '../lib/types'
+import { IconButton } from '../ui/IconButton'
 import { GoalRing, LevelChip, StreakChip, WeekDots } from './parts'
 import { levelOf, nextStep } from './winsLogic'
 
@@ -11,7 +11,8 @@ import { levelOf, nextStep } from './winsLogic'
  * a ring (the person's character inside it, in the mood of the day and in what it wears), what earns the next points,
  * today's and the week's points, the streak, the level, how full the calendar is, the week day by day and the way to
  * Achievements. Every figure is the server's (time/recognition); nothing shows when the
- * organisation switched recognition off or the person is not on the team list.
+ * organisation switched recognition off or the person is not on the team list. Since 2026-11-29 ("minimize copy, more
+ * icons") each figure is its icon and the number; the sentence it stood in is its tooltip and what is read out.
  */
 export function ProgressBand() {
   const { data } = useRecognition()
@@ -30,46 +31,46 @@ export function ProgressBandView({ data }: { data: Recognition }) {
       : step.code === 'sweep' ? t('time.wins.band.sweep_left', 'Finish the last {{count}} tasks for a clean sweep', { count: step.left })
         : t('time.wins.band.done', 'Everything planned is done. Great work!')
   const chip = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold'
+  const placed = me.week.rank !== null && me.week.of !== null && me.week.of > 1
+  // A figure as its icon and number: the whole sentence for a pointer (the title) and a screen reader.
+  const words = {
+    today: t('time.wins.band.today', 'Today: {{count}} points', { count: today.points }),
+    week: `${t('time.wins.band.week', 'This week: {{count}} points', { count: me.week.points })}${placed ? ` · ${t('time.wins.place', 'Place {{rank}} of {{of}}', { rank: me.week.rank, of: me.week.of })}` : ''}`,
+    planned: today.planned_pct === null ? '' : `${t('time.wins.band.planned', 'Day planned: {{pct}} %', { pct: today.planned_pct })}. ${t('time.wins.band.planned_hint', 'Plan at least {{share}} % of your working time for the planning bonus', { share })}`,
+  }
 
   return (
     <section aria-label={t('time.wins.band.title', 'My progress')} data-goal-met={today.goal_met ? 'true' : 'false'}
-      className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border p-4 shadow-a-sm ${today.goal_met ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface'}`}>
+      className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-4 py-3 shadow-a-sm ${today.goal_met ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface'}`}>
       <div className="flex min-w-0 flex-1 basis-72 items-center gap-3.5">
         <GoalRing data={data} me={me} at="band" />
         <div className="min-w-0">
-          <p className={`text-xs font-semibold uppercase tracking-wide ${today.goal_met ? 'time-gold-text' : 'text-a-text-2'}`}>
-            {today.goal_met ? t('time.wins.band.goal_met', 'Daily goal reached') : t('time.wins.band.goal', 'Today’s goal')}
-          </p>
+          {today.goal_met && <p className="text-xs font-semibold uppercase tracking-wide time-gold-text">{t('time.wins.band.goal_met', 'Daily goal reached')}</p>}
           <p className="font-a-display text-lg leading-snug text-a-text">{headline}</p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={`${chip} time-gold-soft`}>
-          <Star size={14} aria-hidden />{t('time.wins.band.today', 'Today: {{count}} points', { count: today.points })}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span data-chip="today" title={words.today} className={`${chip} time-gold-soft`}>
+          <Star size={14} aria-hidden /><span aria-hidden>{today.points}</span><span className="sr-only">{words.today}</span>
         </span>
-        <StreakChip streak={me.streak} />
+        <StreakChip streak={me.streak} short />
         {levelOf(me) && <LevelChip level={levelOf(me)!.level} className="px-2.5 py-0.5" />}
-        <span className={`${chip} bg-a-surface-2 text-a-text`}>
+        <span data-chip="week" title={words.week} className={`${chip} bg-a-surface-2 text-a-text`}>
           <Trophy size={14} aria-hidden className="time-gold-text" />
-          {t('time.wins.band.week', 'This week: {{count}} points', { count: me.week.points })}
-          {me.week.rank !== null && me.week.of !== null && me.week.of > 1 && (
-            <span className="text-a-text-2">· {t('time.wins.place', 'Place {{rank}} of {{of}}', { rank: me.week.rank, of: me.week.of })}</span>
-          )}
+          <span aria-hidden>{me.week.points}{placed && <span className="text-a-text-2"> · #{me.week.rank}</span>}</span>
+          <span className="sr-only">{words.week}</span>
         </span>
         {today.planned_pct !== null && (
-          <span className={`${chip} ${today.day_planned ? 'time-gold-soft' : 'bg-a-surface-2 text-a-text-2'}`}
-            title={t('time.wins.band.planned_hint', 'Plan at least {{share}} % of your working time for the planning bonus', { share })}>
-            <CalendarCheck size={14} aria-hidden />{t('time.wins.band.planned', 'Day planned: {{pct}} %', { pct: today.planned_pct })}
+          <span data-chip="planned" title={words.planned} className={`${chip} ${today.day_planned ? 'time-gold-soft' : 'bg-a-surface-2 text-a-text-2'}`}>
+            <CalendarCheck size={14} aria-hidden /><span aria-hidden>{today.planned_pct} %</span><span className="sr-only">{words.planned}</span>
           </span>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-3 lg:flex-none lg:basis-auto lg:justify-end lg:gap-5">
+      <div className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-2 lg:flex-none lg:basis-auto lg:justify-end">
         <WeekDots days={me.days} today={data.today} />
-        <Link to="/time/wins" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-a-accent-text">
-          {t('time.nav.wins', 'Achievements')}<ArrowRight size={15} aria-hidden />
-        </Link>
+        <IconButton size="sm" tone="accent" icon={ChevronRight} to="/time/wins" label={t('time.nav.wins', 'Achievements')} />
       </div>
     </section>
   )

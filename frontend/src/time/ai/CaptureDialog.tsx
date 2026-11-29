@@ -12,6 +12,7 @@ import { assignable, usePeople, useRefresh } from '../lib/queries'
 import { choosable, rightsOf } from '../lib/rights'
 import { PRIORITIES, plannerApi } from '../lib/tasks'
 import { Select, TextArea, TextInput } from '../ui/inputs'
+import { InfoTip } from '../ui/InfoTip'
 import { staggerDelay } from '../lib/motion'
 import { Orb, ShimmerLines } from '../ui/motion'
 import { SidePanel } from '../ui/SidePanel'
@@ -96,16 +97,19 @@ export function CaptureDialog({ onClose, date, initialText = '' }: { onClose: ()
         </div>
       ) : !rows ? (
         <div className="space-y-4">
-          <p className="text-sm text-a-text-2">{t('time.capture.line', 'Paste a message or notes, or speak: “Tomorrow at 10 Anna deep-cleans room 204, then the boiler check, about an hour.” The AI writes the tasks; you check them before anything is saved.')}</p>
           {!ready && <Notice tone="warning">{t(`time.ai_state.${boot.ai.state}`, t('time.ai_state.unknown', 'The AI cannot be asked just now.'))}</Notice>}
-          <div className="flex items-start gap-3">
+          <div>
+            <div className="mb-1 flex min-h-5 items-center gap-1 text-xs font-medium text-a-text-2">
+              {t('time.capture.text', 'What needs doing')}
+              <InfoTip text={t('time.capture.line', 'Paste a message or notes, or speak: “Tomorrow at 10 Anna deep-cleans room 204, then the boiler check, about an hour.” The AI writes the tasks; you check them before anything is saved.')} />
+            </div>
             <TextArea rows={8} value={text} onChange={e => setText(e.target.value)} maxLength={10000} aria-label={t('time.capture.text', 'What needs doing')}
-              placeholder={t('time.capture.placeholder', 'What needs doing, by whom and when…')} />
+              placeholder={t('time.capture.example', 'Tomorrow at 10 Anna deep-cleans room 204, then the boiler check, about an hour…')} />
           </div>
           {boot.features.voice && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               <VoiceButton big language={i18n.language} onText={words => setText(before => appendWords(before, words))} label={t('time.capture.speak', 'Speak the tasks')} />
-              <span className="text-xs text-a-text-2">{t('time.capture.speak_line', 'Press, speak up to two minutes, press again. The words appear above for you to check.')}</span>
+              <InfoTip text={t('time.capture.speak_line', 'Press, speak up to two minutes, press again. The words appear above for you to check.')} />
             </div>
           )}
         </div>

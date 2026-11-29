@@ -451,12 +451,69 @@ The owner: "let's do next steps or improvements" — the items the round before 
   Two more moments are celebrated: the best day yet (with confetti) and a colleague's thank-you (quietly, and also
   for someone whose own points did not move).
 
+## Less copy, more icons (2026-11-29)
+
+The owner: "minimize copy in planner, make it easier to use, more logical, no need unnecessary descriptions … more
+icons, minimal copy, great modern clean user friendly design". Nothing on the server changed, no figure and no rule:
+the screens say less and show the same. Visible words, counted in a browser the same way before and after over the
+nineteen pages of the tour (text a person sees, not what is kept for a screen reader or folded away): **5,449 → 2,703,
+half**. Achievements 657 → 238, Team & skills 745 → 327, the AI coach 279 → 99, the AI assistant 203 → 81, the Planner's
+day 340 → 198, My day 281 → 184, Settings' sections 109–274 → 15–100.
+
+- **A sentence of explanation is an (i).** `ui/InfoTip` is a small button named with the sentence (what a screen
+  reader reads), with a bubble that shows on hover, on focus and at a tap; no script decides whether it shows — script
+  only keeps the bubble inside the page (`ui/tipLogic.ts` `tipLeft`: on a phone an (i) beside a title sits near the
+  right edge). `ui/Page`'s `line` and `ui/Card`'s `description` are that (i); a section tab's `caption` and a figure's
+  `tip` are tooltips. What stays in sight beside a title is data: `Page`'s `fact` (the day shown, the period), a
+  card's `hint` (a count, "2 / 11"), a figure's `hint` ("of 8 h"). `ui/InfoTip`'s `Tipped` gives the same bubble to
+  anything that should explain itself when asked (a badge).
+- **One row for a page's header** (`ui/Page`): the area's icon, the title (28–30 px, was 40; 24 px on a phone), the
+  (i), the fact, the actions. The title keeps at least 16rem of the row: on a phone a button with words goes under
+  it, an icon alone still fits beside it, and a name too long for one line (other languages) takes two, never an
+  ellipsis. Checked in all five languages at 1440 and 390 px: nothing cut, no key shown, nothing over the edge.
+- **Sections are one strip of tabs** (`ui/SectionNav`: icon, title, what waits there; it scrolls sideways on a phone),
+  **figures are compact** (`ui/StatTile`, `StatRow`: the icon, the label over the figure, a fact beside it — half the
+  height), and a long list of signals shows four and folds the rest (`ui/SignalList`, `lib/signals.ts`
+  `splitSignals`; five show whole, since a press that opens one line is not worth it).
+- **Icon-only actions carry their name** (`ui/IconButton`: `aria-label` and tooltip; `pressed` makes it a switch): a
+  person's "Plan their day with AI" and "Edit", the Planner's "Show people who are off", a card's "+", the ways to the
+  team planner, the backlog, the assistant and Recognition's settings. The AI's own buttons say what they plan ("Plan
+  my day", "Plan the team"); "with AI" is their colour and wand, and their name for a pointer and a screen reader.
+- **Forms explain themselves with (i)s** (`ui/Field.tsx`): `TipField` (the label names the control by its id; the (i)
+  sits outside the label, so a press on it never lands on the control; `fact` for data such as "Ends at 10:30"),
+  `Group` (a titled group of controls) and `Toggle`'s `tip`.
+- **Achievements in three sections** (`?tab=`, rules in `wins/winsLogic.ts` `winsTabs`, `winsTab`): **My week** (the
+  hero, the ranking, the badges, thanks), **Buddy** (the character and its outfit; only where one can be chosen) and
+  **How it works** (how points are earned, the Monday email). The page is 1,384 px tall where it was 2,496. In the
+  hero, last week and the best day are two chips; the team's goal is its points against last week's with its bar; a
+  ranking row's points and finished tasks are figures. A badge is its medal, its name and how far it is — how to earn
+  it shows when it is pointed at, focused or tapped — and the one to go for is named above them with what it takes.
+- **Team & skills**: a person's card is six rows — icon, a short label (Hours, Days, Pool, Fits, Knows, History; the
+  whole label is the tooltip and what is read out), the value — instead of six headed blocks; a row with nothing to
+  say is not drawn; the work days are seven two-letter marks; the history by type opens at a press. 2,156 → 1,413 px.
+- **My day and the Planner**: the day is the header's fact (the time is the pulse card's and the timeline's); the
+  band of progress shows each figure as its icon and number (⭐ today's points, the streak, the level, 🏆 the week's
+  points and place, the day planned), its sentence as the tooltip; a card with nothing in it ("Without a time") is not
+  drawn; how the board works, the venue's zone and the standard day are the toolbar's (i) rather than two lines under
+  the board; the pool is one row that leads to it.
+- **The AI pages**: the assistant opens on its question and the starters (what it knows of is the page's (i)), its
+  tools are icon rows, and the "Enter sends" line is the box's tooltip; the coach's sections come first and the weeks
+  to learn from under them, its checklist says what is missing by name (what to write is the item's tooltip), and a
+  strategy is one button until it is asked for. The plan and capture dialogs keep their options and say the rest in
+  (i)s; the capture box shows an example as its placeholder.
+- **Settings**: a section is a tab; an option card is its icon, its name and one line, the one in use ticked; hints
+  are (i)s; Account is three rows that lead somewhere.
+
+What was removed from the bundles is what is no longer said anywhere (the lines that only repeated a label); every
+sentence that explains something is still there, in an (i) or a tooltip, in all five languages. 45 short strings are
+new (the short labels, the tabs' names, the tooltips that replaced fragments).
+
 ## The areas
 
 | Area | Address | What it does |
 |---|---|---|
 | My day | `/time` | greeting, quick add (type, With AI, Speak), the band of progress (daily goal, points, streak, place), figures, now / up next with Start / Pause / Finish, my day on the clock (press an hour to add, drag to move), without a time, AI briefing, heads-up, overdue (to today), from the pool (Take), my week, the day's note; "Plan my day with AI" |
-| Achievements | `/time/wins` (`?span=month|past`) | my week's points, place and streak, each day as a bar, today's goal with my character; my level and what the next one unlocks; the choice of a character and its outfit; the ranking — this week's with the team's shared goal and the team's characters on its podium, this month's, the past weeks' podiums (each as far as the organisation shows it); my badges with the next one to go for; how points are earned; a manager's way to Settings → Recognition. Not in the menu when recognition is off |
+| Achievements | `/time/wins` (`?tab=buddy|rules`, `?span=month|past`) | **My week**: my week's points, place and streak, each day as a bar, today's goal with my character, my level and what the next one unlocks; the ranking — this week's with the team's shared goal and the team's characters on its podium, this month's, the past weeks' podiums (each as far as the organisation shows it); my badges with the next one to go for; thanks. **Buddy**: the choice of a character and its outfit. **How it works**: how points are earned, the Monday email. A manager's way to Settings → Recognition. Not in the menu when recognition is off |
 | Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as lanes of hours per person (drag to another time or person; drop untimed work on an hour), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
 | Backlog & pool | `/time/backlog` (`?tab=mine|pool|team`) | my bucket, the open pool by horizon (take, plan for today or tomorrow), the team's buckets (manager) |
 | Team & skills | `/time/team` | each person's hours, days, break, skills, preferred work, knowledge, shown experience and today's load; a manager edits the profile |
@@ -533,6 +590,14 @@ P Planner, B Backlog, ? shortcuts.
 - **The module**: its own product, packages and access (`tests/Feature/AdminAccess/TimeModuleAccessTest.php`,
   `tests/Unit/Support/PlanModulesTest.php`, `tests/Feature/Auth/PlanModulesControllerTest.php`; frontend
   `pages/productSignup.test.ts`, `workspace/lib/landing.test.ts`).
+- **Less copy, more icons** (2026-11-29): a page's sentence and a card's description are (i)s and never paragraphs, a
+  tab's caption is its tooltip, a figure's fact stays beside it, an icon-only action is named, a labelled control's
+  (i) sits outside its label, the bubble stays inside the page (`ui/ui.test.tsx`, `tipLeft`); no page uses the shared
+  page header or a hint under a shared field (`time/tokens.test.ts`); Achievements' sections (`wins/wins.test.ts`
+  `winsTabs`, `winsTab`; `wins/WinsPage.test.tsx`: the rules, the picker and the email each in their section, the
+  badge that explains itself, the one to go for, the chips); signals that fold (`lib/lib.test.ts` `splitSignals`); My
+  day, the Planner, Team, Settings, Insights (`today/TodayPage.test.tsx`, `team/TeamPage.test.tsx`,
+  `settings/SettingsPage.test.tsx`, `insights/InsightsPage.test.tsx`).
 - **Frontend**: only `a-*` and `time-*` classes, only the listed areas, nothing from another workspace
   (`time/tokens.test.ts`); every word in five languages (`time/i18n/timeLocales.test.ts`); palette pinned
   (`time/theme/timeContrast.test.ts`); decisions in pure functions with tests (`*Logic.ts`, `timeline.ts`).
@@ -569,6 +634,10 @@ P Planner, B Backlog, ? shortcuts.
 - A thank-you cannot be edited, only taken back on its day; a manager cannot remove one (there is no moderation: the
   note is seen by its receiver alone). The Monday email goes to the address of the person's account and has no
   unsubscribe link of its own: it is switched off where it was switched on, on Achievements.
+- An (i) and a tooltip need a pointer, the keyboard or a tap: a sentence in an (i) shows at a tap on a phone, but a
+  plain tooltip (a figure's `tip`, a tab's caption, an icon button's name) does not — a phone user reads the label
+  and the icon, and a screen reader the name. Nothing a person needs in order to act is only in a plain tooltip.
+- The (i)'s bubble is drawn under its button and can run off the bottom of a short window (the page scrolls to it).
 - Last week in short is closed per device: a person who closes it on a phone still sees it on a computer.
 - The team's moment is celebrated only in a planner that is open when the answer arrives (within a few minutes of the
   task that did it); anyone who opens it later finds the strip gold and no celebration.

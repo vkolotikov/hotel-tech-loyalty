@@ -36,14 +36,18 @@ export function Medal({ code, earned, size = 'md', icon }: { code?: string; earn
   return <span aria-hidden data-earned={earned ? 'true' : 'false'} className={`time-medal shrink-0 ${MEDAL[size]}`}><Icon size={MEDAL_ICON[size]} /></span>
 }
 
-/** Days in a row with the daily goal met: a flame that flickers from the second day on. Nothing at none. */
-export function StreakChip({ streak }: { streak: number }) {
+/**
+ * Days in a row with the daily goal met: a flame that flickers from the second day on. Nothing at none. `short` shows
+ * the number alone (the words are the tooltip and what is read out).
+ */
+export function StreakChip({ streak, short = false }: { streak: number; short?: boolean }) {
   const { t } = useTranslation()
   if (streak < 1) return null
+  const words = t('time.wins.streak', '{{count}} days in a row', { count: streak })
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold time-gold-soft">
+    <span data-streak={streak} title={short ? words : undefined} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold time-gold-soft">
       <Flame size={14} aria-hidden className={streak >= 2 ? 'time-flicker' : ''} />
-      {t('time.wins.streak', '{{count}} days in a row', { count: streak })}
+      {short ? <><span aria-hidden>{streak}</span><span className="sr-only">{words}</span></> : words}
     </span>
   )
 }

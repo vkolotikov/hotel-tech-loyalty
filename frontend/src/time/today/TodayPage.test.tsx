@@ -75,7 +75,27 @@ describe('My day', () => {
 
   it('greets by the venue’s clock and offers the AI plan', () => {
     expect(html).toContain('Good afternoon, Anna')
-    expect(html).toContain('Plan my day with AI')
+    // The AI's button says what it plans; "with AI" is its colour, its wand, and its name for a pointer and a screen reader.
+    expect(html).toMatch(/title="Plan my day with AI" aria-label="Plan my day with AI"[^>]*>.*?Plan my day</)
+  })
+
+  it('keeps the header to one row: the day as a fact, no sentence under the title', () => {
+    expect(html).toMatch(/<p data-page-fact="" class="[^"]*">Wednesday,? (4 November|November 4)<\/p>/)
+    // The venue's time is the pulse card's and the timeline's; the header does not say it a third time.
+    expect(html).not.toMatch(/data-page-fact=""[^>]*>[^<]*13:20/)
+  })
+
+  it('explains each card in an (i), not in a line under its title', () => {
+    for (const sentence of ['Press an empty hour to add a task there; drag a task to move it.', 'Give them a time, or let the AI fit them into your day.', 'Everyone sees it on this day.']) {
+      expect(html).toContain(`aria-label="${sentence}"`)
+      expect(html).not.toContain(`<p class="truncate text-xs text-a-text-2">${sentence}</p>`)
+    }
+    // The figures are one compact row; what each counts is its tooltip.
+    expect(html).toContain('role="group" aria-label="Today in figures"')
+    expect(html).toContain('title="Open tasks from the last 30 days"')
+    // The ways on are icons with their names.
+    expect(html).toMatch(/<a aria-label="Team planner" title="Team planner"[^>]*href="\/time\/plan\?date=2026-11-04"/)
+    expect(html).toMatch(/<button type="button" aria-label="Let the AI fit them in" title="Let the AI fit them in"/)
   })
 
   it('shows what is on now, the day on the clock, the untimed work and the overdue', () => {
@@ -146,5 +166,17 @@ describe('the Planner', () => {
   it('offers a staff member the AI plan of their own day, not the team’s', () => {
     expect(html).toContain('Plan my day with AI')
     expect(html).not.toContain('Plan the team with AI')
+  })
+
+  it('says how the board works in the toolbar’s (i), and switches people who are off with an icon', () => {
+    // One sentence of how, the venue's zone and the standard day: asked for, not printed under the board.
+    expect(html).toMatch(/aria-label="Press an empty hour to add a task; drag a task to another time or person, or a task from “Without a time” onto the day\. Times are the venue’s \(Europe\/Riga\)\. 8 h is the standard working day\."/)
+    expect(html).not.toMatch(/<p class="text-xs text-a-text-2">Press an empty hour/)
+    expect(html).toMatch(/<button type="button" aria-label="Show people who are off" title="Show people who are off" aria-pressed="false"[^>]*data-show-off=""/)
+    // The day's figures, each with what it counts as its tooltip.
+    expect(html).toContain('role="group" aria-label="The day in figures"')
+    expect(html).toContain('title="Tasks of the day without a person"')
+    // The pool is one row that leads to it.
+    expect(html).toMatch(/<a data-pool-link="" title="[^"]*open, [^"]*due by this day or this week\."[^>]*href="\/time\/backlog\?tab=pool"/)
   })
 })

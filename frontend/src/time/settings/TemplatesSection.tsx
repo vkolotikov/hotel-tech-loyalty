@@ -14,6 +14,7 @@ import { Card } from '../ui/Card'
 import { Confirm } from '../ui/Confirm'
 import { EmptyState } from '../ui/EmptyState'
 import { Select, TextArea, TextInput } from '../ui/inputs'
+import { TipField } from '../ui/Field'
 import { QueryState } from '../ui/QueryState'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
@@ -155,14 +156,20 @@ function TemplatePanel({ template, categories, onClose }: { template: Template |
           <TextInput value={form.name} maxLength={120} required aria-invalid={tried && problem === 'name' ? true : undefined}
             placeholder={t('time.settings.templates.name_hint', 'Morning briefing')} onChange={e => set('name', e.target.value)} />
         </Field>
-        <Field label={t('time.settings.templates.task_title', 'Task title')} hint={t('time.settings.templates.task_title_hint', 'What the task is called when someone starts from this template.')}>
-          <TextInput value={form.title} maxLength={200} required aria-invalid={tried && problem === 'title' ? true : undefined}
-            onChange={e => set('title', e.target.value)} />
-        </Field>
-        <Field label={t('time.settings.templates.category', 'Category')} hint={t('time.settings.templates.category_hint', 'Templates are listed by category.')}>
-          <TextInput value={form.category} maxLength={80} list="time-template-categories" onChange={e => set('category', e.target.value)} />
-          <datalist id="time-template-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
-        </Field>
+        <TipField label={t('time.settings.templates.task_title', 'Task title')} tip={t('time.settings.templates.task_title_hint', 'What the task is called when someone starts from this template.')}>
+          {id => (
+            <TextInput id={id} value={form.title} maxLength={200} required aria-invalid={tried && problem === 'title' ? true : undefined}
+              onChange={e => set('title', e.target.value)} />
+          )}
+        </TipField>
+        <TipField label={t('time.settings.templates.category', 'Category')} tip={t('time.settings.templates.category_hint', 'Templates are listed by category.')}>
+          {id => (
+            <>
+              <TextInput id={id} value={form.category} maxLength={80} list="time-template-categories" onChange={e => set('category', e.target.value)} />
+              <datalist id="time-template-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
+            </>
+          )}
+        </TipField>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('time.settings.templates.type', 'Type')}>
             <Select value={form.task_group} onChange={e => setForm(f => withType(f, e.target.value, channels))}>
