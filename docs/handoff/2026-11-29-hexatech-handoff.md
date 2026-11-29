@@ -124,10 +124,13 @@ Insights 376 → 270, Settings' sections 109–274 → 15–100.
   (505 / 7,550 before): new `time/ui/ui.test.tsx` (the (i), the page, the card, the tabs, the figures, the icon
   button, the fields), a sweep rule in `time/tokens.test.ts` (no shared page header, no hint under a shared field),
   `winsTabs` / `winsTab`, `splitSignals`, `stripScroll`, and the page tests brought to the new layout. Every word in
-  five languages: 44 short strings new, the strings no longer said anywhere removed from all five.
+  five languages: 45 short strings new, the strings no longer said anywhere removed from all five.
 - **Real browser** (the Riga demo): 40 checks of the tooltips, tabs, folds and icon actions (wide dark as a manager;
   a phone at 390 px, light, by touch; a staff member with reduced motion; wide light) and 13 of the plan, capture and
-  task dialogs and the tab strip on a phone — all pass; no console error, failed request or sideways scroll.
+  task dialogs and the tab strip on a phone — all pass; no console error, failed request or sideways scroll. The
+  trimmed pages opened in German, Spanish, French and Russian at 1440 and 390 px: nothing cut, no key shown, nothing
+  over the edge (two fixes came of it: a short label for a person's hours row, and page titles that take two lines
+  on a phone).
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
 ## Left open

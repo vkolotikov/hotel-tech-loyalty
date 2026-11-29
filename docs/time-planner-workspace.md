@@ -467,9 +467,10 @@ day 340 → 198, My day 281 → 184, Settings' sections 109–274 → 15–100.
   `tip` are tooltips. What stays in sight beside a title is data: `Page`'s `fact` (the day shown, the period), a
   card's `hint` (a count, "2 / 11"), a figure's `hint` ("of 8 h"). `ui/InfoTip`'s `Tipped` gives the same bubble to
   anything that should explain itself when asked (a badge).
-- **One row for a page's header** (`ui/Page`): the area's icon, the title (28–30 px, was 40), the (i), the fact, the
-  actions. Where the title and the actions do not fit one row (a phone), the actions go under the title; the title is
-  cut only when it is wider than the whole row.
+- **One row for a page's header** (`ui/Page`): the area's icon, the title (28–30 px, was 40; 24 px on a phone), the
+  (i), the fact, the actions. The title keeps at least 16rem of the row: on a phone a button with words goes under
+  it, an icon alone still fits beside it, and a name too long for one line (other languages) takes two, never an
+  ellipsis. Checked in all five languages at 1440 and 390 px: nothing cut, no key shown, nothing over the edge.
 - **Sections are one strip of tabs** (`ui/SectionNav`: icon, title, what waits there; it scrolls sideways on a phone),
   **figures are compact** (`ui/StatTile`, `StatRow`: the icon, the label over the figure, a fact beside it — half the
   height), and a long list of signals shows four and folds the rest (`ui/SignalList`, `lib/signals.ts`
@@ -504,7 +505,7 @@ day 340 → 198, My day 281 → 184, Settings' sections 109–274 → 15–100.
   are (i)s; Account is three rows that lead somewhere.
 
 What was removed from the bundles is what is no longer said anywhere (the lines that only repeated a label); every
-sentence that explains something is still there, in an (i) or a tooltip, in all five languages. 44 short strings are
+sentence that explains something is still there, in an (i) or a tooltip, in all five languages. 45 short strings are
 new (the short labels, the tabs' names, the tooltips that replaced fragments).
 
 ## The areas
