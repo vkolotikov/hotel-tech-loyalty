@@ -1,1 +1,0 @@
-import{er as e}from"./index-CkUw7-Nq.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
