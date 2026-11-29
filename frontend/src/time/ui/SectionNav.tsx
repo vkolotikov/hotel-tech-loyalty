@@ -67,7 +67,7 @@ export function SectionNav<T extends string>({ label, idPrefix, panelId, section
     document.getElementById(`${idPrefix}-${next}`)?.focus()
   }
   return (
-    <div className="rounded-2xl border border-a-border bg-a-surface p-1.5 shadow-a-sm">
+    <div className="rounded-xl border border-a-border bg-a-surface p-1 shadow-a-sm">
       {/* `relative`: the tabs' offsets are measured from the strip itself. */}
       <div ref={strip} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {sections.map(({ key, icon: Icon, title, caption, badge, tone = 'accent' }) => {
@@ -75,8 +75,8 @@ export function SectionNav<T extends string>({ label, idPrefix, panelId, section
           return (
             <button key={key} type="button" role="tab" id={`${idPrefix}-${key}`} aria-selected={on} aria-controls={panelId} tabIndex={on ? 0 : -1}
               data-section={key} title={caption} onClick={() => onChange(key)} onKeyDown={onKey}
-              className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-a-accent ${on ? 'bg-a-accent/15 text-a-text' : 'text-a-text-2 hover:bg-a-surface-2 hover:text-a-text'}`}>
-              <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${TONE_CHIP[tone]}`}><Icon size={15} /></span>
+              className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-a-accent ${on ? 'bg-a-accent/15 text-a-text' : 'text-a-text-2 hover:bg-a-surface-2 hover:text-a-text'}`}>
+              <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${TONE_CHIP[tone]}`}><Icon size={15} /></span>
               <span className="whitespace-nowrap">{title}</span>
               {badge !== undefined && badge !== null && badge !== 0 && (
                 <span className="shrink-0 rounded-full bg-a-accent px-1.5 text-center text-xs font-semibold leading-5 text-a-accent-ink">{badge}</span>

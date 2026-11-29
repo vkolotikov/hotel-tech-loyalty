@@ -507,6 +507,13 @@ or add the next dated one, at the end of a session.
   what `time/lib/rights.ts` would refuse (no edges, no tick, no add on a colleague's lane); a new gesture gets its rule in
   `dragLogic` and its row in the runbook's table. The calendar's classes are `time-cal*`; a grip is a pseudo-element
   without motion of its own.
+- How a task looks (owner 2026-11-29, "more rectangle … apple clean … icons from tasks"; the runbook's "How a task
+  looks"): wherever a task is drawn it is the `time-task` class (a list row's icon square: `time-task-chip`) with its
+  colour handed over as `--time-task` (`task/TaskGlyph.tsx` `taskTint`) — never an inline background, border or text
+  colour, and no outline or shadow on a block. Which colour and icon is `settingsLogic.taskLookOf` (the type's colour,
+  the task's own icon else the type's) through `useTaskLook()`; the wash and ink shares are time.css's per theme, and
+  `timeContrast.test.ts` holds the words at 4.5:1 for every `COLOR_OPTIONS` colour — change a share there and the
+  test decides. A choice between views is `ui/Tabs` (a segmented control).
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

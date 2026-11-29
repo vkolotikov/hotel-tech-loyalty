@@ -1,8 +1,9 @@
-# HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand)
+# HexaTech handoff — 29 November 2026 (Time Planner: thanks and the Monday email; less copy, more icons; the calendar by hand; how a task looks)
 
-Three rounds on this day: the fifth on the Time Planner's recognition (below), after it a round over the whole
-workspace's copy and layout ("The second round of the day"), and then the day's calendar redone to be worked by hand
-("The third round of the day", further down; production is `bc327b06`). The four before them (the AI's look and motion,
+Four rounds on this day: the fifth on the Time Planner's recognition (below), after it a round over the whole
+workspace's copy and layout ("The second round of the day"), then the day's calendar redone to be worked by hand
+("The third round of the day"), and last the tasks themselves redrawn ("The fourth round of the day", further down,
+which names what production is). The four before them (the AI's look and motion,
 recognition, buddies, levels) are in `2026-11-28-hexatech-handoff.md`; set-up, test baselines and the deploy recipe
 are as that file and `docs/landing-page-builder.md` §6 describe. Branch `ccr-e74852c3-mco7tm`. Runbook:
 `docs/time-planner-workspace.md`, "Thanks, a goal of one's own, the best day and the Monday email (2026-11-29)"; the
@@ -229,10 +230,45 @@ admin's own `planner/tasks` calls already took everything the calendar now write
   login; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `bc327b06`.
-- CI on bc327b06: CI_RESULT
+- CI on bc327b06: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46271553560 — **green** (14:28 UTC, the
+  whole run).
 
 Nothing for the owner to do by hand: the change is what the calendar looks like and what a hand can do on it.
 
+
+## The fourth round of the day: how a task looks
+
+The owner: "Improve even more tabs - tasks design and colours, make more modern, do not need rounded maybe more
+rectangle, or more apple clean design style, colors or smth. Maybe also icons from tasks or smth". Runbook:
+`docs/time-planner-workspace.md`, "How a task looks (2026-11-29, the same day)"; the code rule is a bullet of
+`CLAUDE.md`'s Time Planner section. **Frontend only**: no server file, no migration, no word added or removed.
+
+### What changed
+
+- **A task is a flat block** in a wash of its type's colour, with that colour as its left edge and as its words —
+  no outline, no shadow, corners of 5 px — on the calendar, in the trays' chips and in the week's grid (one class,
+  `time-task`, one variable, `--time-task`). The words are held at 4.5:1 on the wash in both themes for every colour
+  the settings offer.
+- **Every task shows an icon**: its own task's when it is one of the settings' tasks, else its type's
+  (`settingsLogic.taskLookOf`). The type's name moved from the block's second line to its tooltip; the tick moved to
+  the block's top-right corner.
+- **A task in a list** (the pool, the backlog) is a flat row with its icon on a square of its colour.
+- **Day / Week and the other view choices** are a segmented control; the strip of a page's sections is squarer.
+
+### Checks (this container, 29 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the workspace's **551 tests** pass (the whole
+  suite's count is in the deploy record below): the contrast
+  of a task's words on its two washes over the fifteen colours and the grey, in both themes; `taskLookOf`; the flat
+  block, chip and row and the segmented control in the page tests.
+- **Real browser** (the Riga demo): the 44 checks of the calendar by hand, the earlier 40 + 13, and German, Spanish,
+  French and Russian at 1440 and 390 px — all pass on the new look; looked at in both themes on My day, the
+  Planner's day and week and the pool.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+### Deploy
+
+Not deployed yet when this was written: the record follows with the deploy.
 
 ## Left open
 

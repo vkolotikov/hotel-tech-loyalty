@@ -574,6 +574,30 @@ names and days in sight while it scrolls, marks today's column, and draws each t
 resize; overdue work dragged straight onto an hour of today; and a figure's explanation (`ui/StatTile`'s `tip`) is a
 bubble that a tap reaches on a phone, where it was a tooltip a phone never showed.
 
+### How a task looks (2026-11-29, the same day)
+
+The owner: "improve even more … tasks design and colours, make more modern, do not need rounded, maybe more rectangle,
+or more apple clean design style … maybe also icons from tasks". **Frontend only.**
+
+- **One look wherever a task is drawn** — the calendar's blocks, the chips of the trays, the week's grid: a flat block
+  in a wash of its type's colour, that colour as its left edge and, mixed towards the page's text, as its words; no
+  outline, no shadow, corners of 5 px. The class is `time-task` (time.css); the colour reaches it as one variable,
+  `--time-task`, set inline (`task/TaskGlyph.tsx` `taskTint`). The shares are the theme's — the wash 16 % on the light
+  page and 24 % on the dark, 24 % / 30 % when the task is pointed at, focused or lifted, the words 44 % / 55 % of the
+  colour — and `theme/timeContrast.test.ts` holds the words at 4.5:1 on both washes for every colour the settings
+  offer (`COLOR_OPTIONS`) and for the grey of a task without a type.
+- **Its icon**: `settings/settingsLogic.ts` `taskLookOf` — the icon of the task itself when it is one of the
+  settings' tasks (a deep clean, a call), else its type's; always in the type's colour (a task without a type takes
+  its own task's colour, and one that is neither the calm Custom look). On the calendar a running task shows its clock
+  and an urgent one its warning where the icon would be. The type's name is the block's tooltip, not a second line.
+- **On the calendar** a block is the icon, the title and, from half an hour up, its times; the tick sits at its
+  top-right corner. A finished task is faded with its title struck through. The task in the hand keeps its look, with
+  the stronger wash, a shadow and its colour as a ring.
+- **In a list** (`task/TaskCard.tsx`: the pool, the backlog) a task is a flat row with corners of 8 px, its icon on a
+  small square of its colour (`time-task-chip`) between the tick and the title.
+- **Day / Week and the other choices of a view** (`ui/Tabs`) are one segmented control — a track with the chosen one
+  filled — and the strip of a page's sections (`ui/SectionNav`) has squarer corners.
+
 ## The areas
 
 | Area | Address | What it does |
@@ -670,6 +694,10 @@ P Planner, B Backlog, ? shortcuts.
   before it — and a colleague's task without edges or a tick where everyone plans their own day
   (`today/TodayPage.test.tsx`); a figure's tip as a bubble and the line that offers Undo (`ui/ui.test.tsx` `queued`,
   `staysFor`). What a test that renders to a string cannot see — the gestures themselves — was checked in a browser.
+- **How a task looks** (2026-11-29): the words on the wash at 4.5:1 in every colour a venue can pick, both themes,
+  both washes (`theme/timeContrast.test.ts`); which icon and colour a task takes (`settings/settingsLogic.test.ts`
+  `taskLookOf`); a block, a chip and a list row drawn flat from one variable, with the icon, and the segmented
+  control (`today/TodayPage.test.tsx`).
 - **Frontend**: only `a-*` and `time-*` classes, only the listed areas, nothing from another workspace
   (`time/tokens.test.ts`); every word in five languages (`time/i18n/timeLocales.test.ts`); palette pinned
   (`time/theme/timeContrast.test.ts`); decisions in pure functions with tests (`*Logic.ts`, `timeline.ts`).

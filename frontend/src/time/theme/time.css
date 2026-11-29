@@ -29,6 +29,10 @@
   --time-load-ok: 21 128 61;
   --time-load-high: 180 83 9;
   --time-load-over: 220 38 38;
+  /* A task's block: how much of its type's colour its wash, its stronger wash (pointed at, lifted) and its text carry. */
+  --time-task-wash: 16%;
+  --time-task-strong: 24%;
+  --time-task-ink: 44%;
   /* Recognition: the medals' gold, silver and bronze (marks, 3:1 on every surface), the light on gold (a fill runs from
      it to the gold, so a medal reads as gold on a white page too), gold as text, and the ink on gold. */
   --time-gold: 180 116 8;
@@ -66,6 +70,9 @@
   --time-load-ok: 74 222 128;
   --time-load-high: 251 191 36;
   --time-load-over: 248 113 113;
+  --time-task-wash: 24%;
+  --time-task-strong: 30%;
+  --time-task-ink: 55%;
   --time-gold: 250 204 21;
   --time-gold-hi: 253 230 138;
   --time-gold-text: 250 204 21;
@@ -104,8 +111,23 @@
 [data-time] .time-load-high { background-color: rgb(var(--time-load-high)); }
 [data-time] .time-load-over { background-color: rgb(var(--time-load-over)); }
 
-/* A task block on the timeline: its type's colour as a left edge and a light wash, set inline from the settings. */
-[data-time] .time-block { border-left-width: 3px; }
+/*
+ * A task, wherever it is drawn (2026-11-29, the owner: "more modern … more rectangle … apple clean design style"): a
+ * flat block in a wash of its type's colour with that colour as its edge and, darkened or lightened towards the page's
+ * text, as its words — no outline, no shadow, nearly square corners. The colour arrives as --time-task (set inline
+ * from the settings); the shares are the theme's (--time-task-wash, -strong, -ink), pinned for every colour a venue
+ * can choose by timeContrast.test.ts. `time-task-chip` is the same wash without the edge: a type's icon in a list.
+ */
+[data-time] .time-task, [data-time] .time-task-chip {
+  --time-task-fill: var(--time-task-wash);
+  background-color: color-mix(in srgb, var(--time-task, rgb(var(--a-text-2))) var(--time-task-fill), rgb(var(--a-surface)));
+  color: color-mix(in srgb, var(--time-task, rgb(var(--a-text-2))) var(--time-task-ink), rgb(var(--a-text)));
+}
+[data-time] .time-task { border-left: 3px solid var(--time-task, rgb(var(--a-text-2))); border-radius: 5px; }
+[data-time] .time-task-chip { border-radius: 7px; }
+[data-time] .time-task:hover, [data-time] .time-task:focus-within, [data-time] .time-task[data-lifted] { --time-task-fill: var(--time-task-strong); }
+[data-time] .time-task[data-done] { opacity: 0.55; }
+[data-time] .time-task[data-done] .time-task-title { text-decoration: line-through; }
 [data-time] .time-drop { outline: 2px dashed rgb(var(--a-accent) / 0.6); outline-offset: -2px; }
 [data-time] .time-scroll { scrollbar-width: thin; }
 
@@ -115,21 +137,21 @@
  * pointer as a ghost with its new time; a grip shows on the edge that makes it longer or shorter (always on a touch
  * screen's lower edge, where nothing hovers). The grips are drawn without motion of their own.
  */
-[data-time] .time-cal .time-block { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+[data-time] .time-cal .time-task { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-time] .time-cal[data-dragging] { cursor: grabbing; }
-[data-time] .time-cal[data-dragging] .time-block, [data-time] .time-cal[data-dragging] .time-block button { cursor: inherit; }
+[data-time] .time-cal[data-dragging] .time-task, [data-time] .time-cal[data-dragging] .time-task button { cursor: inherit; }
 [data-time] .time-cal[data-dragging="start"], [data-time] .time-cal[data-dragging="end"], [data-time] .time-cal[data-dragging="draw"] { cursor: ns-resize; }
 [data-time] .time-cal-add { cursor: cell; }
 [data-time] .time-cal-over { background-color: rgb(var(--a-accent) / 0.05); }
 [data-time] .time-cal-new { background-color: rgb(var(--a-accent) / 0.14); outline: 1.5px dashed rgb(var(--a-accent) / 0.7); outline-offset: -1px; }
 [data-time] form.time-cal-new { background-color: rgb(var(--a-accent) / 0.1); }
-[data-time] .time-cal-ghost { animation: time-cal-lift 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: top 0.07s linear; }
+[data-time] .time-cal-ghost { box-shadow: 0 10px 28px rgb(0 0 0 / 0.28), 0 0 0 1.5px var(--time-task, rgb(var(--a-accent))); animation: time-cal-lift 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: top 0.07s linear; }
 @keyframes time-cal-lift { from { transform: scale(0.97); opacity: 0.6; } to { transform: scale(1); opacity: 1; } }
 [data-time] .time-cal-handle::after {
   content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 4px; margin: -2px 0 0 -11px; border-radius: 9999px;
   background-color: rgb(var(--a-text) / 0.5); box-shadow: 0 0 0 1.5px rgb(var(--a-surface)); opacity: 0;
 }
-[data-time] .time-block:hover .time-cal-handle::after, [data-time] .time-block:focus-within .time-cal-handle::after { opacity: 1; }
+[data-time] .time-task:hover .time-cal-handle::after, [data-time] .time-task:focus-within .time-cal-handle::after { opacity: 1; }
 [data-time] .time-cal[data-dragging] .time-cal-handle::after { opacity: 0; }
 @media (pointer: coarse) {
   [data-time] .time-cal-handle-end { height: 1.125rem; bottom: -0.5rem; }

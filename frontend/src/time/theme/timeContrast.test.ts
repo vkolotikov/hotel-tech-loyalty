@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { COLOR_OPTIONS } from '../../lib/plannerMeta'
 import { TIME_SURFACES, accentTokens, contrast } from '../../workspace/theme/accent'
 
 /**
@@ -19,6 +20,17 @@ function block(source: string, selector: string): Record<string, number[]> {
   for (const m of body.matchAll(/--((?:a|time)-[a-z0-9-]+):\s*(\d+) (\d+) (\d+);/g)) vars[m[1]] = [Number(m[2]), Number(m[3]), Number(m[4])]
   return vars
 }
+/** A share the stylesheet gives a theme (`--time-task-wash: 16%`), as a fraction; the dark block's value over the light's. */
+function share(theme: 'light' | 'dark', name: string): number {
+  const read = (selector: string) => {
+    const start = css.indexOf(`${selector} {`)
+    const m = new RegExp(`--${name}:\\s*(\\d+)%`).exec(css.slice(start, css.indexOf('}', start)))
+    return m ? Number(m[1]) / 100 : null
+  }
+  return (theme === 'dark' ? read('[data-time][data-theme="dark"]') : null) ?? read('[data-time]') ?? NaN
+}
+const rgbOf = (colour: string) => [1, 3, 5].map(i => parseInt(colour.slice(i, i + 2), 16))
+
 const tokens = (theme: 'light' | 'dark'): Record<string, number[]> => theme === 'light'
   ? { ...block(workspace, '[data-workspace]'), ...block(css, '[data-time]') }
   : { ...block(workspace, '[data-workspace]'), ...block(workspace, '[data-workspace][data-theme="dark"]'), ...block(css, '[data-time]'), ...block(css, '[data-time][data-theme="dark"]') }
@@ -90,6 +102,22 @@ for (const theme of ['light', 'dark'] as const) {
       }
       // Against a body it is the hue and the outfit's dark edge that tell them apart, which a luminance ratio does not
       // measure: the stylesheet gives the two warm bodies the sky instead of the rose for that.
+    })
+
+    it('a task’s words read on its wash, and on the stronger wash when it is pointed at or lifted, in every colour a venue can pick', () => {
+      // time.css: the wash is the type's colour mixed into the surface, the words the same colour mixed into the text.
+      const wash = share(theme, 'time-task-wash'), strong = share(theme, 'time-task-strong'), ink = share(theme, 'time-task-ink')
+      expect(wash).toBeGreaterThan(0.1)
+      expect(strong).toBeGreaterThan(wash)
+      // The colours the settings offer, and the grey of a task without a type (the stylesheet's fallback).
+      for (const colour of [...COLOR_OPTIONS.map(rgbOf), t['a-text-2']]) {
+        const words = mix(t['a-text'], colour, ink)
+        for (const fill of [wash, strong]) {
+          expect(ratio(words, mix(t['a-surface'], colour, fill)), `${hex(colour)} at ${fill}`).toBeGreaterThanOrEqual(4.5)
+        }
+        // The edge is the colour itself: a mark that stands off the wash beside it.
+        expect(ratio(colour, mix(t['a-surface'], colour, wash)), `${hex(colour)} edge`).toBeGreaterThanOrEqual(1.5)
+      }
     })
 
     it('works the accent out so its text reads on the surfaces, and its ink on the accent by the 3:1 rule of bold labels', () => {

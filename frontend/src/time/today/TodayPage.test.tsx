@@ -125,6 +125,20 @@ describe('My day', () => {
     expect(html).toContain('data-now="12:00"')
   })
 
+  it('draws a task flat in its type’s colour with its icon: no outline, no shadow, nearly square', () => {
+    // The colour goes to the stylesheet as one variable; the wash, the words and the edge are time.css's.
+    const block = /<div data-task="1" [^>]*>/.exec(html)?.[0] ?? ''
+    expect(block).toMatch(/class="time-task group\/block absolute/)
+    expect(block).toContain('--time-task:#10b981')
+    expect(block).not.toMatch(/rounded-|border-a-border|shadow-a-sm|style="[^"]*background-color/)
+    expect(block).toContain('title="Rooms 101–105 · Housekeeping"')
+    // A running task shows its clock where its icon would be; the chips show the type's icon (an urgent one its alarm).
+    expect(html).toMatch(/<li draggable="true" data-tray-task="5" class="time-task [^"]*" style="--time-task:#10b981"><button[^>]*><svg[^>]*data-task-icon="bed-double"/)
+    // In a list a task is a flat row with its icon on a square of its colour.
+    expect(html).toMatch(/<div data-task-row="9" class="group flex min-w-0 items-start gap-2.5 rounded-lg border border-a-border bg-a-surface px-2.5 py-2 /)
+    expect(html).toMatch(/<span aria-hidden="true" title="Housekeeping" class="time-task-chip grid h-7 w-7 shrink-0 place-items-center" style="--time-task:#10b981"><svg[^>]*data-task-icon="bed-double"/)
+  })
+
   it('keeps what waits for an hour over the calendar, as chips to drag onto it', () => {
     const untimed = /<section data-tray="untimed" data-tray-count="1"[^>]*>(.*?)<\/section>/.exec(html)?.[1] ?? ''
     expect(untimed).toMatch(/<li draggable="true" data-tray-task="2"/)
@@ -224,6 +238,10 @@ describe('the Planner', () => {
     expect(theirs).not.toContain('data-handle')
     expect(theirs).toMatch(/<button type="button" data-tick="" disabled=""/)
     expect(theirs).not.toContain('aria-keyshortcuts')
+    // Their task shows its type's icon (mine is on the clock and shows that instead).
+    expect(theirs).toContain('data-task-icon="bed-double"')
+    // Day and Week are one segmented control, the chosen one filled.
+    expect(html).toMatch(/<div role="group" aria-label="[^"]*" data-segmented="" class="inline-flex[^"]*rounded-lg border border-a-border bg-a-surface p-0.5[^"]*"><button type="button" aria-pressed="true"[^>]*rounded-md[^>]*bg-a-accent text-a-accent-ink/)
     expect(html).toMatch(/data-lane-body="u3" class="time-hours relative time-cal-add/)
     expect(html).toMatch(/data-lane-body="u4" class="time-hours relative\s+"/)
     // What has no time waits over the calendar with whose it is.
