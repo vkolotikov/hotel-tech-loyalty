@@ -52,8 +52,8 @@ and easier to manage and see all kpi, tasks etc in one screen".
 
 ## Checks (this container, 30 November)
 
-- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); the whole Vitest suite passes (the
-  counts are in the deploy record below). New: `time/ui/timePick.test.tsx` (what a typed time means, the minutes
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 509 files / 7,628 tests**
+  (508 / 7,613 before). New: `time/ui/timePick.test.tsx` (what a typed time means, the minutes
   offered, the arrow keys, the working hours, where the list goes, the field's markup); a sweep rule against a
   browser time input; My day's three parts, their container classes and what each holds; the dense figures.
 - **Real browser** (the Riga demo): **45 checks** of this round — the picker in the task form (opens inside the
@@ -68,9 +68,30 @@ and easier to manage and see all kpi, tasks etc in one screen".
   the new layout: the calendar by hand 52, less copy 40 + 13, the calendar pages in four languages.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
-## Deploy
+## Deploy (30 Nov, 11:33 UTC)
 
-Not deployed yet when this was written: the record follows with the deploy.
+- Production **a66c6492** by the source-patch recipe on `origin/main` **103e9b13** (its CI green; nothing landed while
+  the round was built): source patch **3b49f295** — the merge-base `103e9b13` to the branch's **40f88793**, 25 files
+  (4 added, 21 changed, none deleted: `frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity:
+  the artifact's source equals the branch tip, file for file. Fresh build **a66c6492**. **No migration, no server
+  file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 509 files / 7,628 tests** (508 / 7,613 before);
+  `npm run build`; the built SPA served by `php artisan serve` passed this round's 45 browser checks, the 52 of the
+  calendar by hand and the earlier 40 + 13.
+- **Live by content** (11:37 UTC, under four minutes after the push): `index-xY0afo3M.js` → `TimeApp-C_glSQo6.js`,
+  which holds `data-rail-toggle`; `TodayPage-2UIO0dkG.js` holds `data-day-lead` and `data-day-more`,
+  `TimeField-0c8LPWNb.js` `data-time-pop` and `data-time-field`, and no chunk of the planner holds a browser time
+  input; `index-CT8MyNX3.css` holds the container rules of My day (`@container (width>=40rem)`, `>=60rem`,
+  `>=90rem`), the calendar's height variable (`--day-cal-max`) and the same thirty-two `time-*` keyframes; `/time`,
+  `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`, `/time/settings`, `/time/assistant`,
+  `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/time/today`, `api/v1/admin/planner/tasks`
+  401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `a66c6492`.
+- CI on a66c6492: running when this was written (started 11:33 UTC); its result is recorded here once it ends. The
+  GitHub MCP tools were retired for this organisation during the session: CI is read with
+  `gh api repos/vkolotikov/hotel-tech-loyalty/commits/<sha>/check-runs`.
 
 ## What the owner does by hand
 
