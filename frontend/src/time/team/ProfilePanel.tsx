@@ -13,6 +13,7 @@ import { useRefresh } from '../lib/queries'
 import { plannerApi } from '../lib/tasks'
 import type { Person } from '../lib/types'
 import { Group, TipField } from '../ui/Field'
+import { TimeField } from '../ui/TimeField'
 import { Select, TextArea, TextInput, Toggle } from '../ui/inputs'
 import { InfoTip } from '../ui/InfoTip'
 import { SidePanel } from '../ui/SidePanel'
@@ -153,12 +154,12 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
             <Group title={t('time.team.hours', 'Hours')}
               tip={t('time.team.hours_hint', 'Leave both empty for the venue’s hours ({{start}}–{{end}}).', { start: venue.start, end: venue.end })}>
               <div className="grid grid-cols-2 gap-3">
-                <Field label={t('time.team.starts', 'Starts')}>
-                  <TextInput type="time" step={900} value={form.work_start} onChange={e => set('work_start', e.target.value)} />
-                </Field>
-                <Field label={t('time.team.ends', 'Ends')}>
-                  <TextInput type="time" step={900} value={form.work_end} onChange={e => set('work_end', e.target.value)} />
-                </Field>
+                <TipField label={t('time.team.starts', 'Starts')}>
+                  {id => <TimeField id={id} step={900} hours={venue} value={form.work_start} onChange={value => set('work_start', value)} />}
+                </TipField>
+                <TipField label={t('time.team.ends', 'Ends')}>
+                  {id => <TimeField id={id} step={900} hours={venue} value={form.work_end} onChange={value => set('work_end', value)} />}
+                </TipField>
               </div>
               {(form.work_start || form.work_end) && (
                 <button type="button" onClick={() => setForm(f => ({ ...f, work_start: '', work_end: '' }))} className="text-sm font-semibold text-a-accent-text">

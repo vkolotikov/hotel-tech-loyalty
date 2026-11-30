@@ -41,36 +41,38 @@ export function ProgressBandView({ data }: { data: Recognition }) {
 
   return (
     <section aria-label={t('time.wins.band.title', 'My progress')} data-goal-met={today.goal_met ? 'true' : 'false'}
-      className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-4 py-3 shadow-a-sm ${today.goal_met ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface'}`}>
-      <div className="flex min-w-0 flex-1 basis-72 items-center gap-3.5">
+      className={`space-y-2.5 rounded-2xl border px-3.5 py-3 shadow-a-sm ${today.goal_met ? 'time-gold-border time-gold-wash' : 'border-a-border bg-a-surface'}`}>
+      {/* The goal and what earns the next points, with the way to Achievements. */}
+      <div className="flex min-w-0 items-center gap-3.5">
         <GoalRing data={data} me={me} at="band" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {today.goal_met && <p className="text-xs font-semibold uppercase tracking-wide time-gold-text">{t('time.wins.band.goal_met', 'Daily goal reached')}</p>}
           <p className="font-a-display text-lg leading-snug text-a-text">{headline}</p>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span data-chip="today" title={words.today} className={`${chip} time-gold-soft`}>
-          <Star size={14} aria-hidden /><span aria-hidden>{today.points}</span><span className="sr-only">{words.today}</span>
-        </span>
-        <StreakChip streak={me.streak} short />
-        {levelOf(me) && <LevelChip level={levelOf(me)!.level} className="px-2.5 py-0.5" />}
-        <span data-chip="week" title={words.week} className={`${chip} bg-a-surface-2 text-a-text`}>
-          <Trophy size={14} aria-hidden className="time-gold-text" />
-          <span aria-hidden>{me.week.points}{placed && <span className="text-a-text-2"> · #{me.week.rank}</span>}</span>
-          <span className="sr-only">{words.week}</span>
-        </span>
-        {today.planned_pct !== null && (
-          <span data-chip="planned" title={words.planned} className={`${chip} ${today.day_planned ? 'time-gold-soft' : 'bg-a-surface-2 text-a-text-2'}`}>
-            <CalendarCheck size={14} aria-hidden /><span aria-hidden>{today.planned_pct} %</span><span className="sr-only">{words.planned}</span>
-          </span>
-        )}
-      </div>
-
-      <div className="flex min-w-0 flex-1 basis-64 items-center justify-between gap-2 lg:flex-none lg:basis-auto lg:justify-end">
-        <WeekDots days={me.days} today={data.today} />
         <IconButton size="sm" tone="accent" icon={ChevronRight} to="/time/wins" label={t('time.nav.wins', 'Achievements')} />
+      </div>
+
+      {/* The figures and the week day by day, on one line where they fit (since 2026-11-30 the band stands in My
+          day's column beside the calendar). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span data-chip="today" title={words.today} className={`${chip} time-gold-soft`}>
+            <Star size={14} aria-hidden /><span aria-hidden>{today.points}</span><span className="sr-only">{words.today}</span>
+          </span>
+          <StreakChip streak={me.streak} short />
+          {levelOf(me) && <LevelChip level={levelOf(me)!.level} className="px-2.5 py-0.5" />}
+          <span data-chip="week" title={words.week} className={`${chip} bg-a-surface-2 text-a-text`}>
+            <Trophy size={14} aria-hidden className="time-gold-text" />
+            <span aria-hidden>{me.week.points}{placed && <span className="text-a-text-2"> · #{me.week.rank}</span>}</span>
+            <span className="sr-only">{words.week}</span>
+          </span>
+          {today.planned_pct !== null && (
+            <span data-chip="planned" title={words.planned} className={`${chip} ${today.day_planned ? 'time-gold-soft' : 'bg-a-surface-2 text-a-text-2'}`}>
+              <CalendarCheck size={14} aria-hidden /><span aria-hidden>{today.planned_pct} %</span><span className="sr-only">{words.planned}</span>
+            </span>
+          )}
+        </div>
+        <WeekDots days={me.days} today={data.today} />
       </div>
     </section>
   )

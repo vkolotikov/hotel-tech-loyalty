@@ -107,6 +107,8 @@
     "ai_over": "This month's AI allowance is used up: plans are made by the rules, and AI capture and reviews stop until next month.",
     "ai_warn": "{{percent}} % of this month's AI allowance is used.",
     "capture": "Add with AI",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
     "find": "Find a person or an action",
     "lapsed": "Your organisation's subscription is not active, so the Time Planner cannot open. Your tasks are unchanged.",
     "lapsed_modules": "Your HexaTech plan is not active. Start it again in Plan & products; your tasks are unchanged.",
@@ -153,6 +155,12 @@
     "done": "Done",
     "in_progress": "In progress",
     "todo": "To do"
+  },
+  "timepick": {
+    "clear": "No time",
+    "hour": "Hour",
+    "minute": "Minutes",
+    "title": "Pick a time"
   },
   "voice": {
     "denied": "The microphone is not allowed. Allow it in the browser, then try again.",

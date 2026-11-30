@@ -68,7 +68,10 @@ describe('Settings', () => {
   it('opens on the working day, with the venue\'s hours and the standard time from the bootstrap', () => {
     const html = render('/time/settings')
     expect(html).toContain('aria-selected="true" aria-controls="time-settings-panel" tabindex="0" data-section="day"')
-    expect(html).toContain('type="time"')
+    // The day's two ends are the planner's own time picker (a typed 24-hour time with a grid), never the browser's.
+    expect(html).not.toContain('type="time"')
+    expect(html.match(/<div data-time-field="" class="relative ">/g)).toHaveLength(2)
+    expect(html).toMatch(/<input id="[^"]*" type="text" inputMode="numeric"[^>]*role="combobox" aria-haspopup="dialog" aria-expanded="false" placeholder="--:--" maxLength="8" class="[^"]*font-a-mono[^"]*" value="08:30"\/>/)
     expect(html).toContain('value="08:30"')
     expect(html).toContain('value="17:00"')
     expect(html).toContain('value="7.5"')

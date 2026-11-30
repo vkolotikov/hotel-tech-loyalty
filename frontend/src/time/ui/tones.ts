@@ -11,3 +11,15 @@ export const TONE_CHIP: Record<Tone, string> = {
   ai: 'time-ai-soft',
   gold: 'time-gold-soft',
 }
+
+/** A tone as the colour of a small icon on the page's own surface (no chip). */
+export const TONE_TEXT: Record<Tone, string> = {
+  neutral: 'text-a-text-2',
+  accent: 'text-a-accent-text',
+  pending: 'text-a-st-pending',
+  progress: 'text-a-st-progress',
+  success: 'text-a-st-confirmed',
+  danger: 'text-a-danger',
+  ai: 'time-ai-text',
+  gold: 'time-gold-text',
+}

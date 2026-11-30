@@ -23,6 +23,7 @@ import { templateGroups } from '../settings/settingsLogic'
 import { Confirm } from '../ui/Confirm'
 import { Select, TextArea, TextInput } from '../ui/inputs'
 import { TipField } from '../ui/Field'
+import { TimeField } from '../ui/TimeField'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
 import { TaskGrid, TypeGrid } from './TaskPickers'
@@ -328,7 +329,7 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
             </div>
           </div>
           <TipField label={t('time.task.start', 'Start')} fact={end ? t('time.task.ends', 'Ends at {{time}}', { time: end }) : undefined}>
-            {id => <TextInput id={id} type="time" step={300} value={form.start_time} disabled={!form.task_date} onChange={e => set('start_time', e.target.value)} />}
+            {id => <TimeField id={id} step={300} hours={boot.settings.window} value={form.start_time} disabled={!form.task_date} onChange={value => set('start_time', value)} />}
           </TipField>
         </div>
 

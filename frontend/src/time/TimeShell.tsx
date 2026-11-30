@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, Bot, CalendarRange, GraduationCap, Home, Inbox, Mic, Plus, Search, Settings2, Trophy, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, CalendarRange, GraduationCap, Home, Inbox, Mic, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { WorkspaceShell, type WorkspaceNavItem } from '../workspace/WorkspaceShell'
 import type { FindTarget } from '../workspace/find/findCore'
 import { firstLetter } from '../workspace/lib/firstLetter'
@@ -141,6 +141,15 @@ export function TimeShell({ children }: { children: ReactNode }) {
       <span className="truncate font-medium text-a-text">{pageName}</span>
     </div>
   ) : null
+  // The side menu's size, in sight (owner 2026-11-30: "make left side menu option to collapse"): one press at the top
+  // bar's start folds the menu to its icons and opens it again. The person's menu and Find keep their own ways.
+  const railWord = slim ? t('time.shell.expand', 'Expand menu') : t('time.shell.collapse', 'Collapse menu')
+  const railToggle = (
+    <button type="button" data-rail-toggle="" onClick={() => look.setRail(slim ? 'full' : 'slim')} aria-expanded={!slim} aria-label={railWord} title={railWord}
+      className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-a-text-2 transition-colors hover:bg-a-surface-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent lg:grid">
+      {slim ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+    </button>
+  )
 
   return (
     <WorkspaceShell workspace="time" look={look} accent={accent} initial={initial}
@@ -148,7 +157,7 @@ export function TimeShell({ children }: { children: ReactNode }) {
       nav={nav} fullAdmin={fullAdmin} moduleLinks={modules.links}
       footer={<FrameFooter {...foot} />}
       phoneMenu={<PhoneMenu {...foot} />}
-      crumbs={crumb && <div className="hidden min-w-0 sm:flex">{crumb}</div>}
+      crumbs={<div className="flex min-w-0 items-center gap-2">{railToggle}{crumb && <div className="hidden min-w-0 sm:flex">{crumb}</div>}</div>}
       header={<>
         <button ref={findButton} type="button" onClick={() => { if (ready) setFindOpen(true) }} disabled={!ready} aria-label={findLabel}
           aria-keyshortcuts={modKey === '⌘' ? 'Meta+K' : 'Control+K'} aria-haspopup="dialog"

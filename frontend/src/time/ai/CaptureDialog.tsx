@@ -16,6 +16,7 @@ import { InfoTip } from '../ui/InfoTip'
 import { staggerDelay } from '../lib/motion'
 import { Orb, ShimmerLines } from '../ui/motion'
 import { SidePanel } from '../ui/SidePanel'
+import { TimeField } from '../ui/TimeField'
 import { useToast } from '../ui/Toast'
 import { VoiceButton } from './VoiceButton'
 import { appendWords } from './voice'
@@ -124,7 +125,7 @@ export function CaptureDialog({ onClose, date, initialText = '' }: { onClose: ()
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <TextInput type="date" value={row.task_date ?? ''} onChange={e => update(i, { task_date: e.target.value || null })} aria-label={t('time.task.day', 'Day')} />
-                <TextInput type="time" step={300} value={row.start_time ?? ''} disabled={!row.task_date} onChange={e => update(i, { start_time: e.target.value || null })} aria-label={t('time.task.start', 'Start')} />
+                <TimeField step={300} hours={boot.settings.window} value={row.start_time ?? ''} disabled={!row.task_date} onChange={value => update(i, { start_time: value || null })} aria-label={t('time.task.start', 'Start')} />
                 <Select value={row.person ?? ''} onChange={e => update(i, { person: e.target.value || null })} aria-label={t('time.task.person', 'Who')}>
                   <option value="">{row.task_date ? t('time.task.nobody', 'Nobody yet') : t('time.task.pool', 'Nobody: the open pool')}</option>
                   {people.map(p => <option key={p.key} value={p.key}>{p.name}</option>)}

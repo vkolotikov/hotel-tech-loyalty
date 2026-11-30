@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-11-29-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-11-30-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -521,6 +521,14 @@ or add the next dated one, at the end of a session.
   between views is `ui/Tabs` (a segmented control); a row of figures as one strip is `StatRow`'s `strip`, a figure's
   progress `StatTile`'s `bar` (the server's figure, never one worked out for the bar). A design's figure the server
   does not answer is left out, not invented.
+- My day, the time field and the menu (owner 2026-11-30, "put planner in the center, some grids on the right … see all
+  kpi, tasks etc in one screen … modernize time pickup … menu option to collapse"; the runbook's "My day on one
+  screen"): My day lays itself out on **its own width** (`@container` and the `@[60rem]:` / `@[90rem]:` variants, never
+  `lg:`/`xl:` for its columns), in three parts in reading order — `data-day-lead`, `data-day-main` (the calendar,
+  sticky, as tall as the window leaves through `--day-cal-max`), `data-day-more`; a figure in a tight column is
+  `StatTile`'s `dense`. A time of day is `ui/TimeField` (rules in `ui/timePick.ts`: typed times, 24 hours, the working
+  hours standing out), never `<input type="time">` (`tokens.test.ts` refuses it). The menu's toggle is TimeShell's own
+  button in the top bar through the frame's `crumbs`; the shared frame is not changed for it.
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

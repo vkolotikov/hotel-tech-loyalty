@@ -109,7 +109,7 @@ describe('My day', () => {
   it('makes the day’s calendar the page’s centre, the whole width, worked by hand', () => {
     // The page is wide, and the calendar is its own scrolling view of one lane: mine.
     expect(html).toMatch(/^<div class="mx-auto w-full space-y-4[^"]*max-w-none"/)
-    expect(html).toMatch(/<section aria-label="My day on the clock"><div data-calendar="" class="time-scroll time-cal[^"]*overflow-auto/)
+    expect(html).toMatch(/<section aria-label="My day on the clock" class="@\[60rem\]:min-h-0 @\[60rem\]:flex-1"><div data-calendar="" class="time-scroll time-cal[^"]*overflow-auto[^"]*" style="max-height:var\(--day-cal-max\)/)
     expect(html.match(/data-lane="/g)).toHaveLength(1)
     expect(html).toMatch(/data-lane-body="u3" class="time-hours relative time-cal-add/)
     // My timed task: a block that opens, with its tick and an edge to drag at each end; the keys are said once.
@@ -147,6 +147,38 @@ describe('My day', () => {
     // In a list a task is a flat row with its icon on a square of its colour.
     expect(html).toMatch(/<div data-task-row="9" class="group flex min-w-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors border-a-border bg-a-surface /)
     expect(html).toMatch(/<span aria-hidden="true" title="Housekeeping" class="time-task-chip grid h-7 w-7 shrink-0 place-items-center" style="--time-task:#10b981"><svg[^>]*data-task-icon="bed-double"/)
+  })
+
+  it('puts the calendar in the centre and the day’s figures and cards in a grid beside it, measured on the page itself', () => {
+    // The page is a container: its columns ask its own width, so the menu folded away gives the day the room.
+    expect(html).toMatch(/<div class="@container"><div data-day-layout="" class="grid items-start gap-x-4 gap-y-3 @\[60rem\]:grid-cols-\[minmax\(0,1fr\)_21rem\] @\[60rem\]:grid-rows-\[auto_1fr\] @\[90rem\]:grid-cols-\[minmax\(0,1fr\)_38rem\]">/)
+    // In reading order: what the day stands at, the day itself, then the rest (on a phone they follow one another).
+    const lead = html.indexOf('data-day-lead'), main = html.indexOf('data-day-main'), more = html.indexOf('data-day-more')
+    expect(lead).toBeGreaterThan(-1)
+    expect(lead).toBeLessThan(main)
+    expect(main).toBeLessThan(more)
+    const leadHtml = html.slice(lead, main), mainHtml = html.slice(main, more), moreHtml = html.slice(more)
+    // Beside the calendar, first: now at the venue as one line, what I am on, and the four figures as small tiles
+    // (two across, four where the column is wide) with a bar for what is done and for the load.
+    expect(leadHtml).toMatch(/class="[^"]*@\[60rem\]:col-start-2 @\[60rem\]:row-start-1"/)
+    expect(leadHtml).toContain('ws-sky-strip')
+    expect(leadHtml).toContain('On it now')
+    expect(leadHtml).toMatch(/role="group" aria-label="Today in figures" class="grid gap-2 grid-cols-2 @\[90rem\]:grid-cols-4"/)
+    expect(leadHtml.match(/data-stat-bar="\d+"/g)).toEqual(['data-stat-bar="0"', 'data-stat-bar="25"'])
+    expect(leadHtml).not.toContain('h-9 w-9')
+    // In the centre: add work, what waits for an hour, and the calendar, which stays in sight and takes the window's
+    // height that is left (its own measure when the cards are beside it).
+    expect(mainHtml).toMatch(/class="[^"]*\[--day-cal-max:max\(24rem,calc\(100dvh-14\.25rem\)\)\] @\[60rem\]:sticky @\[60rem\]:top-3 @\[60rem\]:col-start-1 @\[60rem\]:row-span-2[^"]*@\[60rem\]:\[--day-cal-max:100%\]"/)
+    expect(mainHtml).toContain('Add a task for today and press Enter…')
+    expect(mainHtml).toContain('data-tray="untimed"')
+    expect(mainHtml).toContain('data-calendar')
+    expect(mainHtml).not.toContain('Today in figures')
+    // The rest in two stacks: what needs a look with the AI, and the week with the note; then the pool across both.
+    expect(moreHtml).toMatch(/class="[^"]*@\[40rem\]:grid-cols-2 @\[60rem\]:col-start-2 @\[60rem\]:row-start-2 @\[60rem\]:grid-cols-1 @\[90rem\]:grid-cols-2"/)
+    expect(moreHtml.indexOf('Heads-up')).toBeLessThan(moreHtml.indexOf('AI briefing'))
+    expect(moreHtml.indexOf('AI briefing')).toBeLessThan(moreHtml.indexOf('My week'))
+    expect(moreHtml.indexOf('My week')).toBeLessThan(moreHtml.indexOf('Note for the day'))
+    expect(moreHtml.indexOf('Note for the day')).toBeLessThan(moreHtml.indexOf('From the pool'))
   })
 
   it('keeps what waits for an hour over the calendar, as chips to drag onto it', () => {

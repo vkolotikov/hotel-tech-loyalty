@@ -107,6 +107,8 @@
     "ai_over": "Das KI-Kontingent dieses Monats ist aufgebraucht: Pläne entstehen nach den Regeln, KI-Erfassung und KI-Analysen pausieren bis zum nächsten Monat.",
     "ai_warn": "{{percent}} % des KI-Kontingents dieses Monats sind verbraucht.",
     "capture": "Mit KI hinzufügen",
+    "collapse": "Menü einklappen",
+    "expand": "Menü ausklappen",
     "find": "Person oder Aktion suchen",
     "lapsed": "Das Abonnement Ihrer Organisation ist nicht aktiv, daher kann der Time Planner nicht geöffnet werden. Ihre Aufgaben bleiben unverändert.",
     "lapsed_modules": "Ihr HexaTech-Tarif ist nicht aktiv. Starten Sie ihn unter Tarif & Produkte neu; Ihre Aufgaben bleiben unverändert.",
@@ -153,6 +155,12 @@
     "done": "Erledigt",
     "in_progress": "In Arbeit",
     "todo": "Offen"
+  },
+  "timepick": {
+    "clear": "Keine Uhrzeit",
+    "hour": "Stunde",
+    "minute": "Minuten",
+    "title": "Uhrzeit wählen"
   },
   "voice": {
     "denied": "Der Zugriff auf das Mikrofon ist nicht erlaubt. Erlauben Sie ihn im Browser und versuchen Sie es erneut.",
