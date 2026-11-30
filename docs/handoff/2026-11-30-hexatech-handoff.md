@@ -89,8 +89,9 @@ and easier to manage and see all kpi, tasks etc in one screen".
   401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `a66c6492`.
-- CI on a66c6492: running when this was written (started 11:33 UTC); its result is recorded here once it ends. The
-  GitHub MCP tools were retired for this organisation during the session: CI is read with
+- CI on a66c6492: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46410397180 — **green** (11:56 UTC,
+  the whole run, all eight checks: the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26, the
+  dependency audit). The GitHub MCP tools were retired for this organisation during the session: CI is read with
   `gh api repos/vkolotikov/hotel-tech-loyalty/commits/<sha>/check-runs`.
 
 ## What the owner does by hand
