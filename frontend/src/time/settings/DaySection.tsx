@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight, Clock, Users } from 'lucide-react'
-import { Field } from '../../workspace/ui/Field'
 import { useBoot } from '../TimeProvider'
 import { errorText } from '../lib/errors'
 import { useRefresh } from '../lib/queries'
 import { plannerApi } from '../lib/tasks'
 import { Card } from '../ui/Card'
 import { TipField } from '../ui/Field'
+import { TimeField } from '../ui/TimeField'
 import { TextInput } from '../ui/inputs'
 import { useToast } from '../ui/Toast'
 import { SaveBar } from './parts'
@@ -54,14 +54,14 @@ export function DaySection({ can }: { can: boolean }) {
       <Card title={t('time.settings.day.title', 'The working day')} icon={Clock}
         description={`${t('time.settings.day.line', 'The venue’s hours and a standard day.')} ${t('time.settings.day.window_line', 'The planner fits work into these hours. Anyone without their own hours works them.')}`}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('time.settings.day.start', 'The day starts')}>
-            <TextInput type="time" value={form.start} disabled={off} aria-invalid={problem === 'start' || problem === 'end_before_start' || undefined}
-              onChange={e => set('start', clockValue(e.target.value))} />
-          </Field>
-          <Field label={t('time.settings.day.end', 'The day ends')}>
-            <TextInput type="time" value={form.end} disabled={off} aria-invalid={problem === 'end' || problem === 'end_before_start' || undefined}
-              onChange={e => set('end', clockValue(e.target.value))} />
-          </Field>
+          <TipField label={t('time.settings.day.start', 'The day starts')}>
+            {id => <TimeField id={id} step={900} clearable={false} value={form.start} disabled={off} aria-invalid={problem === 'start' || problem === 'end_before_start' || undefined}
+              onChange={value => set('start', clockValue(value))} />}
+          </TipField>
+          <TipField label={t('time.settings.day.end', 'The day ends')}>
+            {id => <TimeField id={id} step={900} clearable={false} value={form.end} disabled={off} aria-invalid={problem === 'end' || problem === 'end_before_start' || undefined}
+              onChange={value => set('end', clockValue(value))} />}
+          </TipField>
           <TipField label={t('time.settings.day.hours', 'Standard hours per day')} tip={t('time.settings.day.hours_hint', 'How much work a person is planned for in a day, unless they have their own hours.')}>
             {id => (
               <TextInput id={id} type="number" inputMode="decimal" min={1} max={24} step={0.5} value={form.hours} disabled={off} aria-invalid={problem === 'hours' || undefined}

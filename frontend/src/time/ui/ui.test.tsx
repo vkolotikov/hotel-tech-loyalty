@@ -119,7 +119,7 @@ describe('sections, figures and actions', () => {
 
   it('shows a figure with its label over it, a fact beside it, and what it counts as the tooltip', () => {
     const html = renderToStaticMarkup(<MemoryRouter><StatRow count={4} label="Today in figures"><StatTile label="Overdue" value={3} hint="2 late" tip="Open tasks from the last 30 days" icon={Bot} tone="danger" /></StatRow></MemoryRouter>)
-    expect(html).toMatch(/role="group" aria-label="Today in figures" class="grid grid-cols-2[^"]*lg:grid-cols-4"/)
+    expect(html).toMatch(/role="group" aria-label="Today in figures" class="grid gap-2 grid-cols-2[^"]*lg:grid-cols-4"/)
     // What it counts is a bubble over the tile — on hover, focus and tap, so a phone reaches it — and is read out.
     expect(html).toMatch(/<div data-stat-tip="" tabindex="0" class="group\/tip relative [^"]*block[^"]*">/)
     expect(html).toContain('<span class="sr-only">Open tasks from the last 30 days</span>')
@@ -165,6 +165,25 @@ describe('a form explains itself with (i)s', () => {
     expect(group).toContain(`<p id="${titleId}" class="text-sm font-semibold text-a-text">Break</p>`)
     expect(group).toContain('aria-label="Kept free in the middle of their day."')
     expect(group).toContain('<i>choices</i>')
+  })
+})
+
+describe('figures in a tight column', () => {
+  it('draws a dense tile as its icon beside the label, the figure, and its bar under it', () => {
+    const html = renderToStaticMarkup(<StatRow count={4} columns="grid-cols-2 @[90rem]:grid-cols-4" label="Today in figures">
+      <StatTile dense label="Done today" value="2/8" hint="25 %" bar={{ pct: 25, state: 'ok' }} icon={Bot} tone="success" />
+      <StatTile dense label="Overdue" value={4} icon={Bot} tone="danger" />
+    </StatRow>)
+    // The columns are the caller's own (the page's width, not the window's).
+    expect(html).toMatch(/^<div role="group" aria-label="Today in figures" class="grid gap-2 grid-cols-2 @\[90rem\]:grid-cols-4">/)
+    expect(html).not.toContain('lg:grid-cols-4')
+    // No icon chip: a small icon in the tone's colour before the label; the figure a size smaller.
+    expect(html).toMatch(/<p class="flex min-w-0 items-center gap-1.5 text-xs[^"]*" title="Done today"><svg[^>]*class="[^"]*shrink-0 text-a-st-confirmed"/)
+    expect(html).not.toContain('h-9 w-9')
+    expect(html).toMatch(/<span class="shrink-0 font-a-display text-xl leading-7 text-a-text">2\/8<\/span><span class="min-w-0 truncate text-xs text-a-text-2">25 %<\/span>/)
+    expect(html).toMatch(/data-stat-bar="25" class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-a-surface-2"><span class="block h-full rounded-full time-load-ok" style="width:25%">/)
+    // A figure without a bar keeps the bar's line empty, so the row stands level.
+    expect(html).toMatch(/<span aria-hidden="true" class="mt-1.5 block h-1.5 overflow-hidden rounded-full "><\/span>/)
   })
 })
 

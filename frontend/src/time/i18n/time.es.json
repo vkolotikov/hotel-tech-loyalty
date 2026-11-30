@@ -107,6 +107,8 @@
     "ai_over": "El cupo de IA de este mes está agotado: los planes se hacen con las reglas, y la captura y las revisiones con IA se detienen hasta el mes que viene.",
     "ai_warn": "Se ha usado el {{percent}} % del cupo de IA de este mes.",
     "capture": "Añadir con IA",
+    "collapse": "Contraer el menú",
+    "expand": "Expandir el menú",
     "find": "Buscar una persona o una acción",
     "lapsed": "La suscripción de su organización no está activa, así que Time Planner no puede abrirse. Sus tareas siguen igual.",
     "lapsed_modules": "Su plan de HexaTech no está activo. Reactívelo en Plan y productos; sus tareas siguen igual.",
@@ -153,6 +155,12 @@
     "done": "Hecha",
     "in_progress": "En curso",
     "todo": "Por hacer"
+  },
+  "timepick": {
+    "clear": "Sin hora",
+    "hour": "Hora",
+    "minute": "Minutos",
+    "title": "Elija una hora"
   },
   "voice": {
     "denied": "El micrófono no está permitido. Permítalo en el navegador e inténtelo de nuevo.",

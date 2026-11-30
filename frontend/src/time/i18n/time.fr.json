@@ -107,6 +107,8 @@
     "ai_over": "Le quota d’IA de ce mois est épuisé : les plans suivent les règles, et la saisie et les analyses par l’IA s’arrêtent jusqu’au mois prochain.",
     "ai_warn": "{{percent}} % du quota d’IA de ce mois est utilisé.",
     "capture": "Ajouter avec l’IA",
+    "collapse": "Réduire le menu",
+    "expand": "Développer le menu",
     "find": "Trouver une personne ou une action",
     "lapsed": "L’abonnement de votre organisation n’est pas actif : Time Planner ne peut pas s’ouvrir. Vos tâches restent inchangées.",
     "lapsed_modules": "Votre offre HexaTech n’est pas active. Relancez-la dans Offre et produits ; vos tâches restent inchangées.",
@@ -158,6 +160,12 @@
     "done": "Terminée",
     "in_progress": "En cours",
     "todo": "À faire"
+  },
+  "timepick": {
+    "clear": "Sans heure",
+    "hour": "Heure",
+    "minute": "Minutes",
+    "title": "Choisir une heure"
   },
   "voice": {
     "denied": "Le micro n’est pas autorisé. Autorisez-le dans le navigateur, puis réessayez.",

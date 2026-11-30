@@ -15,6 +15,8 @@ import { AREAS } from './lib/api'
  *  5. A sentence of explanation is an (i) (owner 2026-11-29, "minimize copy … no need unnecessary descriptions"): the
  *     page header is the workspace's own compact ui/Page (never the shared PageHeader, which prints its line), and a
  *     labelled control with an explanation is ui/Field's TipField (never the shared Field's `hint`, a line under it).
+ *  6. A time of day is the planner's own ui/TimeField (owner 2026-11-30, "modernize time pickup"): never the browser's
+ *     `<input type="time">`, which draws its list in the browser's colours and its hours in the browser's 12-hour habit.
  */
 const DIR = path.resolve(__dirname)
 
@@ -75,6 +77,14 @@ describe('time workspace sweep', () => {
     for (const selector of animatedPseudo.filter(sel => !/\[data-busy/.test(sel))) {
       for (const part of selector.split(',')) expect(stopped, `reduced motion stops ${part.trim()}`).toContain(part.trim())
     }
+  })
+
+  it('takes a time of day through its own time field, never the browser’s time input', () => {
+    const offenders = files.filter(file => /\.tsx$/.test(file)).flatMap(file => {
+      const source = fs.readFileSync(file, 'utf8')
+      return /type=["']time["']/.test(source) ? [path.relative(DIR, file)] : []
+    })
+    expect(offenders).toEqual([])
   })
 
   it('keeps explanations in (i)s: no shared page header, and no hint printed under a shared field', () => {

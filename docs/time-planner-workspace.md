@@ -637,11 +637,55 @@ beside it, a legend under it — and: "lets try to make in this style planner an
 - Nothing in the picture that the server does not answer was drawn: its "free slots" and "+8 % vs. last week" are not
   figures the planner has, and people's photographs are not kept (the lanes show initials).
 
+## My day on one screen, the time picker and the menu's toggle (2026-11-30)
+
+The owner, with three pictures of production: "1. modernize time pickup 2. make left side menu option to colapse 3. in
+My day page improve layout, make it easier to manage, put planner in the center, some grids on the right, make it more
+visual and easier to manage and see all kpi, tasks etc in one screen". **Frontend only.**
+
+**My day's layout** (`today/TodayPage.tsx`). The page measures **itself**, not the window (`@container`, Tailwind's
+container variants), so folding the menu away gives the day the room it frees:
+
+| The page's own width | What it shows |
+|---|---|
+| under 60 rem (a phone, a narrow window) | one column, in reading order: what the day stands at, the calendar, the rest |
+| 60 rem and more | the calendar in the centre, one column of cards (21 rem) on its right |
+| 90 rem and more (about 1750 px of window with the menu open, 1570 px with it folded) | the cards as a grid 38 rem wide: the four figures in one row, the rest in two stacks |
+
+- **What the day stands at** (`data-day-lead`, first beside the calendar): now at the venue as one line (the shared
+  `PulseCard`'s `strip`), last week in short while the week is young, what is on or next with its Start, the band of
+  progress (two rows now: the goal with what earns the next points, then the figures and the week's days), and the
+  four figures as small tiles (`StatTile`'s `dense`: the icon beside the label, the figure, its bar under it — done
+  of the day's tasks, and planned of the day's capacity; both the server's).
+- **The day itself** (`data-day-main`, the centre): the quick add, what waits for an hour, and the calendar. Beside
+  the cards it stays in sight while they scroll (`sticky`) and the calendar takes the window's height that is left,
+  whatever waits over it (the column is as tall as the window allows and the calendar its `flex` remainder, through
+  the `--day-cal-max` variable `DayTimeline`'s `maxHeight` reads).
+- **The rest** (`data-day-more`): two stacks where the column is wide — heads-up with the AI's question box and
+  briefing; my week with the day's note — each as tall as its own cards, then the pool across both.
+- On a window of about 1900 × 980 everything but the pool's card is in the first screen once last week's recap is
+  closed; on a laptop the calendar fills the window and the one column of cards scrolls beside it.
+
+**The time picker** (`ui/TimeField.tsx`, rules in `ui/timePick.ts`). Every time of day in the planner — a task's
+start (the form and the AI's drafts), a person's hours, the working day — is the planner's own field instead of the
+browser's `<input type="time">`, which drew its list in the browser's colours and, by the browser's locale, in
+twelve hours with AM and PM. The box takes a typed time in the usual ways ("930", "9:30", "14.30", "2pm") and the
+arrow keys step it; under it a list offers the 24 hours as one grid (the working day's standing out) and the minutes
+as another (every five, or every quarter where the field's step is one), so a time is two presses; "No time" clears a
+field that may be empty. The list stays inside whatever clips it (the side panel, the window) and opens above the box
+when there is only room there (`fitPop`). Always 24 hours, as the calendar writes them. `tokens.test.ts` refuses a
+`type="time"` in the workspace.
+
+**The menu's toggle** (`TimeShell.tsx`). Folding the side menu to its icons was only in the person's menu and in
+Find; it is now a button at the start of the top bar (from 1024 px, where the side menu exists), which names what it
+does and says whether the menu is open (`aria-expanded`). The choice is kept on the device as before (`time:look`).
+The shared frame is unchanged: the button arrives through its `crumbs`.
+
 ## The areas
 
 | Area | Address | What it does |
 |---|---|---|
-| My day | `/time` | greeting, quick add (type, With AI, Speak), the band of progress (daily goal, points, streak, place), figures, now / up next with Start / Pause / Finish, what waits for an hour (without a time; overdue, each to drag onto an hour or bring into today), my day on the clock the whole width (drag to move, an edge to resize, press or draw an hour to add, tick to finish, Undo), the assistant, AI briefing, heads-up, from the pool (Take), my week, the day's note; "Plan my day with AI" |
+| My day | `/time` | the calendar in the centre (quick add over it — type, With AI, Speak — and what waits for an hour as chips to drag onto it; drag to move, an edge to resize, press or draw an hour to add, tick to finish, Undo); beside it now at the venue, on now / up next with Start / Pause / Finish, the band of progress (daily goal, points, streak, place), the day's four figures with bars, heads-up, the assistant and AI briefing, my week, the day's note, from the pool (Take); "Plan my day with AI" |
 | Achievements | `/time/wins` (`?tab=buddy|rules`, `?span=month|past`) | **My week**: my week's points, place and streak, each day as a bar, today's goal with my character, my level and what the next one unlocks; the ranking — this week's with the team's shared goal and the team's characters on its podium, this month's, the past weeks' podiums (each as far as the organisation shows it); my badges with the next one to go for; thanks. **Buddy**: the choice of a character and its outfit. **How it works**: how points are earned, the Monday email. A manager's way to Settings → Recognition. Not in the menu when recognition is off |
 | Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as one calendar the whole width, a lane per person (drag a task to another time or person, an edge to make it longer or shorter, press or draw an empty hour to add one with its title typed in place, tick to finish, drop untimed work on an hour, Undo; see "The day's calendar, worked by hand"), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
 | Backlog & pool | `/time/backlog` (`?tab=mine|pool|team`) | my bucket, the open pool by horizon (take, plan for today or tomorrow), the team's buckets (manager) |
@@ -740,6 +784,11 @@ P Planner, B Backlog, ? shortcuts.
   figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
   hours and the segmented control (`today/TodayPage.test.tsx`); the ring and the badge, a finished row and a
   finished chip without a strike (`ui/DoneMark.test.tsx`), and a finished card's contrast (`timeContrast.test.ts`).
+- **My day on one screen, the time picker, the menu's toggle** (2026-11-30): what a typed time means, the minutes
+  offered, the arrow keys, the working hours and where the list goes (`ui/timePick.test.tsx`, with the field's
+  markup); no browser time input anywhere (`tokens.test.ts`, and `settings/SettingsPage.test.tsx` for the working
+  day); My day's three parts in their order, their container classes and what each holds, and the dense figures
+  (`today/TodayPage.test.tsx`, `ui/ui.test.tsx`).
 - **Frontend**: only `a-*` and `time-*` classes, only the listed areas, nothing from another workspace
   (`time/tokens.test.ts`); every word in five languages (`time/i18n/timeLocales.test.ts`); palette pinned
   (`time/theme/timeContrast.test.ts`); decisions in pure functions with tests (`*Logic.ts`, `timeline.ts`).
