@@ -26,6 +26,15 @@
     "tomorrow": "Mañana",
     "undo": "Deshacer"
   },
+  "datepick": {
+    "clear": "Sin día",
+    "month": "Elegir el mes",
+    "next": "Mes siguiente",
+    "next_year": "Año siguiente",
+    "prev": "Mes anterior",
+    "prev_year": "Año anterior",
+    "title": "Elija un día"
+  },
   "errors": {
     "ai_budget_used_up": "El cupo de IA de este mes está agotado. La IA vuelve el mes que viene, o ya con un paquete mayor.",
     "ai_failed": "La IA no ha podido ayudar ahora. Inténtelo de nuevo en un momento.",

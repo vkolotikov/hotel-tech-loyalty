@@ -1,24 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Clock, X } from 'lucide-react'
+import { clipOf } from './clip'
 import { CONTROL } from './inputs'
-import { firstHour, fitPop, inHours, minutesOf, parseTime, partsOf, steppedTime, withHour, withMinute, type Box } from './timePick'
+import { firstHour, fitPop, inHours, minutesOf, parseTime, partsOf, steppedTime, withHour, withMinute } from './timePick'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const pad = (n: number) => String(n).padStart(2, '0')
-
-/** What clips the pop-up: the nearest ancestor that scrolls or hides its overflow, cut to the window. */
-function clipOf(el: HTMLElement): Box {
-  const page: Box = { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: window.innerHeight }
-  for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
-    const style = getComputedStyle(node)
-    if (/(auto|scroll|hidden|clip)/.test(`${style.overflowX} ${style.overflowY}`)) {
-      const r = node.getBoundingClientRect()
-      return { left: Math.max(page.left, r.left), top: Math.max(page.top, r.top), right: Math.min(page.right, r.right), bottom: Math.min(page.bottom, r.bottom) }
-    }
-  }
-  return page
-}
 
 /**
  * A time of day (owner 2026-11-30: "modernize time pickup"), in place of the browser's own picker, which drew its

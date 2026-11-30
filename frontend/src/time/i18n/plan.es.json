@@ -79,10 +79,6 @@
   "progress_line": "Nada cambia hasta que aplique el plan.",
   "progress_rules": "Planificando…",
   "put_back": "Devuelta a su sitio",
-  "quick_add": "Añadir la tarea",
-  "quick_more": "Más opciones",
-  "quick_placeholder": "Nueva tarea…",
-  "quick_title": "Título de la nueva tarea, {{time}}",
   "reason": {
     "ai": "IA",
     "earliest_day": "primer día en que cabe",

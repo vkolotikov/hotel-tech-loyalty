@@ -205,8 +205,8 @@ export function TodayPage() {
                       lanes={[{ key: me.key, name: t('time.today.timeline', 'My day on the clock'), works: me.works, window: me.window, tasks: timed(me), load_pct: me.load_pct, planned_minutes: me.planned_minutes, capacity_minutes: me.capacity_minutes }]}
                       extra={[...waiting, ...overdue]}
                       onOpen={task => openTask(task)}
-                      onCreate={(_, start, minutes, title) => openTask(null, { task_date: boot.venue.today, start_time: start, person: boot.staff.key, ...(minutes ? { duration_minutes: String(minutes) } : {}), ...(title ? { title } : {}) })}
-                      onQuickAdd={calendar.quickAdd} onChange={calendar.change} onToggle={task => toggle.mutate(task)}
+                      onCreate={(_, start, minutes) => openTask(null, { task_date: boot.venue.today, start_time: start, person: boot.staff.key, ...(minutes ? { duration_minutes: String(minutes) } : {}) })}
+                      onChange={calendar.change} onToggle={task => toggle.mutate(task)}
                       mayChange={task => mayChange(rights, task)} />
                   </section>
                 ) : <Card><p className="py-4 text-sm text-a-text-2">{t('time.today.not_on_team', 'You are not on the planner’s team list.')}</p></Card>}

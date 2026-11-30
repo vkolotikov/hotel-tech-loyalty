@@ -81,10 +81,6 @@
   "progress_line": "Rien ne change tant que vous n’appliquez pas le planning.",
   "progress_rules": "Planification…",
   "put_back": "Remise en place",
-  "quick_add": "Ajouter la tâche",
-  "quick_more": "Plus d’options",
-  "quick_placeholder": "Nouvelle tâche…",
-  "quick_title": "Titre de la nouvelle tâche, {{time}}",
   "reason": {
     "ai": "IA",
     "earliest_day": "premier jour possible",

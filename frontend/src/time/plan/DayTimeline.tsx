@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Flag, Plus, SlidersHorizontal, Timer, ZoomIn, ZoomOut } from 'lucide-react'
+import { Flag, Plus, Timer, ZoomIn, ZoomOut } from 'lucide-react'
 import { toClock, toMinutes } from '../lib/dates'
 import { duration, planned } from '../lib/format'
 import type { Task } from '../lib/types'
@@ -38,25 +38,25 @@ function savedZoom(fallback: number): number {
  *
  * By hand: a task is dragged to another time or person (it follows the pointer, its new time written on it), its lower
  * or upper edge is dragged to make it longer or shorter, and an empty hour is pressed — or drawn on, for a length — to
- * add a task there with its title typed in place. A task's tick marks it done. From the keyboard, Alt with the up and
- * down arrows moves the task in focus a quarter of an hour, and with Shift changes its length. A finger picks a task up
- * by resting on it. Tasks from the lists beside the calendar can be dropped on it.
+ * open the New task form for that hour and person (owner 2026-11-30: "open New task panel by default, not manually
+ * input, as mostly we will use type and task selection"): a press hands over the start, a drawn slot its length too.
+ * A task's tick marks it done. From the keyboard, Alt with the up and down arrows moves the task in focus a quarter of
+ * an hour, and with Shift changes its length. A finger picks a task up by resting on it. Tasks from the lists beside
+ * the calendar can be dropped on it.
  *
  * Everything it changes it asks for: `onChange` (the page sends it through the full admin's own planner calls and
- * offers Undo), `onQuickAdd`, `onCreate`, `onToggle`. While a write is under way the task is drawn where it was put.
+ * offers Undo), `onCreate`, `onToggle`. While a write is under way the task is drawn where it was put.
  */
 export function DayTimeline({
-  lanes, now, onOpen, onCreate, onQuickAdd, onChange, onToggle, mayChange, mayGive, extra = [], hourPx: defaultHourPx = HOUR_PX, viewKey, maxHeight = 'calc(100dvh - 15rem)',
+  lanes, now, onOpen, onCreate, onChange, onToggle, mayChange, mayGive, extra = [], hourPx: defaultHourPx = HOUR_PX, viewKey, maxHeight = 'calc(100dvh - 15rem)',
 }: {
   lanes: TimelineLane[]
   /** Tasks shown elsewhere on the page (untimed, overdue) that may be dropped here. */
   extra?: Task[]
   now: string | null
   onOpen: (task: Task) => void
-  /** The whole form, for a slot (and a title already typed). */
-  onCreate?: (lane: string, start: string, minutes?: number, title?: string) => void
-  /** A task added at once from the title typed on the calendar. */
-  onQuickAdd?: (lane: string, start: string, minutes: number, title: string) => void
+  /** The New task form, for an hour pressed (its start) or a slot drawn (its start and length). */
+  onCreate?: (lane: string, start: string, minutes?: number) => void
   /** A task put somewhere else: another time, person or length. `from` is null for one dropped from a list. */
   onChange?: (task: Task, from: Slot | null, to: Slot) => void
   onToggle?: (task: Task) => void
@@ -75,7 +75,6 @@ export function DayTimeline({
   const [hourPx, setHourPx] = useState(() => savedZoom(defaultHourPx))
   const [drag, setDrag] = useState<Drag | null>(null)
   const [drop, setDrop] = useState<{ lane: string; minutes: number } | null>(null)
-  const [draft, setDraft] = useState<(Slot & { title: string }) | null>(null)
   const [pending, setPending] = useState<ReadonlyMap<number, Slot>>(() => new Map())
   // The task ticked a moment ago: its badge pops and a light runs across its card, once.
   const [fresh, setFresh] = useState<number | null>(null)
@@ -132,7 +131,8 @@ export function DayTimeline({
       range, hourPx, scroller: scroller.current,
       mayGive: lane => mayGive?.(lane) ?? true,
       onDrag: next => setDrag(next),
-      onDraw: slot => setDraft({ ...slot, title: '' }),
+      // A press says when; only a drawn slot says how long (the form then offers the task's usual length).
+      onDraw: (slot, drawn) => onCreate?.(slot.lane, toClock(slot.start), drawn ? slot.minutes : undefined),
       onCommit: commit,
     })
   })
@@ -199,16 +199,7 @@ export function DayTimeline({
     return { lane, minutes: minutesAt(e.clientY - rect.top, range, 15, hourPx) }
   }
 
-  const submitDraft = () => {
-    if (!draft) return
-    const title = draft.title.trim()
-    if (!title) return
-    if (onQuickAdd) onQuickAdd(draft.lane, toClock(draft.start), draft.minutes, title)
-    else onCreate?.(draft.lane, toClock(draft.start), draft.minutes, title)
-    setDraft(null)
-  }
-
-  const canAdd = Boolean(onCreate || onQuickAdd)
+  const canAdd = Boolean(onCreate)
   const single = lanes.length === 1
   const hint = t('time.plan.keys_hint', 'Alt with the up and down arrows moves the task a quarter of an hour; with Shift it changes its length.')
   const range2 = (slot: { start: number; minutes: number }) => `${toClock(slot.start)}–${toClock(slot.start + slot.minutes)}`
@@ -257,7 +248,6 @@ export function DayTimeline({
           const giveable = mayGive?.(lane.key) ?? true
           const moving = drag?.kind === 'move' && drag.slot.lane === lane.key ? drag : null
           const drawing = drag?.kind === 'draw' && drag.slot.lane === lane.key ? drag.slot : null
-          const typed = draft && draft.lane === lane.key ? draft : null
           return (
             <div key={lane.key} data-lane={lane.key} className={`border-r border-a-border last:border-r-0 ${single ? 'min-w-0 flex-1' : 'min-w-40 flex-1 basis-40'}`}>
               <div className="sticky top-0 z-20 flex h-[52px] items-center gap-2.5 border-b border-a-border bg-a-surface px-3" data-lane-head="">
@@ -281,7 +271,7 @@ export function DayTimeline({
 
               <div role="presentation" data-lane-body={lane.key}
                 className={`time-hours relative ${canAdd && giveable ? 'time-cal-add' : ''} ${drop?.lane === lane.key || moving ? 'time-cal-over' : ''}`} style={{ height }}
-                onPointerDown={e => { if (canAdd && giveable && e.target === e.currentTarget) { setDraft(null); press('draw', e, lane.key, null) } }}
+                onPointerDown={e => { if (canAdd && giveable && e.target === e.currentTarget) press('draw', e, lane.key, null) }}
                 onDragOver={e => { if (!onChange || !giveable) return; e.preventDefault(); setDrop(dropAt(e, lane.key)) }}
                 onDragLeave={() => setDrop(null)}
                 onDrop={e => {
@@ -399,31 +389,8 @@ export function DayTimeline({
                   </div>
                 )}
 
-                {/* The slot just pressed or drawn: its title is typed in place. */}
-                {typed && (
-                  <form data-draft={toClock(typed.start)} data-draft-minutes={typed.minutes} onSubmit={e => { e.preventDefault(); submitDraft() }}
-                    className="time-cal-new absolute inset-x-1 z-30 rounded-xl"
-                    style={{ top: topOf(typed.start, range, hourPx) + 1, minHeight: Math.max(34, heightOf(typed.minutes, hourPx)) }}>
-                    <div className="flex h-8 items-center gap-1 rounded-xl border border-a-accent bg-a-surface pl-2 pr-1 shadow-a">
-                      <input autoFocus value={typed.title} maxLength={200} onChange={e => setDraft({ ...typed, title: e.target.value })}
-                        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setDraft(null) } }}
-                        onBlur={e => { if (!typed.title.trim() && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setDraft(null) }}
-                        aria-label={t('time.plan.quick_title', 'Title of the new task, {{time}}', { time: range2(typed) })}
-                        placeholder={`${range2(typed)} · ${t('time.plan.quick_placeholder', 'New task…')}`}
-                        className="min-w-0 flex-1 bg-transparent text-sm text-a-text placeholder:text-a-text-2 focus:outline-hidden" />
-                      {onCreate && (
-                        <button type="button" data-draft-more="" onClick={() => { onCreate(typed.lane, toClock(typed.start), typed.minutes, typed.title.trim() || undefined); setDraft(null) }}
-                          aria-label={t('time.plan.quick_more', 'More options')} title={t('time.plan.quick_more', 'More options')}
-                          className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-a-text-2 hover:bg-a-surface-2 hover:text-a-text"><SlidersHorizontal size={13} aria-hidden /></button>
-                      )}
-                      <button type="submit" disabled={!typed.title.trim()} aria-label={t('time.plan.quick_add', 'Add the task')} title={t('time.plan.quick_add', 'Add the task')}
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-a-accent text-a-accent-ink disabled:opacity-40"><Check size={14} aria-hidden /></button>
-                    </div>
-                  </form>
-                )}
-
                 {/* An empty calendar says how to fill it, once. */}
-                {canAdd && giveable && single && placed.length === 0 && !typed && !drawing && (
+                {canAdd && giveable && single && placed.length === 0 && !drawing && (
                   <p aria-hidden className="pointer-events-none absolute inset-x-0 flex items-center justify-center gap-1.5 text-sm text-a-text-2" style={{ top: topOf((toMinutes(lane.window.start) ?? range.start) + 90, range, hourPx) }}>
                     <Plus size={15} />{t('time.plan.empty_hint', 'Press an hour to add a task, or draw its length')}
                   </p>

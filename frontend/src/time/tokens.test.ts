@@ -17,6 +17,8 @@ import { AREAS } from './lib/api'
  *     labelled control with an explanation is ui/Field's TipField (never the shared Field's `hint`, a line under it).
  *  6. A time of day is the planner's own ui/TimeField (owner 2026-11-30, "modernize time pickup"): never the browser's
  *     `<input type="time">`, which draws its list in the browser's colours and its hours in the browser's 12-hour habit.
+ *     A day is ui/DateField the same way (owner 2026-11-30, "improve calendar selection design"): never
+ *     `<input type="date">`, whose calendar is the browser's own, in its colours, its habit of writing a day and its week.
  */
 const DIR = path.resolve(__dirname)
 
@@ -79,10 +81,10 @@ describe('time workspace sweep', () => {
     }
   })
 
-  it('takes a time of day through its own time field, never the browser’s time input', () => {
+  it('takes a time of day and a day through its own fields, never the browser’s time or date input', () => {
     const offenders = files.filter(file => /\.tsx$/.test(file)).flatMap(file => {
       const source = fs.readFileSync(file, 'utf8')
-      return /type=["']time["']/.test(source) ? [path.relative(DIR, file)] : []
+      return /type=["'](?:time|date|datetime-local|month|week)["']/.test(source) ? [path.relative(DIR, file)] : []
     })
     expect(offenders).toEqual([])
   })

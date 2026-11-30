@@ -79,10 +79,6 @@
   "progress_line": "Nichts ändert sich, bis Sie den Plan übernehmen.",
   "progress_rules": "Planung läuft…",
   "put_back": "Zurückgesetzt",
-  "quick_add": "Aufgabe hinzufügen",
-  "quick_more": "Weitere Optionen",
-  "quick_placeholder": "Neue Aufgabe…",
-  "quick_title": "Titel der neuen Aufgabe, {{time}}",
   "reason": {
     "ai": "KI",
     "earliest_day": "frühester passender Tag",

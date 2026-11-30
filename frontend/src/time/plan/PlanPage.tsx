@@ -25,6 +25,7 @@ import { Card } from '../ui/Card'
 import { DoneMark } from '../ui/DoneMark'
 import { IconButton } from '../ui/IconButton'
 import { InfoTip } from '../ui/InfoTip'
+import { DateField } from '../ui/DateField'
 import { TextArea } from '../ui/inputs'
 import { AiButton } from '../ui/AiButton'
 import { Page } from '../ui/Page'
@@ -179,8 +180,7 @@ export function PlanPage() {
           <button type="button" onClick={() => go({ date: null })} className={`rounded-full px-3 py-1 text-sm font-semibold ${q.date === boot.venue.today ? 'bg-a-accent text-a-accent-ink' : 'text-a-text hover:bg-a-surface-2'}`}>{t('time.common.today', 'Today')}</button>
           <button type="button" onClick={() => go({ date: step(q, 1) })} aria-label={t('time.plan.next', 'Next')} className="rounded-full p-1.5 text-a-text-2 hover:bg-a-surface-2 hover:text-a-text"><ChevronRight size={16} aria-hidden /></button>
         </div>
-        <input type="date" value={q.date} onChange={e => go({ date: e.target.value || null })} aria-label={t('time.plan.pick_day', 'Pick a day')}
-          className="rounded-full border border-a-border bg-a-surface px-3 py-1.5 text-sm text-a-text shadow-a-sm" />
+        <DateField pill clearable={false} today={boot.venue.today} value={q.date} onChange={day => go({ date: day || null })} aria-label={t('time.plan.pick_day', 'Pick a day')} />
         <Tabs<View> label={t('time.plan.view', 'View')} value={q.view} onChange={v => go({ view: v === 'day' ? null : v })}
           items={[{ key: 'day', label: t('time.plan.day', 'Day') }, { key: 'week', label: t('time.plan.week', 'Week') }]} />
         <select value={q.person ?? ''} onChange={e => go({ person: e.target.value || null })} aria-label={t('time.plan.person', 'Person')}
@@ -195,9 +195,9 @@ export function PlanPage() {
       </div>
 
       {q.view === 'day'
-        ? <DayView date={q.date} person={q.person} everyone={q.everyone} onChange={calendar.change} onQuickAdd={calendar.quickAdd}
-            onCreate={(lane, start, minutes, title) => openTask(null, {
-              task_date: q.date, start_time: start, person: laneFor(lane), ...(minutes ? { duration_minutes: String(minutes) } : {}), ...(title ? { title } : {}),
+        ? <DayView date={q.date} person={q.person} everyone={q.everyone} onChange={calendar.change}
+            onCreate={(lane, start, minutes) => openTask(null, {
+              task_date: q.date, start_time: start, person: laneFor(lane), ...(minutes ? { duration_minutes: String(minutes) } : {}),
             })}
             mayChange={task => mayChange(rights, task)} mayGive={lane => lane === NOBODY || mayGive(rights, lane)}
             onOpen={task => openTask(task)} onCapture={() => openCapture(q.date)} />
@@ -215,13 +215,12 @@ export function PlanPage() {
   )
 }
 
-function DayView({ date, person, everyone, onChange, onQuickAdd, onCreate, onOpen, onCapture, mayChange: changeable, mayGive: giveable }: {
+function DayView({ date, person, everyone, onChange, onCreate, onOpen, onCapture, mayChange: changeable, mayGive: giveable }: {
   date: string
   person: string | null
   everyone: boolean
   onChange: (task: Task, from: Slot | null, to: Slot) => void
-  onQuickAdd: (lane: string, start: string, minutes: number, title: string) => void
-  onCreate: (lane: string, start: string, minutes?: number, title?: string) => void
+  onCreate: (lane: string, start: string, minutes?: number) => void
   onOpen: (task: Task) => void
   onCapture: () => void
   mayChange: (task: Task) => boolean
@@ -271,7 +270,7 @@ function DayView({ date, person, everyone, onChange, onQuickAdd, onCreate, onOpe
                 : (
                   <DayTimeline lanes={lanes} now={board.is_today ? board.now : null} extra={untimed.map(u => u.task)} viewKey={`${date}:${person ?? ''}`}
                     maxHeight="max(26rem, calc(100dvh - 17.5rem))"
-                    onOpen={onOpen} onCreate={onCreate} onQuickAdd={onQuickAdd} onChange={onChange} onToggle={task => toggle.mutate(task)}
+                    onOpen={onOpen} onCreate={onCreate} onChange={onChange} onToggle={task => toggle.mutate(task)}
                     mayChange={changeable} mayGive={giveable} />
                 )}
               <Legend />

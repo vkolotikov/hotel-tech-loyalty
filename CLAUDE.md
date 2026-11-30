@@ -529,6 +529,13 @@ or add the next dated one, at the end of a session.
   `StatTile`'s `dense`. A time of day is `ui/TimeField` (rules in `ui/timePick.ts`: typed times, 24 hours, the working
   hours standing out), never `<input type="time">` (`tokens.test.ts` refuses it). The menu's toggle is TimeShell's own
   button in the top bar through the frame's `crumbs`; the shared frame is not changed for it.
+- A press on the calendar and the date field (owner 2026-11-30, "open New task panel by default, not manually input …
+  improve calendar selection design"; the runbook's "A press opens the New task form, and the date picker"): an empty
+  hour pressed or drawn on opens the task form (`DayTimeline`'s `onCreate`: a press hands over the start, a drawn slot
+  its length too) — the workspace has one writer of a new task, the form, and the calendar no title box of its own. A
+  day is `ui/DateField` (rules in `ui/datePick.ts`: weeks from Monday, the venue's `today`, arithmetic on
+  `YYYY-MM-DD`), never `<input type="date">` (`tokens.test.ts` refuses it), and never inside a `<label>` (name it by
+  `TipField`'s id or an `aria-label`).
 - Days and times are the venue's wall clock (`task_date` + `start_time`, `VenueClock`); the frontend's day arithmetic is
   `time/lib/dates.ts`, never `new Date('YYYY-MM-DD')`. Figures (load, capacity, on time, accuracy, signals) are the
   server's (`DayBoard`, `TimeInsights`); the workspace only words and draws them. Decisions live in pure functions with

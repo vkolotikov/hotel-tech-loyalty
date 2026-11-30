@@ -11,6 +11,7 @@ import { dayLabel, duration } from '../lib/format'
 import { assignable, usePeople, useRefresh } from '../lib/queries'
 import { choosable, rightsOf } from '../lib/rights'
 import { PRIORITIES, plannerApi } from '../lib/tasks'
+import { DateField } from '../ui/DateField'
 import { Select, TextArea, TextInput } from '../ui/inputs'
 import { InfoTip } from '../ui/InfoTip'
 import { staggerDelay } from '../lib/motion'
@@ -124,7 +125,7 @@ export function CaptureDialog({ onClose, date, initialText = '' }: { onClose: ()
                 <TextInput value={row.title} onChange={e => update(i, { title: e.target.value })} maxLength={200} aria-label={t('time.task.title', 'Title')} />
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <TextInput type="date" value={row.task_date ?? ''} onChange={e => update(i, { task_date: e.target.value || null })} aria-label={t('time.task.day', 'Day')} />
+                <DateField today={boot.venue.today} value={row.task_date ?? ''} onChange={day => update(i, { task_date: day || null })} aria-label={t('time.task.day', 'Day')} />
                 <TimeField step={300} hours={boot.settings.window} value={row.start_time ?? ''} disabled={!row.task_date} onChange={value => update(i, { start_time: value || null })} aria-label={t('time.task.start', 'Start')} />
                 <Select value={row.person ?? ''} onChange={e => update(i, { person: e.target.value || null })} aria-label={t('time.task.person', 'Who')}>
                   <option value="">{row.task_date ? t('time.task.nobody', 'Nobody yet') : t('time.task.pool', 'Nobody: the open pool')}</option>

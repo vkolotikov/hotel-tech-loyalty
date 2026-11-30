@@ -14,8 +14,9 @@ import { rankSignals } from '../lib/signals'
 import type { Insights } from '../lib/types'
 import { loadState } from '../plan/timeline'
 import { Card } from '../ui/Card'
+import { DateField } from '../ui/DateField'
 import { EmptyState } from '../ui/EmptyState'
-import { Select, TextInput } from '../ui/inputs'
+import { Select } from '../ui/inputs'
 import { Page } from '../ui/Page'
 import { QueryState } from '../ui/QueryState'
 import { SignalList } from '../ui/SignalList'
@@ -99,14 +100,15 @@ export function InsightsPage() {
           items={RANGES.map(kind => ({ key: kind, label: rangeLabels[kind] }))} />
         {range.kind === 'custom' && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-sm text-a-text-2">
+            {/* Not labels around the fields: a press inside the month's page would count as a press on the box. */}
+            <span className="flex items-center gap-1.5 text-sm text-a-text-2">
               {t('time.insights.from', 'From')}
-              <TextInput type="date" value={range.from} className="w-auto!" onChange={e => update(prev => withRange(prev, 'custom', e.target.value || range.from, range.to))} />
-            </label>
-            <label className="flex items-center gap-1.5 text-sm text-a-text-2">
+              <DateField pill clearable={false} today={boot.venue.today} value={range.from} aria-label={t('time.insights.from', 'From')} onChange={day => update(prev => withRange(prev, 'custom', day || range.from, range.to))} />
+            </span>
+            <span className="flex items-center gap-1.5 text-sm text-a-text-2">
               {t('time.insights.to', 'To')}
-              <TextInput type="date" value={range.to} className="w-auto!" onChange={e => update(prev => withRange(prev, 'custom', range.from, e.target.value || range.to))} />
-            </label>
+              <DateField pill clearable={false} today={boot.venue.today} value={range.to} aria-label={t('time.insights.to', 'To')} onChange={day => update(prev => withRange(prev, 'custom', range.from, day || range.to))} />
+            </span>
           </div>
         )}
         <label className="min-w-0 sm:ml-auto sm:w-56">

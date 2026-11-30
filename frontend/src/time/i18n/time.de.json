@@ -26,6 +26,15 @@
     "tomorrow": "Morgen",
     "undo": "Rückgängig"
   },
+  "datepick": {
+    "clear": "Kein Tag",
+    "month": "Monat wählen",
+    "next": "Nächster Monat",
+    "next_year": "Nächstes Jahr",
+    "prev": "Vorheriger Monat",
+    "prev_year": "Vorheriges Jahr",
+    "title": "Tag wählen"
+  },
   "errors": {
     "ai_budget_used_up": "Das KI-Kontingent dieses Monats ist aufgebraucht. Die KI steht nächsten Monat wieder zur Verfügung oder mit einem größeren Paket.",
     "ai_failed": "Die KI konnte gerade nicht helfen. Bitte versuchen Sie es gleich noch einmal.",
