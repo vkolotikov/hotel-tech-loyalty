@@ -164,6 +164,31 @@ selection design".
   the same on My day for oneself). The earlier rounds' 45 + 40 + 13 pass on the new form.
 - **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
 
+### Deploy (30 Nov, 14:51 UTC)
+
+- Production **b9e430ec** by the source-patch recipe on `origin/main` **a66c6492** (its CI green; nothing landed while
+  the round was built): source patch **4b2dcbac** — the merge-base `a66c6492` to the branch's **e44ddd40**, 28 files
+  (4 added, 24 changed, none deleted: `frontend/src/time/**`, and the runbook, `CLAUDE.md` and this handoff). Parity:
+  the artifact's source equals the branch tip, file for file. Fresh build **b9e430ec**. **No migration, no server
+  file.**
+- **On the artifact**: the scoped PHP sweep — **8,094 passed, none failed** (82 runs), every run's line the same as
+  the last release's; `tsc -b` clean; lint baseline passed; **Vitest 510 files / 7,642 tests**; `npm run build`; the
+  built SPA served by `php artisan serve` passed the date picker's 37 browser checks, the calendar's 54 and the
+  earlier 45 + 40 + 13.
+- **Live by content** (14:55 UTC, four minutes after the push): `index-B44-7KdA.js` → `TimeApp-PN4zzHpr.js`;
+  `DateField-Do6Jp5Ij.js` holds `data-date-pop`; no chunk of the planner holds a browser date input or the
+  calendar's title box (`data-draft`); `index-BsUudVCL.css` holds the same thirty-two `time-*` keyframes; `/time`,
+  `/time/plan`, `/time/plan?view=week`, `/time/wins`, `/time/team`, `/time/settings`, `/time/insights`,
+  `/time/assistant`, `/time/coach`, `/time/register` 200; `api/v1/admin/time/bootstrap`, `…/time/today`,
+  `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `b9e430ec`.
+- CI on b9e430ec: running when this was written (started 14:51 UTC); its result is recorded here once it ends.
+
+### What the owner does by hand
+
+Nothing.
+
 ### Left open
 
 - A day cannot be typed into the box (see the decisions above).
