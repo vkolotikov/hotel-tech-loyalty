@@ -134,8 +134,10 @@ describe('Insights', () => {
     const path = '/time/insights?tab=days&range=custom&from=2026-11-09&to=2026-11-11'
     const html = render(path, qc => qc.setQueryData(insightsKey('2026-11-09', '2026-11-11', null), insights('2026-11-09', '2026-11-11', 3)))
     expect(html).toMatch(/aria-pressed="true"[^>]*>Choose days/)
-    expect(html).toContain('type="date"')
-    expect(html).toContain('value="2026-11-09"')
+    // The period's two ends are the planner's own date fields, each saying its day in words.
+    expect(html).not.toContain('type="date"')
+    expect(html).toMatch(/data-date-field="" data-date="2026-11-09"[^>]*><button [^>]*aria-label="From: Mon,? 9 Nov"/)
+    expect(html).toMatch(/data-date-field="" data-date="2026-11-11"[^>]*><button [^>]*aria-label="To: Wed,? 11 Nov"/)
     expect(html).toMatch(/aria-label="Monday,? 9 November: 10 h planned, 8 of 10 tasks done"/)
     expect(html).toContain('Over a week')
     expect(html).toMatch(/The oldest has waited since Wednesday,? 21 October\./) // 23:30 in Riga

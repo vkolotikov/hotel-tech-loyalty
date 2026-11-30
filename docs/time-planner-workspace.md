@@ -528,9 +528,8 @@ corner) are kept on the device (`time:calendar-zoom`).
 |---|---|---|
 | Drag a task | it lifts; a ghost follows the pointer with its new time, into another person's lane too | `PATCH planner/tasks/{id}/move` (`task_date`, `start_time`, and the person only when the lane changed) |
 | Drag its lower or upper edge | it grows or shrinks in quarters under the pointer, its new times written on it | `PUT planner/tasks/{id}` (`start_time`, `end_time`, `duration_minutes` together, as the task form writes them) |
-| Press an empty hour | half an hour there; its title is typed in place, Enter adds it | `POST planner/tasks` |
-| Draw on an empty hour | a task of that length (downwards or upwards) | the same |
-| The sliders in the title box | the whole task form, with the time, length and title so far | — |
+| Press an empty hour | the New task form opens for that day, hour and person; its length is left to the form (since 2026-11-30, see "A press opens the New task form" below) | the form's own `POST planner/tasks` |
+| Draw on an empty hour | the same form, with the length drawn (downwards or upwards) | the same |
 | A task's circle | done / not done | the planner's `toggle` |
 | Drop a chip from a tray | a task without a time, or an overdue one (My day), gets that hour (and that person) | `move` |
 | Alt + ↑ / ↓ on the task in focus | a quarter of an hour earlier or later | `move` |
@@ -681,13 +680,47 @@ Find; it is now a button at the start of the top bar (from 1024 px, where the si
 does and says whether the menu is open (`aria-expanded`). The choice is kept on the device as before (`time:look`).
 The shared frame is unchanged: the button arrives through its `crumbs`.
 
+### A press opens the New task form, and the date picker (2026-11-30, the same day)
+
+The owner, with a picture of the browser's own calendar under the task form's Day: "when I click on calendar it will
+open New task panel by default, not manually input, as mostly we will use type and task selection; also improve
+calendar selection design". Frontend only.
+
+**A press on the calendar.** Until now an empty hour pressed (or drawn on) put a small box on the calendar for a
+title, and the whole form was a second press away (the sliders). Most tasks here are made from a type and one of its
+tasks, which only the form offers, so the press now opens the form itself (`plan/DayTimeline.tsx`, `onCreate`): for
+that day, that hour and that lane's person, with the types and their tasks at the top. A **press** hands over the
+start only — the length is left empty, so the form offers what such a task usually takes and the server sizes one
+saved without a length (`Learning::size()`), instead of a half hour nobody chose. A **drawn** slot hands over its
+length too (`calendarGestures`' `onDraw(slot, drawn)`). The title box on the calendar, its "more options" and
+`useCalendarWrites`' own create are gone: a new task has one writer in the workspace, the task form. Typing a task
+for today in one line is still My day's box over the calendar.
+
+**The date picker** (`ui/DateField.tsx`, rules in `ui/datePick.ts`). Every day chosen in the planner — a task's day,
+the day a pool task is due by, a repeat's last day, the day a task is copied to, the AI's drafts, the Planner's own
+day in its toolbar, the two ends of a period in Insights — is the planner's own field, in place of the browser's
+`<input type="date">`, which drew its calendar in the browser's colours, wrote the day in the browser's habit
+(11/30/2026) and started the week on the browser's day. The box is a button that says the day in words ("Mon, 30
+Nov", with the year only when it is not this one); a press opens a month's page: six weeks from **Monday** (as the
+planner's week), the chosen day filled in the accent, today ringed, the weekends and the days of the months beside it
+quieter, a day that may not be chosen switched off (`min`, `max`). The month's title offers the year's twelve months
+(the arrows then turn the year); under the days are Today and, where a day may be left out, "No day". From the
+keyboard: the arrows move a day or a week, Home and End go to the week's ends, Page Up and Page Down turn a month
+(with Shift, a year), Enter chooses, Escape closes the page and not the form around it. The page opens under its box,
+kept inside whatever clips it, and above the box when there is only room there (`fitPop`, `ui/clip.ts`). `today` is
+the venue's (`boot.venue.today`), never the browser's; every step is arithmetic on `YYYY-MM-DD` (`lib/dates.ts`).
+In a toolbar it is a pill (`pill`). A field never sits inside a `<label>` (a press inside the page would count as a
+press on the box): its name is `TipField`'s label by id, or an `aria-label`, which the field completes with the day.
+In the task form, "No day" takes the hour with it, as the "No day yet" chip does. `tokens.test.ts` refuses a
+`type="date"` (and `datetime-local`, `month`, `week`) in the workspace.
+
 ## The areas
 
 | Area | Address | What it does |
 |---|---|---|
 | My day | `/time` | the calendar in the centre (quick add over it — type, With AI, Speak — and what waits for an hour as chips to drag onto it; drag to move, an edge to resize, press or draw an hour to add, tick to finish, Undo); beside it now at the venue, on now / up next with Start / Pause / Finish, the band of progress (daily goal, points, streak, place), the day's four figures with bars, heads-up, the assistant and AI briefing, my week, the day's note, from the pool (Take); "Plan my day with AI" |
 | Achievements | `/time/wins` (`?tab=buddy|rules`, `?span=month|past`) | **My week**: my week's points, place and streak, each day as a bar, today's goal with my character, my level and what the next one unlocks; the ranking — this week's with the team's shared goal and the team's characters on its podium, this month's, the past weeks' podiums (each as far as the organisation shows it); my badges with the next one to go for; thanks. **Buddy**: the choice of a character and its outfit. **How it works**: how points are earned, the Monday email. A manager's way to Settings → Recognition. Not in the menu when recognition is off |
-| Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as one calendar the whole width, a lane per person (drag a task to another time or person, an edge to make it longer or shorter, press or draw an empty hour to add one with its title typed in place, tick to finish, drop untimed work on an hour, Undo; see "The day's calendar, worked by hand"), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
+| Planner | `/time/plan` (`?date=`, `?view=week`, `?person=`, `?all=1`) | the day as one calendar the whole width, a lane per person (drag a task to another time or person, an edge to make it longer or shorter, press or draw an empty hour to open the New task form for it, tick to finish, drop untimed work on an hour, Undo; see "The day's calendar, worked by hand"), signals, AI review of the day, the day's note; the week as people × days (drag between cells; one press on a cell's empty space, or its "+ Add", adds a task for that person and day — always shown on a touch screen); "Plan the team with AI" (whoever may plan for others), "Plan my day with AI"; in the week view "Plan the team's week with AI", "Plan my week with AI" |
 | Backlog & pool | `/time/backlog` (`?tab=mine|pool|team`) | my bucket, the open pool by horizon (take, plan for today or tomorrow), the team's buckets (manager) |
 | Team & skills | `/time/team` | each person's hours, days, break, skills, preferred work, knowledge, shown experience and today's load; a manager edits the profile |
 | AI assistant | `/time/assistant` (`?q=` asks at once) | ask about days, weeks, the pool and the team; an answer writes itself out, with what it looked at; proposed changes applied one by one or all at once, each with a way to its day; follow-ups; what the AI knows (a gauge) and every other AI tool; in the phone's top bar too |
@@ -784,6 +817,12 @@ P Planner, B Backlog, ? shortcuts.
   figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
   hours and the segmented control (`today/TodayPage.test.tsx`); the ring and the badge, a finished row and a
   finished chip without a strike (`ui/DoneMark.test.tsx`), and a finished card's contrast (`timeContrast.test.ts`).
+- **A press opens the form, the date picker** (2026-11-30): the month's six weeks from Monday, the months stepped
+  without leaving the month landed in, where each key takes the day in focus, which days may be chosen and where the
+  page opens, a day and a month written as dates in the person's language; the field's and the page's markup (the
+  chosen day, today, the days outside the month, the days switched off, the one Tab stop, the twelve months)
+  (`ui/datePick.test.tsx`); no browser date input anywhere (`tokens.test.ts`); Insights' period as two date fields
+  (`insights/InsightsPage.test.tsx`).
 - **My day on one screen, the time picker, the menu's toggle** (2026-11-30): what a typed time means, the minutes
   offered, the arrow keys, the working hours and where the list goes (`ui/timePick.test.tsx`, with the field's
   markup); no browser time input anywhere (`tokens.test.ts`, and `settings/SettingsPage.test.tsx` for the working

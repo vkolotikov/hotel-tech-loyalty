@@ -79,10 +79,6 @@
   "progress_line": "Nothing changes until you apply the plan.",
   "progress_rules": "Planning…",
   "put_back": "Put back",
-  "quick_add": "Add the task",
-  "quick_more": "More options",
-  "quick_placeholder": "New task…",
-  "quick_title": "Title of the new task, {{time}}",
   "reason": {
     "ai": "AI",
     "earliest_day": "earliest day it fits",

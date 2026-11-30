@@ -18,8 +18,8 @@ export interface GestureEnv {
   /** Whether work may be put on this person's lane (a drag over a lane it may not stays in its own). */
   mayGive: (lane: string) => boolean
   onDrag: (drag: Drag | null) => void
-  /** An empty hour pressed or drawn on: the slot a new task would take. */
-  onDraw: (slot: Slot) => void
+  /** An empty hour pressed, or drawn on (`drawn`: its length was chosen by hand): the slot a new task would take. */
+  onDraw: (slot: Slot, drawn: boolean) => void
   /** A task let go somewhere else than it was. */
   onCommit: (task: Task, from: Slot, to: Slot) => void
 }
@@ -180,12 +180,12 @@ export class CalendarGestures {
     env.onDrag(null)
     if (!g.started) {
       // An empty hour pressed without a drag: a slot of the usual length there. A task pressed: its own click opens it.
-      if (g.kind === 'draw') env.onDraw({ lane: g.lane, ...pressed(g.anchor, env.range) })
+      if (g.kind === 'draw') env.onDraw({ lane: g.lane, ...pressed(g.anchor, env.range) }, false)
       return
     }
     this.endedAt = performance.now()
     if (!g.slot) return
-    if (g.kind === 'draw') env.onDraw(g.slot)
+    if (g.kind === 'draw') env.onDraw(g.slot, true)
     else if (g.task && g.from && changed(g.from, g.slot)) env.onCommit(g.task, g.from, g.slot)
   }
 

@@ -26,6 +26,15 @@
     "tomorrow": "Demain",
     "undo": "Annuler"
   },
+  "datepick": {
+    "clear": "Aucun jour",
+    "month": "Choisir le mois",
+    "next": "Mois suivant",
+    "next_year": "Année suivante",
+    "prev": "Mois précédent",
+    "prev_year": "Année précédente",
+    "title": "Choisir un jour"
+  },
   "errors": {
     "ai_budget_used_up": "Le quota d’IA de ce mois est épuisé. L’IA revient le mois prochain, ou tout de suite avec une formule supérieure.",
     "ai_failed": "L’IA n’a pas pu aider pour le moment. Réessayez dans un instant.",

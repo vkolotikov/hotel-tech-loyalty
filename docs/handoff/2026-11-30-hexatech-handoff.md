@@ -1,6 +1,8 @@
-# HexaTech handoff — 30 November 2026 (Time Planner: My day on one screen, the time picker, the menu's toggle)
+# HexaTech handoff — 30 November 2026 (Time Planner: My day on one screen, the time and date pickers, the menu's toggle)
 
-One round on this day, the seventh in a row on HexaTech Time Planner. The six of 29 November (thanks and the Monday
+Two rounds on this day, the seventh and the eighth in a row on HexaTech Time Planner (the eighth — a press on the
+calendar opens the New task form, and the date picker — is its own section at the end; read it first for the newest
+state). The seventh: The six of 29 November (thanks and the Monday
 email; less copy, more icons; the calendar worked by hand; how a task looks; the planner's own navy-and-violet look
 from the owner's design; a larger tick and finished tasks that look finished) are in
 `2026-11-29-hexatech-handoff.md`, and the four before them in `2026-11-28-hexatech-handoff.md`, which also holds the
@@ -47,8 +49,7 @@ and easier to manage and see all kpi, tasks etc in one screen".
   date, the place and the weather now.
 - **The calendar is no longer the page's whole width on My day** (it was since the round of 29 November): one lane
   does not need 1,600 px, and the owner asked for the cards beside it. The Planner's day keeps its own layout.
-- **Dates are still the browser's own picker.** The request was the time; a date picker of our own would be the next
-  step of the same kind.
+- **Dates were still the browser's own picker** when this round went out; the eighth round (below) replaced it.
 
 ## Checks (this container, 30 November)
 
@@ -100,7 +101,7 @@ Nothing.
 
 ## Left open
 
-- Dates are the browser's own picker (see the decisions above).
+- ~~Dates are the browser's own picker~~ — done in the eighth round, below.
 - The time list opens when its box is focused, so tabbing through a form opens and closes it on the way.
 - On a laptop (about 1440 px) the cards beside the calendar are one column and taller than the window: they scroll
   while the calendar stays. Folding the menu does not reach the two-column grid at that width.
@@ -108,3 +109,63 @@ Nothing.
   large card).
 - Everything left open in `2026-11-29-hexatech-handoff.md` still stands (no Undo for a task dropped from a tray, the
   full admin's own Planner unchanged, the accent is the planner's violet for every organisation, and so on).
+
+---
+
+## Round 8, the same day: a press on the calendar opens the New task form, and the date picker
+
+### The owner's request
+
+With a picture of the browser's own calendar under the task form's Day: "lets make when I click on calendar it will
+open New task panel by default not manualy input, as mostly we will use type and task selection also improve calendar
+selection design".
+
+### What was built
+
+**Frontend only**: no server file, no migration, no figure and no rule changed.
+
+- **A press on the calendar opens the New task form** (`time/plan/DayTimeline.tsx`), for that day, hour and person,
+  with the types and their tasks at the top. A press hands over the start only (the form offers what such a task
+  usually takes; the server sizes one saved without a length); a drawn slot hands over its length too. The title box
+  on the calendar, its "more options" button and `useCalendarWrites`' own create are gone; 4 strings left the five
+  bundles. My day's one-line box over the calendar stays for typing a task quickly.
+- **The date picker** (`time/ui/DateField.tsx`, rules in `time/ui/datePick.ts`): the planner's own field for every
+  day (a task's day, due-by, a repeat's last day, copy to a day, the AI's drafts, the Planner's toolbar, Insights'
+  period). The box says the day in words; a press opens a month's page from Monday in the planner's look — the chosen
+  day filled, today ringed, the year's months one press away, Today and "No day" under it — with the whole keyboard.
+  The browser's `<input type="date">` is gone from the workspace and `time/tokens.test.ts` refuses it. 7 strings new
+  in five languages.
+
+### Decisions worth knowing
+
+- **A press leaves the length empty.** It used to make half an hour. With the form open the half hour would have
+  hidden the form's own offer ("usually takes about 45 min"), which is the better guess once a task is picked.
+- **Weeks start on Monday in every language**, as the planner's own week does (the browser's picker followed the
+  browser, Sunday first in the owner's picture).
+- **The box is a button, not a text box**: a day is not typed. A typed day reads differently by country (11/30 or
+  30/11); the keys on the month's page are the fast way instead.
+- **In the task form the month's page opens upward** over the type tiles when the form is at its top: the Day field
+  sits low in the form and the page goes where there is room.
+
+### Checks (this container, 30 November)
+
+- **Frontend**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new); **Vitest 510 files / 7,642 tests**
+  (509 / 7,628 before). New: `time/ui/datePick.test.tsx` (11 tests); the sweep rule against a browser date input.
+- **Real browser** (the Riga demo): **37 checks** of the date picker — in the task form (opens inside the window, six
+  weeks from Monday, the chosen day in the planner's violet, the focus on it, the arrows, Page Down, Enter, the
+  months' arrows, the year's twelve months and its arrows, a day of another year said with its year, Today, Escape
+  closing the page and not the form, a press elsewhere, "No day" taking the hour with it, a repeat's "until" with the
+  earlier days switched off, the task and its three repeats saved on the days picked), at the foot of an open task
+  (the page opens above its box), in the Planner's toolbar (a pill, no "No day", a day pressed shows that day), in
+  Insights (the period's start moved), the light theme, German, Spanish, French and Russian (the month and weekdays
+  in the language, from Monday, nothing cut), and a phone (fits the width, a day large enough for a finger, a tap
+  chooses). The calendar by hand: **54 checks** (52 before; a drawn slot opens the form with the day, start, length
+  and person and the form makes the task; a press opens it at that hour with the length empty; Escape makes nothing;
+  the same on My day for oneself). The earlier rounds' 45 + 40 + 13 pass on the new form.
+- **PHP**: untouched; the scoped sweep ran on the deploy artifact as the recipe asks.
+
+### Left open
+
+- A day cannot be typed into the box (see the decisions above).
+- The month's page shows no sign of how full a day is; the server has no figure per day for it.
+- Everything still left open above and in `2026-11-29-hexatech-handoff.md` stands, except the browser's date picker.

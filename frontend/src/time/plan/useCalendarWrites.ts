@@ -13,8 +13,9 @@ import { saidOf, undoable, writeOf, type Slot } from './dragLogic'
  * What the day's calendar writes when a hand changes it (2026-11-29), for the Planner and My day alike — through the
  * full admin's own planner calls, never a rule of its own: a task put at another time or with another person is the
  * planner's `move`; a task made longer or shorter is its `update` (the start, the end and the length together, as the
- * task form writes them); a title typed on an hour is its `create`. What was done is said with a way back (Undo puts
- * the task where it was, by the same call); a change the server refuses is read again, so the task returns.
+ * task form writes them). What was done is said with a way back (Undo puts the task where it was, by the same call);
+ * a change the server refuses is read again, so the task returns. A new task is the task form's own (a press on the
+ * calendar opens it), never written here.
  */
 export function useCalendarWrites({ date, personOf, mayPut }: {
   date: string
@@ -57,13 +58,6 @@ export function useCalendarWrites({ date, personOf, mayPut }: {
     }
   }
 
-  const add = useMutation({
-    mutationFn: ({ lane, start, minutes, title }: { lane: string; start: string; minutes: number; title: string }) =>
-      plannerApi.create({ title, task_date: date, start_time: start, duration_minutes: minutes, priority: 'Normal', ...assignmentOf(personOf(lane)) }),
-    onSuccess: () => { refresh(); toast(t('time.task.created', 'Task added')) },
-    onError: error => toast(errorText(t, error), 'danger'),
-  })
-
   return {
     /** A task put somewhere else by hand (`from` is null for one dropped from a list beside the calendar). */
     change: (task: Task, from: Slot | null, to: Slot) => {
@@ -74,7 +68,5 @@ export function useCalendarWrites({ date, personOf, mayPut }: {
       }
       write.mutate({ task, from, to })
     },
-    /** A task added from the title typed on an hour. */
-    quickAdd: (lane: string, start: string, minutes: number, title: string) => add.mutate({ lane, start, minutes, title }),
   }
 }

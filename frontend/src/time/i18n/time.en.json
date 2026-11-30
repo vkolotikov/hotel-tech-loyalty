@@ -26,6 +26,15 @@
     "tomorrow": "Tomorrow",
     "undo": "Undo"
   },
+  "datepick": {
+    "clear": "No day",
+    "month": "Choose the month",
+    "next": "Next month",
+    "next_year": "Next year",
+    "prev": "Previous month",
+    "prev_year": "Previous year",
+    "title": "Pick a day"
+  },
   "errors": {
     "ai_budget_used_up": "This month's AI allowance is used up. The AI is back next month, or with a larger package.",
     "ai_failed": "The AI could not help just now. Please try again in a moment.",

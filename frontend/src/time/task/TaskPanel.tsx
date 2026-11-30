@@ -22,6 +22,7 @@ import type { Task } from '../lib/types'
 import { templateGroups } from '../settings/settingsLogic'
 import { Confirm } from '../ui/Confirm'
 import { Select, TextArea, TextInput } from '../ui/inputs'
+import { DateField } from '../ui/DateField'
 import { TipField } from '../ui/Field'
 import { TimeField } from '../ui/TimeField'
 import { SidePanel } from '../ui/SidePanel'
@@ -318,9 +319,10 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Field label={t('time.task.day', 'Day')}>
-              <TextInput type="date" value={form.task_date} onChange={e => set('task_date', e.target.value)} />
-            </Field>
+            <TipField label={t('time.task.day', 'Day')}>
+              {/* A day taken away takes its hour with it, as "No day yet" does. */}
+              {id => <DateField id={id} today={today} value={form.task_date} onChange={day => setForm(f => ({ ...f, task_date: day, start_time: day ? f.start_time : '' }))} />}
+            </TipField>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Chip on={form.task_date === today} onClick={() => set('task_date', today)}>{t('time.common.today', 'Today')}</Chip>
               <Chip on={form.task_date === addDays(today, 1)} onClick={() => set('task_date', addDays(today, 1))}>{t('time.common.tomorrow', 'Tomorrow')}</Chip>
@@ -366,7 +368,7 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
               <Chip on={form.pool_horizon === 'week'} onClick={() => set('pool_horizon', 'week')}>{t('time.horizon.week', 'This week')}</Chip>
               <Chip on={form.pool_horizon === 'day'} onClick={() => set('pool_horizon', 'day')}>{t('time.horizon.day', 'By a day')}</Chip>
               {form.pool_horizon === 'day' && (
-                <TextInput type="date" value={form.pool_due_date} onChange={e => set('pool_due_date', e.target.value)} aria-label={t('time.horizon.day', 'By a day')} className="w-44!" />
+                <DateField today={today} value={form.pool_due_date} onChange={day => set('pool_due_date', day)} aria-label={t('time.horizon.day', 'By a day')} className="w-48" />
               )}
             </div>
           </div>
@@ -397,7 +399,7 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
             </Field>
             {form.recurring !== 'none' && (
               <TipField label={t('time.task.until', 'Until')} tip={t('time.task.until_hint', 'At most 90 times.')}>
-                {id => <TextInput id={id} type="date" value={form.recurring_until} min={form.task_date} onChange={e => set('recurring_until', e.target.value)} />}
+                {id => <DateField id={id} today={today} value={form.recurring_until} min={form.task_date} onChange={day => set('recurring_until', day)} />}
               </TipField>
             )}
           </div>
@@ -445,7 +447,7 @@ export function TaskPanel({ task, defaults, onClose }: TaskPanelProps) {
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-a-border bg-a-surface-2 p-3">
             <Copy size={15} aria-hidden className="text-a-text-2" />
             <span className="text-sm text-a-text-2">{t('time.task.copy_to', 'Copy to another day')}</span>
-            <TextInput type="date" value={copyTo} onChange={e => setCopyTo(e.target.value)} aria-label={t('time.task.copy_to', 'Copy to another day')} className="w-44!" />
+            <DateField today={today} value={copyTo} onChange={setCopyTo} aria-label={t('time.task.copy_to', 'Copy to another day')} className="w-48" />
             <Button variant="secondary" size="sm" disabled={!copyTo} loading={copy.isPending} onClick={() => copy.mutate(copyTo)}>
               <CalendarDays size={14} aria-hidden />{t('time.task.copy', 'Copy')}
             </Button>
