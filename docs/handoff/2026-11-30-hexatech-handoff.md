@@ -183,7 +183,9 @@ selection design".
   `api/v1/admin/planner/tasks` 401 without a login; `hexa-academy` 200, its kit 64,577 bytes.
 - The branch was brought up to main again by a merge (its tree main's own), so the **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `b9e430ec`.
-- CI on b9e430ec: running when this was written (started 14:51 UTC); its result is recorded here once it ends.
+- CI on b9e430ec: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46443581691 — **green** (15:07 UTC,
+  the whole run, all eight checks: the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26, the
+  dependency audit).
 
 ### What the owner does by hand
 
