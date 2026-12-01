@@ -38,7 +38,7 @@ const AREA_LOOK: Record<GuideArea, { icon: LucideIcon; tone: Tone }> = {
 const TOPIC_ICONS: Record<string, LucideIcon> = {
   day: Home, calendar: Move, add: MousePointerClick, week: CalendarRange, task_form: ListChecks, repeat: Repeat, pool: Inbox, types: Layers,
   ai_day: Wand2, ai_week: CalendarClock, capture: Mic, assistant: Bot, coach: GraduationCap, teach: BookOpen, team: Users, insights: BarChart3, wins: Trophy,
-  settings: Settings2,
+  settings: Settings2, brands: Layers,
 }
 
 const STEP_ICONS: Record<string, LucideIcon> = {
@@ -86,7 +86,7 @@ export function HelpPage() {
 
   const tab = helpTab(search.get('tab'))
   const query = search.get('find') ?? ''
-  const reader: Reader = { manager: boot.staff.can.manage_settings, aiReady: boot.ai.ready, recognition: boot.settings.recognition !== 'off' }
+  const reader: Reader = { manager: boot.staff.can.manage_settings, aiReady: boot.ai.ready, recognition: boot.settings.recognition !== 'off', brands: (boot.brands?.length ?? 0) > 1 }
 
   // The screen's own names, for the guides to quote: a guide says "New task" as the button does, in every language.
   const names = {
@@ -107,6 +107,7 @@ export function HelpPage() {
     review: t('time.review.run', 'Review with AI'), thanks: t('time.wins.thanks.say', 'Say thanks'), how_it_works: t('time.wins.tab.rules', 'How it works'),
     types: t('time.settings.tab.types', 'Task types'), tasks: t('time.settings.tab.tasks', 'Tasks'), templates: t('time.settings.tab.templates', 'Templates'),
     day: t('time.settings.tab.day', 'The working day'), who_plans: t('time.settings.tab.planning', 'Who plans'), recognition: t('time.settings.tab.recognition', 'Recognition'),
+    all_brands: t('time.shell.brand_all', 'All brands'), brands: t('time.settings.tab.brands', 'Brands'), brand_own: t('time.settings.brands.own', 'Its own'),
   }
   const w = (key: string, vars?: Record<string, unknown>) => t(`time.help.${key}`, english(key), { ...names, ...vars })
 

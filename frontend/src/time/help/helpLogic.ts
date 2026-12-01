@@ -27,6 +27,8 @@ export interface Reader {
   aiReady: boolean
   /** Whether the organisation shows recognition at all (off: no Achievements). */
   recognition: boolean
+  /** Whether the organisation runs several brands (the brand switcher is there): the guide to brands is shown. */
+  brands?: boolean
 }
 
 /* ─── The guides ─── */
@@ -43,6 +45,8 @@ export interface Topic {
   manager?: boolean
   /** Only where the organisation shows recognition. */
   recognition?: boolean
+  /** Only where the organisation runs several brands. */
+  brands?: boolean
   /** Where "Try it" leads; `ask` hands the guide's own question to the assistant instead. */
   to: string
   ask?: boolean
@@ -67,6 +71,8 @@ export const TOPICS: readonly Topic[] = [
   { id: 'insights', area: 'team', steps: 3, to: '/time/insights' },
   { id: 'wins', area: 'team', steps: 4, recognition: true, to: '/time/wins' },
   { id: 'settings', area: 'team', steps: 4, manager: true, to: '/time/settings' },
+  // Brands in the planner (2026-12-01): a manager's, and only where there is more than one brand to speak of.
+  { id: 'brands', area: 'team', steps: 5, manager: true, brands: true, to: '/time/settings?tab=brands' },
 ]
 
 /**
@@ -81,9 +87,9 @@ export function guideColumns(present: readonly GuideArea[]): GuideArea[][] {
     .filter(column => column.length > 0)
 }
 
-/** The guides a person is shown: a manager's only to a manager, recognition's only where it is on. */
-export function topicsFor(reader: Pick<Reader, 'manager' | 'recognition'>, topics: readonly Topic[] = TOPICS): Topic[] {
-  return topics.filter(topic => (!topic.manager || reader.manager) && (!topic.recognition || reader.recognition))
+/** The guides a person is shown: a manager's only to a manager, recognition's only where it is on, brands' only with several. */
+export function topicsFor(reader: Pick<Reader, 'manager' | 'recognition' | 'brands'>, topics: readonly Topic[] = TOPICS): Topic[] {
+  return topics.filter(topic => (!topic.manager || reader.manager) && (!topic.recognition || reader.recognition) && (!topic.brands || reader.brands === true))
 }
 
 /** The keys of a guide's steps, in order. */

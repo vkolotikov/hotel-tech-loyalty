@@ -191,6 +191,15 @@
       "s4": "Nunca cambia nada por su cuenta.",
       "title": "Pregunte al asistente de IA"
     },
+    "brands": {
+      "keys": "marcas marca cambiar selector separar empresas empleados configuración propia compartida",
+      "s1": "Elija la marca en la parte superior de la página: *{{all_brands}}* lo muestra todo; una marca muestra sus propias tareas y personas.",
+      "s2": "Una tarea añadida con una marca elegida es de esa marca; una añadida en *{{all_brands}}* aparece en todas.",
+      "s3": "En {{team}} abra a una persona y marque sus *{{brands}}*; ninguna marcada significa todas.",
+      "s4": "En {{settings}} → *{{brands}}* elija *{{brand_own}}* para dar a una marca sus propios tipos de tarea, tareas y notas de IA.",
+      "s5": "En la misma página se asignan a una marca las tareas que aún no tienen ninguna.",
+      "title": "Trabajar con varias marcas"
+    },
     "calendar": {
       "keys": "arrastrar mover alargar acortar borde deshacer teclado",
       "s1": "Arrastre una tarea a otra hora o a la columna de otra persona.",

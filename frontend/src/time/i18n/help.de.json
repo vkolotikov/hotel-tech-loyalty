@@ -191,6 +191,15 @@
       "s4": "Von sich aus ändert er nie etwas.",
       "title": "Den KI-Assistenten fragen"
     },
+    "brands": {
+      "keys": "marken marke wechseln umschalter trennen unternehmen mitarbeitende eigene einrichtung geteilt",
+      "s1": "Wählen Sie die Marke oben auf der Seite: *{{all_brands}}* zeigt alles, eine Marke zeigt ihre eigenen Aufgaben und Personen.",
+      "s2": "Eine unter einer Marke angelegte Aufgabe gehört dieser Marke; eine unter *{{all_brands}}* angelegte erscheint bei jeder Marke.",
+      "s3": "Öffnen Sie unter {{team}} eine Person und wählen Sie ihre *{{brands}}*; keine Auswahl bedeutet alle Marken.",
+      "s4": "Wählen Sie unter {{settings}} → *{{brands}}* die Option *{{brand_own}}*, um einer Marke eigene Aufgabentypen, Aufgaben und KI-Notizen zu geben.",
+      "s5": "Dieselbe Seite weist die Aufgaben, die noch keine Marke haben, einer Marke zu.",
+      "title": "Mit mehreren Marken arbeiten"
+    },
     "calendar": {
       "keys": "ziehen verschieben länger kürzer kante rückgängig tastatur",
       "s1": "Ziehen Sie eine Aufgabe auf eine andere Stunde oder in die Spalte einer anderen Person.",

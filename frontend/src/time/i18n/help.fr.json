@@ -191,6 +191,15 @@
       "s4": "Il ne change jamais rien de lui-même.",
       "title": "Interroger l’assistant IA"
     },
+    "brands": {
+      "keys": "marques marque changer sélecteur séparer entreprises employés configuration propre partagée",
+      "s1": "Choisissez la marque en haut de la page : *{{all_brands}}* montre tout, une marque montre ses propres tâches et personnes.",
+      "s2": "Une tâche ajoutée sous une marque lui appartient ; une tâche ajoutée sous *{{all_brands}}* s’affiche sous chaque marque.",
+      "s3": "Dans {{team}}, ouvrez une personne et cochez ses *{{brands}}* ; aucune cochée signifie toutes.",
+      "s4": "Dans {{settings}} → *{{brands}}*, choisissez *{{brand_own}}* pour donner à une marque ses propres types de tâches, tâches et notes d’IA.",
+      "s5": "La même page attribue à une marque les tâches qui n’en ont pas encore.",
+      "title": "Travailler avec plusieurs marques"
+    },
     "calendar": {
       "keys": "glisser déplacer allonger raccourcir bord annuler clavier",
       "s1": "Faites glisser une tâche vers une autre heure ou dans la colonne d’une autre personne.",

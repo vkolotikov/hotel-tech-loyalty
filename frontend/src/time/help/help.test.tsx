@@ -35,7 +35,11 @@ describe('Help & guide: its rules', () => {
   })
 
   it('shows a staff member the guides they can follow, and Achievements only where recognition is on', () => {
-    expect(topicsFor(manager)).toHaveLength(TOPICS.length)
+    // Every guide but the one to brands, which is shown only where the organisation runs several.
+    expect(topicsFor(manager)).toHaveLength(TOPICS.length - 1)
+    expect(topicsFor(manager).map(topic => topic.id)).not.toContain('brands')
+    expect(topicsFor({ ...manager, brands: true })).toHaveLength(TOPICS.length)
+    expect(topicsFor({ ...staff, brands: true }).map(topic => topic.id)).not.toContain('brands')
     const mine = topicsFor(staff).map(topic => topic.id)
     expect(mine).not.toContain('teach')
     expect(mine).not.toContain('types')
@@ -257,7 +261,15 @@ describe('Help & guide: the page', () => {
 
   it('lists the guides by area, a manager’s among them only for a manager', () => {
     const html = render('/time/help?tab=how', true)
-    expect(html.match(/data-help-topic="/g)).toHaveLength(TOPICS.length)
+    expect(html.match(/data-help-topic="/g)).toHaveLength(TOPICS.length - 1)
+    expect(html).not.toContain('data-help-topic="brands"')
+    // An organisation with several brands gets the guide to them, quoting the switcher's and the section's own names.
+    const brands = [{ id: 1, name: 'Card Works', is_default: true, color: null, logo: null }, { id: 2, name: 'Card Academy', is_default: false, color: null, logo: null }]
+    const several = render('/time/help?tab=how&topic=brands', true, { brands, all_brands: true, brand_id: null })
+    expect(several).toMatch(/data-help-topic="brands" data-open=""/)
+    expect(several).toMatch(/<strong[^>]*>All brands<\/strong><span> shows everything/)
+    expect(several).toContain('href="/time/settings?tab=brands"')
+    expect(render('/time/help?tab=how&topic=brands', false, { brands, all_brands: true, brand_id: null })).not.toContain('data-help-topic="brands"')
     expect(html.match(/data-help-area="/g)).toHaveLength(5)
     expect(html).toMatch(/My day.*The Planner.*Tasks.*The AI.*Team and results/)
     expect(html).toMatch(/data-help-topic="teach".*?For managers/)

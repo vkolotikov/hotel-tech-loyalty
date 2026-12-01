@@ -191,6 +191,15 @@
       "s4": "It never changes anything by itself.",
       "title": "Ask the AI assistant"
     },
+    "brands": {
+      "keys": "brands brand switch switcher separate companies employees own set-up shared",
+      "s1": "Choose the brand at the top of the page: *{{all_brands}}* shows everything, a brand shows its own tasks and people.",
+      "s2": "A task added under a brand is that brand’s; one added under *{{all_brands}}* shows under every brand.",
+      "s3": "On {{team}} open a person and tick their *{{brands}}*; none ticked means every brand.",
+      "s4": "In {{settings}} → *{{brands}}* choose *{{brand_own}}* to give a brand its own task types, tasks and AI notes.",
+      "s5": "The same page gives the tasks that have no brand yet to one brand.",
+      "title": "Work with several brands"
+    },
     "calendar": {
       "keys": "drag drop move resize longer shorter edge undo keyboard",
       "s1": "Drag a task to another hour, or into another person’s lane.",
