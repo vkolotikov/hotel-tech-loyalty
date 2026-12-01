@@ -261,7 +261,9 @@ Help browser check (36 of 36) and a phone, the foot and German by `scratchpad/fo
   200; the planner's endpoints 401 without a login).
 - Main merged back into the feature branch (`0b1bf2dd`), cleanly: source equal to the pre-merge tip, built files
   equal to main's. The **next source-patch baseline** is `git merge-base origin/main HEAD` = `40c04fa3`.
-- CI on 40c04fa3: recorded here when it finishes.
+- CI on 40c04fa3: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46643417678 — **all eight checks
+  green** (the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26, the dependency audit). Main is
+  green again after the two red runs of the day (the audit on `be2328cb`, Larastan on `2318bbfa`).
 
 ## Item 3: FDS Cards' AI fields
 
