@@ -1,0 +1,304 @@
+{
+  "area": {
+    "ai": "La IA",
+    "day": "Mi día",
+    "plan": "El planificador",
+    "tasks": "Tareas",
+    "team": "Equipo y resultados"
+  },
+  "caption": {
+    "how": "Guías paso a paso para cada parte del planificador",
+    "keys": "El teclado y lo que hace la mano en el calendario",
+    "smart": "Hábitos con los que el planificador da fruto",
+    "start": "Los primeros pasos, con lo que ya está hecho"
+  },
+  "hand": {
+    "chip": "Arrastre una tarea sin hora hasta una hora",
+    "drag": "Arrastre una tarea a otra hora o persona",
+    "draw": "Dibuje sobre las horas para añadir una tarea de esa duración",
+    "edge": "Arrastre un borde para cambiar su duración",
+    "finger": "En una pantalla táctil, mantenga el dedo sobre una tarea para cogerla",
+    "press": "Pulse una hora vacía para añadir allí una tarea",
+    "tick": "Pulse el círculo para terminar una tarea"
+  },
+  "how": {
+    "manager": "Para responsables",
+    "none": "Ninguna guía coincide con «{{query}}».",
+    "steps": "{{count}} pasos",
+    "try": "Probarlo"
+  },
+  "keys": {
+    "calendar": "En el calendario",
+    "everywhere": "En todas partes",
+    "fields": "Campos de día y hora",
+    "hands": "A mano",
+    "or": "o",
+    "row": {
+      "cancel": "Cancelar un arrastre, cerrar un panel",
+      "days": "Avanzar un día o una semana en el campo de día",
+      "length": "Alargarla o acortarla",
+      "months": "Cambiar allí de mes",
+      "move": "Mover un cuarto de hora la tarea enfocada",
+      "time": "Cambiar la hora paso a paso en el campo de hora",
+      "type_time": "Escribir una hora como 930, 14.30 o 2pm"
+    }
+  },
+  "line": "Cómo funciona el planificador y cómo sacarle el máximo partido.",
+  "open_page": "Abrir {{page}}",
+  "search": {
+    "ask": "Preguntar a la IA",
+    "ask_hint": "Pasa su pregunta al asistente de IA",
+    "placeholder": "¿Qué quiere hacer?"
+  },
+  "sections": "Secciones de ayuda",
+  "smart": {
+    "ai_first": {
+      "line": "La IA planifica en segundos; usted sabe lo que ella no puede saber. Arrastre lo que no encaje.",
+      "title": "Deje que la IA proponga y luego ajuste"
+    },
+    "clock": {
+      "line": "Bastan tres tareas cronometradas de una clase para que el planificador aprenda su duración real.",
+      "title": "Cronometre su trabajo"
+    },
+    "friday": {
+      "line": "Análisis muestra qué se retrasó y por qué, mientras aún recuerda la semana.",
+      "title": "Mire atrás los viernes"
+    },
+    "length": {
+      "line": "Un día solo puede planificarse si el planificador sabe cuánto dura cada cosa.",
+      "title": "Dé una duración a cada tarea"
+    },
+    "pool": {
+      "line": "El trabajo que no es de nadie envejece. Tómelo, planifíquelo o elimínelo.",
+      "title": "Mantenga pequeña la bolsa común"
+    },
+    "teach": {
+      "line": "Un perfil, unas pocas normas y duraciones habituales mejoran cada plan.",
+      "title": "Enseñe a la IA una vez"
+    },
+    "thanks": {
+      "line": "Cuesta un toque y mantiene unido al equipo.",
+      "title": "Dé las gracias"
+    },
+    "tomorrow": {
+      "line": "Cinco minutos por la tarde ahorran la primera media hora de la mañana.",
+      "title": "Planifique mañana antes de irse"
+    }
+  },
+  "start": {
+    "all_done": "Aquí está todo hecho. En «Trabajar mejor» están los hábitos que merece la pena mantener.",
+    "done": "Hecho",
+    "line_manager": "Un paso se marca solo cuando el planificador lo ve hecho; los demás, cuando los ha abierto en este dispositivo.",
+    "line_staff": "Un paso queda marcado cuando lo ha abierto en este dispositivo.",
+    "next": "Siguiente",
+    "open": "Abrir",
+    "progress": "{{done}} de {{total}}",
+    "progress_label": "Pasos hechos",
+    "step": {
+      "ai_me": {
+        "line": "Encaja sus tareas pendientes en sus horas.",
+        "title": "Deje que la IA planifique su día"
+      },
+      "ai_plan": {
+        "line": "Propone quién hace qué y cuándo; usted lo aplica.",
+        "title": "Deje que la IA planifique un día"
+      },
+      "ask": {
+        "line": "Una pregunta sobre su día, su semana o la bolsa común.",
+        "title": "Pregunte al asistente"
+      },
+      "clock": {
+        "line": "Inicie al empezar y finalice al terminar: así se guarda el tiempo real.",
+        "title": "Ponga el reloj en marcha"
+      },
+      "first": {
+        "line": "Pulse una hora en el planificador y elija un tipo y una tarea.",
+        "title": "Planifique las primeras tareas"
+      },
+      "my_day": {
+        "line": "Su día hora a hora, y lo que aún espera una hora.",
+        "title": "Abra Mi día"
+      },
+      "skills": {
+        "line": "Marque los tipos que cada persona puede tomar de la bolsa común.",
+        "title": "Indique quién se ocupa de cada trabajo"
+      },
+      "tasks": {
+        "line": "Los trabajos entre los que se elige al añadir una tarea.",
+        "title": "Añada las tareas de cada tipo"
+      },
+      "teach": {
+        "line": "Describa la empresa una vez, y cómo trabaja su equipo.",
+        "title": "Describa el negocio a la IA"
+      },
+      "team": {
+        "line": "Todas las personas que trabajan aquí, con sus horas y sus días.",
+        "title": "Añada a su equipo"
+      },
+      "thanks": {
+        "line": "Un toque da las gracias por una ayuda, un relevo o un buen trabajo.",
+        "title": "Dé las gracias a un compañero"
+      },
+      "tick": {
+        "line": "Pulse el círculo de una tarea: se pone verde y suma sus puntos.",
+        "title": "Marque lo que está hecho"
+      },
+      "types": {
+        "line": "Las clases de trabajo de su equipo, cada una con su icono y su color.",
+        "title": "Añada sus tipos de tarea"
+      }
+    },
+    "title_manager": "Configurar el planificador",
+    "title_staff": "Sus primeros pasos"
+  },
+  "tab": {
+    "how": "Cómo se hace",
+    "keys": "Atajos",
+    "smart": "Trabajar mejor",
+    "start": "Empiece aquí"
+  },
+  "title": "Ayuda y guía",
+  "topic": {
+    "add": {
+      "keys": "nueva tarea pulsar dibujar hora vacía tipo",
+      "s1": "Pulse una hora vacía: *{{new_task}}* se abre para ese día, esa hora y esa persona.",
+      "s2": "Dibuje hacia abajo sobre las horas para darle también una duración.",
+      "s3": "Elija un tipo y después una de sus tareas: el título se rellena solo.",
+      "s4": "*{{add_next}}* la guarda y deja el formulario abierto para la siguiente.",
+      "title": "Añada una tarea en el calendario"
+    },
+    "ai_day": {
+      "keys": "ia planificar día propuesta aplicar automático",
+      "s1": "Pulse *{{plan_me}}* en {{my_day}} o en el {{planner}}; quien planifica para otros tiene además *{{plan_team}}*.",
+      "s2": "Diga en pocas palabras qué importa hoy, si hay algo.",
+      "s3": "Lea la propuesta: cada línea dice quién, cuándo y por qué.",
+      "s4": "Aplíquela y después ajuste a mano lo que haga falta en el calendario.",
+      "title": "Deje que la IA planifique un día"
+    },
+    "ai_week": {
+      "keys": "ia semana planificar bolsa pendientes atrasado repartir",
+      "s1": "En la vista *{{week}}* del {{planner}} pulse *{{plan_week}}* o *{{plan_week_team}}*.",
+      "s2": "Reparte la bolsa común, los pendientes y lo atrasado entre los días, dentro del horario de cada cual.",
+      "s3": "Aplique las líneas con las que esté de acuerdo; un día que ya pasó nunca se toca.",
+      "title": "Deje que la IA planifique la semana"
+    },
+    "assistant": {
+      "ask": "¿Qué debería hacer primero hoy?",
+      "keys": "asistente chat pregunta preguntar proponer cambios aplicar",
+      "s1": "Pregunte con sus propias palabras por un día, una semana, la bolsa común o el equipo.",
+      "s2": "Consulta el planificador y dice qué ha mirado.",
+      "s3": "Cuando proponga cambios, pulse *{{apply}}* en los que quiera.",
+      "s4": "Nunca cambia nada por su cuenta.",
+      "title": "Pregunte al asistente de IA"
+    },
+    "calendar": {
+      "keys": "arrastrar mover alargar acortar borde deshacer teclado",
+      "s1": "Arrastre una tarea a otra hora o a la columna de otra persona.",
+      "s2": "Arrastre su borde inferior o superior para alargarla o acortarla.",
+      "s3": "Con el teclado, Alt con ↑ o ↓ la mueve un cuarto de hora; con Mayús cambia su duración.",
+      "s4": "Cada cambio dice lo que hizo y ofrece *{{undo}}*.",
+      "title": "Mueva y alargue tareas a mano"
+    },
+    "capture": {
+      "keys": "capturar voz micrófono hablar pegar notas mensaje ia",
+      "s1": "Pulse *{{add_ai}}* en la barra superior, o la tecla A.",
+      "s2": "Pegue un mensaje o unas notas, o hable.",
+      "s3": "*{{find_tasks}}* muestra lo que la IA ha entendido.",
+      "s4": "Revise cada tarea, desmarque lo que esté mal y después añádalas.",
+      "title": "Convierta un mensaje o su voz en tareas"
+    },
+    "coach": {
+      "keys": "coach aprendido duraciones real planificado estrategia personas",
+      "s1": "El resumen muestra lo que la IA sabe de ustedes y lo que aún le falta.",
+      "s2": "*{{lengths}}* compara el tiempo planificado con el real; un responsable toma la cifra real con un toque.",
+      "s3": "Un responsable puede pulsar *{{strategy}}*: qué cambiar para que los días vayan mejor.",
+      "title": "Lea el coach de IA"
+    },
+    "day": {
+      "keys": "hoy calendario marcar hecho reloj añadir rápido empezar",
+      "s1": "El calendario del centro es su día; lo que aún no tiene hora espera encima.",
+      "s2": "Escriba en *{{quick}}* y pulse Intro, o use *{{with_ai}}* o *{{speak}}*.",
+      "s3": "Pulse el círculo de una tarea cuando esté hecha: su tarjeta se pone verde.",
+      "s4": "En la tarea que está haciendo pulse *{{start}}* y, al acabar, *{{finish}}*: el planificador guarda el tiempo real.",
+      "title": "Lleve su día desde Mi día"
+    },
+    "insights": {
+      "keys": "análisis informe cifras a tiempo tendencia periodo revisión",
+      "s1": "Elija el periodo y, si quiere, una persona.",
+      "s2": "Las cifras muestran lo planificado, lo hecho y lo hecho a tiempo; las pestañas lo dividen por personas, trabajo y días.",
+      "s3": "*{{review}}* resume el periodo en palabras.",
+      "title": "Vea cómo van las semanas"
+    },
+    "pool": {
+      "keys": "pendientes bolsa tomar sin día después devolver",
+      "s1": "Una tarea sin día espera en los pendientes; si tampoco tiene persona, está en la bolsa común.",
+      "s2": "*{{take}}* hace suya una tarea de la bolsa común.",
+      "s3": "*{{plan_today}}* pone una tarea en hoy; en el {{planner}} puede arrastrarla a una hora.",
+      "s4": "*{{release}}* devuelve una tarea para otra persona.",
+      "title": "Los pendientes y la bolsa común"
+    },
+    "repeat": {
+      "keys": "repetir diario semanal mensual plantilla",
+      "s1": "En una tarea nueva con día, *{{repeat}}* la hace diaria, semanal o mensual hasta el día que elija.",
+      "s2": "*{{template}}* rellena el formulario con una tarea guardada.",
+      "s3": "Un responsable mantiene las plantillas en {{settings}} → *{{templates}}*.",
+      "title": "Repeticiones y plantillas"
+    },
+    "settings": {
+      "keys": "ajustes jornada horas estándar reconocimiento clasificación plantillas",
+      "s1": "*{{day}}*: las horas que pueden usar los planes y la duración de una jornada estándar.",
+      "s2": "*{{who_plans}}*: para el equipo, o cada cual solo para sí.",
+      "s3": "*{{recognition}}*: quién ve la clasificación, el objetivo diario, los personajes.",
+      "s4": "*{{templates}}*: las tareas que planifica una y otra vez.",
+      "title": "La jornada y otros ajustes"
+    },
+    "task_form": {
+      "keys": "formulario título día hora duración fecha estimación prioridad quién",
+      "s1": "Elija un tipo y una tarea; un punto ámbar señala lo que encaja con la persona elegida.",
+      "s2": "Elija el día en el mes y el inicio escribiéndolo (930, 14.30) o en la lista.",
+      "s3": "Indique *{{how_long}}*; si el planificador sabe cuánto lleva ese trabajo, *{{use_it}}* toma su cifra.",
+      "s4": "Deje el día vacío para guardar la tarea para más adelante en {{backlog}}.",
+      "title": "Rellene una tarea deprisa"
+    },
+    "teach": {
+      "keys": "enseñar conocimiento empresa perfil normas objetivos borrador compartido",
+      "s1": "Abra {{coach}} → *{{teach}}*.",
+      "s2": "*{{company}}* es un único perfil para todas sus herramientas de HexaTech: rellénelo una vez.",
+      "s3": "El interruptor junto a cada párrafo indica si la IA del planificador lo lee.",
+      "s4": "En *{{planner_only}}* describa cómo trabaja el equipo, las normas para los planes y los objetivos.",
+      "s5": "*{{draft}}* rellena lo que está vacío; léalo, corríjalo y después guarde.",
+      "title": "Enseñe su negocio a la IA"
+    },
+    "team": {
+      "keys": "equipo personas horas días descanso habilidades perfil planificación",
+      "s1": "En {{team}} abra a una persona para fijar sus horas, días y descanso.",
+      "s2": "Marque los tipos que puede tomar de la bolsa común.",
+      "s3": "Escriba lo que sabe y lo que se le da bien: la IA asigna el trabajo según eso.",
+      "s4": "{{settings}} → *{{who_plans}}* decide si todos planifican para el equipo o solo su propio día.",
+      "title": "Configure a las personas, y quién planifica"
+    },
+    "types": {
+      "keys": "tipos tareas iconos colores catálogo ajustes configurar",
+      "s1": "Abra {{settings}} → *{{types}}* y añada las clases de trabajo, cada una con su icono y su color.",
+      "s2": "En *{{tasks}}* añada los trabajos y marque los tipos a los que pertenece cada uno.",
+      "s3": "Se convierten en las fichas del formulario de tarea y en los colores del calendario.",
+      "s4": "En {{coach}} → *{{teach}}* dé a cada uno una duración habitual: los planes la usan.",
+      "title": "Configure los tipos de tarea y las tareas"
+    },
+    "week": {
+      "keys": "semana días personas arrastrar celda",
+      "s1": "Ponga el {{planner}} en *{{week}}*: las personas en filas, los días en columnas.",
+      "s2": "Arrastre una tarea a otro día o a otra persona.",
+      "s3": "Pulse el espacio vacío de una celda para añadir una tarea a esa persona y ese día.",
+      "title": "Planifique a lo largo de la semana"
+    },
+    "wins": {
+      "keys": "puntos logros insignias racha objetivo clasificación gracias compañero nivel",
+      "s1": "Cada tarea terminada suma puntos; alcanzar el objetivo diario mantiene su racha.",
+      "s2": "{{wins}} muestra su semana, sus insignias y la clasificación, hasta donde su organización la muestre.",
+      "s3": "*{{thanks}}* le dice a un compañero que lo ha notado.",
+      "s4": "*{{how_it_works}}* explica cómo se ganan los puntos.",
+      "title": "Puntos, insignias y agradecimientos"
+    }
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "area": {
+    "ai": "L’IA",
+    "day": "Ma journée",
+    "plan": "Le planificateur",
+    "tasks": "Tâches",
+    "team": "Équipe et résultats"
+  },
+  "caption": {
+    "how": "Des guides pas à pas pour chaque partie du planificateur",
+    "keys": "Le clavier et ce que fait la main sur le calendrier",
+    "smart": "Les habitudes qui rendent le planificateur payant",
+    "start": "Les premières étapes, avec ce qui est déjà fait"
+  },
+  "hand": {
+    "chip": "Faites glisser une tâche sans horaire sur une heure",
+    "drag": "Faites glisser une tâche vers une autre heure ou une autre personne",
+    "draw": "Tracez sur les heures pour ajouter une tâche de cette durée",
+    "edge": "Faites glisser un bord pour changer sa durée",
+    "finger": "Sur un écran tactile, laissez le doigt sur une tâche pour la saisir",
+    "press": "Appuyez sur une heure vide pour y ajouter une tâche",
+    "tick": "Appuyez sur le cercle pour terminer une tâche"
+  },
+  "how": {
+    "manager": "Pour les responsables",
+    "none": "Aucun guide ne correspond à « {{query}} ».",
+    "steps": "{{count}} étapes",
+    "try": "Essayer"
+  },
+  "keys": {
+    "calendar": "Sur le calendrier",
+    "everywhere": "Partout",
+    "fields": "Champs de jour et d’heure",
+    "hands": "À la main",
+    "or": "ou",
+    "row": {
+      "cancel": "Annuler un glissement, fermer un panneau",
+      "days": "Avancer d’un jour ou d’une semaine dans le champ de jour",
+      "length": "L’allonger ou la raccourcir",
+      "months": "Y changer de mois",
+      "move": "Déplacer d’un quart d’heure la tâche active",
+      "time": "Faire défiler l’heure dans le champ d’heure",
+      "type_time": "Saisir une heure sous la forme 930, 14.30 ou 2pm"
+    }
+  },
+  "line": "Comment fonctionne le planificateur et comment en tirer le meilleur.",
+  "open_page": "Ouvrir {{page}}",
+  "search": {
+    "ask": "Demander à l’IA",
+    "ask_hint": "Transmet votre question à l’assistant IA",
+    "placeholder": "Que voulez-vous faire ?"
+  },
+  "sections": "Sections d’aide",
+  "smart": {
+    "ai_first": {
+      "line": "L’IA planifie en quelques secondes ; vous savez ce qu’elle ignore. Faites glisser ce qui ne va pas.",
+      "title": "Laissez l’IA proposer, puis ajustez"
+    },
+    "clock": {
+      "line": "Trois tâches chronométrées d’un même genre suffisent pour que le planificateur apprenne leur durée réelle.",
+      "title": "Chronométrez votre travail"
+    },
+    "friday": {
+      "line": "Les analyses montrent ce qui a glissé et pourquoi, tant que la semaine est encore fraîche.",
+      "title": "Faites le point le vendredi"
+    },
+    "length": {
+      "line": "Une journée ne se planifie que si le planificateur sait combien de temps prennent les choses.",
+      "title": "Donnez une durée à chaque tâche"
+    },
+    "pool": {
+      "line": "Le travail qui n’est à personne vieillit. Prenez-le, planifiez-le ou supprimez-le.",
+      "title": "Gardez la réserve petite"
+    },
+    "teach": {
+      "line": "Un profil, quelques règles et des durées habituelles améliorent chaque planning.",
+      "title": "Formez l’IA une fois"
+    },
+    "thanks": {
+      "line": "Cela coûte un appui et soude une équipe.",
+      "title": "Dites merci"
+    },
+    "tomorrow": {
+      "line": "Cinq minutes le soir épargnent la première demi-heure du matin.",
+      "title": "Planifiez demain avant de partir"
+    }
+  },
+  "start": {
+    "all_done": "Tout est fait ici. « Mieux travailler » réunit les habitudes à garder.",
+    "done": "Fait",
+    "line_manager": "Une étape se coche d’elle-même quand le planificateur la voit faite ; les autres, quand vous les avez ouvertes sur cet appareil.",
+    "line_staff": "Une étape est cochée quand vous l’avez ouverte sur cet appareil.",
+    "next": "Ensuite",
+    "open": "Ouvrir",
+    "progress": "{{done}} sur {{total}}",
+    "progress_label": "Étapes faites",
+    "step": {
+      "ai_me": {
+        "line": "Elle case vos tâches ouvertes dans vos heures.",
+        "title": "Laissez l’IA planifier votre journée"
+      },
+      "ai_plan": {
+        "line": "Elle propose qui fait quoi et quand ; vous l’appliquez.",
+        "title": "Laissez l’IA planifier une journée"
+      },
+      "ask": {
+        "line": "Une question sur votre journée, votre semaine ou la réserve.",
+        "title": "Interrogez l’assistant"
+      },
+      "clock": {
+        "line": "Démarrez au début et terminez à la fin : le temps réel est gardé.",
+        "title": "Lancez le chrono"
+      },
+      "first": {
+        "line": "Appuyez sur une heure du planificateur et choisissez un type et une tâche.",
+        "title": "Planifiez les premières tâches"
+      },
+      "my_day": {
+        "line": "Votre journée heure par heure, et ce qui attend encore un horaire.",
+        "title": "Ouvrez Ma journée"
+      },
+      "skills": {
+        "line": "Cochez les types que chacun peut prendre dans la réserve.",
+        "title": "Dites qui prend quel travail"
+      },
+      "tasks": {
+        "line": "Les travaux parmi lesquels on choisit en ajoutant une tâche.",
+        "title": "Ajoutez les tâches de chaque type"
+      },
+      "teach": {
+        "line": "Décrivez l’entreprise une fois, et la façon de travailler de votre équipe.",
+        "title": "Décrivez l’entreprise à l’IA"
+      },
+      "team": {
+        "line": "Toutes les personnes qui travaillent ici, avec leurs heures et leurs jours.",
+        "title": "Ajoutez votre équipe"
+      },
+      "thanks": {
+        "line": "Un appui dit merci pour une aide, un remplacement ou un bon travail.",
+        "title": "Remerciez un collègue"
+      },
+      "tick": {
+        "line": "Appuyez sur le cercle d’une tâche : elle passe au vert et rapporte ses points.",
+        "title": "Cochez ce qui est fait"
+      },
+      "types": {
+        "line": "Les genres de travail de votre équipe, chacun avec son icône et sa couleur.",
+        "title": "Ajoutez vos types de tâche"
+      }
+    },
+    "title_manager": "Configurer le planificateur",
+    "title_staff": "Vos premiers pas"
+  },
+  "tab": {
+    "how": "Mode d’emploi",
+    "keys": "Raccourcis",
+    "smart": "Mieux travailler",
+    "start": "Pour commencer"
+  },
+  "title": "Aide et guide",
+  "topic": {
+    "add": {
+      "keys": "nouvelle tâche appuyer tracer heure vide type",
+      "s1": "Appuyez sur une heure vide : *{{new_task}}* s’ouvre pour ce jour, cette heure et cette personne.",
+      "s2": "Tracez vers le bas sur les heures pour lui donner aussi une durée.",
+      "s3": "Choisissez un type, puis l’une de ses tâches : le titre se remplit tout seul.",
+      "s4": "*{{add_next}}* l’enregistre et garde le formulaire ouvert pour la suivante.",
+      "title": "Ajouter une tâche sur le calendrier"
+    },
+    "ai_day": {
+      "keys": "ia planifier journée proposition appliquer automatique",
+      "s1": "Appuyez sur *{{plan_me}}* dans {{my_day}} ou le {{planner}} ; qui planifie pour les autres a aussi *{{plan_team}}*.",
+      "s2": "Dites en quelques mots ce qui compte aujourd’hui, s’il y a lieu.",
+      "s3": "Lisez la proposition : chaque ligne dit qui, quand et pourquoi.",
+      "s4": "Appliquez-la, puis ajustez à la main ce qu’il faut sur le calendrier.",
+      "title": "Laisser l’IA planifier une journée"
+    },
+    "ai_week": {
+      "keys": "ia semaine planifier réserve retard répartir",
+      "s1": "Dans la vue *{{week}}* du {{planner}}, appuyez sur *{{plan_week}}* ou *{{plan_week_team}}*.",
+      "s2": "Elle répartit la réserve, les tâches à planifier et les retards sur les jours, dans les heures de chacun.",
+      "s3": "Appliquez les lignes qui vous conviennent ; un jour passé n’est jamais touché.",
+      "title": "Laisser l’IA planifier la semaine"
+    },
+    "assistant": {
+      "ask": "Que devrais-je faire en premier aujourd’hui ?",
+      "keys": "assistant discussion question demander proposer changements appliquer",
+      "s1": "Demandez avec vos mots ce que vous voulez sur une journée, une semaine, la réserve ou l’équipe.",
+      "s2": "Il consulte le planificateur et dit ce qu’il a regardé.",
+      "s3": "Quand il propose des changements, appuyez sur *{{apply}}* pour ceux que vous voulez.",
+      "s4": "Il ne change jamais rien de lui-même.",
+      "title": "Interroger l’assistant IA"
+    },
+    "calendar": {
+      "keys": "glisser déplacer allonger raccourcir bord annuler clavier",
+      "s1": "Faites glisser une tâche vers une autre heure ou dans la colonne d’une autre personne.",
+      "s2": "Faites glisser son bord inférieur ou supérieur pour l’allonger ou la raccourcir.",
+      "s3": "Au clavier, Alt avec ↑ ou ↓ la déplace d’un quart d’heure ; avec Maj, sa durée change.",
+      "s4": "Chaque changement dit ce qu’il a fait et propose *{{undo}}*.",
+      "title": "Déplacer et allonger les tâches à la main"
+    },
+    "capture": {
+      "keys": "saisir voix micro parler coller notes message ia",
+      "s1": "Appuyez sur *{{add_ai}}* dans la barre du haut, ou sur la touche A.",
+      "s2": "Collez un message ou des notes, ou parlez.",
+      "s3": "*{{find_tasks}}* liste ce que l’IA a compris.",
+      "s4": "Vérifiez chaque tâche, décochez ce qui est faux, puis ajoutez-les.",
+      "title": "Transformer un message ou votre voix en tâches"
+    },
+    "coach": {
+      "keys": "coach appris durées réel prévu stratégie personnes",
+      "s1": "L’aperçu montre ce que l’IA sait de vous et ce qui lui manque encore.",
+      "s2": "*{{lengths}}* compare le temps prévu au temps réel ; un responsable reprend le chiffre réel d’un appui.",
+      "s3": "Un responsable peut appuyer sur *{{strategy}}* : quoi changer pour que les journées se passent mieux.",
+      "title": "Lire le coach IA"
+    },
+    "day": {
+      "keys": "aujourd’hui calendrier cocher fait chrono ajouter vite démarrer",
+      "s1": "Le calendrier au centre est votre journée ; ce qui n’a pas encore d’horaire attend au-dessus.",
+      "s2": "Écrivez dans *{{quick}}* et appuyez sur Entrée, ou utilisez *{{with_ai}}* ou *{{speak}}*.",
+      "s3": "Appuyez sur le cercle d’une tâche quand elle est faite : sa carte passe au vert.",
+      "s4": "Sur la tâche en cours, appuyez sur *{{start}}* puis sur *{{finish}}* à la fin : le planificateur garde le temps réel.",
+      "title": "Menez votre journée depuis Ma journée"
+    },
+    "insights": {
+      "keys": "analyses rapport chiffres à temps tendance période bilan",
+      "s1": "Choisissez la période et, si vous voulez, une personne.",
+      "s2": "Les chiffres montrent ce qui était prévu, fait et à temps ; les onglets le répartissent par personnes, travail et jours.",
+      "s3": "*{{review}}* résume la période en quelques phrases.",
+      "title": "Voir comment se passent les semaines"
+    },
+    "pool": {
+      "keys": "à planifier réserve prendre sans jour plus tard rendre",
+      "s1": "Une tâche sans jour attend parmi les tâches à planifier ; sans personne non plus, elle est dans la réserve.",
+      "s2": "*{{take}}* fait vôtre une tâche de la réserve.",
+      "s3": "*{{plan_today}}* place une tâche aujourd’hui ; dans le {{planner}}, vous pouvez la faire glisser sur une heure.",
+      "s4": "*{{release}}* rend une tâche pour quelqu’un d’autre.",
+      "title": "Les tâches à planifier et la réserve"
+    },
+    "repeat": {
+      "keys": "répéter quotidien hebdomadaire mensuel modèle",
+      "s1": "Dans une nouvelle tâche avec un jour, *{{repeat}}* la rend quotidienne, hebdomadaire ou mensuelle jusqu’au jour choisi.",
+      "s2": "*{{template}}* remplit le formulaire à partir d’une tâche enregistrée.",
+      "s3": "Un responsable tient les modèles dans {{settings}} → *{{templates}}*.",
+      "title": "Répétitions et modèles"
+    },
+    "settings": {
+      "keys": "paramètres journée heures standard reconnaissance classement modèles",
+      "s1": "*{{day}}* : les heures que les plannings peuvent utiliser et la durée d’une journée standard.",
+      "s2": "*{{who_plans}}* : pour l’équipe, ou chacun seulement pour soi.",
+      "s3": "*{{recognition}}* : qui voit le classement, l’objectif du jour, les personnages.",
+      "s4": "*{{templates}}* : les tâches que vous planifiez encore et encore.",
+      "title": "La journée de travail et les autres réglages"
+    },
+    "task_form": {
+      "keys": "formulaire titre jour heure durée date estimation priorité qui",
+      "s1": "Choisissez un type et une tâche ; un point ambré signale ce qui convient à la personne choisie.",
+      "s2": "Choisissez le jour dans le mois, et le début en le saisissant (930, 14.30) ou dans la liste.",
+      "s3": "Indiquez *{{how_long}}* ; si le planificateur sait ce que prend ce travail, *{{use_it}}* reprend son chiffre.",
+      "s4": "Laissez le jour vide pour garder la tâche pour plus tard dans {{backlog}}.",
+      "title": "Remplir une tâche rapidement"
+    },
+    "teach": {
+      "keys": "apprendre connaissance entreprise profil règles objectifs brouillon partagé",
+      "s1": "Ouvrez {{coach}} → *{{teach}}*.",
+      "s2": "*{{company}}* est un seul profil pour tous vos outils HexaTech : remplissez-le une fois.",
+      "s3": "L’interrupteur à côté de chaque paragraphe dit si l’IA du planificateur le lit.",
+      "s4": "Dans *{{planner_only}}*, décrivez comment travaille l’équipe, les règles pour les plannings et les objectifs.",
+      "s5": "*{{draft}}* remplit ce qui est vide ; lisez, corrigez, puis enregistrez.",
+      "title": "Apprendre votre entreprise à l’IA"
+    },
+    "team": {
+      "keys": "équipe personnes heures jours pause compétences profil planification",
+      "s1": "Dans {{team}}, ouvrez une personne pour fixer ses heures, ses jours et sa pause.",
+      "s2": "Cochez les types qu’elle peut prendre dans la réserve.",
+      "s3": "Écrivez ce qu’elle sait et ce qu’elle fait bien : l’IA y accorde le travail.",
+      "s4": "{{settings}} → *{{who_plans}}* décide si chacun planifie pour l’équipe ou seulement sa propre journée.",
+      "title": "Configurer les personnes, et qui planifie"
+    },
+    "types": {
+      "keys": "types tâches icônes couleurs catalogue paramètres configurer",
+      "s1": "Ouvrez {{settings}} → *{{types}}* et ajoutez les genres de travail, chacun avec son icône et sa couleur.",
+      "s2": "Dans *{{tasks}}*, ajoutez les travaux et cochez les types auxquels chacun appartient.",
+      "s3": "Ils deviennent les tuiles du formulaire de tâche et les couleurs du calendrier.",
+      "s4": "Dans {{coach}} → *{{teach}}*, donnez à chacun une durée habituelle : les plannings l’utilisent.",
+      "title": "Configurer les types de tâche et les tâches"
+    },
+    "week": {
+      "keys": "semaine jours personnes glisser case",
+      "s1": "Passez le {{planner}} en *{{week}}* : les personnes en lignes, les jours en colonnes.",
+      "s2": "Faites glisser une tâche vers un autre jour ou une autre personne.",
+      "s3": "Appuyez sur l’espace vide d’une case pour ajouter une tâche à cette personne et ce jour.",
+      "title": "Planifier sur la semaine"
+    },
+    "wins": {
+      "keys": "points réussites badges série objectif classement merci compagnon niveau",
+      "s1": "Chaque tâche terminée rapporte des points ; atteindre l’objectif du jour prolonge votre série.",
+      "s2": "{{wins}} montre votre semaine, vos badges et le classement, dans la mesure où votre organisation l’affiche.",
+      "s3": "*{{thanks}}* dit à un collègue que vous l’avez remarqué.",
+      "s4": "*{{how_it_works}}* explique comment se gagnent les points.",
+      "title": "Points, badges et remerciements"
+    }
+  }
+}

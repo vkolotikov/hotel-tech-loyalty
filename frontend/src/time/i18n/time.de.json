@@ -90,11 +90,10 @@
     "coach": "KI-Coach",
     "groups": {
       "ai": "KI",
-      "people": "Personen",
-      "planning": "Planung",
-      "reports": "Berichte",
-      "setup": "Einrichtung"
+      "setup": "Einrichtung",
+      "team": "Team"
     },
+    "help": "Hilfe & Anleitung",
     "insights": "Auswertungen",
     "plan": "Planer",
     "settings": "Einstellungen",
@@ -127,6 +126,7 @@
     "new_task": "Neue Aufgabe",
     "not_in_plan": "HexaTech Time Planner ist nicht Teil Ihres Tarifs.",
     "open_full_admin": "Vollständige Verwaltung öffnen",
+    "preferences": "Darstellung & Sprache",
     "switched_off": "HexaTech Time Planner wurde für Ihre Organisation ausgeschaltet. Ihre Aufgaben bleiben unverändert."
   },
   "signals": {

@@ -90,11 +90,10 @@
     "coach": "ИИ-наставник",
     "groups": {
       "ai": "ИИ",
-      "people": "Люди",
-      "planning": "Планирование",
-      "reports": "Отчёты",
-      "setup": "Настройка"
+      "setup": "Настройка",
+      "team": "Команда"
     },
+    "help": "Справка и руководство",
     "insights": "Аналитика",
     "plan": "Планировщик",
     "settings": "Настройки",
@@ -127,6 +126,7 @@
     "new_task": "Новая задача",
     "not_in_plan": "HexaTech Time Planner не входит в ваш тариф.",
     "open_full_admin": "Открыть полную админку",
+    "preferences": "Оформление и язык",
     "switched_off": "HexaTech Time Planner отключён для вашей организации. Ваши задачи не изменились."
   },
   "signals": {

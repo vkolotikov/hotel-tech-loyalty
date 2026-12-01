@@ -1,0 +1,304 @@
+{
+  "area": {
+    "ai": "Die KI",
+    "day": "Mein Tag",
+    "plan": "Der Planer",
+    "tasks": "Aufgaben",
+    "team": "Team und Ergebnisse"
+  },
+  "caption": {
+    "how": "Schritt-für-Schritt-Anleitungen für jeden Teil des Planers",
+    "keys": "Die Tastatur und was die Hand im Kalender tut",
+    "smart": "Gewohnheiten, mit denen sich der Planer auszahlt",
+    "start": "Die ersten Schritte – mit dem, was schon erledigt ist"
+  },
+  "hand": {
+    "chip": "Eine Aufgabe ohne Uhrzeit auf eine Stunde ziehen",
+    "drag": "Eine Aufgabe auf eine andere Zeit oder Person ziehen",
+    "draw": "Über die Stunden ziehen, um eine Aufgabe dieser Dauer anzulegen",
+    "edge": "An einer Kante ziehen, um die Dauer zu ändern",
+    "finger": "Auf dem Touchscreen den Finger auf einer Aufgabe ruhen lassen, um sie aufzunehmen",
+    "press": "Auf eine leere Stunde drücken, um dort eine Aufgabe anzulegen",
+    "tick": "Auf den Kreis drücken, um eine Aufgabe abzuschließen"
+  },
+  "how": {
+    "manager": "Für Führungskräfte",
+    "none": "Keine Anleitung passt zu „{{query}}“.",
+    "steps": "{{count}} Schritte",
+    "try": "Ausprobieren"
+  },
+  "keys": {
+    "calendar": "Im Kalender",
+    "everywhere": "Überall",
+    "fields": "Datums- und Zeitfelder",
+    "hands": "Mit der Hand",
+    "or": "oder",
+    "row": {
+      "cancel": "Ein Ziehen abbrechen, ein Fenster schließen",
+      "days": "Im Datumsfeld einen Tag oder eine Woche weitergehen",
+      "length": "Sie länger oder kürzer machen",
+      "months": "Dort den Monat wechseln",
+      "move": "Die fokussierte Aufgabe um eine Viertelstunde verschieben",
+      "time": "Im Zeitfeld die Uhrzeit schrittweise ändern",
+      "type_time": "Eine Uhrzeit als 930, 14.30 oder 2pm eintippen"
+    }
+  },
+  "line": "Wie der Planer funktioniert und wie Sie das Beste herausholen.",
+  "open_page": "{{page}} öffnen",
+  "search": {
+    "ask": "Die KI fragen",
+    "ask_hint": "Gibt Ihre Frage an den KI-Assistenten weiter",
+    "placeholder": "Was möchten Sie tun?"
+  },
+  "sections": "Hilfebereiche",
+  "smart": {
+    "ai_first": {
+      "line": "Die KI plant in Sekunden; Sie wissen, was sie nicht wissen kann. Ziehen Sie zurecht, was nicht passt.",
+      "title": "Die KI entwerfen lassen, dann anpassen"
+    },
+    "clock": {
+      "line": "Drei gestoppte Aufgaben einer Art genügen, damit der Planer ihre echte Dauer lernt.",
+      "title": "Die Arbeit mitstoppen"
+    },
+    "friday": {
+      "line": "Die Auswertungen zeigen, was liegen blieb und warum – solange Sie die Woche noch im Kopf haben.",
+      "title": "Freitags zurückblicken"
+    },
+    "length": {
+      "line": "Ein Tag lässt sich nur planen, wenn der Planer weiß, wie lange etwas dauert.",
+      "title": "Jeder Aufgabe eine Dauer geben"
+    },
+    "pool": {
+      "line": "Arbeit, die niemandem gehört, wird alt. Übernehmen, einplanen oder löschen.",
+      "title": "Den Pool klein halten"
+    },
+    "teach": {
+      "line": "Ein Profil, ein paar Regeln und übliche Dauern machen jeden Plan besser.",
+      "title": "Der KI einmal alles beibringen"
+    },
+    "thanks": {
+      "line": "Es kostet einen Klick und hält ein Team zusammen.",
+      "title": "Danke sagen"
+    },
+    "tomorrow": {
+      "line": "Fünf Minuten am Abend sparen die erste halbe Stunde am Morgen.",
+      "title": "Den morgigen Tag vor Feierabend planen"
+    }
+  },
+  "start": {
+    "all_done": "Hier ist alles erledigt. Unter „Klüger arbeiten“ stehen die Gewohnheiten, die sich lohnen.",
+    "done": "Erledigt",
+    "line_manager": "Ein Schritt hakt sich ab, sobald der Planer ihn erledigt sieht; die anderen, sobald Sie sie auf diesem Gerät geöffnet haben.",
+    "line_staff": "Ein Schritt ist abgehakt, sobald Sie ihn auf diesem Gerät geöffnet haben.",
+    "next": "Als Nächstes",
+    "open": "Öffnen",
+    "progress": "{{done}} von {{total}}",
+    "progress_label": "Erledigte Schritte",
+    "step": {
+      "ai_me": {
+        "line": "Sie passt Ihre offenen Aufgaben in Ihre Zeiten ein.",
+        "title": "Die KI Ihren Tag planen lassen"
+      },
+      "ai_plan": {
+        "line": "Sie schlägt vor, wer was wann macht; Sie übernehmen es.",
+        "title": "Die KI einen Tag planen lassen"
+      },
+      "ask": {
+        "line": "Eine Frage zu Ihrem Tag, Ihrer Woche oder dem Pool.",
+        "title": "Den Assistenten fragen"
+      },
+      "clock": {
+        "line": "Starten Sie am Anfang und beenden Sie am Schluss – so bleibt die echte Zeit erhalten.",
+        "title": "Die Uhr starten"
+      },
+      "first": {
+        "line": "Drücken Sie im Planer auf eine Stunde und wählen Sie Typ und Aufgabe.",
+        "title": "Die ersten Aufgaben planen"
+      },
+      "my_day": {
+        "line": "Ihr Tag Stunde für Stunde – und was noch auf eine Uhrzeit wartet.",
+        "title": "„Mein Tag“ öffnen"
+      },
+      "skills": {
+        "line": "Haken Sie die Typen an, die jede Person aus dem Pool nehmen darf.",
+        "title": "Festlegen, wer welche Arbeit übernimmt"
+      },
+      "tasks": {
+        "line": "Die Tätigkeiten, aus denen beim Anlegen von Arbeit gewählt wird.",
+        "title": "Die Aufgaben jedes Typs anlegen"
+      },
+      "teach": {
+        "line": "Beschreiben Sie das Unternehmen einmal – und wie Ihr Team arbeitet.",
+        "title": "Der KI das Unternehmen beschreiben"
+      },
+      "team": {
+        "line": "Alle, die hier arbeiten, mit ihren Zeiten und Tagen.",
+        "title": "Ihr Team anlegen"
+      },
+      "thanks": {
+        "line": "Ein Klick sagt Danke für Hilfe, eine Vertretung oder gute Arbeit.",
+        "title": "Einer Kollegin oder einem Kollegen danken"
+      },
+      "tick": {
+        "line": "Drücken Sie auf den Kreis einer Aufgabe: Sie wird grün und bringt ihre Punkte.",
+        "title": "Erledigtes abhaken"
+      },
+      "types": {
+        "line": "Die Arten von Arbeit Ihres Teams, jede mit Symbol und Farbe.",
+        "title": "Aufgabentypen anlegen"
+      }
+    },
+    "title_manager": "Den Planer einrichten",
+    "title_staff": "Ihre ersten Schritte"
+  },
+  "tab": {
+    "how": "So geht’s",
+    "keys": "Tastenkürzel",
+    "smart": "Klüger arbeiten",
+    "start": "Erste Schritte"
+  },
+  "title": "Hilfe & Anleitung",
+  "topic": {
+    "add": {
+      "keys": "neue aufgabe drücken ziehen leere stunde typ kachel",
+      "s1": "Drücken Sie auf eine leere Stunde: *{{new_task}}* öffnet sich für diesen Tag, diese Stunde und diese Person.",
+      "s2": "Ziehen Sie nach unten über die Stunden, um gleich eine Dauer mitzugeben.",
+      "s3": "Wählen Sie einen Typ und dann eine seiner Aufgaben: Der Titel füllt sich von selbst.",
+      "s4": "*{{add_next}}* speichert sie und lässt das Formular für die nächste offen.",
+      "title": "Eine Aufgabe im Kalender anlegen"
+    },
+    "ai_day": {
+      "keys": "ki tag planen vorschlag übernehmen automatisch",
+      "s1": "Drücken Sie *{{plan_me}}* unter {{my_day}} oder im {{planner}}; wer für andere plant, hat auch *{{plan_team}}*.",
+      "s2": "Sagen Sie in ein paar Worten, worauf es heute ankommt – wenn es etwas gibt.",
+      "s3": "Lesen Sie den Vorschlag: Jede Zeile sagt, wer, wann und warum.",
+      "s4": "Übernehmen Sie ihn und passen Sie danach im Kalender von Hand an, was nötig ist.",
+      "title": "Die KI einen Tag planen lassen"
+    },
+    "ai_week": {
+      "keys": "ki woche planen pool backlog überfällig verteilen",
+      "s1": "Drücken Sie in der Ansicht *{{week}}* des {{planner}}s *{{plan_week}}* oder *{{plan_week_team}}*.",
+      "s2": "Sie verteilt Pool, Backlog und Überfälliges auf die Tage – innerhalb der Zeiten aller.",
+      "s3": "Übernehmen Sie die Zeilen, mit denen Sie einverstanden sind; vergangene Tage bleiben unberührt.",
+      "title": "Die KI die Woche planen lassen"
+    },
+    "assistant": {
+      "ask": "Was sollte ich heute zuerst erledigen?",
+      "keys": "assistent chat frage fragen vorschlagen änderungen übernehmen",
+      "s1": "Fragen Sie in Ihren eigenen Worten nach einem Tag, einer Woche, dem Pool oder dem Team.",
+      "s2": "Er schlägt im Planer nach und sagt, was er sich angesehen hat.",
+      "s3": "Schlägt er Änderungen vor, drücken Sie bei den gewünschten auf *{{apply}}*.",
+      "s4": "Von sich aus ändert er nie etwas.",
+      "title": "Den KI-Assistenten fragen"
+    },
+    "calendar": {
+      "keys": "ziehen verschieben länger kürzer kante rückgängig tastatur",
+      "s1": "Ziehen Sie eine Aufgabe auf eine andere Stunde oder in die Spalte einer anderen Person.",
+      "s2": "Ziehen Sie an der unteren oder oberen Kante, um sie länger oder kürzer zu machen.",
+      "s3": "Per Tastatur verschiebt Alt mit ↑ oder ↓ sie um eine Viertelstunde; mit Umschalt ändert sich die Dauer.",
+      "s4": "Jede Änderung sagt, was sie getan hat, und bietet *{{undo}}* an.",
+      "title": "Aufgaben von Hand verschieben und verlängern"
+    },
+    "capture": {
+      "keys": "erfassen stimme mikrofon sprechen einfügen notizen nachricht ki",
+      "s1": "Drücken Sie oben *{{add_ai}}* oder die Taste A.",
+      "s2": "Fügen Sie eine Nachricht oder Notizen ein – oder sprechen Sie.",
+      "s3": "*{{find_tasks}}* listet auf, was die KI verstanden hat.",
+      "s4": "Prüfen Sie jede Aufgabe, entfernen Sie den Haken bei Falschem und fügen Sie sie dann hinzu.",
+      "title": "Aus einer Nachricht oder Ihrer Stimme Aufgaben machen"
+    },
+    "coach": {
+      "keys": "coach gelernt dauern echt geplant bereitschaft strategie personen",
+      "s1": "Die Übersicht zeigt, was die KI über Sie weiß und was ihr noch fehlt.",
+      "s2": "*{{lengths}}* vergleicht geplante mit echter Zeit; eine Führungskraft übernimmt den echten Wert mit einem Klick.",
+      "s3": "Eine Führungskraft kann *{{strategy}}* drücken: was zu ändern ist, damit die Tage besser laufen.",
+      "title": "Den KI-Coach lesen"
+    },
+    "day": {
+      "keys": "heute kalender abhaken erledigt uhr schnell hinzufügen starten",
+      "s1": "Der Kalender in der Mitte ist Ihr Tag; was noch keine Uhrzeit hat, wartet darüber.",
+      "s2": "Tippen Sie in *{{quick}}* und drücken Sie Enter – oder nutzen Sie *{{with_ai}}* oder *{{speak}}*.",
+      "s3": "Drücken Sie auf den Kreis einer Aufgabe, wenn sie erledigt ist: Die Karte wird grün.",
+      "s4": "Drücken Sie bei der Aufgabe, an der Sie arbeiten, *{{start}}* und am Ende *{{finish}}*: Der Planer behält die echte Zeit.",
+      "title": "Den Tag über „Mein Tag“ führen"
+    },
+    "insights": {
+      "keys": "auswertungen bericht zahlen pünktlich trend zeitraum rückblick",
+      "s1": "Wählen Sie den Zeitraum und, wenn Sie möchten, eine Person.",
+      "s2": "Die Zahlen zeigen, was geplant, erledigt und pünktlich war; die Reiter gliedern nach Personen, Arbeit und Tagen.",
+      "s3": "*{{review}}* fasst den Zeitraum in Worten zusammen.",
+      "title": "Sehen, wie die Wochen laufen"
+    },
+    "pool": {
+      "keys": "backlog pool übernehmen ohne tag später zurückgeben",
+      "s1": "Eine Aufgabe ohne Tag wartet im Backlog; hat sie auch keine Person, liegt sie im offenen Pool.",
+      "s2": "*{{take}}* macht eine Pool-Aufgabe zu Ihrer.",
+      "s3": "*{{plan_today}}* legt eine Aufgabe auf heute; im {{planner}} können Sie sie auf eine Stunde ziehen.",
+      "s4": "*{{release}}* gibt eine Aufgabe für jemand anderen zurück.",
+      "title": "Der Backlog und der offene Pool"
+    },
+    "repeat": {
+      "keys": "wiederholen täglich wöchentlich monatlich vorlage",
+      "s1": "In einer neuen Aufgabe mit Tag macht *{{repeat}}* sie täglich, wöchentlich oder monatlich – bis zu dem Tag, den Sie wählen.",
+      "s2": "*{{template}}* füllt das Formular aus einer gespeicherten Aufgabe.",
+      "s3": "Die Vorlagen pflegt eine Führungskraft unter {{settings}} → *{{templates}}*.",
+      "title": "Wiederholungen und Vorlagen"
+    },
+    "settings": {
+      "keys": "einstellungen arbeitstag zeiten standard anerkennung rangliste vorlagen",
+      "s1": "*{{day}}*: die Zeiten, die Pläne nutzen dürfen, und die Länge eines Standardtags.",
+      "s2": "*{{who_plans}}*: für das Team – oder jede Person nur für sich.",
+      "s3": "*{{recognition}}*: wer die Rangliste sieht, das Tagesziel, die Figuren.",
+      "s4": "*{{templates}}*: die Aufgaben, die Sie immer wieder planen.",
+      "title": "Der Arbeitstag und weitere Einstellungen"
+    },
+    "task_form": {
+      "keys": "formular titel tag uhrzeit dauer datum schätzung priorität wer",
+      "s1": "Wählen Sie Typ und Aufgabe; ein bernsteinfarbener Punkt zeigt, was zur gewählten Person passt.",
+      "s2": "Wählen Sie den Tag im Monat und den Beginn durch Eintippen (930, 14.30) oder aus der Liste.",
+      "s3": "Legen Sie *{{how_long}}* fest; weiß der Planer, wie lange solche Arbeit dauert, übernimmt *{{use_it}}* seinen Wert.",
+      "s4": "Lassen Sie den Tag leer, um die Aufgabe für später unter {{backlog}} zu behalten.",
+      "title": "Eine Aufgabe schnell ausfüllen"
+    },
+    "teach": {
+      "keys": "beibringen wissen unternehmen profil regeln ziele entwurf geteilt",
+      "s1": "Öffnen Sie {{coach}} → *{{teach}}*.",
+      "s2": "*{{company}}* ist ein Profil für alle Ihre HexaTech-Werkzeuge: Füllen Sie es einmal aus.",
+      "s3": "Der Schalter neben jedem Absatz legt fest, ob die KI des Planers ihn liest.",
+      "s4": "Beschreiben Sie unter *{{planner_only}}*, wie das Team arbeitet, die Regeln für Pläne und die Ziele.",
+      "s5": "*{{draft}}* füllt, was leer ist; lesen, korrigieren, dann speichern.",
+      "title": "Der KI Ihr Unternehmen beibringen"
+    },
+    "team": {
+      "keys": "team personen zeiten tage pause fähigkeiten profil planung",
+      "s1": "Öffnen Sie unter {{team}} eine Person, um Zeiten, Tage und Pause festzulegen.",
+      "s2": "Haken Sie die Typen an, die sie aus dem Pool nehmen darf.",
+      "s3": "Schreiben Sie auf, was die Person weiß und gut kann: Die KI ordnet Arbeit danach zu.",
+      "s4": "{{settings}} → *{{who_plans}}* legt fest, ob alle für das Team planen oder nur den eigenen Tag.",
+      "title": "Personen einrichten – und wer plant"
+    },
+    "types": {
+      "keys": "typen aufgaben symbole farben katalog einstellungen einrichten",
+      "s1": "Öffnen Sie {{settings}} → *{{types}}* und legen Sie die Arten von Arbeit an, jede mit Symbol und Farbe.",
+      "s2": "Legen Sie unter *{{tasks}}* die Tätigkeiten an und haken Sie an, zu welchen Typen jede gehört.",
+      "s3": "Daraus werden die Kacheln des Aufgabenformulars und die Farben des Kalenders.",
+      "s4": "Geben Sie unter {{coach}} → *{{teach}}* jedem eine übliche Dauer: Pläne verwenden sie.",
+      "title": "Aufgabentypen und Aufgaben einrichten"
+    },
+    "week": {
+      "keys": "woche tage personen ziehen zelle",
+      "s1": "Stellen Sie den {{planner}} auf *{{week}}*: Personen untereinander, Tage nebeneinander.",
+      "s2": "Ziehen Sie eine Aufgabe auf einen anderen Tag oder zu einer anderen Person.",
+      "s3": "Drücken Sie auf die freie Fläche einer Zelle, um für diese Person und diesen Tag eine Aufgabe anzulegen.",
+      "title": "Über die Woche planen"
+    },
+    "wins": {
+      "keys": "punkte erfolge abzeichen serie ziel rangliste danke buddy figur stufe",
+      "s1": "Jede erledigte Aufgabe bringt Punkte; wer das Tagesziel erreicht, hält seine Serie.",
+      "s2": "{{wins}} zeigt Ihre Woche, Ihre Abzeichen und die Rangliste – so weit Ihre Organisation sie zeigt.",
+      "s3": "*{{thanks}}* zeigt einer Kollegin oder einem Kollegen, dass Sie es bemerkt haben.",
+      "s4": "*{{how_it_works}}* zeigt, wie Punkte verdient werden.",
+      "title": "Punkte, Abzeichen und Dank"
+    }
+  }
+}

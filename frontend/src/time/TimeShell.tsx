@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, Bot, CalendarRange, GraduationCap, Home, Inbox, Mic, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Trophy, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, CalendarRange, GraduationCap, Home, Inbox, LifeBuoy, Mic, Palette, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { WorkspaceShell, type WorkspaceNavItem } from '../workspace/WorkspaceShell'
 import type { FindTarget } from '../workspace/find/findCore'
 import { firstLetter } from '../workspace/lib/firstLetter'
@@ -32,19 +32,23 @@ const ICONS: Record<AreaKey, LucideIcon> = {
   team: Users,
   insights: BarChart3,
   settings: Settings2,
+  help: LifeBuoy,
 }
 
 /** The default (English) name of each area, beside its key time.nav.<area>. */
 const NAV_DEFAULTS: Record<AreaKey, string> = {
   today: 'My day', wins: 'Achievements', plan: 'Planner', backlog: 'Backlog & pool', assistant: 'AI assistant', coach: 'AI coach', team: 'Team & skills', insights: 'Insights', settings: 'Settings',
+  help: 'Help & guide',
 }
 
 /** The groups' default (English) names, beside their keys time.nav.groups.<group>. */
-const GROUP_DEFAULTS: Record<AreaGroup, string> = { planning: 'Planning', ai: 'AI', people: 'People', reports: 'Reports', setup: 'Set up' }
+const GROUP_DEFAULTS: Record<AreaGroup, string> = { team: 'Team', ai: 'AI', setup: 'Set up' }
 
 /**
- * HexaTech Time Planner on the shared frame (WorkspaceShell): the areas in their groups, Settings, Help and the person
- * at the foot; in the top bar the organisation's line, Find and the two ways to add work (a task, or AI from text or
+ * HexaTech Time Planner on the shared frame (WorkspaceShell): the areas in their groups; at the foot the device's
+ * appearance and language (the frame's quick preferences under their own name here, since Settings is an area of the
+ * menu: owner 2026-12-01, "there are 2 settings"), Help & resources with the way to Help & guide, and the person; in
+ * the top bar the organisation's line, Find and the two ways to add work (a task, or AI from text or
  * voice); and the notices that explain why something is not available — switched off, a lapsed subscription, a plan
  * without the Planner, the month's AI allowance.
  */
@@ -124,7 +128,8 @@ export function TimeShell({ children }: { children: ReactNode }) {
   const foot = {
     look, fullAdmin, moduleLinks: modules.links, person: data?.staff.name, role: data?.staff.role ?? null, onLeave: () => true,
     onShortcuts: () => { if (ready) setHelpOpen(true) }, onFind: () => { if (ready) setFindOpen(true) },
-    settings: { to: '/time/settings', label: t('time.nav.settings', 'Settings') },
+    settingsLabel: t('time.shell.preferences', 'Appearance & language'), settingsIcon: Palette,
+    guide: { to: '/time/help', label: t('time.nav.help', 'Help & guide') },
   }
   const runFind = (target: FindTarget) => {
     if ('to' in target) navigate(target.to)

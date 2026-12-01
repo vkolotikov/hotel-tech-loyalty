@@ -90,11 +90,10 @@
     "coach": "AI coach",
     "groups": {
       "ai": "AI",
-      "people": "People",
-      "planning": "Planning",
-      "reports": "Reports",
-      "setup": "Set up"
+      "setup": "Set up",
+      "team": "Team"
     },
+    "help": "Help & guide",
     "insights": "Insights",
     "plan": "Planner",
     "settings": "Settings",
@@ -127,6 +126,7 @@
     "new_task": "New task",
     "not_in_plan": "HexaTech Time Planner is not part of your plan.",
     "open_full_admin": "Open the full admin",
+    "preferences": "Appearance & language",
     "switched_off": "HexaTech Time Planner has been switched off for your organisation. Your tasks are unchanged."
   },
   "signals": {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRightLeft, Users, BookOpen, ChevronsUpDown, CreditCard, Keyboard, LayoutGrid, LifeBuoy, LogOut, PanelLeftClose, PanelLeftOpen, Search, Settings } from 'lucide-react'
+import { ArrowRightLeft, Users, BookOpen, ChevronsUpDown, CreditCard, Keyboard, LayoutGrid, LifeBuoy, LogOut, PanelLeftClose, PanelLeftOpen, Search, Settings, type LucideIcon } from 'lucide-react'
 import { logoutAndRedirect } from '../../lib/logout'
 import { firstLetter } from '../lib/firstLetter'
 import { leave } from '../lib/leave'
@@ -26,6 +26,12 @@ interface FootProps {
   guide?: { to: string; label: string }
   /** Optional full settings page; quick preferences remain available. */
   settings?: { to: string; label: string; onSelect?: () => void }
+  /**
+   * Another name (and icon) for the quick preferences, where the workspace's own menu already has an area called
+   * Settings (HexaTech Time Planner, owner 2026-12-01: "there are 2 settings"). Without them it is "Settings" as ever.
+   */
+  settingsLabel?: string
+  settingsIcon?: LucideIcon
   /** On modules (owner 2026-11-02), in place of Full admin: the other workspaces bought, then Plan & products (useModuleLinks). */
   moduleLinks?: ModuleLink[]
 }
@@ -108,7 +114,7 @@ export function FrameFooter(props: FootProps) {
   const place = slim ? 'beside' : 'up'
   return (
     <div data-frame-footer="" className="mt-auto space-y-1 border-t border-a-side-2 pt-4">
-      <SideMenu label={t('workspace.shell.settings', 'Settings')} icon={Settings} kind="panel" place={place} slim={slim} buttonClassName={row}>
+      <SideMenu label={props.settingsLabel ?? t('workspace.shell.settings', 'Settings')} icon={props.settingsIcon ?? Settings} kind="panel" place={place} slim={slim} buttonClassName={row}>
         <SettingsPanel look={look} fullAdmin={props.fullAdmin} onLeave={props.onLeave} settings={props.settings} moduleLinks={props.moduleLinks} />
       </SideMenu>
       <SideMenu label={t('workspace.shell.help', 'Help & resources')} icon={LifeBuoy} kind="menu" place={place} slim={slim} buttonClassName={row}>
