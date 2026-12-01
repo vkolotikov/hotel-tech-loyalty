@@ -103,7 +103,7 @@ export function TypesSection({ can }: { can: boolean }) {
             }}>
               <div className="min-w-0 flex-1">
                 <TextInput value={adding} onChange={e => setAdding(e.target.value)} maxLength={80} disabled={off}
-                  aria-label={t('time.settings.types.add_label', 'A new type')} placeholder={t('time.settings.types.add_hint', 'A new type, such as Concierge')} />
+                  aria-label={t('time.settings.types.add_label', 'A new type')} placeholder={t('time.settings.types.add_hint', 'A new type, such as Customer service')} />
                 {addProblem === 'duplicate' && <p className="mt-1 text-xs font-medium text-a-danger">{problemText.duplicate}</p>}
               </div>
               <Button type="submit" variant="secondary" disabled={off || !adding.trim() || addProblem !== null}><Plus size={15} aria-hidden />{t('time.common.add', 'Add')}</Button>

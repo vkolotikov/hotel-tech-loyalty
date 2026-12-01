@@ -183,8 +183,12 @@ final class WeekPlanner
         }
         [$fixed, $flexible] = $this->candidates($orgId, $days, $today, $scope, $options);
 
+        $known = app(BusinessFacts::class)->for($orgId);
+
         return [
-            'business'      => $knowledge->forAi() ?: null,
+            'business'      => $known['business'],
+            'type_notes'    => $known['type_notes'],
+            'task_notes'    => $known['task_notes'],
             'days'          => array_map(fn ($d) => [
                 'date'    => $d,
                 'weekday' => CarbonImmutable::createFromFormat('!Y-m-d', $d, 'UTC')->englishDayOfWeek,

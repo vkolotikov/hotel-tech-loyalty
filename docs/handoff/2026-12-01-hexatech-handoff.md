@@ -1,0 +1,121 @@
+# HexaTech handoff — 1 December 2026 (Time Planner: the AI for any business, brands, the menu and Help)
+
+The owner's request of this day is six things in one message, on HexaTech Time Planner. They go out as three
+releases, each tested and live before the next, and one task that needs the owner. This file is kept up to date as
+each lands; the rounds before it (the calendar, the look, My day, the pickers) are in
+`2026-11-30-hexatech-handoff.md` and `2026-11-29-hexatech-handoff.md`, and the set-up of a Linux container, the test
+baselines and the local demo in `2026-11-28-hexatech-handoff.md`. The deploy recipe is `docs/landing-page-builder.md`
+§6. Branch `ccr-e74852c3-mco7tm`. Runbook: `docs/time-planner-workspace.md`.
+
+## The owner's request
+
+With a picture of the AI coach's Teach the AI tab and its hotel examples:
+
+1. "Lets improve AI assistant and AI coach, check is it works correctly and do all necessary improvements if needed."
+2. "It will need to be universal for any industry not only hotels. So please improve Teach the AI fields. Maybe we can
+   use our existing knowledge, so we have a knowledge in CRM, AI chatbot, content planner, need some better logic, so
+   we fill all data once and then can use between tools, we can make some selections to use same data or add new
+   ones, and it could ask individual data to specific tool as well which are important only on this tool."
+3. "Can you please configure, fill these fields for us — Kolotikovs, HexaTech Time Planner — FDS Cards brand. I
+   already add correct Task types and tasks, and employees, need help fill AI part."
+4. "Please make a brand selection on top, as some companies manage few brands and each of them have their employees
+   etc. We also manage FDS cards and Hexa Academy."
+5. "Improve bit menu, there are 2 settings, maybe need else some improvements to easier manage for users."
+6. "Need to add well designed interactive easy to use help section, where users can understand more about and how
+   effectively use time planner."
+
+## The plan, and where it stands
+
+| Release | What | State |
+|---|---|---|
+| 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | see "Release 9" below |
+| 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | not started |
+| 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | not started |
+| — | Item 3: FDS Cards' AI fields | waits for releases 9 and 10, and for the owner (see "Item 3") |
+
+What the survey before the work found, which the later releases build on:
+
+- **Nothing in the planner is per brand.** `planner_tasks`, `planner_templates`, `planner_day_notes`, `planner_thanks`,
+  `staff` and `crm_settings` have no `brand_id`; every Time model is scoped by organisation only; `Team::people()` is
+  every active staff member of the organisation plus the names of the `employees` setting. The only link between a
+  person and a brand is the `brand_user` pivot (no rows = every brand), which `BrandMiddleware` already honours (a
+  staff member with one brand is pinned to it; a brand that is not theirs is refused). The CRM's switcher
+  (`crm/lib/brand.ts`, `crm/shell/BrandSwitcher.tsx`, `Crm\CrmBrands`) is the pattern to follow.
+- **The full admin's request hook adds the brand someone last chose there** to any call without `brand_id`: once
+  planner tasks carry a brand, the full admin's own Planner will be scoped by its brand switcher too. That is a change
+  to a full-admin screen and is to be said to the owner when release 10 goes out.
+- **FDS Cards is brand 23 of organisation 19** in production (`App\Services\Integrations\FdsBuilderKnowledge`, slug
+  `kolotikovs-z4Qx`): metal, NFC and plastic business cards, digital card profiles, school lunch cards and engraved
+  pens, sold through `builder.fds-cards.co.uk` (its price lists are synced into the chatbot's knowledge).
+- **The two Settings**: the menu's Settings area (`/time/settings`) and the shared frame's quick preferences at the
+  foot (theme, language, Full admin), which the planner also hands a link to the same page.
+
+## Release 9: the AI for any business, and the company profile every tool shares
+
+Server and frontend, one migration.
+
+- **One company profile.** A brand already had a profile shared by the CRM, the AI chatbot and Content
+  (`brands.crm_sales_profile`, one writer `Crm\SalesProfile`). The planner now reads and fills that same profile
+  (`App\Services\Time\CompanyProfile`, `GET|PUT admin/time/company`, a manager's) instead of asking for "About the
+  business" again; a manager chooses per field whether the planner's AI reads it (`planner_ai_company`); and
+  "For the planner only" keeps what no other tool needs: how the team works, the rules for plans, the goals.
+- **One shape for every prompt** (`App\Services\Time\BusinessFacts`): the day plan, the week plan, the assistant, the
+  coach and the drafts are told the business the same way, with the paths their prompts name; the trade is the one
+  the organisation chose, never the platform's default ("a hotel business" for everyone who never chose).
+- **Put right while checking**: a badly written tool call no longer ends the assistant's turn with a server error; a
+  turn that got no answer offers Try again; an AI draft no longer replaces notes and lengths a manager set; a day's
+  note is one per organisation (it was unique across the whole platform — a live bug for the second organisation to
+  write a note for a date).
+- **No trade in the words**: 26 strings that spoke of rooms, guests, check-ins or the front desk are neutral in five
+  languages; 50 new strings for the company profile; English and Russian say "business" for "venue".
+
+### Decisions worth knowing
+
+- **The shared profile was not invented, it was found.** The CRM's "sales profile" is already the brand's profile for
+  three tools; a fourth store would have been the opposite of "fill once". Editing it from the planner changes what
+  the CRM's lead assistant reads and, for a field marked for customers, what the chatbot may quote — the card says so
+  on that field ("Customers are told this").
+- **The planner never changes what customers are told** (`shared_fields`) nor the selling-only fields (goal, voice,
+  email instructions): those stay the CRM's.
+- **Content does not read the shared profile back.** It keeps its own richer brand profile, which the shared one
+  reads where nobody typed. Filling the profile in the planner therefore reaches the CRM and the chatbot, not Content.
+- **`planner_ai_context.about` kept its key and narrowed its meaning** (how the team works). What organisations wrote
+  there before stays and is still sent to the AI; no data was moved.
+
+### Checks (this container, 1 December)
+
+- **PHP**: `tests/Feature/TimeWorkspace/` 118 passed (109 before; `CompanyTest.php` is new, 9 tests),
+  `tests/Feature/AdminAccess/` 95, `tests/Feature/Planner/` 59; on **PostgreSQL** (`scripts/test-pg.sh hexa_test`)
+  TimeWorkspace 118 and Planner 59 pass, and the migration ran on both local databases.
+- **Frontend**: `tsc -b` clean; lint clean on `src/time`; **Vitest `src/time` 31 files / 591 tests** (588 before).
+- **Real browser** (the Riga demo, the AI's stand-in): **21 checks** — the company profile leading Teach the AI with
+  its brand and the tools that share it, the seven switches, save through the shared writer (only the changed
+  field, the revision, the choice of fields), a website without `http` refused in words, the planner's own part in
+  no trade's words, a draft that fills the form and saves nothing, the assistant answering, a failed turn offering
+  Try again and sending the same conversation once, the plan dialog's example, German, Spanish, French (light) and
+  Russian, and a phone.
+
+### Deploy
+
+Recorded here when it goes out.
+
+## Item 3: FDS Cards' AI fields
+
+Not done yet, and not possible from this container as asked: there is no access to production's data (the task
+types, tasks and employees the owner added are only there). After releases 9 and 10 the route is one of:
+
+- the owner presses **Draft with AI** on Teach the AI in production (it reads the company profile, the task types,
+  the tasks, the team and the history, fills the form, and a person saves) — the AI never writes on its own, by rule;
+- or the owner sends the list of task types and tasks and the house rules, and the texts are written here and
+  shipped as a one-time fill for organisation 19, brand 23.
+
+## What the owner does by hand
+
+Nothing for release 9.
+
+## Left open
+
+- Content does not read the shared company profile (see the decisions above).
+- Teach the AI's form does not re-read after another manager saved; a reload shows it.
+- The assistant's conversation still lives in the browser's session.
+- Everything left open in `2026-11-30-hexatech-handoff.md` still stands.

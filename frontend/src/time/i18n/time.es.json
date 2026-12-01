@@ -39,6 +39,7 @@
     "ai_budget_used_up": "El cupo de IA de este mes está agotado. La IA vuelve el mes que viene, o ya con un paquete mayor.",
     "ai_failed": "La IA no ha podido ayudar ahora. Inténtelo de nuevo en un momento.",
     "ai_unavailable": "La IA aún no está configurada para este espacio de trabajo.",
+    "company_changed": "El perfil de empresa se cambió en otro lugar. Se ha vuelto a cargar; haga su cambio de nuevo.",
     "feature_locked": "Su plan no incluye esto; un paquete mayor, sí. Consulte «Plan y productos».",
     "feature_locked_planner": "Time Planner forma parte del plan Enterprise.",
     "invalid": "Algo del formulario no es correcto. Revíselo e inténtelo de nuevo.",

@@ -73,6 +73,8 @@ export function AssistantPage() {
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(boot.staff.id))
   const [draft, setDraft] = useState('')
   const [fresh, setFresh] = useState<string | null>(null)
+  // The person's message whose turn got no answer (the provider failed): it offers to be asked again.
+  const [failed, setFailed] = useState<string | null>(null)
   const [applying, setApplying] = useState<Applying | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
@@ -124,14 +126,27 @@ export function AssistantPage() {
       }])
       setFresh(id)
     },
-    onError: error => toast(errorText(t, error), 'danger'),
+    // The question stays in the conversation with a way to ask it again (2026-12-01): it used to stand there
+    // unanswered, and the next message was sent after it as a second question in a row.
+    onError: (error, { sent, run: asked }) => {
+      if (asked === run.current) setFailed(sent[sent.length - 1]?.id ?? null)
+      toast(errorText(t, error), 'danger')
+    },
   })
+
+  const retry = () => {
+    if (ask.isPending || !ready || failed === null) return
+    setFailed(null)
+    pinned.current = true
+    ask.mutate({ sent: messages, run: run.current })
+  }
 
   const send = (text: string) => {
     const content = text.trim().slice(0, MESSAGE_MAX)
     if (!content || ask.isPending || !ready) return
     const next: ChatMessage[] = [...messages, { id: `u${messages.length}`, role: 'user', content }]
     pinned.current = true
+    setFailed(null)
     setMessages(next)
     setDraft('')
     ask.mutate({ sent: next, run: run.current })
@@ -142,6 +157,7 @@ export function AssistantPage() {
     setMessages([])
     setDraft('')
     setFresh(null)
+    setFailed(null)
     scroller.current?.scrollTo({ top: 0 })
     box.current?.focus()
   }
@@ -216,8 +232,16 @@ export function AssistantPage() {
               )}
 
               {messages.map(m => m.role === 'user' ? (
-                <div key={m.id} className="flex justify-end animate-a-rise">
+                <div key={m.id} className="flex flex-col items-end gap-1 animate-a-rise">
                   <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-a-accent px-3.5 py-2.5 text-sm text-a-accent-ink">{m.content}</p>
+                  {failed === m.id && !ask.isPending && (
+                    <p data-turn-failed="" role="status" className="flex items-center gap-2 text-xs text-a-danger">
+                      {t('time.assistant.turn_failed', 'No answer came back.')}
+                      <button type="button" onClick={retry} disabled={!ready} className="inline-flex h-7 items-center gap-1 rounded-lg border border-a-border bg-a-surface px-2 font-semibold text-a-text hover:bg-a-surface-2 focus-visible:outline-2 focus-visible:outline-a-accent disabled:opacity-50">
+                        <RotateCcw size={12} aria-hidden />{t('time.assistant.turn_retry', 'Try again')}
+                      </button>
+                    </p>
+                  )}
                 </div>
               ) : (
                 <Answer key={m.id} message={m} fresh={m.id === fresh} last={m.id === lastAnswer?.id} idle={idle} applying={applying}

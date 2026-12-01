@@ -278,7 +278,7 @@ function DayNote({ date, initial }: { date: string; initial: string }) {
   return (
     <Card title={t('time.today.note', 'Note for the day')} description={t('time.today.note_line', 'Everyone sees it on this day.')} icon={StickyNote}>
       <TextArea rows={2} value={text} onChange={e => setText(e.target.value)} onBlur={() => { if (text !== initial) save.mutate(text) }}
-        aria-label={t('time.today.note', 'Note for the day')} placeholder={t('time.today.note_hint', 'An inspection at 15:00, a delivery, a guest to look after…')} />
+        aria-label={t('time.today.note', 'Note for the day')} placeholder={t('time.today.note_hint', 'An inspection at 15:00, a delivery, a customer to look after…')} />
     </Card>
   )
 }

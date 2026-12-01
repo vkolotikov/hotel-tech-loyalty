@@ -21,6 +21,7 @@ final class AiReadiness
         private readonly Knowledge $knowledge,
         private readonly Learning $learning,
         private readonly PlannerCatalogue $catalogue,
+        private readonly BusinessFacts $facts,
     ) {
     }
 
@@ -36,7 +37,10 @@ final class AiReadiness
 
         $count = fn (array $list, callable $ok) => count(array_filter($list, $ok));
         $items = [];
-        $items[] = self::item('about', $context['about'] !== '' ? 1 : 0, 1, false);
+        // The business is known once it is described in either place: the shared company profile the planner reads, or
+        // the planner's own words about how the team works (2026-12-01).
+        $company = $this->facts->for($orgId)['business']['company'] ?? [];
+        $items[] = self::item('about', $context['about'] !== '' || $company !== [] ? 1 : 0, 1, false);
         $items[] = self::item('rules', $context['rules'] !== '' ? 1 : 0, 1, false);
         $items[] = self::item('types', $count($types, fn ($t) => isset($typeNotes[$t])), count($types));
         $items[] = self::item('people', $count($people, fn ($p) => trim($p['profile']['knowledge']) !== '' || $p['profile']['job_title'] !== ''), count($people));

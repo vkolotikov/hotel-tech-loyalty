@@ -103,10 +103,10 @@ export function CaptureDialog({ onClose, date, initialText = '' }: { onClose: ()
           <div>
             <div className="mb-1 flex min-h-5 items-center gap-1 text-xs font-medium text-a-text-2">
               {t('time.capture.text', 'What needs doing')}
-              <InfoTip text={t('time.capture.line', 'Paste a message or notes, or speak: “Tomorrow at 10 Anna deep-cleans room 204, then the boiler check, about an hour.” The AI writes the tasks; you check them before anything is saved.')} />
+              <InfoTip text={t('time.capture.line', 'Paste a message or notes, or speak: “Tomorrow at 10 Anna prepares the Miller order, then the stock check, about an hour.” The AI writes the tasks; you check them before anything is saved.')} />
             </div>
             <TextArea rows={8} value={text} onChange={e => setText(e.target.value)} maxLength={10000} aria-label={t('time.capture.text', 'What needs doing')}
-              placeholder={t('time.capture.example', 'Tomorrow at 10 Anna deep-cleans room 204, then the boiler check, about an hour…')} />
+              placeholder={t('time.capture.example', 'Tomorrow at 10 Anna prepares the Miller order, then the stock check, about an hour…')} />
           </div>
           {boot.features.voice && (
             <div className="flex flex-wrap items-center gap-1.5">

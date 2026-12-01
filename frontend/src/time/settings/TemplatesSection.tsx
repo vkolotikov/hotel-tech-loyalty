@@ -59,7 +59,7 @@ export function TemplatesSection({ can }: { can: boolean }) {
       <QueryState loading={templates.isLoading} error={templates.error} onRetry={() => void templates.refetch()} rows={3}>
         {list.length === 0 ? (
           <EmptyState icon={ClipboardList} title={t('time.settings.templates.none', 'No templates yet')}
-            line={t('time.settings.templates.none_line', 'Save the tasks you plan again and again: a morning briefing, a room check, a weekly order.')} action={add} />
+            line={t('time.settings.templates.none_line', 'Save the tasks you plan again and again: a morning briefing, a quality check, a weekly order.')} action={add} />
         ) : (
           <div className="space-y-5">
             {groups.map(group => (

@@ -102,7 +102,7 @@ export function PlanDialog({ date, scope, person, onClose }: { date: string; sco
               <span className="mb-1 block text-xs font-medium text-a-text-2">{t('time.plan.instruction', 'Anything the AI should know? (optional)')}</span>
               <div className="flex items-start gap-2">
                 <TextArea rows={3} value={instruction} maxLength={500} onChange={e => setInstruction(e.target.value)} aria-label={t('time.plan.instruction', 'Anything the AI should know? (optional)')}
-                  placeholder={t('time.plan.instruction_hint', 'e.g. “Anna leaves at 15:00”, “keep the morning for check-outs”')} />
+                  placeholder={t('time.plan.instruction_hint', 'e.g. “Anna leaves at 15:00”, “keep the morning for urgent work”')} />
                 {boot.features.voice && <VoiceButton language={i18n.language} onText={w => setInstruction(before => appendWords(before, w))} />}
               </div>
             </div>

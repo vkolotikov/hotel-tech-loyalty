@@ -39,6 +39,7 @@
     "ai_budget_used_up": "This month's AI allowance is used up. The AI is back next month, or with a larger package.",
     "ai_failed": "The AI could not help just now. Please try again in a moment.",
     "ai_unavailable": "The AI is not set up for this workspace yet.",
+    "company_changed": "The company profile was changed elsewhere. It has been loaded again; make your change once more.",
     "feature_locked": "Your plan does not include this. A larger package does; see Plan & products.",
     "feature_locked_planner": "The Time Planner is part of the Enterprise plan.",
     "invalid": "Something in the form is not right. Check it and try again.",

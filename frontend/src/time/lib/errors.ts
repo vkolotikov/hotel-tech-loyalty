@@ -7,6 +7,7 @@ export const KNOWN_ERRORS = [
   'model_not_allowed', 'ai_failed', 'ai_unavailable', 'workspace_disabled', 'subscription_required', 'not_in_plan',
   'past_day', 'no_person', 'task_done', 'invalid_hours', 'transcription_unavailable', 'transcription_failed',
   'feature_locked_planner', 'own_day_only', 'locked', 'thanks_limit', 'thanked_today', 'thanks_kept', 'recognition_off',
+  'company_changed',
 ] as const
 
 /** The i18n key for a failure's sentence. */

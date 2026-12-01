@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Building2, CheckCircle2, Layers, ListChecks, Save, Sparkles, Users } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Layers, ListChecks, Save, Sparkles, Users } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Field } from '../../workspace/ui/Field'
 import { Notice } from '../../workspace/ui/Notice'
@@ -14,13 +14,14 @@ import { useRefresh } from '../lib/queries'
 import { plannerApi } from '../lib/tasks'
 import type { AiContext, CoachOverview, Drafts, TaskNote, TypeNote } from '../lib/types'
 import { Card } from '../ui/Card'
+import { CompanyCard } from './CompanyCard'
 import { Pill } from '../ui/Pill'
 import { Select, TextArea, TextInput } from '../ui/inputs'
 import { TipField } from '../ui/Field'
 import { useToast } from '../ui/Toast'
 import {
   GOALS_MAX, MINUTES_MAX, MINUTES_MIN, NOTE_MAX, TEXT_MAX, knowledgeProblem, mergeNotes, personDraftBody, taskEntry, taskRows, typeEntry, typeRows,
-  withTaskDraft, withTypeDraft, type KnowledgeProblem, type TaskRow, type TypeRow,
+  drafted as draftChanged, withTaskDraft, withTypeDraft, type KnowledgeProblem, type TaskRow, type TypeRow,
 } from './coachLogic'
 
 /** A field the AI just drafted: its violet edge, and one flash as it lands. */
@@ -29,7 +30,7 @@ const DRAFTED = 'time-ai-border time-flash'
 const BEST_DEFAULTS: Record<string, string> = { morning: 'Morning', midday: 'Midday', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' }
 
 function problemText(t: TFunction, problem: KnowledgeProblem): string {
-  if (problem === 'text') return t('time.coach.problem_text', 'Keep the business and the rules to {{max}} characters each.', { max: TEXT_MAX })
+  if (problem === 'text') return t('time.coach.problem_text', 'Keep each of these texts to {{max}} characters.', { max: TEXT_MAX })
   if (problem === 'goals') return t('time.coach.problem_goals', 'Keep the goals to {{max}} characters.', { max: GOALS_MAX })
   if (problem === 'note') return t('time.coach.problem_note', 'Keep each note to {{max}} characters.', { max: NOTE_MAX })
   return t('time.coach.problem_minutes', 'A length is whole minutes from {{min}} to {{max}}, or empty.', { min: MINUTES_MIN, max: MINUTES_MAX })
@@ -120,10 +121,15 @@ export function KnowledgeSection({ data }: { data: CoachOverview }) {
       } else if (answer.kind === 'types') {
         const byType = new Map(answer.types.map(d => [d.type, d]))
         const byTask = new Map(answer.tasks.map(d => [d.task_key, d]))
-        setTypes(rows => rows.map(r => (byType.has(r.type) ? withTypeDraft(r, byType.get(r.type)!) : r)))
-        setTasks(rows => rows.map(r => (byTask.has(r.key) ? withTaskDraft(r, byTask.get(r.key)!) : r)))
-        setTouched(x => ({ ...x, types: new Set([...x.types, ...byType.keys()]), tasks: new Set([...x.tasks, ...byTask.keys()]) }))
-        setDrafted(d => ({ ...d, types: new Set(byType.keys()), tasks: new Set(byTask.keys()) }))
+        // A draft fills what is empty and leaves what a manager set; only the rows it changed are marked to be read.
+        const nextTypes = types.map(r => (byType.has(r.type) ? withTypeDraft(r, byType.get(r.type)!) : r))
+        const nextTasks = tasks.map(r => (byTask.has(r.key) ? withTaskDraft(r, byTask.get(r.key)!) : r))
+        const newTypes = nextTypes.filter((r, i) => draftChanged(types[i], r)).map(r => r.type)
+        const newTasks = nextTasks.filter((r, i) => draftChanged(tasks[i], r)).map(r => r.key)
+        setTypes(nextTypes)
+        setTasks(nextTasks)
+        setTouched(x => ({ ...x, types: new Set([...x.types, ...newTypes]), tasks: new Set([...x.tasks, ...newTasks]) }))
+        setDrafted(d => ({ ...d, types: new Set(newTypes), tasks: new Set(newTasks) }))
       } else {
         setPeople(answer.people)
         setSavedPeople(new Set())
@@ -160,25 +166,27 @@ export function KnowledgeSection({ data }: { data: CoachOverview }) {
       {!boot.ai.ready && <Notice tone="info">{t(`time.ai_state.${boot.ai.state}`, t('time.ai_state.unknown', 'The AI cannot be asked just now.'))}</Notice>}
       {anyDrafted && <Notice tone="info">{t('time.coach.drafted', 'The AI filled in what it could. Read it through, change what is wrong, then save.')}</Notice>}
 
-      <Card title={t('time.coach.business', 'The business')} icon={Building2} tone="accent"
-        description={t('time.coach.business_line', 'What the AI should know before it plans anyone’s day.')} action={draftButton('business')}>
+      <CompanyCard />
+
+      <Card title={t('time.coach.business', 'For the planner only')} icon={ClipboardList} tone="progress"
+        description={t('time.coach.business_line', 'How your team works, the rules its plans must keep and what to aim for. What the business is belongs in the company profile above.')} action={draftButton('business')}>
         <div className="space-y-4">
-          <TipField label={t('time.coach.about', 'About the business')} tip={t('time.coach.about_hint', 'What the venue does, its size, its busy days and hours, what guests expect.')} fact={drafted.context.has('about') ? draftMark : undefined}>
+          <TipField label={t('time.coach.about', 'How the team works')} tip={t('time.coach.about_hint', 'Who does what, the rhythm of the day and the week, busy times, lead times.')} fact={drafted.context.has('about') ? draftMark : undefined}>
             {id => (
               <TextArea id={id} rows={4} value={context.about} maxLength={TEXT_MAX} className={drafted.context.has('about') ? DRAFTED : ''} onChange={e => editContext('about', e.target.value)}
-                placeholder={t('time.coach.about_placeholder', 'A 40-room boutique hotel by the sea; check-out by 11, check-in from 15; weekends are full…')} />
+                placeholder={t('time.coach.about_placeholder', 'Baking starts at 4:00; two people serve each shop; deliveries leave at 6:30; Fridays and holidays are the busiest…')} />
             )}
           </TipField>
-          <TipField label={t('time.coach.rules', 'House rules')} tip={t('time.coach.rules_hint', 'What must always happen, in what order, and what nobody may do alone.')} fact={drafted.context.has('rules') ? draftMark : undefined}>
+          <TipField label={t('time.coach.rules', 'Rules for plans')} tip={t('time.coach.rules_hint', 'What must always happen, in what order, and what nobody may do alone.')} fact={drafted.context.has('rules') ? draftMark : undefined}>
             {id => (
               <TextArea id={id} rows={4} value={context.rules} maxLength={TEXT_MAX} className={drafted.context.has('rules') ? DRAFTED : ''} onChange={e => editContext('rules', e.target.value)}
-                placeholder={t('time.coach.rules_placeholder', 'Rooms are cleaned before 14:00; trainees never close the till alone; the spa opens at 9…')} />
+                placeholder={t('time.coach.rules_placeholder', 'Deliveries are loaded before 6:30; nobody opens a shop alone; the ovens are checked at the end of every shift…')} />
             )}
           </TipField>
-          <TipField label={t('time.coach.goals', 'Goals')} tip={t('time.coach.goals_hint', 'What the plans should aim for this season.')} fact={drafted.context.has('goals') ? draftMark : undefined}>
+          <TipField label={t('time.coach.goals', 'Goals')} tip={t('time.coach.goals_hint', 'What good weeks look like for this team.')} fact={drafted.context.has('goals') ? draftMark : undefined}>
             {id => (
               <TextArea id={id} rows={2} value={context.goals} maxLength={GOALS_MAX} className={drafted.context.has('goals') ? DRAFTED : ''} onChange={e => editContext('goals', e.target.value)}
-                placeholder={t('time.coach.goals_placeholder', 'Fewer late check-ins; train two more people on the front desk…')} />
+                placeholder={t('time.coach.goals_placeholder', 'Nothing sold out before noon; nobody over their hours; one more person trained on the ovens…')} />
             )}
           </TipField>
         </div>

@@ -44,10 +44,10 @@ final class Assistant
         private readonly DayBoard $boards,
         private readonly Team $team,
         private readonly Learning $learning,
-        private readonly Knowledge $knowledge,
         private readonly Experience $experience,
         private readonly TimeInsights $insights,
         private readonly PlannerCatalogue $catalogue,
+        private readonly BusinessFacts $facts,
     ) {
     }
 
@@ -80,20 +80,24 @@ final class Assistant
             'person' => $p['key'], 'name' => $p['name'], 'job_title' => $p['profile']['job_title'] ?: null, 'level' => $p['profile']['level'],
             'manager' => $p['manager'] ?: null, 'account' => $p['has_account'] ? null : 'none (a name only)', 'skills' => $p['profile']['skills'] ?? 'any',
         ], fn ($v) => $v !== null), $this->team->people());
-        $facts = json_encode([
-            'business' => $this->knowledge->forAi() ?: null,
-            'team'     => $team,
+        $known = $this->facts->for($org);
+        $facts = json_encode(array_filter([
+            'business'   => $known['business'],
+            'team'       => $team,
             'task_types' => $this->catalogue->groupNames(),
-            'tasks'    => array_map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'types' => $c['groups']], $this->catalogue->channels()),
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $name = (string) $org->name;
-        $industry = (string) $org->resolved_industry;
+            'type_notes' => $known['type_notes'],
+            'tasks'      => array_map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'types' => $c['groups']], $this->catalogue->channels()),
+            'task_notes' => $known['task_notes'],
+        ], fn ($v) => $v !== null), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $name = (string) $known['business']['name'];
         $me = 'u' . $user->id;
 
         return <<<TXT
-You are the planning assistant of HexaTech Time Planner for {$name} (a {$industry} business). You help {$user->name}
+You are the planning assistant of HexaTech Time Planner for {$name}. You help {$user->name}
 ({$role}, person key {$me}; may plan colleagues' days: {$others}) plan the team's days and weeks and understand how the
-work goes. Today is {$this->today} ({$day->englishDayOfWeek}){$this->nowText($now)} at the venue; days and times are the venue's.
+work goes. Today is {$this->today} ({$day->englishDayOfWeek}){$this->nowText($now)} where the business is; days and times
+are its local ones. What the business is, sells and to whom is `business` in the facts below (its `company` is the
+profile it shares with its other tools); take the kind of business and its words from there, never assume one.
 
 How you work:
 - Look things up with the tools before you answer; never guess tasks, times, people or numbers.
@@ -102,7 +106,8 @@ How you work:
 - Lengths: use what the planner learned (get_learning: real time against the plan) and the manager's typical lengths;
   say where a length comes from.
 - Who does what: match skills, knowledge, job title, level, preferred work and the experience people have shown; keep the
-  business's rules; spread the load; leave people their breaks; never plan someone on a day off.
+  business's rules (`business.rules`) and aim for its goals (`business.goals`); use the manager's notes on task types and
+  tasks (`type_notes`, `task_notes`); spread the load; leave people their breaks; never plan someone on a day off.
 - Comparing colleagues' performance is for managers; with anyone else talk only about their own work. Be fair and
   constructive: the aim is to help people do well.
 - Answer briefly in {$language}: a few sentences or a short list. Name tasks and people as the planner does.

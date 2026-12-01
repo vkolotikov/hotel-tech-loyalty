@@ -28,7 +28,7 @@ function problemText(t: TFunction, problem: FormProblem, max: number): string {
   if (problem === 'knowledge') return t('time.team.problem_knowledge', 'Keep what they know to {{max}} characters.', { max })
   if (problem === 'title') return t('time.team.problem_title', 'Keep the job title to {{max}} characters.', { max: TITLE_MAX })
   if (problem === 'notes') return t('time.team.problem_notes', 'Keep each note to {{max}} characters.', { max: NOTE_MAX })
-  if (problem === 'hours_both') return t('time.team.problem_hours_both', 'Give both times, or leave both empty for the venue’s hours.')
+  if (problem === 'hours_both') return t('time.team.problem_hours_both', 'Give both times, or leave both empty for the business’s hours.')
   if (problem === 'hours_order') return t('time.team.problem_hours_order', 'The day must end after it starts.')
   if (problem === 'days') return t('time.team.problem_days', 'Choose at least one work day.')
   if (problem === 'goal') return t('time.team.problem_goal', 'A daily goal is a whole number of tasks, from 1 to {{max}}.', { max: GOAL_MAX })
@@ -132,7 +132,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
                 <Field label={t('time.team.job_title', 'Job title')}>
                   <TextInput value={form.job_title} maxLength={TITLE_MAX} onChange={e => set('job_title', e.target.value)}
-                    placeholder={t('time.team.job_title_placeholder', 'Room attendant, receptionist…')} />
+                    placeholder={t('time.team.job_title_placeholder', 'Technician, coordinator, sales assistant…')} />
                 </Field>
                 <Field label={t('time.team.level', 'Level')}>
                   <Select value={form.level} onChange={e => set('level', e.target.value)}>
@@ -143,16 +143,16 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
               </div>
               <Field label={t('time.team.strengths', 'What they do best')}>
                 <TextArea rows={2} value={form.strengths} maxLength={NOTE_MAX} onChange={e => set('strengths', e.target.value)}
-                  placeholder={t('time.team.strengths_placeholder', 'Fast and careful with suites; calm with guests…')} />
+                  placeholder={t('time.team.strengths_placeholder', 'Fast and careful with detailed work; calm with customers…')} />
               </Field>
               <Field label={t('time.team.develop', 'What they are learning')}>
                 <TextArea rows={2} value={form.develop} maxLength={NOTE_MAX} onChange={e => set('develop', e.target.value)}
-                  placeholder={t('time.team.develop_placeholder', 'Front desk shifts with a senior colleague…')} />
+                  placeholder={t('time.team.develop_placeholder', 'Shifts with a senior colleague on customer calls…')} />
               </Field>
             </Group>
 
             <Group title={t('time.team.hours', 'Hours')}
-              tip={t('time.team.hours_hint', 'Leave both empty for the venue’s hours ({{start}}–{{end}}).', { start: venue.start, end: venue.end })}>
+              tip={t('time.team.hours_hint', 'Leave both empty for the business’s hours ({{start}}–{{end}}).', { start: venue.start, end: venue.end })}>
               <div className="grid grid-cols-2 gap-3">
                 <TipField label={t('time.team.starts', 'Starts')}>
                   {id => <TimeField id={id} step={900} hours={venue} value={form.work_start} onChange={value => set('work_start', value)} />}
@@ -163,7 +163,7 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
               </div>
               {(form.work_start || form.work_end) && (
                 <button type="button" onClick={() => setForm(f => ({ ...f, work_start: '', work_end: '' }))} className="text-sm font-semibold text-a-accent-text">
-                  {t('time.team.use_venue_hours', 'Use the venue’s hours')}
+                  {t('time.team.use_venue_hours', 'Use the business’s hours')}
                 </button>
               )}
             </Group>

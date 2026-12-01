@@ -72,10 +72,23 @@ const OVERVIEW: CoachOverview = {
   best_times: ['morning', 'midday', 'afternoon', 'evening', 'any'],
 }
 
+/** The brand's shared company profile: a name from the brand, an overview from Content that customers are told, terms typed by someone. */
+const COMPANY = {
+  brand: { id: 7, name: 'Card Works' }, revision: 2, tools: ['crm', 'chatbot'], use: ['overview', 'terms'], default_use: ['overview', 'offerings', 'audiences', 'markets', 'terms'],
+  fields: [
+    { key: 'name', value: 'Card Works', from: 'brand', public: false }, { key: 'website', value: '', from: null, public: false },
+    { key: 'overview', value: 'We engrave metal cards.', from: 'content', public: true }, { key: 'offerings', value: '', from: null, public: false },
+    { key: 'audiences', value: '', from: null, public: false }, { key: 'markets', value: '', from: null, public: false },
+    { key: 'terms', value: 'Ships in two days.', from: 'own', public: false }, { key: 'usp', value: '', from: null, public: false },
+    { key: 'values', value: '', from: null, public: false },
+  ],
+}
+
 function render(path: string, at: string, page: ReactElement, manager: boolean) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   qc.setQueryData(['time', 'coach', 8], { ...OVERVIEW, manager })
   qc.setQueryData(['time', 'coach', 'readiness'], OVERVIEW)
+  qc.setQueryData(['time', 'company'], COMPANY)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[at]}>
@@ -92,7 +105,7 @@ describe('the AI coach', () => {
     const html = render('/time/coach', '/time/coach', <CoachPage />, true)
     expect(html).toContain('AI coach')
     expect(html).toContain('45%')
-    expect(html).toContain('House rules')
+    expect(html).toContain('Rules for plans')
     expect(html).toContain('1 of 2')
     expect(html).toContain('20 % clocked')
     expect(html).toContain('Make a strategy')
@@ -122,6 +135,30 @@ describe('the AI coach', () => {
     expect(html).toContain('Rooms first')
     expect(html).toContain('Draft with AI')
     expect(html).toContain('Deep clean')
+  })
+
+  it('opens Teach the AI with the company profile the tools share, then what only the planner needs', () => {
+    const html = render('/time/coach', '/time/coach?tab=knowledge', <CoachPage />, true)
+    // One profile for every tool, named for its brand, saying who else reads it.
+    expect(html).toMatch(/<h2[^>]*>Company profile<\/h2>/)
+    expect(html).toContain('Brand: Card Works')
+    expect(html).toMatch(/data-company-tools=""[^>]*>.*Shared with.*CRM.*AI chatbot/)
+    expect(html.indexOf('Company profile')).toBeLessThan(html.indexOf('For the planner only'))
+    // Where a text comes from, and that customers are told it.
+    expect(html).toMatch(/Customers are told this.*From Content/)
+    expect(html).toContain('From the brand')
+    // Each paragraph has its switch for the planner's AI; the name and the website have none.
+    expect(html.match(/data-company-use="/g)).toHaveLength(7)
+    expect(html).toMatch(/aria-label="The planner’s AI reads this"[^>]*aria-pressed="true"[^>]*data-company-use="overview"/)
+    expect(html).toMatch(/aria-label="The planner’s AI does not read this"[^>]*aria-pressed="false"[^>]*data-company-use="offerings"/)
+    expect(html).toMatch(/data-company-field="terms" data-use=""/)
+    // Nothing changed yet: nothing to save.
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*?Save the profile/)
+    // The planner's own part speaks of the team, in no trade's words.
+    expect(html).toContain('How the team works')
+    expect(html).toContain('Rules for plans')
+    expect(html).not.toMatch(/placeholder="[^"]*(hotel|check-in|front desk|guests|rooms)/i)
+    expect(html).not.toMatch(/aria-label="[^"]*(venue|guests)/i)
   })
 
   it('keeps a staff member to their own work, without the knowledge editor', () => {

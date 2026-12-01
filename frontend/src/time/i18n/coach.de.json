@@ -1,7 +1,7 @@
 {
-  "about": "Über das Unternehmen",
-  "about_hint": "Was der Betrieb macht, seine Größe, volle Tage und Stunden, was Gäste erwarten.",
-  "about_placeholder": "Boutique-Hotel mit 40 Zimmern am Meer; Check-out bis 11, Check-in ab 15 Uhr; Wochenenden sind voll…",
+  "about": "So arbeitet das Team",
+  "about_hint": "Wer was macht, der Rhythmus von Tag und Woche, Stoßzeiten, Vorlaufzeiten.",
+  "about_placeholder": "Gebacken wird ab 4:00; je zwei Personen bedienen einen Laden; die Lieferungen gehen um 6:30 raus; freitags und an Feiertagen ist am meisten los…",
   "accuracy": "Tatsächlich zu geplant",
   "accuracy_hint": "100 % heißt: die Pläne stimmten",
   "accuracy_none": "Stoppen Sie Aufgaben, um echte Dauern zu lernen",
@@ -26,8 +26,8 @@
   },
   "best_none": "Nicht festgelegt",
   "best_time": "Am besten",
-  "business": "Das Unternehmen",
-  "business_line": "Was die KI wissen sollte, bevor sie jemandes Tag plant.",
+  "business": "Nur für den Planer",
+  "business_line": "Wie Ihr Team arbeitet, welche Regeln Pläne einhalten müssen und worauf sie zielen. Was das Unternehmen ist, steht im Unternehmensprofil oben.",
   "by_task": "Nach Aufgabe",
   "by_type": "Nach Aufgabentyp",
   "caption": {
@@ -53,6 +53,53 @@
     "type": "Typ",
     "typical": "Notiert"
   },
+  "company": {
+    "brand": "Marke: {{name}}",
+    "field": {
+      "audiences": "Kundschaft",
+      "markets": "Märkte und Standorte",
+      "name": "Name",
+      "offerings": "Produkte und Leistungen",
+      "overview": "Was das Unternehmen macht",
+      "terms": "Bedingungen und Fristen",
+      "usp": "Was es auszeichnet",
+      "values": "Werte",
+      "website": "Website"
+    },
+    "from": {
+      "brand": "Von der Marke",
+      "content": "Aus Content"
+    },
+    "from_hint": "Von anderswo übernommen. Überschreiben Sie es, um es zum eigenen Text des gemeinsamen Profils zu machen.",
+    "hint": {
+      "audiences": "Wer bei Ihnen kauft und was diese Menschen erwarten.",
+      "markets": "Die Länder, Städte oder Standorte, die Sie bedienen.",
+      "offerings": "Was Sie verkaufen oder leisten, je Zeile eines.",
+      "overview": "In zwei, drei Sätzen: was Sie tun, für wen, wie groß das Team ist.",
+      "terms": "Öffnungszeiten, Lieferzeiten, Zahlungs- und Stornobedingungen: alles, was eine Frist setzt.",
+      "usp": "Warum Kundschaft Sie anderen vorzieht.",
+      "values": "Wofür das Team bei seiner Arbeit steht."
+    },
+    "line": "Beschreiben Sie das Unternehmen einmal. Jedes HexaTech-Werkzeug, das Sie nutzen, liest dasselbe Profil – eine Änderung hier gilt auch dort.",
+    "only_here": "Bisher nutzt es nur der Planer",
+    "placeholder": {
+      "overview": "Eine Familienbäckerei mit zwei Läden und neun Mitarbeitenden; wir backen nachts und beliefern Cafés vor 7 Uhr…"
+    },
+    "public": "Wird Kundschaft mitgeteilt",
+    "public_hint": "Ihr KI-Chatbot darf Kundschaft sagen, was hier steht.",
+    "save": "Profil speichern",
+    "saved": "Unternehmensprofil gespeichert – für alle Werkzeuge.",
+    "shared_with": "Geteilt mit",
+    "title": "Unternehmensprofil",
+    "tool": {
+      "chatbot": "KI-Chatbot",
+      "content": "Content",
+      "crm": "CRM"
+    },
+    "use": "Die KI des Planers liest das",
+    "use_off": "Die KI des Planers liest das nicht",
+    "website_problem": "Eine Website beginnt mit http:// oder https://."
+  },
   "completion": "Erledigt",
   "done_n": "erledigt: {{count}}",
   "draft": "Mit KI entwerfen",
@@ -66,8 +113,8 @@
   "fix_typical": "{{name}} mit {{length}} planen",
   "fixed": "Erledigt",
   "goals": "Ziele",
-  "goals_hint": "Worauf die Pläne in dieser Saison zielen sollen.",
-  "goals_placeholder": "Weniger verspätete Check-ins; zwei weitere Personen am Empfang schulen…",
+  "goals_hint": "Wie gute Wochen für dieses Team aussehen.",
+  "goals_placeholder": "Vor Mittag ist nichts ausverkauft; niemand über seinen Stunden; eine weitere Person an den Öfen eingearbeitet…",
   "impact": {
     "high": "Große Wirkung",
     "low": "Geringe Wirkung",
@@ -79,12 +126,12 @@
     "history": "Erledigte Arbeit",
     "hours": "Arbeitszeiten",
     "people": "Wer was macht",
-    "rules": "Hausregeln",
+    "rules": "Regeln für Pläne",
     "skills": "Fähigkeiten",
     "types": "Notizen zu Aufgabentypen"
   },
   "item_hint": {
-    "about": "Was der Betrieb macht, wann viel los ist, was den Gästen wichtig ist.",
+    "about": "Was das Unternehmen macht und wie sein Team arbeitet.",
     "clocked": "Echte Dauern kommen von Aufgaben, die jemand mit Start und Fertig gestoppt hat.",
     "history": "Der Planer lernt aus erledigten Aufgaben; das füllt sich von selbst, während das Team arbeitet.",
     "hours": "Zeiten und Tage jeder Person, damit der Plan passt.",
@@ -136,13 +183,13 @@
   "problem_goals": "Ziele höchstens {{max}} Zeichen.",
   "problem_minutes": "Eine Dauer ist eine ganze Minutenzahl von {{min}} bis {{max}} oder leer.",
   "problem_note": "Jede Notiz höchstens {{max}} Zeichen.",
-  "problem_text": "Unternehmen und Regeln jeweils höchstens {{max}} Zeichen.",
+  "problem_text": "Jeder dieser Texte höchstens {{max}} Zeichen.",
   "readiness": "Was die KI weiß",
   "readiness_line": "Je mehr sie weiß, desto besser plant sie.",
   "ready_label": "{{pct}} % von dem, was die KI wissen könnte",
-  "rules": "Hausregeln",
+  "rules": "Regeln für Pläne",
   "rules_hint": "Was immer geschehen muss, in welcher Reihenfolge, und was niemand allein tun darf.",
-  "rules_placeholder": "Zimmer werden vor 14:00 gereinigt; Auszubildende schließen die Kasse nie allein; der Spa öffnet um 9…",
+  "rules_placeholder": "Lieferungen sind vor 6:30 verladen; niemand öffnet einen Laden allein; die Öfen werden am Ende jeder Schicht geprüft…",
   "save": "Wissen der KI speichern",
   "saved": "Gespeichert. Die KI plant ab jetzt damit.",
   "saved_short": "Gespeichert",

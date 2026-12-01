@@ -171,7 +171,7 @@ export function ThanksDialog({ answer, onClose }: { answer: ThanksAnswer; onClos
         </fieldset>
         <Field label={t('time.wins.thanks.note', 'A few words (if you like)')}>
           <TextArea rows={3} value={form.note} maxLength={max} onChange={e => setForm(f => ({ ...f, note: e.target.value }))}
-            placeholder={t('time.wins.thanks.note_placeholder', 'Thanks for covering my rooms on Tuesday…')} />
+            placeholder={t('time.wins.thanks.note_placeholder', 'Thanks for covering my shift on Tuesday…')} />
         </Field>
         <p className="text-xs text-a-text-2">{t('time.wins.thanks.dialog_note', 'Only your colleague sees it. You can take it back until the day ends.')}</p>
       </div>

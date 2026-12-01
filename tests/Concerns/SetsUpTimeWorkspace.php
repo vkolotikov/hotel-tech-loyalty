@@ -28,6 +28,9 @@ trait SetsUpTimeWorkspace
         $this->buildTimeTables();
 
         $this->org->forceFill(['plan_features' => ['time_management' => 'true', 'ai_monthly_cost_cents' => '1000']])->save();
+        // The shared company profile also reads what Content knows; these tests have no Content tables, so its
+        // workspace is off unless a test builds them and switches it on (CompanyTest).
+        $this->org->setWorkspace('content', false);
         DB::table('users')->where('id', $this->manager->id)->update(['name' => 'Maria Manager']);
         DB::table('users')->where('id', $this->staffMember->id)->update(['name' => 'Sam Staff']);
         $this->manager->refresh();
@@ -138,6 +141,16 @@ trait SetsUpTimeWorkspace
         if (!Schema::hasColumn('users', 'avatar_url')) {
             Schema::table('users', fn (Blueprint $t) => $t->string('avatar_url')->nullable());
         }
+        // The brand's shared company profile (CompanyProfile over Crm\SalesProfile, 2026-12-01).
+        foreach ([
+            'description'       => fn (Blueprint $t) => $t->text('description')->nullable(),
+            'domain'            => fn (Blueprint $t) => $t->string('domain')->nullable(),
+            'crm_sales_profile' => fn (Blueprint $t) => $t->text('crm_sales_profile')->nullable(),
+        ] as $column => $add) {
+            if (!Schema::hasColumn('brands', $column)) {
+                Schema::table('brands', $add);
+            }
+        }
         if (!Schema::hasTable('planner_tasks')) {
             Schema::create('planner_tasks', function (Blueprint $t) {
                 $t->bigIncrements('id');
@@ -183,6 +196,8 @@ trait SetsUpTimeWorkspace
                 $t->date('note_date');
                 $t->text('note_text')->nullable();
                 $t->timestamps();
+                // One note a day per organisation, as the migration of 2026-12-01 builds it.
+                $t->unique(['organization_id', 'note_date'], 'planner_day_notes_org_date_unique');
             });
         }
         // Thanks (2026-11-29), with the index that says "one a day from one person to another", as the migration builds it.

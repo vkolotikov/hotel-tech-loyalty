@@ -1,7 +1,7 @@
 {
-  "about": "About the business",
-  "about_hint": "What the venue does, its size, its busy days and hours, what guests expect.",
-  "about_placeholder": "A 40-room boutique hotel by the sea; check-out by 11, check-in from 15; weekends are full…",
+  "about": "How the team works",
+  "about_hint": "Who does what, the rhythm of the day and the week, busy times, lead times.",
+  "about_placeholder": "Baking starts at 4:00; two people serve each shop; deliveries leave at 6:30; Fridays and holidays are the busiest…",
   "accuracy": "Real against planned",
   "accuracy_hint": "100 % means the plans were right",
   "accuracy_none": "Clock some tasks to learn real lengths",
@@ -26,8 +26,8 @@
   },
   "best_none": "Not set",
   "best_time": "Best done",
-  "business": "The business",
-  "business_line": "What the AI should know before it plans anyone’s day.",
+  "business": "For the planner only",
+  "business_line": "How your team works, the rules its plans must keep and what to aim for. What the business is belongs in the company profile above.",
   "by_task": "By task",
   "by_type": "By task type",
   "caption": {
@@ -53,6 +53,53 @@
     "type": "Type",
     "typical": "Written down"
   },
+  "company": {
+    "brand": "Brand: {{name}}",
+    "field": {
+      "audiences": "Customers",
+      "markets": "Markets and locations",
+      "name": "Name",
+      "offerings": "Products and services",
+      "overview": "What the business does",
+      "terms": "Terms and deadlines",
+      "usp": "What sets it apart",
+      "values": "Values",
+      "website": "Website"
+    },
+    "from": {
+      "brand": "From the brand",
+      "content": "From Content"
+    },
+    "from_hint": "Filled in from elsewhere. Type over it to make it the shared profile’s own.",
+    "hint": {
+      "audiences": "Who buys from you and what they expect.",
+      "markets": "The countries, cities or sites you serve.",
+      "offerings": "What you sell or deliver, one per line.",
+      "overview": "In two or three sentences: what you do, for whom, how big the team is.",
+      "terms": "Opening hours, delivery times, payment and cancellation terms: whatever sets a deadline.",
+      "usp": "Why customers choose you over others.",
+      "values": "What the team stands for in its work."
+    },
+    "line": "Describe the business once. Every HexaTech tool you use reads this same profile, so a change here is a change there too.",
+    "only_here": "Only the planner uses it so far",
+    "placeholder": {
+      "overview": "A family bakery with two shops and a team of nine; we bake at night and deliver to cafés before 7…"
+    },
+    "public": "Customers are told this",
+    "public_hint": "Your AI chatbot may tell customers what stands here.",
+    "save": "Save the profile",
+    "saved": "Company profile saved, for every tool.",
+    "shared_with": "Shared with",
+    "title": "Company profile",
+    "tool": {
+      "chatbot": "AI chatbot",
+      "content": "Content",
+      "crm": "CRM"
+    },
+    "use": "The planner’s AI reads this",
+    "use_off": "The planner’s AI does not read this",
+    "website_problem": "A website starts with http:// or https://."
+  },
   "completion": "Finished",
   "done_n": "done: {{count}}",
   "draft": "Draft with AI",
@@ -66,8 +113,8 @@
   "fix_typical": "Plan {{name}} for {{length}}",
   "fixed": "Done",
   "goals": "Goals",
-  "goals_hint": "What the plans should aim for this season.",
-  "goals_placeholder": "Fewer late check-ins; train two more people on the front desk…",
+  "goals_hint": "What good weeks look like for this team.",
+  "goals_placeholder": "Nothing sold out before noon; nobody over their hours; one more person trained on the ovens…",
   "impact": {
     "high": "High impact",
     "low": "Low impact",
@@ -79,12 +126,12 @@
     "history": "Finished work",
     "hours": "Working hours",
     "people": "What people do",
-    "rules": "House rules",
+    "rules": "Rules for plans",
     "skills": "Skills",
     "types": "Notes on task types"
   },
   "item_hint": {
-    "about": "What the venue does, its busy times, what matters to its guests.",
+    "about": "What the business does and how its team works.",
     "clocked": "Real lengths come from tasks someone timed with Start and Finish.",
     "history": "The planner learns from finished tasks; it fills itself as the team works.",
     "hours": "Each person’s hours and days, so the plan fits them.",
@@ -136,13 +183,13 @@
   "problem_goals": "Keep the goals to {{max}} characters.",
   "problem_minutes": "A length is whole minutes from {{min}} to {{max}}, or empty.",
   "problem_note": "Keep each note to {{max}} characters.",
-  "problem_text": "Keep the business and the rules to {{max}} characters each.",
+  "problem_text": "Keep each of these texts to {{max}} characters.",
   "readiness": "What the AI knows",
   "readiness_line": "The more it knows, the better it plans.",
   "ready_label": "{{pct}} % of what the AI could know",
-  "rules": "House rules",
+  "rules": "Rules for plans",
   "rules_hint": "What must always happen, in what order, and what nobody may do alone.",
-  "rules_placeholder": "Rooms are cleaned before 14:00; trainees never close the till alone; the spa opens at 9…",
+  "rules_placeholder": "Deliveries are loaded before 6:30; nobody opens a shop alone; the ovens are checked at the end of every shift…",
   "save": "Save what the AI knows",
   "saved": "Saved. The AI plans with it from now on.",
   "saved_short": "Saved",

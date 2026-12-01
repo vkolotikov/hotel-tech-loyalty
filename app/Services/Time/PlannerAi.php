@@ -90,6 +90,9 @@ facts. Rules you must keep:
   two tasks of one person or a task with their busy times. Spread work so nobody goes over their capacity while
   someone else has room.
 - High priority first and early in the day; demanding work in the morning, short admin later.
+- Keep the business's rules (`business.rules`), aim for its goals (`business.goals`), and use what `business` says
+  about the company and how its team works, and the manager's notes on task types and tasks (`type_notes`,
+  `task_notes`: a type's `best_time` is when that work is best done).
 - Use HH:MM for times and whole minutes for durations. Keep each task's minutes unless it clearly needs another length.
 Write `summary` (two sentences at most) and each `note` (why this person and this time, at most 15 words) in
 {$language}. Answer only by calling the propose_day_plan tool, once.
@@ -233,7 +236,8 @@ it; you may add a start time. Rules you must keep:
 - Give a task without an owner only to a person who works that day, has an account, and whose `skills` include its type
   (or are "any"); never past their `free_minutes` that day.
 - Match work to people's knowledge, job title, level, preferred work and the experience they have shown; keep the
-  business's rules (`business.rules`) and use its notes on task types and tasks. Spread the load fairly across the
+  business's rules (`business.rules`), aim for its goals (`business.goals`) and use the manager's notes on task types
+  and tasks (`type_notes`, `task_notes`). Spread the load fairly across the
   week; give demanding work to experienced people and a share of learning work to people who are developing it.
 - Use the task's `minutes` as its length.
 Write `summary` (two or three sentences: the shape of the week and any risk) and each `note` (why this person and day,
@@ -281,7 +285,9 @@ TXT;
         $system = <<<TXT
 You are an operations coach for a business's manager. From the facts — what the planner learned from the last weeks
 (how long work really takes against the plan, who finishes what on time and how fast, by task type), what the manager
-has taught it, and what it still lacks — give a short strategy: what to change so the team's days run better.
+has taught it (`business`: the company, how the team works, its rules and goals; `type_notes` and `task_notes`), and what
+it still lacks — give a short strategy: what to change so the team's days run better. Take the kind of business and
+its words from `business`; never assume one.
 At most eight recommendations, the most useful first, each concrete and grounded in a number from the facts (never
 invent one). Kinds: duration (plan a task type or task longer or shorter), training (someone below the team at a type),
 cross_skill (work only one or two people can do), schedule (load, days, hours), recognition (someone clearly strong),
@@ -341,13 +347,17 @@ TXT;
                 . 'and only complete or sharpen it; leave a field empty when the facts say nothing',
             'types'    => 'for each task type and task in the facts: a one-sentence note on what the work involves, its typical '
                 . 'minutes (use the learned `suggested` minutes when there are enough samples, else leave it out), and for types '
-                . 'the best time of day (morning, midday, afternoon, evening or any)',
-            default    => 'the business context: `about` (what the business does and how the team works, 2-4 sentences), `rules` '
-                . '(house rules that plans must keep, one per line, only ones the facts make likely), `goals` (what good days look '
-                . 'like for this team, one or two sentences)',
+                . 'the best time of day (morning, midday, afternoon, evening or any). Where `now` already holds a note, minutes '
+                . 'or a best time the manager set, keep it as it is and only fill what is empty',
+            default    => 'what only the planner needs to know, beside the company profile in `business.company` (do not repeat '
+                . 'it): `about` (how the team works: who does what, the rhythm of the day and the week, busy times, lead times, '
+                . '2-4 sentences), `rules` (rules that plans must keep, one per line, only ones the facts make likely), `goals` '
+                . '(what good days look like for this team, one or two sentences). Where `business.now` already holds text the '
+                . 'manager wrote, keep it and only complete or sharpen it',
         };
         $system = <<<TXT
-You help a manager teach a team planner's AI about their business. Draft {$what}. Be specific to the facts, short, and
+You help a manager teach a team planner's AI about their business. Draft {$what}. Take the kind of business and its
+words from `business` in the facts — any trade, never assume one. Be specific to the facts, short, and
 never invent people, certificates or numbers the facts do not hold — the manager reviews every line before it is saved.
 Write in {$language}. Answer only by calling the save_drafts tool, once.
 TXT;
@@ -401,6 +411,11 @@ TXT;
                         $answer = $run($block->name, is_array($input) ? $input : []);
                     } catch (TimeRefused $e) {
                         $answer = ['error' => $e->errorCode, 'message' => $e->getMessage()];
+                    } catch (\Throwable $e) {
+                        // A call the tool could not read (a list where a day belongs) is the AI's to put right, never
+                        // the person's conversation lost to a server error.
+                        report($e);
+                        $answer = ['error' => 'invalid', 'message' => 'That call could not be read. Check its arguments and try again.'];
                     }
                     $results[] = ['type' => 'tool_result', 'tool_use_id' => $block->id, 'content' => json_encode($answer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
                 }

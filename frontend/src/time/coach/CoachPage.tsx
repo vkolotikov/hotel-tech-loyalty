@@ -35,8 +35,8 @@ const PANEL = 'time-coach-panel'
 const PREFIX = 'time-coach-section'
 
 const ITEM_DEFAULTS: Record<string, { title: string; hint: string }> = {
-  about: { title: 'About the business', hint: 'What the venue does, its busy times, what matters to its guests.' },
-  rules: { title: 'House rules', hint: 'What must always happen, in which order, and who may not do what.' },
+  about: { title: 'About the business', hint: 'What the business does and how its team works.' },
+  rules: { title: 'Rules for plans', hint: 'What must always happen, in which order, and who may not do what.' },
   types: { title: 'Notes on task types', hint: 'How long each kind of work takes and when it is best done.' },
   people: { title: 'What people do', hint: 'Job titles and what each person knows.' },
   skills: { title: 'Skills', hint: 'The types each staff member may take from the pool.' },

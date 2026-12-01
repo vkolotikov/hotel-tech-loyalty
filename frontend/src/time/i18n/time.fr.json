@@ -39,6 +39,7 @@
     "ai_budget_used_up": "Le quota d’IA de ce mois est épuisé. L’IA revient le mois prochain, ou tout de suite avec une formule supérieure.",
     "ai_failed": "L’IA n’a pas pu aider pour le moment. Réessayez dans un instant.",
     "ai_unavailable": "L’IA n’est pas encore configurée pour cet espace de travail.",
+    "company_changed": "Le profil d’entreprise a été modifié ailleurs. Il a été rechargé ; refaites votre modification.",
     "feature_locked": "Votre offre n’inclut pas cette fonction ; une formule supérieure, si. Voir « Offre et produits ».",
     "feature_locked_planner": "Time Planner fait partie de l’offre Enterprise.",
     "invalid": "Quelque chose ne va pas dans le formulaire. Vérifiez-le et réessayez.",
