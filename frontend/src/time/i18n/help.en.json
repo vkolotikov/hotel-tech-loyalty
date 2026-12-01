@@ -1,0 +1,304 @@
+{
+  "area": {
+    "ai": "The AI",
+    "day": "My day",
+    "plan": "The Planner",
+    "tasks": "Tasks",
+    "team": "Team and results"
+  },
+  "caption": {
+    "how": "Step-by-step guides for every part of the planner",
+    "keys": "The keyboard and what a hand does on the calendar",
+    "smart": "Habits that make the planner pay off",
+    "start": "The first steps, with what is already done"
+  },
+  "hand": {
+    "chip": "Drag a task without a time onto an hour",
+    "drag": "Drag a task to another time or person",
+    "draw": "Draw over the hours to add a task of that length",
+    "edge": "Drag an edge to change its length",
+    "finger": "On a touch screen, rest a finger on a task to pick it up",
+    "press": "Press an empty hour to add a task there",
+    "tick": "Press the circle to finish a task"
+  },
+  "how": {
+    "manager": "For managers",
+    "none": "No guide matches “{{query}}”.",
+    "steps": "{{count}} steps",
+    "try": "Try it"
+  },
+  "keys": {
+    "calendar": "On the calendar",
+    "everywhere": "Everywhere",
+    "fields": "Day and time fields",
+    "hands": "By hand",
+    "or": "or",
+    "row": {
+      "cancel": "Cancel a drag, close a panel",
+      "days": "Move a day or a week in the day field",
+      "length": "Make it longer or shorter",
+      "months": "Turn the month there",
+      "move": "Move the task in focus a quarter of an hour",
+      "time": "Step the time in the time field",
+      "type_time": "Type a time as 930, 14.30 or 2pm"
+    }
+  },
+  "line": "How the planner works, and how to get the most from it.",
+  "open_page": "Open {{page}}",
+  "search": {
+    "ask": "Ask the AI",
+    "ask_hint": "Hands your question to the AI assistant",
+    "placeholder": "What do you want to do?"
+  },
+  "sections": "Help sections",
+  "smart": {
+    "ai_first": {
+      "line": "The AI plans in seconds; you know what it cannot. Drag what it got wrong.",
+      "title": "Let the AI draft, then adjust"
+    },
+    "clock": {
+      "line": "Three timed tasks of a kind are enough for the planner to learn their real length.",
+      "title": "Time your work"
+    },
+    "friday": {
+      "line": "Insights shows what slipped and why, while you still remember the week.",
+      "title": "Look back on Fridays"
+    },
+    "length": {
+      "line": "A day can only be planned when the planner knows how long things take.",
+      "title": "Give every task a length"
+    },
+    "pool": {
+      "line": "Work that nobody owns grows old. Take it, plan it or delete it.",
+      "title": "Keep the pool small"
+    },
+    "teach": {
+      "line": "A profile, a few rules and typical lengths make every plan better.",
+      "title": "Teach the AI once"
+    },
+    "thanks": {
+      "line": "It costs one press and keeps a team going.",
+      "title": "Say thanks"
+    },
+    "tomorrow": {
+      "line": "Five minutes in the evening save the first half hour of the morning.",
+      "title": "Plan tomorrow before you leave"
+    }
+  },
+  "start": {
+    "all_done": "Everything here is done. Work smarter has the habits worth keeping.",
+    "done": "Done",
+    "line_manager": "A step ticks itself once the planner sees it done; the others once you have opened them on this device.",
+    "line_staff": "A step is ticked once you have opened it on this device.",
+    "next": "Next",
+    "open": "Open",
+    "progress": "{{done}} of {{total}}",
+    "progress_label": "Steps done",
+    "step": {
+      "ai_me": {
+        "line": "It fits your open tasks into your hours.",
+        "title": "Let the AI plan your day"
+      },
+      "ai_plan": {
+        "line": "It proposes who does what and when; you apply it.",
+        "title": "Let the AI plan a day"
+      },
+      "ask": {
+        "line": "A question about your day, your week or the pool.",
+        "title": "Ask the assistant"
+      },
+      "clock": {
+        "line": "Start when you begin and finish at the end, so the real time is kept.",
+        "title": "Start the clock"
+      },
+      "first": {
+        "line": "Press an hour on the Planner and pick a type and a task.",
+        "title": "Plan the first tasks"
+      },
+      "my_day": {
+        "line": "Your day hour by hour, and what still waits for a time.",
+        "title": "Open My day"
+      },
+      "skills": {
+        "line": "Tick the types each person may take from the pool.",
+        "title": "Say who takes which work"
+      },
+      "tasks": {
+        "line": "The jobs people pick from when they add work.",
+        "title": "Add the tasks of each type"
+      },
+      "teach": {
+        "line": "Describe the company once, and how your team works.",
+        "title": "Tell the AI about the business"
+      },
+      "team": {
+        "line": "Everyone who works here, with their hours and days.",
+        "title": "Add your team"
+      },
+      "thanks": {
+        "line": "One press says thanks for help, a cover or good work.",
+        "title": "Thank a colleague"
+      },
+      "tick": {
+        "line": "Press a task’s circle: it turns green and earns its points.",
+        "title": "Tick what is done"
+      },
+      "types": {
+        "line": "The kinds of work your team does, each with an icon and a colour.",
+        "title": "Add your task types"
+      }
+    },
+    "title_manager": "Set up the planner",
+    "title_staff": "Your first steps"
+  },
+  "tab": {
+    "how": "How to",
+    "keys": "Shortcuts",
+    "smart": "Work smarter",
+    "start": "Start here"
+  },
+  "title": "Help & guide",
+  "topic": {
+    "add": {
+      "keys": "new task press draw empty hour type tile add next",
+      "s1": "Press an empty hour: *{{new_task}}* opens for that day, hour and person.",
+      "s2": "Draw downwards over the hours to give it a length too.",
+      "s3": "Pick a type, then one of its tasks: the title fills itself.",
+      "s4": "*{{add_next}}* saves it and keeps the form open for the next one.",
+      "title": "Add a task on the calendar"
+    },
+    "ai_day": {
+      "keys": "ai plan day propose proposal apply automatic",
+      "s1": "Press *{{plan_me}}* on {{my_day}} or the {{planner}}; whoever plans for others has *{{plan_team}}* too.",
+      "s2": "Say in a few words what matters today, if anything.",
+      "s3": "Read the proposal: each line says who, when and why.",
+      "s4": "Apply it, then adjust anything by hand on the calendar.",
+      "title": "Let the AI plan a day"
+    },
+    "ai_week": {
+      "keys": "ai week plan pool backlog overdue spread",
+      "s1": "In the {{planner}}’s *{{week}}* view press *{{plan_week}}* or *{{plan_week_team}}*.",
+      "s2": "It spreads the pool, the backlog and overdue work over the days, within everyone’s hours.",
+      "s3": "Apply the lines you agree with; a day that has passed is never touched.",
+      "title": "Let the AI plan the week"
+    },
+    "assistant": {
+      "ask": "What should I do first today?",
+      "keys": "assistant chat question ask propose changes apply",
+      "s1": "Ask in your own words about a day, a week, the pool or the team.",
+      "s2": "It looks things up in the planner and says what it looked at.",
+      "s3": "When it proposes changes, press *{{apply}}* on the ones you want.",
+      "s4": "It never changes anything by itself.",
+      "title": "Ask the AI assistant"
+    },
+    "calendar": {
+      "keys": "drag drop move resize longer shorter edge undo keyboard",
+      "s1": "Drag a task to another hour, or into another person’s lane.",
+      "s2": "Drag its lower or upper edge to make it longer or shorter.",
+      "s3": "From the keyboard, Alt with ↑ or ↓ moves it a quarter of an hour; with Shift it changes its length.",
+      "s4": "Every change says what it did and offers *{{undo}}*.",
+      "title": "Move and resize tasks by hand"
+    },
+    "capture": {
+      "keys": "capture voice microphone speak paste notes message ai add",
+      "s1": "Press *{{add_ai}}* in the top bar, or the A key.",
+      "s2": "Paste a message or notes, or speak.",
+      "s3": "*{{find_tasks}}* lists what the AI understood.",
+      "s4": "Check each task, untick what is wrong, then add them.",
+      "title": "Turn a message or your voice into tasks"
+    },
+    "coach": {
+      "keys": "coach learned lengths real planned readiness strategy people",
+      "s1": "The overview shows what the AI knows about you and what it still lacks.",
+      "s2": "*{{lengths}}* compares planned time with real time; a manager takes the real figure with one press.",
+      "s3": "A manager can press *{{strategy}}*: what to change so the days run better.",
+      "title": "Read the AI coach"
+    },
+    "day": {
+      "keys": "today calendar tick done clock quick add start finish",
+      "s1": "The calendar in the centre is your day; what has no hour yet waits above it.",
+      "s2": "Type into *{{quick}}* and press Enter, or use *{{with_ai}}* or *{{speak}}*.",
+      "s3": "Press a task’s circle when it is done: its card turns green.",
+      "s4": "On the task you are doing press *{{start}}*, and *{{finish}}* at the end: the planner keeps the real time.",
+      "title": "Run your day from My day"
+    },
+    "insights": {
+      "keys": "insights report figures on time trend period review people work",
+      "s1": "Choose the period and, if you like, one person.",
+      "s2": "The figures show what was planned, done and on time; the tabs split it by people, work and days.",
+      "s3": "*{{review}}* sums the period up in words.",
+      "title": "See how the weeks go"
+    },
+    "pool": {
+      "keys": "backlog pool take unassigned no day later release",
+      "s1": "A task without a day waits in the backlog; with no person either, it is in the open pool.",
+      "s2": "*{{take}}* makes a pool task yours.",
+      "s3": "*{{plan_today}}* puts a task on today; on the {{planner}} you can drag it onto an hour.",
+      "s4": "*{{release}}* hands a task back for someone else.",
+      "title": "The backlog and the open pool"
+    },
+    "repeat": {
+      "keys": "repeat daily weekly monthly recurring template saved",
+      "s1": "In a new task with a day, *{{repeat}}* makes it daily, weekly or monthly until the day you choose.",
+      "s2": "*{{template}}* fills the form from a saved task.",
+      "s3": "A manager keeps the templates in {{settings}} → *{{templates}}*.",
+      "title": "Repeats and templates"
+    },
+    "settings": {
+      "keys": "settings working day hours standard recognition ranking templates",
+      "s1": "*{{day}}*: the hours plans may use and the length of a standard day.",
+      "s2": "*{{who_plans}}*: for the team, or everyone only for themselves.",
+      "s3": "*{{recognition}}*: who sees the ranking, the daily goal, the characters.",
+      "s4": "*{{templates}}*: the tasks you plan again and again.",
+      "title": "The working day and other settings"
+    },
+    "task_form": {
+      "keys": "form title day time length date picker estimate priority who",
+      "s1": "Choose a type and a task; an amber dot marks what suits the person chosen.",
+      "s2": "Pick the day from the month, and the start by typing it (930, 14.30) or from the list.",
+      "s3": "Set *{{how_long}}*; when the planner knows what such work takes, *{{use_it}}* takes its figure.",
+      "s4": "Leave the day empty to keep the task for later in {{backlog}}.",
+      "title": "Fill in a task quickly"
+    },
+    "teach": {
+      "keys": "teach knowledge company profile business rules goals draft shared tools",
+      "s1": "Open {{coach}} → *{{teach}}*.",
+      "s2": "*{{company}}* is one profile for all your HexaTech tools: fill it in once.",
+      "s3": "The switch beside each paragraph says whether the planner’s AI reads it.",
+      "s4": "In *{{planner_only}}* describe how the team works, the rules for plans and the goals.",
+      "s5": "*{{draft}}* fills what is empty; read it, correct it, then save.",
+      "title": "Teach the AI about your business"
+    },
+    "team": {
+      "keys": "team people hours days break skills profile planning mode own",
+      "s1": "On {{team}} open a person to set their hours, days and break.",
+      "s2": "Tick the types they may take from the pool.",
+      "s3": "Write what they know and are good at: the AI matches work to it.",
+      "s4": "{{settings}} → *{{who_plans}}* decides whether everyone plans for the team or only their own day.",
+      "title": "Set up people, and who plans"
+    },
+    "types": {
+      "keys": "types tasks icons colours catalogue settings set up",
+      "s1": "Open {{settings}} → *{{types}}* and add the kinds of work, each with its icon and colour.",
+      "s2": "In *{{tasks}}* add the jobs and tick the types each belongs to.",
+      "s3": "They become the tiles of the task form and the colours of the calendar.",
+      "s4": "In {{coach}} → *{{teach}}* give each a typical length: plans use it.",
+      "title": "Set up task types and tasks"
+    },
+    "week": {
+      "keys": "week days people grid drag cell",
+      "s1": "Switch the {{planner}} to *{{week}}*: people down the side, days across.",
+      "s2": "Drag a task to another day or another person.",
+      "s3": "Press the empty space of a cell to add a task for that person and day.",
+      "title": "Plan across the week"
+    },
+    "wins": {
+      "keys": "points achievements badges streak goal ranking thanks buddy character level",
+      "s1": "Every finished task earns points; reaching the daily goal keeps your streak.",
+      "s2": "{{wins}} shows your week, your badges and the ranking, as far as your organisation shows it.",
+      "s3": "*{{thanks}}* tells a colleague you noticed.",
+      "s4": "*{{how_it_works}}* lists how points are earned.",
+      "title": "Points, badges and thanks"
+    }
+  }
+}

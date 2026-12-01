@@ -57,7 +57,8 @@ function FindPanel({ onClose, onRun, nav, dark, slim, fallbackFocus }: Parameter
     : []
   const groups: FindGroup<Hit>[] = [
     { title: t('time.find.people', 'People'), items: team },
-    { title: t('time.find.actions', 'Actions'), items: [...actions.slice(0, typed ? 7 : 14), ...ask] },
+    // Everything it offers while nothing is typed: the four quick actions, the areas (Help & guide among them) and the two switches.
+    { title: t('time.find.actions', 'Actions'), items: [...actions.slice(0, typed ? 7 : 16), ...ask] },
   ].filter(group => group.items.length > 0)
 
   return (

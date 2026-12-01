@@ -90,11 +90,10 @@
     "coach": "Coach de IA",
     "groups": {
       "ai": "IA",
-      "people": "Personas",
-      "planning": "Planificación",
-      "reports": "Informes",
-      "setup": "Configuración"
+      "setup": "Configuración",
+      "team": "Equipo"
     },
+    "help": "Ayuda y guía",
     "insights": "Análisis",
     "plan": "Planificador",
     "settings": "Ajustes",
@@ -132,6 +131,7 @@
     "new_task": "Nueva tarea",
     "not_in_plan": "HexaTech Time Planner no forma parte de su plan.",
     "open_full_admin": "Abrir la administración completa",
+    "preferences": "Apariencia e idioma",
     "switched_off": "HexaTech Time Planner se ha desactivado para su organización. Sus tareas siguen igual."
   },
   "signals": {

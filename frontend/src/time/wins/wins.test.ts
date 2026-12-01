@@ -448,9 +448,14 @@ describe('confetti', () => {
 })
 
 describe('the Achievements area', () => {
-  it('sits under My day, off the phone’s full top bar, and goes when recognition is switched off', () => {
-    expect(AREAS.map(a => a.key).slice(0, 2)).toEqual(['today', 'wins'])
-    expect(AREAS.find(a => a.key === 'wins')).toMatchObject({ to: '/time/wins', phone: false })
+  it('sits with the team’s areas, off the phone’s full top bar, and goes when recognition is switched off', () => {
+    // Since 2026-12-01 the menu is the daily work, then Team, AI and Set up: three headings for ten areas.
+    expect(AREAS.map(a => `${a.group ?? '-'}:${a.key}`)).toEqual([
+      '-:today', '-:plan', '-:backlog', 'team:team', 'team:insights', 'team:wins', 'ai:assistant', 'ai:coach', 'setup:settings', 'setup:help',
+    ])
+    expect(AREAS.find(a => a.key === 'wins')).toMatchObject({ to: '/time/wins', phone: false, group: 'team' })
+    expect(AREAS.find(a => a.key === 'help')).toMatchObject({ to: '/time/help', phone: false, group: 'setup' })
+    expect(areaOf('/time/help')).toBe('help')
     expect(areaOf('/time/wins')).toBe('wins')
     const boot = (recognition?: 'ranking' | 'own' | 'off') => ({ settings: recognition ? { recognition } : {} })
     expect(areasFor(undefined).some(a => a.key === 'wins')).toBe(true)
@@ -458,7 +463,7 @@ describe('the Achievements area', () => {
     expect(areasFor(boot('own')).some(a => a.key === 'wins')).toBe(true)
     expect(areasFor(boot('off')).map(a => a.key)).toEqual(AREAS.map(a => a.key).filter(k => k !== 'wins'))
     // The phone's top bar keeps its five areas.
-    expect(areasFor(boot()).filter(a => a.phone).map(a => a.key)).toEqual(['today', 'plan', 'backlog', 'assistant', 'insights'])
+    expect(areasFor(boot()).filter(a => a.phone).map(a => a.key)).toEqual(['today', 'plan', 'backlog', 'insights', 'assistant'])
   })
 })
 
