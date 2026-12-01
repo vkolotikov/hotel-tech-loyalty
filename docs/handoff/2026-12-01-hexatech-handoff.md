@@ -401,6 +401,15 @@ PostgreSQL 16 a database from every migration (the new one last) and the assista
 chatbot test files (48 passed). One fixture of this morning's test gave `pipelines` no `slug`, which only
 PostgreSQL refused: put right.
 
+**Deployed** on 1 December by the source-patch recipe: a worktree from `origin/main` at `16ad426`, the 46 source files of
+`git diff --name-status` (5 added, 41 changed, none deleted; the built folders left out and rebuilt), parity empty
+against the branch tip. One migration, `2026_12_01_150000_add_reference_only_to_knowledge_documents`: a column with a
+default, and documents marked "Could not be read" become background. On the artifact: `tests/Feature/CrmWorkspace`,
+`tests/Unit/Support`, `tests/Feature/Crm`, `tests/Unit/Chatbot`, `tests/Feature/Chatbot`, `tests/Feature/Ai`,
+`tests/Feature/AdminAccess` — 1,003 passed, 1 skipped, 0 failed; `npx tsc -b`; vitest 7,686; a fresh build. The live
+check looks in the CRM bundle for `The currency is not established`, a sentence only this source has. Nothing to set
+in Laravel Cloud.
+
 **Left open, and missing business facts**
 
 - Whether `FDS-Cards-full-info.docx` reads now was not seen: press **Read again**, look at **What the assistant
