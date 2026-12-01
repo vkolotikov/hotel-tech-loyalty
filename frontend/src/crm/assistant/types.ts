@@ -82,6 +82,8 @@ export interface KnowledgeDocument {
   extracted_text: string | null
   chunks_count: number | null
   processing_status: DocumentStatus
+  /** History and marketing: read for context, never the source of a price, a delivery time or a promise. */
+  reference_only?: boolean
   created_at: string | null
 }
 

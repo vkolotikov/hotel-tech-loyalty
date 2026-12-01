@@ -1,0 +1,461 @@
+<?php
+
+namespace Tests\Feature\CrmWorkspace;
+
+use App\Jobs\GenerateLeadAssistant;
+use App\Models\Brand;
+use App\Models\KnowledgeDocument;
+use App\Services\Crm\CustomerCorrespondence;
+use App\Services\Crm\EmailPriceCheck;
+use App\Services\Crm\EmailQuestionPlan;
+use App\Services\Crm\EmailTermsGuard;
+use App\Services\KnowledgeService;
+use App\Support\DocxText;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Tests\Concerns\SetsUpCrmWorkspace;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * The live audit of 1 December 2026, as cases. Each test rebuilds what one audited lead looked like and holds
+ * what the assistant is handed and what the server lets through. The leads' own correspondence is not here:
+ * the companies' names only say which finding a test stands for.
+ */
+class EmailAuditRegressionTest extends TestCase
+{
+    use DatabaseTransactions, SetsUpCrmWorkspace;
+
+    private const PRICES = "100 cards — GBP 249.00 / EUR 292.00\n250 cards — GBP 549.00 / EUR 640.00\nPrices exclude VAT and shipping.";
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpCrmWorkspace();
+        // The organisation's own currency is none of the customers': it must never reach a draft by default.
+        $this->org->forceFill(['entitled_products' => ['crm_chat'], 'currency' => 'USD'])->save();
+        $this->setUpLeadAssistantTables();
+        config(['openai.api_key' => 'fake-key-for-the-audit-cases', 'openai.crm_email_search_planner' => false]);
+        Http::preventStrayRequests();
+        Queue::fake();
+        Mail::fake();
+    }
+
+    public function test_dronelab_a_uk_enquiry_is_priced_in_pounds_and_a_managers_instruction_reaches_the_revision(): void
+    {
+        $lead = $this->lead(['notes' => 'What do 100 metal business cards cost?']);
+        DB::table('guests')->where('id', DB::table('inquiries')->where('id', $lead)->value('guest_id'))->update(['country' => 'United Kingdom']);
+        $this->answer('Metal business card prices', self::PRICES);
+        $requests = [];
+        $bodies = ['100 metal business cards are USD 249.', '100 metal business cards are £249, excluding VAT and shipping.',
+            'The 100 metal cards are GBP 259, excluding VAT and shipping.'];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests, &$bodies) {
+            $requests[] = json_decode($request['input'], true);
+
+            return Http::response($this->provider(['subject' => 'Metal cards', 'body' => array_shift($bodies), 'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asManager()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $draft = $this->getJson($path)->assertOk()->assertJsonPath('results.reply.body', '100 metal business cards are £249, excluding VAT and shipping.')
+            ->assertJsonPath('results.reply.coverage.currency', 'GBP')->assertJsonPath('results.reply.coverage.currency_basis', 'customer_country')
+            ->json('results.reply');
+
+        // Before anything is written the currency is settled, and the organisation's own is nowhere in what the writer reads.
+        $this->assertSame('GBP', $requests[0]['pricing']['currency']);
+        $this->assertSame('customer_country', $requests[0]['pricing']['currency_basis']);
+        $this->assertStringNotContainsString('USD', json_encode(array_diff_key($requests[0], ['corrections' => true])));
+        $this->assertArrayNotHasKey('currency', $requests[0]['lead']);
+        // The draft in the wrong currency is put right by name, not by another guess.
+        $this->assertStringContainsString('This enquiry is priced in GBP.', $requests[1]['corrections'][0]);
+
+        // The manager's instruction for this enquiry reaches the revision and settles the price; it becomes no company answer.
+        $instruction = 'Metal only. Offer GBP 259 for the 100 metal cards.';
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en', 'focus' => $instruction, 'revise' => [
+            'source_id' => $draft['id'], 'revision' => 0, 'subject' => $draft['subject'], 'body' => $draft['body'],
+        ]])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertJsonPath('results.reply.body', 'The 100 metal cards are GBP 259, excluding VAT and shipping.')
+            ->assertJsonPath('results.reply.coverage.currency_basis', 'manager_instruction');
+        $this->assertSame([$instruction], $requests[2]['manager_guidance']);
+        $this->assertCount(3, $requests);
+        $this->assertDatabaseMissing('knowledge_items', ['answer' => $instruction]);
+        Mail::assertNothingSent();
+    }
+
+    public function test_lleggo_the_latest_message_is_answered_as_a_continuation_in_the_currency_we_quoted(): void
+    {
+        $lead = $this->lead(['brand_id' => $this->brand(23), 'notes' => 'Quote for 300 custom metal cards with our logo.', 'total_value' => 900]);
+        $guest = DB::table('inquiries')->where('id', $lead)->value('guest_id');
+        $customer = DB::table('guests')->where('id', $guest)->value('email');
+        config(['crm_mail.token' => 'fake-crm-mail-token-for-the-audit-cases']);
+        $mail = [
+            ['Re: Artwork', $customer, 'desk@example.test', now()->subHour(), "Hi, here is the artwork again as a PDF. Let me know if it works.\n\nOn Tue, 24 Nov 2026 at 10:02, Sales <desk@example.test> wrote:\n> Could you resend the artwork? The first file was damaged."],
+            ['Re: Artwork', 'desk@example.test', $customer, now()->subDay(), 'Could you resend the artwork? The first file was damaged.'],
+            ['Re: Custom metal cards', 'desk@example.test', $customer, now()->subDays(5), "Hi Sam,\n\n300 custom metal cards with logo engraving\nUnit price: AUD 4.20\nTotal: AUD 1,260 including delivery to Sydney.\n\nA 50% deposit confirms the order."],
+            ['Custom metal cards', $customer, 'desk@example.test', now()->subDays(6), 'Hi, please quote 300 custom metal cards with our logo. No QR code please.'],
+        ];
+        $rows = array_map(fn ($row) => ['id' => (string) Str::uuid(), 'subject' => $row[0], 'sent_at' => $row[3]->toISOString(),
+            'participants' => ['from' => [$row[1]], 'to' => [$row[2]]], 'body' => $row[4]], $mail);
+        $requests = [];
+        $hold = 'Please hold the payment until we confirm the proof.';
+        $bodies = ["Thanks, the PDF opens fine. $hold We send the proof tomorrow.", 'Thanks, the PDF opens fine. We send the proof tomorrow.',
+            "Thanks, the PDF opens fine. $hold We send the proof tomorrow.", "Thanks, the PDF opens fine. $hold We send the proof tomorrow."];
+        Http::fake([
+            'contacts.hexa-tech.uk/api/integrations/crm-mail/*' => fn (Request $request) => $request['action'] === 'list'
+                ? Http::response(['connected' => true, 'messages' => array_map(fn ($row) => array_diff_key($row, ['body' => true]), $rows)])
+                : Http::response(['body' => collect($rows)->firstWhere('id', $request['message_id'])['body']]),
+            'contacts.hexa-tech.uk/api/integrations/crm-whatsapp/*' => Http::response(['state' => 'not_connected', 'messages' => []]),
+            'api.openai.com/v1/responses' => function (Request $request) use (&$requests, &$bodies) {
+                $requests[] = json_decode($request['input'], true);
+
+                return Http::response($this->provider(['subject' => 'Re: Artwork', 'body' => array_shift($bodies), 'review_notes' => [], 'email_language' => 'en']));
+            },
+        ]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.body', 'Thanks, the PDF opens fine. We send the proof tomorrow.')
+            ->assertJsonPath('results.reply.coverage.reply_to.subject', 'Re: Artwork')
+            ->assertJsonPath('results.reply.coverage.currency', 'AUD')->assertJsonPath('results.reply.coverage.currency_basis', 'our_earlier_quotation');
+
+        $input = $requests[0];
+        // The message to answer is their latest one, without the older email quoted under it.
+        $this->assertSame('Hi, here is the artwork again as a PDF. Let me know if it works.', $input['conversation']['reply_target']['body']);
+        $this->assertSame('continuation', $input['conversation']['state']['reply_is']);
+        $this->assertSame('us', $input['conversation']['state']['next_message_owed_by']);
+        // Our quotation is kept with what it was for, in its own currency, and nothing names the organisation's.
+        $this->assertSame('AUD', $input['pricing']['currency']);
+        $this->assertStringContainsString('300 custom metal cards with logo engraving', $input['pricing']['quoted_by_us'][0]['said']);
+        $this->assertStringContainsString('Total: AUD 1,260', $input['pricing']['quoted_by_us'][0]['said']);
+        $this->assertSame(['deal_value' => '900.00'], $input['pricing']['crm_record_not_a_quotation']);
+        $this->assertSame(['currency', 'currency_basis', 'quoted_by_us', 'crm_record_not_a_quotation'], array_keys($input['pricing']));
+        $this->assertStringNotContainsString('USD', json_encode($input));
+        $this->assertSame(['us', 'customer'], array_slice(array_column($input['conversation']['timeline'], 'from'), -2));
+        // What we quoted may be said again; the lead's recorded value and another currency may not.
+        $context = ['pricing' => $input['pricing'], 'lead' => [], 'brand_knowledge' => ['answers' => [], 'documents' => []], 'project_evidence' => []];
+        $this->assertTrue(EmailPriceCheck::supported('The total remains AUD 1,260 including delivery.', $context));
+        $this->assertFalse(EmailPriceCheck::supported('The total is AUD 900.', $context));
+        $this->assertFalse(EmailPriceCheck::supported('The total is USD 840.', $context));
+        // A budget named in a currency we do not price in does not make it the enquiry's currency.
+        $listed = ['brand_knowledge' => ['answers' => [['answer' => self::PRICES]], 'documents' => []], 'project_evidence' => []];
+        $this->assertSame(['GBP', 'only_currency_of_our_prices'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(
+            ['pricing' => ['customer_wrote_in' => 'USD'], 'brand_knowledge' => ['answers' => [['answer' => '100 cards — GBP 249.00']], 'documents' => []]]), 0, 2)));
+        $this->assertSame(['EUR', 'customer_wrote'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['customer_wrote_in' => 'EUR', 'country_currency' => 'GBP']] + $listed), 0, 2)));
+        $this->assertSame([null, 'not_established'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['customer_wrote_in' => 'USD', 'house_currency' => 'USD']] + $listed), 0, 2)));
+        $this->assertSame(['AUD', 'recorded_on_lead'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['recorded_on_lead' => 'AUD', 'country_currency' => 'GBP']] + $listed), 0, 2)));
+
+        // Nobody authorised a payment hold: the sentence is sent back once, by name ...
+        $this->assertStringContainsString('Nobody authorised a change to payment or agreed terms.', $requests[1]['corrections'][0]);
+        $this->assertStringContainsString($hold, $requests[1]['corrections'][0]);
+        // ... and when it comes back again it is taken out, the rest of the email kept, and staff told.
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertJsonPath('results.reply.decision', 'draft')
+            ->assertJsonPath('results.reply.body', 'Thanks, the PDF opens fine. We send the proof tomorrow.')
+            ->assertJsonPath('results.reply.review_notes.0', trans('crm_email.check_terms'));
+        // A manager who says so may have it said.
+        $this->assertNull(EmailTermsGuard::sentence($hold, ['manager_guidance' => ['Ask them to hold the payment until the proof is approved.']]));
+        $this->assertSame($hold, EmailTermsGuard::sentence("The proof follows. $hold", []));
+        // The plain cases in the other languages, and sentences that only look like one.
+        foreach (['Bitte warten Sie noch mit der Zahlung.', 'Ne payez pas la facture pour le moment.', 'No pague todavía la factura.',
+            'Пока не оплачивайте счёт.', 'We will refund the deposit.', 'We can cancel the order free of charge.', 'We will waive the setup fee.'] as $unauthorised) {
+            $this->assertSame($unauthorised, EmailTermsGuard::sentence($unauthorised, []), $unauthorised);
+        }
+        foreach (['We hold your production slot until the payment arrives.', 'The proof follows once the deposit is paid.',
+            'Payment is due before dispatch.', 'We check every file free of charge.', 'Please do not hesitate to send the file.'] as $plain) {
+            $this->assertNull(EmailTermsGuard::sentence($plain, []), $plain);
+        }
+        // The brand's own terms, or the customer asking, stand behind the word.
+        $this->assertNull(EmailTermsGuard::sentence('A production fault is refunded in full.', ['brand_knowledge' => ['answers' => [['answer' => 'We refund a production fault.']]]]));
+        $this->assertNull(EmailTermsGuard::sentence('I am checking your refund with accounts.', ['conversation' => ['reply_target' => ['body' => 'Can I get a refund?']]]));
+        Mail::assertNothingSent();
+    }
+
+    public function test_re_en_invest_the_managers_price_stands_and_a_list_price_in_its_place_is_shown_to_staff(): void
+    {
+        $lead = $this->lead(['notes' => 'We need 300 cards. No QR code and no sample, please. Which chip and which file format?']);
+        DB::table('guests')->where('id', DB::table('inquiries')->where('id', $lead)->value('guest_id'))->update(['country' => 'Germany']);
+        $this->answer('Metal business card prices', self::PRICES);
+        $requests = [];
+        $bodies = ['The 300 cards without QR code are EUR 1,637. No sample is included, as you asked.', 'The price for 250 cards is EUR 640.'];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests, &$bodies) {
+            $requests[] = ['instructions' => $request['instructions'], 'input' => json_decode($request['input'], true)];
+
+            return Http::response($this->provider(['subject' => 'Your 300 cards', 'body' => array_shift($bodies), 'email_language' => 'en',
+                'unanswered' => ['Chip type', 'File format'], 'review_notes' => ['Ask production which chip fits.']]));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $confirmed = 'Confirmed: EUR 1,637 for the 300 cards. No QR, no sample.';
+        $this->asManager()->postJson($path, ['mode' => 'reply', 'language' => 'en', 'focus' => $confirmed])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.body', 'The 300 cards without QR code are EUR 1,637. No sample is included, as you asked.')
+            ->assertJsonPath('results.reply.coverage.currency_basis', 'manager_instruction')
+            // The open technical points are the colleague's: beside the email, not in it.
+            ->assertJsonPath('results.reply.unanswered', ['Chip type', 'File format'])
+            ->assertJsonPath('results.reply.review_notes', ['Ask production which chip fits.']);
+        $this->assertSame([$confirmed], $requests[0]['input']['manager_guidance']);
+        $this->assertStringContainsString('never as a list in the email', $requests[0]['instructions']);
+        $this->assertCount(1, $requests);
+
+        // A list price where the manager gave the enquiry its own: allowed by the figures, and said to staff.
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en', 'focus' => $confirmed])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertJsonPath('results.reply.body', 'The price for 250 cards is EUR 640.')
+            ->assertJsonPath('results.reply.review_notes.0', trans('crm_email.check_project_price'));
+        Mail::assertNothingSent();
+    }
+
+    public function test_kinforge_an_answered_enquiry_waits_and_a_follow_up_a_person_asked_for_is_written(): void
+    {
+        $lead = $this->lead(['notes' => 'Engraved steel cards for the team.']);
+        foreach ([['inbound', 'Can you engrave both sides?', 5], ['outbound', 'Yes, both sides are engraved at no extra step. Send the artwork and we return a proof.', 4]] as [$direction, $body, $daysAgo]) {
+            DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
+                'type' => 'email', 'direction' => $direction, 'subject' => 'Steel cards', 'body' => $body, 'occurred_at' => now()->subDays($daysAgo)]);
+        }
+        $requests = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests) {
+            $requests[] = ['instructions' => $request['instructions'], 'input' => json_decode($request['input'], true)];
+            $follow = str_contains($request['instructions'], 'FOLLOW-UP');
+
+            return Http::response($this->provider($follow
+                ? ['decision' => 'draft', 'subject' => 'Re: Steel cards', 'body' => 'Did the artwork come together? A rough file is enough for the proof.', 'review_notes' => [], 'email_language' => 'en']
+                : ['decision' => 'wait', 'reason' => 'We answered on both sides; the artwork is theirs to send.', 'subject' => '', 'body' => '', 'review_notes' => []]));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.decision', 'wait')->assertJsonPath('results.reply.body', '');
+        $state = $requests[0]['input']['conversation']['state'];
+        $this->assertSame(['customer', 1, 4], [$state['next_message_owed_by'], $state['our_messages_since_customer_last_wrote'], $state['days_since_our_last_message']]);
+        $this->assertSame('Can you engrave both sides?', $requests[0]['input']['conversation']['reply_target']['body']);
+        $this->assertStringContainsString('For a reply or a proposal, if already substantively answered and the buyer owes the next move, wait', $requests[0]['instructions']);
+
+        $this->postJson($path, ['mode' => 'follow_up', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertJsonPath('results.follow_up.decision', 'draft')
+            ->assertJsonPath('results.follow_up.body', 'Did the artwork come together? A rough file is enough for the proof.');
+        $this->assertStringContainsString('never by itself a reason to wait', $requests[1]['instructions']);
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_customers_latest_unanswered_email_is_the_one_to_answer_whatever_the_sync_marked(): void
+    {
+        $theirs = fn (array $row) => $row['from'] === 'customer';
+        $row = fn (string $from, string $subject, string $at, ?string $status = null) => array_filter(
+            ['from' => $from, 'subject' => $subject, 'sent_at' => $at, 'reply_status' => $status]);
+        // The sync still marks the old quotation thread; the artwork came after it ran.
+        $lagging = [$row('customer', 'Re: Artwork', '2026-11-30T09:00:00Z'), $row('us', 'Re: Artwork', '2026-11-29T09:00:00Z'),
+            $row('customer', 'Re: Quote', '2026-11-20T09:00:00Z', 'needs_reply')];
+        $this->assertSame('Re: Artwork', CustomerCorrespondence::toAnswer($lagging, $theirs)['subject']);
+        // Their latest was answered, an older question in another thread was not.
+        $answered = [$row('us', 'Re: Artwork', '2026-11-30T12:00:00Z'), $row('customer', 'Re: Artwork', '2026-11-30T09:00:00Z'),
+            $row('customer', 'Delivery address', '2026-11-28T09:00:00Z')];
+        $this->assertSame('Delivery address', CustomerCorrespondence::toAnswer($answered, $theirs)['subject']);
+        // Everything answered: their latest stands, and the conversation's state says we already replied.
+        $this->assertSame('Re: Artwork', CustomerCorrespondence::toAnswer(array_slice($answered, 0, 2), $theirs)['subject']);
+        // Without dates the list is newest first.
+        $undated = [['from' => 'us', 'subject' => 'Re: Proof'], ['from' => 'customer', 'subject' => 'Proof'], ['from' => 'customer', 'subject' => 'Invoice']];
+        $this->assertSame('Invoice', CustomerCorrespondence::toAnswer($undated, $theirs)['subject']);
+        $this->assertNull(CustomerCorrespondence::toAnswer([['from' => 'us', 'subject' => 'Hello']], $theirs));
+    }
+
+    public function test_a_word_file_with_a_logo_is_read_and_a_background_document_supports_no_price(): void
+    {
+        $path = storage_path('app/public/audit-'.Str::random(8).'.docx');
+        @mkdir(dirname($path), 0777, true);
+        $this->docx($path);
+        try {
+            // A logo saved as EMF stopped the whole file from being read; a deleted price was read as text.
+            $text = DocxText::read($path);
+            $this->assertSame("Company information\nQuantity | Price\n100 cards | EUR 292\n\nStandard production takes 10 working days.\nMinimum order 50 cards.\nCurrent terms apply.", $text);
+            $this->assertStringNotContainsString('EUR 199', $text);
+            // The server's guess at upload called the archive a zip: the file's name still says what it is.
+            $doc = KnowledgeDocument::create(['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'file_name' => 'Company info.docx',
+                'file_path' => '/storage/'.basename($path), 'mime_type' => 'application/zip', 'size_bytes' => filesize($path), 'processing_status' => 'failed']);
+            app(KnowledgeService::class)->processDocument($doc);
+            $this->assertSame(['completed', $text], [$doc->refresh()->processing_status, $doc->extracted_text]);
+        } finally {
+            @unlink($path);
+        }
+
+        // Until a manager says otherwise, a document that had never been readable is background once it is read.
+        DB::table('knowledge_documents')->where('id', $doc->id)->update(['processing_status' => 'failed', 'reference_only' => false]);
+        (require database_path('migrations/2026_12_01_150000_add_reference_only_to_knowledge_documents.php'))->up();
+        $this->assertTrue((bool) DB::table('knowledge_documents')->where('id', $doc->id)->value('reference_only'));
+
+        DB::table('knowledge_documents')->where('id', $doc->id)->update(['processing_status' => 'completed',
+            'extracted_text' => 'Company history. In 2023 the price for 100 cards was EUR 199 and delivery took 21 days.']);
+        $current = KnowledgeDocument::create(['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'file_name' => 'Price list.txt',
+            'file_path' => 'prices.txt', 'mime_type' => 'text/plain', 'processing_status' => 'completed',
+            'extracted_text' => 'Price list. 100 cards cost EUR 292 excluding VAT.']);
+        $lead = $this->lead(['notes' => 'What is the price for 100 cards?']);
+        $seen = null;
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$seen) {
+            $seen = json_decode($request['input'], true);
+
+            return Http::response($this->provider(['subject' => 'Cards', 'body' => 'The 100 cards are EUR 292 excluding VAT.', 'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $api = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($api, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($api)->assertOk()->assertJsonPath('results.reply.coverage.knowledge_documents', 2)
+            ->assertJsonPath('results.reply.body', 'The 100 cards are EUR 292 excluding VAT.');
+        // Both documents reach the writer, each named for what it is.
+        $kinds = array_column($seen['brand_knowledge']['documents'], 'kind', 'title');
+        $this->assertSame(['Company info.docx' => 'background_document', 'Price list.txt' => 'brand_document'], $kinds);
+        $this->assertTrue(EmailPriceCheck::supported('The 100 cards are EUR 292.', $seen));
+        $this->assertFalse(EmailPriceCheck::supported('The 100 cards are EUR 199.', $seen));
+        // The website's assistant is told the same about the passage it is handed.
+        $chat = app(KnowledgeService::class)->getKnowledgeContext('price for 100 cards', $this->org->id, $this->brandId, false);
+        $this->assertStringContainsString('From background document "Company info.docx" (history and marketing', $chat);
+        $this->assertStringContainsString('From document "Price list.txt":', $chat);
+
+        // A manager says which a document is.
+        $url = $this->adminApi('knowledge/documents/'.$current->id);
+        $this->asStaffMember()->putJson($url, ['reference_only' => true])->assertForbidden();
+        $this->asManager()->putJson($url, ['reference_only' => true])->assertOk()->assertJsonPath('reference_only', true);
+        $this->putJson($url, [])->assertUnprocessable();
+        $this->assertTrue($current->refresh()->reference_only);
+    }
+
+    public function test_an_ordinary_card_enquiry_is_not_crowded_with_reseller_membership_and_profile_answers(): void
+    {
+        foreach ([
+            ['Metal business card prices', self::PRICES],
+            ['Production time for metal cards', 'Metal cards leave production 7 to 10 working days after the proof is approved.'],
+            ['Shipping to the UK', 'UK orders ship by DHL Express and arrive 2 to 3 working days after dispatch.'],
+            ['Reseller programme', 'Resellers buy cards at wholesale price lists after approval. Reseller orders start at 500 cards.'],
+            ['Reseller discounts', 'Approved resellers receive a 5% discount from the second order of cards.'],
+            ['Referral commission', 'Partners earn 10% commission on referred card orders.'],
+            ['Membership cards for clubs', 'Membership cards are plastic cards with a number and barcode for gyms. Prices start at 500 cards.'],
+            ['Digital profile plans', 'The digital business card profile costs GBP 8.00 per profile per month. Each profile links to cards.'],
+            ['School lunch cards', 'School lunch cards are sold to schools in packs of 100 cards.'],
+            ['Minimum order', 'The minimum order is 50 metal cards.'],
+        ] as [$question, $answer]) {
+            $this->answer($question, $answer);
+        }
+        $brand = Brand::findOrFail($this->brandId);
+        $knowledge = app(KnowledgeService::class);
+        $request = 'Hello, could you tell me the price for 200 metal business cards with our logo and how long delivery to Leeds takes?';
+        $phrases = ['Metal business card prices 200 cards', 'Production time for metal cards', 'Shipping to the UK', 'Minimum order'];
+        $found = array_column($knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($request, '', $phrases))['answers'], 'question');
+        sort($found);
+        $this->assertSame(['Metal business card prices', 'Minimum order', 'Production time for metal cards', 'Shipping to the UK'], $found);
+        // The pooled search this replaces for a planned enquiry matched "cards" in every answer.
+        $this->assertContains('Reseller programme', array_column($knowledge->forSales($request, $brand)['answers'], 'question'));
+
+        // A buyer who asks about reselling is still told about the programme.
+        $partner = array_column($knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches(
+            'We are a reseller. What is the wholesale price for 500 metal cards and is there a discount?', '', ['Reseller programme wholesale price', 'Reseller discounts']))['answers'], 'question');
+        $this->assertContains('Reseller programme', $partner);
+        $this->assertContains('Reseller discounts', $partner);
+
+        // With the topics planned, the draft is searched topic by topic, whatever the length of the enquiry.
+        config(['openai.crm_email_search_planner' => true]);
+        $lead = $this->lead(['notes' => $request]);
+        $seen = null;
+        Http::fake(['api.openai.com/v1/responses' => function (Request $http) use (&$seen, $phrases) {
+            if ($http['text']['format']['name'] === 'crm_email_search') {
+                return Http::response($this->provider(['phrases' => $phrases]));
+            }
+            $seen = json_decode($http['input'], true);
+
+            return Http::response($this->provider(['subject' => 'Metal cards', 'body' => 'Production takes 7 to 10 working days.', 'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.knowledge_answers', 4);
+        $sent = array_column($seen['brand_knowledge']['answers'], 'question');
+        foreach (['Reseller programme', 'Reseller discounts', 'Referral commission', 'Membership cards for clubs', 'Digital profile plans', 'School lunch cards'] as $unrelated) {
+            $this->assertNotContains($unrelated, $sent);
+        }
+    }
+
+    public function test_a_message_that_continues_a_conversation_is_searched_for_what_it_asks_and_no_more(): void
+    {
+        config(['openai.crm_email_search_planner' => true]);
+        $this->answer('Artwork files', 'Send vector artwork as AI, PDF or SVG.');
+        $this->answer('Metal business card prices', self::PRICES);
+        $lead = $this->lead(['notes' => 'Quote for 300 metal cards.']);
+        foreach ([['inbound', 'Please quote 300 metal cards.', 6], ['outbound', 'The 300 cards are EUR 1,900. Please send the artwork.', 5],
+            ['inbound', 'Here is the artwork again as a PDF.', 0]] as [$direction, $body, $daysAgo]) {
+            DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
+                'type' => 'email', 'direction' => $direction, 'subject' => 'Metal cards', 'body' => $body, 'occurred_at' => now()->subDays($daysAgo)->subHour()]);
+        }
+        $plan = $seen = null;
+        Http::fake(['api.openai.com/v1/responses' => function (Request $http) use (&$plan, &$seen) {
+            if ($http['text']['format']['name'] === 'crm_email_search') {
+                $plan = $http;
+
+                // Whatever comes back, a continuation takes three phrases at most.
+                return Http::response($this->provider(['phrases' => ['Artwork files', 'PDF artwork', 'Proof', 'Metal business card prices', 'Minimum order']]));
+            }
+            $seen = json_decode($http['input'], true);
+
+            return Http::response($this->provider(['subject' => 'Re: Metal cards', 'body' => 'Thanks, the PDF arrived. The proof follows tomorrow.', 'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.body', 'Thanks, the PDF arrived. The proof follows tomorrow.')
+            ->assertJsonPath('results.reply.coverage.currency', 'EUR');
+        $this->assertTrue(json_decode($plan['input'], true)['conversation_continues']);
+        $this->assertStringContainsString('When conversation_continues is true', $plan['instructions']);
+        $this->assertSame('Here is the artwork again as a PDF.', $seen['conversation']['reply_target']['body']);
+        $this->assertSame('continuation', $seen['conversation']['state']['reply_is']);
+        $this->assertStringContainsString('EUR 1,900', $seen['pricing']['quoted_by_us'][0]['said']);
+    }
+
+    private function answer(string $question, string $answer): void
+    {
+        DB::table('knowledge_items')->insert(['organization_id' => $this->org->id, 'brand_id' => $this->brandId,
+            'question' => $question, 'answer' => $answer, 'is_active' => true]);
+    }
+
+    private function brand(int $id): int
+    {
+        return DB::table('brands')->insertGetId(['id' => $id, 'organization_id' => $this->org->id, 'name' => 'Cards brand', 'slug' => 'cards-brand',
+            'widget_token' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function runLatest(): void
+    {
+        $this->app->call([Queue::pushed(GenerateLeadAssistant::class)->last(), 'handle']);
+    }
+
+    private function provider(array $result): array
+    {
+        return ['status' => 'completed', 'usage' => ['input_tokens' => 2000, 'output_tokens' => 200],
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode($result, JSON_THROW_ON_ERROR)]]]]];
+    }
+
+    /** A Word file as a company's information sheet has it: a logo in a vector format, a table, a content control, a tracked deletion. */
+    private function docx(string $path): void
+    {
+        $ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:v="urn:schemas-microsoft-com:vml"';
+        $p = fn (string $text) => '<w:p><w:r><w:t xml:space="preserve">'.$text.'</w:t></w:r></w:p>';
+        $cell = fn (string $text) => '<w:tc>'.$p($text).'</w:tc>';
+        $logo = '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="1" cy="1"/><wp:docPr id="1" name="Logo"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId5"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+        $box = '<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/><wp:docPr id="2" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent>'.$p('Minimum order 50 cards.').'</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice><mc:Fallback><w:pict><v:textbox><w:txbxContent>'.$p('Minimum order 50 cards.').'</w:txbxContent></v:textbox></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>';
+        $body = $p('Company information').$logo
+            .'<w:tbl><w:tr>'.$cell('Quantity').$cell('Price').'</w:tr><w:tr>'.$cell('100 cards').$cell('EUR 292').'</w:tr></w:tbl>'
+            .'<w:sdt><w:sdtPr><w:alias w:val="Lead time"/></w:sdtPr><w:sdtContent>'.$p('Standard production takes 10 working days.').'</w:sdtContent></w:sdt>'
+            .$box
+            .'<w:p><w:r><w:t>Current terms apply.</w:t></w:r><w:del w:id="2" w:author="a"><w:r><w:delText> Old price EUR 199.</w:delText></w:r></w:del></w:p>';
+        $zip = new ZipArchive();
+        $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="emf" ContentType="image/x-emf"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+        $zip->addFromString('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.emf"/></Relationships>');
+        $zip->addFromString('word/media/image1.emf', "\x01\x00\x00\x00".str_repeat("\x00", 200));
+        $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '.$ns.'><w:body>'.$body.'<w:sectPr/></w:body></w:document>');
+        $zip->close();
+    }
+}

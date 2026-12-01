@@ -74,6 +74,15 @@ describe('response email sources', () => {
     for (const word of ['crm.sales.email.unanswered_hint', 'crm.sales.email.no_style']) expect(held).not.toContain(word)
   })
 
+  it('says which currency the draft was written in and what settled it', () => {
+    const settled = render({ ...original, currency: 'GBP', currency_basis: 'customer_country' })
+    expect(settled).toContain('crm.sales.context.currency')
+    expect(settled).not.toContain('crm.sales.context.currency_unknown')
+    expect(render({ ...original, currency: null, currency_basis: 'not_established' })).toContain('crm.sales.context.currency_unknown')
+    // A draft made before the currency was settled says nothing about it.
+    expect(render(original)).not.toContain('crm.sales.context.currency')
+  })
+
   it('identifies a WhatsApp request, writing samples and incomplete history', () => {
     const html = render({ ...original, emails: 0, whatsapp: 75, email_state: 'empty', reply_to: { channel: 'whatsapp' },
       writing_samples: 3, history_limited: true, discovery_fields: 1, knowledge_answers: 12, knowledge_documents: 0 })

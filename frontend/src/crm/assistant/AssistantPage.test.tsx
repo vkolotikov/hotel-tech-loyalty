@@ -132,6 +132,18 @@ describe('AssistantPage', () => {
     expect(documents).toContain('PDF, Word (.docx) or text (.txt), up to 10 MB.')
     expect(documents).toContain('accept=".pdf,.docx,.txt"')
     expect(documents).not.toContain('.doc,')
+
+    // A document is what holds today or background only, and a manager says which.
+    const two = render('/crm/assistant?tab=knowledge&part=documents', {}, qc => {
+      seed(qc)
+      qc.setQueryData([...KNOWLEDGE_KEY, 'documents'], [
+        { id: 7, file_name: 'Company history.docx', mime_type: null, size_bytes: 2000, extracted_text: 'In 2023…', chunks_count: 1, processing_status: 'completed', reference_only: true, created_at: null },
+        { id: 8, file_name: 'Price list.pdf', mime_type: null, size_bytes: 2000, extracted_text: 'Prices…', chunks_count: 1, processing_status: 'completed', reference_only: false, created_at: null },
+      ])
+    })
+    expect(two.match(/Background only</g)).toHaveLength(1)
+    expect(two).toContain('Use Company history.docx as current facts')
+    expect(two).toContain('Mark Price list.pdf as background only (history and marketing)')
   })
 
   it('lists an answer to fix with its question and lets a manager teach it', () => {

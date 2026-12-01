@@ -50,6 +50,18 @@
     "discovery_fields": "Résultats de recherche à vérifier",
     "writing_samples": "Exemples de messages du client",
     "style_fields": "Voix de marque et consignes e-mail",
+    "currency": "Devise : {{currency}}, d’après {{basis}}.",
+    "currency_unknown": "La devise n’est pas établie : ce brouillon n’indique aucun prix d’ici là.",
+    "currency_basis": {
+      "approved_quote": "le devis approuvé",
+      "manager_instruction": "la consigne d’un responsable",
+      "our_earlier_quotation": "notre devis précédent",
+      "customer_wrote": "les propres mots du client",
+      "recorded_on_lead": "la fiche du prospect",
+      "customer_country": "le pays du client",
+      "only_currency_of_our_prices": "la seule devise de nos prix",
+      "house_currency": "la devise de l’organisation"
+    },
     "history_limited": "Ce brouillon utilise une sélection de l’historique enregistré."
   },
   "mail": {

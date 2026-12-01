@@ -16,33 +16,41 @@ final class EmailPriceCheck
         return explode(' ', self::CODES);
     }
 
+    /** The amounts a text states, each as "CODE value". A bare dollar or yen sign takes the given currency. */
+    public static function amountsIn(string $text, string $currency = ''): array
+    {
+        return self::amounts($text, $currency);
+    }
+
+    /** True when the text names an amount in another currency than the one settled for this enquiry. */
+    public static function wrongCurrency(string $text, array $context): bool
+    {
+        $settled = (string) ($context['pricing']['currency'] ?? '');
+        if ($settled === '') {
+            return false;
+        }
+
+        return array_filter(self::amounts($text, $settled), fn ($claim) => ! str_starts_with($claim, $settled.' ')) !== [];
+    }
+
     public static function supported(string $text, array $context): bool
     {
         $quote = $context['project_evidence']['approved_quote'] ?? null;
-        $currency = $quote['currency'] ?? $context['lead']['currency'] ?? '';
+        // One currency per enquiry (EmailPricing): the approved quote's, else the one settled from the record.
+        $currency = $quote['currency'] ?? $context['pricing']['currency'] ?? $context['lead']['currency'] ?? '';
+        if (self::wrongCurrency($text, $context)) {
+            return false;
+        }
         $claims = self::amounts($text, $currency);
         $rates = self::commercialRates($text);
-        $managerAmounts = $managerRates = [];
-        foreach ($context['manager_guidance'] ?? [] as $guidance) {
-            $clauses = preg_split('/\R|;|(?<=[.!?])\s+|,(?!\d)\s*|\s+\b(?:but|mais|pero|aber|но)\s+|\s+(?=(?:instead of|rather than|not|au lieu de|statt|en lugar de|вместо)\b)/iu', $guidance);
-            foreach ($clauses as $clause) {
-                // A later correction can withdraw an earlier manager figure. A buyer budget is never an offer.
-                $approved = ! preg_match('/\b(?:budget|presupuesto|бюджет\pL*|expired|previous|old|not|do not|don.t|rejected|instead of|rather than|au lieu de|statt|en lugar de|вместо|не предлагать)\b/iu', $clause);
-                foreach (self::amounts($clause, $currency) as $amount) {
-                    $managerAmounts[$amount] = $approved;
-                }
-                foreach (self::commercialRates($clause) as $rate) {
-                    $managerRates[$rate] = $approved;
-                }
-            }
-        }
+        [$managerAmounts, $managerRates] = self::managerTerms($context['manager_guidance'] ?? [], $currency);
         $currentQuote = ($quote['status'] ?? null) === 'valid';
         if ($rates) {
             $verified = [];
             foreach ($context['brand_knowledge']['answers'] ?? [] as $row) {
                 array_push($verified, ...self::commercialRates($row['answer'], $row['question'] ?? ''));
             }
-            foreach ($context['brand_knowledge']['documents'] ?? [] as $row) {
+            foreach (self::currentDocuments($context) as $row) {
                 array_push($verified, ...self::commercialRates($row['excerpt'], $row['title'] ?? ''));
             }
             array_push($verified, ...self::commercialRates($context['project_evidence']['reviewed_brand_terms'] ?? ''));
@@ -79,7 +87,7 @@ final class EmailPriceCheck
             }
             $sources = array_column($context['brand_knowledge']['answers'] ?? [], 'answer');
             $sources[] = $context['project_evidence']['reviewed_brand_terms'] ?? '';
-            array_push($sources, ...array_column($context['brand_knowledge']['documents'] ?? [], 'excerpt'));
+            array_push($sources, ...array_column(self::currentDocuments($context), 'excerpt'));
             // Notes may quote a buyer's budget or an old offer. Only explicitly confirmed, current terms count.
             foreach (preg_split('/\R|(?<=[.!?])\s+/u', $context['lead']['notes'] ?? '') ?: [] as $line) {
                 if (preg_match('/\b(approved|confirmed|agreed|authorised|authorized|validé|convenu|aprobado|acordado|bestätigt|vereinbart|согласован\p{L}*)\b/iu', $line)
@@ -87,9 +95,9 @@ final class EmailPriceCheck
                     $sources[] = $line;
                 }
             }
-            if (isset($context['lead']['recorded_rate'], $context['lead']['recorded_currency'])) {
-                $sources[] = $context['lead']['recorded_currency'].' '.$context['lead']['recorded_rate'];
-            }
+            // A value or rate recorded on the lead is the team's bookkeeping, never a quotation (audit 2026-12-01).
+            // What we already wrote to this customer may be said again.
+            $sources[] = implode("\n", array_column($context['pricing']['quoted_by_us'] ?? [], 'said'));
             $payment = $context['project_evidence']['recorded_fulfillment'] ?? [];
             if (! empty($payment['payment_status']) && isset($payment['paid_amount'], $payment['currency'])) {
                 $sources[] = $payment['currency'].' '.$payment['paid_amount'];
@@ -98,6 +106,47 @@ final class EmailPriceCheck
         }
 
         return array_diff($claims, $allowed) === [];
+    }
+
+    /**
+     * The figures that belong to this enquiry itself: what a manager authorised for it and what we already quoted
+     * its customer. A draft that states amounts and none of these has put a list price in their place.
+     */
+    public static function projectAmounts(array $context): array
+    {
+        $currency = (string) ($context['pricing']['currency'] ?? $context['lead']['currency'] ?? '');
+        [$manager] = self::managerTerms($context['manager_guidance'] ?? [], $currency);
+        $quoted = implode("\n", array_column($context['pricing']['quoted_by_us'] ?? [], 'said'));
+
+        return array_values(array_unique([...array_keys(array_filter($manager)), ...self::amounts($quoted, $currency)]));
+    }
+
+    /** @return array{0: array<string, bool>, 1: array<string, bool>} a manager's amounts and rates, each approved or withdrawn */
+    private static function managerTerms(array $guidance, string $currency): array
+    {
+        $amounts = $rates = [];
+        foreach ($guidance as $line) {
+            $clauses = preg_split('/\R|;|(?<=[.!?])\s+|,(?!\d)\s*|\s+\b(?:but|mais|pero|aber|но)\s+|\s+(?=(?:instead of|rather than|not|au lieu de|statt|en lugar de|вместо)\b)/iu', $line);
+            foreach ($clauses as $clause) {
+                // A later correction can withdraw an earlier manager figure. A buyer budget is never an offer.
+                $approved = ! preg_match('/\b(?:budget|presupuesto|бюджет\pL*|expired|previous|old|not|do not|don.t|rejected|instead of|rather than|au lieu de|statt|en lugar de|вместо|не предлагать)\b/iu', $clause);
+                foreach (self::amounts($clause, $currency) as $amount) {
+                    $amounts[$amount] = $approved;
+                }
+                foreach (self::commercialRates($clause) as $rate) {
+                    $rates[$rate] = $approved;
+                }
+            }
+        }
+
+        return [$amounts, $rates];
+    }
+
+    /** Passages of documents that hold today. A background document (history, marketing) supports no figure. */
+    private static function currentDocuments(array $context): array
+    {
+        return array_values(array_filter($context['brand_knowledge']['documents'] ?? [],
+            fn ($row) => ($row['kind'] ?? '') !== 'background_document'));
     }
 
     /** Pair each percentage with its nearest commercial term, so a commission cannot verify a discount. */

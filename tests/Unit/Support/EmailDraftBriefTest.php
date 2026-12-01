@@ -75,8 +75,13 @@ final class EmailDraftBriefTest extends TestCase
 
         // A new enquiry with no message captured: the form itself is what waits for an answer.
         $fresh = EmailDraftBrief::state([], [], '2026-11-25T11:00:00Z', $now);
-        self::assertSame(['next_message_owed_by' => 'us', 'customer_waiting_days' => 6, 'our_messages_since_customer_last_wrote' => 0,
+        self::assertSame(['reply_is' => 'first_answer', 'next_message_owed_by' => 'us', 'customer_waiting_days' => 6, 'our_messages_since_customer_last_wrote' => 0,
             'we_have_written_to_this_customer' => false, 'enquiry_received_days_ago' => 6], $fresh);
+
+        // A message that comes after something we wrote continues that conversation; our later reply does not make it one.
+        $thread = [$row('us', '2026-11-20T10:00:00Z'), $row('customer', '2026-11-25T11:00:00Z'), $row('us', '2026-11-26T09:00:00Z')];
+        self::assertSame('continuation', EmailDraftBrief::state($thread, [], null, $now, '2026-11-25T11:00:00Z')['reply_is']);
+        self::assertSame('first_answer', EmailDraftBrief::state(array_slice($thread, 1), [], null, $now, '2026-11-25T11:00:00Z')['reply_is']);
 
         self::assertSame('unknown', EmailDraftBrief::state([], [], null, $now)['next_message_owed_by']);
     }
@@ -85,8 +90,11 @@ final class EmailDraftBriefTest extends TestCase
     {
         $input = [
             'language' => 'en', 'staff_focus' => 'Lead with the date.',
-            'lead' => ['notes' => 'Approved price EUR 420 for 250 cards.', 'num_rooms' => null, 'event_type' => '', 'currency' => 'EUR',
+            'lead' => ['notes' => 'Approved price EUR 420 for 250 cards.', 'requests' => 'Price for 250 cards?', 'num_rooms' => null, 'event_type' => '',
+                'currency' => 'USD', 'recorded_rate' => '99.00', 'recorded_currency' => null, 'internal_estimated_deal_value' => '500.00',
                 'catering_required' => false, 'received_at' => '2026-11-25T11:00:00Z', 'pipeline_stage' => ['name' => 'New enquiry', 'kind' => 'open']],
+            'pricing' => ['currency' => 'EUR', 'currency_basis' => 'manager_instruction',
+                'crm_record_not_a_quotation' => ['deal_value' => '500.00', 'rate' => '99.00']],
             'contact' => ['full_name' => 'Ada Lovelace', 'company' => '', 'staff_notes' => ''],
             'customer_account' => [], 'reviewed_customer_business' => [], 'customer_sources' => ['industry' => ['https://example.org']],
             'unreviewed_discovery' => [],
@@ -124,7 +132,15 @@ final class EmailDraftBriefTest extends TestCase
         }
         self::assertArrayNotHasKey('approved_writing_examples_this_lead', $brief['project_evidence']);
         self::assertSame([], $brief['project_evidence']['attachments_in_outgoing_email']);
-        self::assertSame(['notes', 'currency', 'catering_required', 'received_at', 'pipeline_stage'], array_keys($brief['lead']));
+        // The lead names no money of its own: its recorded value is under pricing, marked as no quotation, and the
+        // organisation's default currency is nowhere. What the customer first asked is named as that.
+        self::assertSame(['original_enquiry', 'notes', 'catering_required', 'received_at', 'pipeline_stage'], array_keys($brief['lead']));
+        self::assertSame('Price for 250 cards?', $brief['lead']['original_enquiry']);
+        self::assertSame(['currency' => 'EUR', 'currency_basis' => 'manager_instruction',
+            'crm_record_not_a_quotation' => ['deal_value' => '500.00', 'rate' => '99.00']], $brief['pricing']);
+        self::assertStringNotContainsString('USD', json_encode($brief));
+        self::assertSame(['our_business', 'our_business_fields_not_reviewed_in_crm', 'brand_knowledge', 'project_evidence', 'pricing', 'lead'],
+            array_slice(array_keys($brief), 0, 6));
         self::assertSame(['full_name' => 'Ada Lovelace'], $brief['contact']);
 
         $conversation = $brief['conversation'];
@@ -138,6 +154,10 @@ final class EmailDraftBriefTest extends TestCase
         self::assertSame(['language', 'staff_focus', 'manager_guidance', 'corrections'], array_slice(array_keys($brief), -4));
         self::assertTrue(EmailPriceCheck::supported('The 250 cards are EUR 420.', $brief));
         self::assertFalse(EmailPriceCheck::supported('The 250 cards are EUR 380.', $brief));
+        // A value recorded on the lead is bookkeeping, and the settled currency holds whatever the figure.
+        self::assertFalse(EmailPriceCheck::supported('The 250 cards are EUR 500.', $brief));
+        self::assertFalse(EmailPriceCheck::supported('The 250 cards are EUR 99.', $brief));
+        self::assertFalse(EmailPriceCheck::supported('The 250 cards are USD 420.', $brief));
     }
 
     public function test_every_email_mode_has_its_task_and_the_commercial_limits_stay_in_the_instructions(): void
@@ -154,6 +174,12 @@ final class EmailDraftBriefTest extends TestCase
             'Use wait or stop only for an actual communication decision',
             'Respect contact restrictions.',
             'intent:', 'unanswered:', 'next_step:', 'conversation.timeline', 'writing_style.email_instructions',
+            // The audit of 2026-12-01: money is settled in one place, a continuation is answered as one, a payment
+            // is never held on the writer's own word, and the checklist of open points stays with staff.
+            'pricing.currency', 'pricing.quoted_by_us', 'pricing.crm_record_not_a_quotation', 'background_document',
+            'conversation.state.reply_is is continuation', 'Never tell the customer to hold, delay or stop a payment',
+            'never as a list in the email', 'Nothing that earlier messages already settled.',
+            'For a reply or a proposal, if already substantively answered and the buyer owes the next move, wait',
         ] as $rule) {
             self::assertStringContainsString($rule, $instructions);
         }
@@ -161,6 +187,9 @@ final class EmailDraftBriefTest extends TestCase
             self::assertNotSame('', EmailDraftPrompt::task($mode));
         }
         self::assertStringContainsString('never creates an automatic send or task', EmailDraftPrompt::task('follow_up'));
+        // A follow-up a person asked for is written; a reply nobody needs is not (KinForge, audit 2026-12-01).
+        self::assertStringContainsString('never by itself a reason to wait', EmailDraftPrompt::task('follow_up'));
+        self::assertStringContainsString('lead.original_enquiry', EmailDraftPrompt::task('reply'));
         $this->expectException(\InvalidArgumentException::class);
         EmailDraftPrompt::task('brief');
     }

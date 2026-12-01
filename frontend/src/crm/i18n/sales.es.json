@@ -50,6 +50,18 @@
     "discovery_fields": "Hallazgos de investigación por verificar",
     "writing_samples": "Muestras de escritura del cliente",
     "style_fields": "Voz de marca e instrucciones de correo",
+    "currency": "Moneda: {{currency}}, según {{basis}}.",
+    "currency_unknown": "La moneda no está establecida: este borrador no indica ningún precio hasta entonces.",
+    "currency_basis": {
+      "approved_quote": "el presupuesto aprobado",
+      "manager_instruction": "la instrucción de un responsable",
+      "our_earlier_quotation": "lo que ya presupuestamos",
+      "customer_wrote": "las propias palabras del cliente",
+      "recorded_on_lead": "el registro del lead",
+      "customer_country": "el país del cliente",
+      "only_currency_of_our_prices": "la única moneda de nuestros precios",
+      "house_currency": "la moneda de la organización"
+    },
     "history_limited": "Este borrador utiliza una selección del historial registrado."
   },
   "mail": {

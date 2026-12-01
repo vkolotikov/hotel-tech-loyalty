@@ -41,6 +41,12 @@ final class LeadCountries
         return ['rows' => $rows, 'unknown' => $unknown, 'total' => array_sum($countries) + $unknown];
     }
 
+    /** The ISO region a contact's country field names, however it was typed; null when it names none. */
+    public static function codeOf(string $raw): ?string
+    {
+        return self::code($raw);
+    }
+
     private static function code(string $raw): ?string
     {
         $name = self::key($raw);

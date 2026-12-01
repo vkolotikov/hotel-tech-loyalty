@@ -41,6 +41,11 @@
   },
   "discard": "Verwerfen",
   "documents": {
+    "background": "Nur Hintergrund",
+    "make_background": "{{name}} als reinen Hintergrund kennzeichnen (Historie und Marketing)",
+    "make_current": "{{name}} als aktuelle Fakten verwenden",
+    "now_background": "Nur Hintergrund: Preise und Lieferzeiten werden daraus nicht übernommen.",
+    "now_current": "Aktuelle Fakten: Der Assistent darf daraus antworten.",
     "bad_type": "Diese Datei kann nicht gelesen werden. Wählen Sie ein PDF, eine Word-Datei (.docx) oder eine Textdatei (.txt), bis 10 MB.",
     "completed": "Gelesen",
     "delete": "{{name}} löschen",

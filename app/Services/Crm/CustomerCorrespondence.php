@@ -2,6 +2,8 @@
 
 namespace App\Services\Crm;
 
+use App\Services\Integrations\CrmMail;
+
 /** Keep the request being answered distinct from examples of the customer's own words. */
 final class CustomerCorrespondence
 {
@@ -44,7 +46,7 @@ final class CustomerCorrespondence
             $candidates['activity'] = ['channel' => 'activity', 'at' => $logged['at'], 'subject' => $logged['subject'], 'body' => $logged['body']];
         }
         $newest = collect($candidates)->sortByDesc(fn ($row) => strtotime((string) $row['at']) ?: 0)->first();
-        if ($latest = $incoming->firstWhere('reply_status', 'needs_reply') ?? $incoming->first()) {
+        if ($latest = self::toAnswer($emails, fn ($row) => ($row['direction'] ?? '') === 'from_customer')) {
             $target = ['channel' => 'email', 'at' => $latest['sent_at'], 'subject' => $latest['subject'],
                 'body' => $latest['body']];
         } else {
@@ -55,6 +57,43 @@ final class CustomerCorrespondence
             && strtotime((string) $newest['at']) > strtotime((string) $target['at']) ? $newest : null;
 
         return ['reply_target' => $target, 'latest_customer_update' => $update, 'customer_writing_samples' => $samples];
+    }
+
+    /**
+     * The customer's email to answer: their latest one we have not answered, else their latest. The mailbox
+     * sync marks the last message of each thread, but it runs behind the mailbox, so a new message is not passed
+     * over for an older marked one: the captured rows themselves say which came last and whether we answered.
+     *
+     * @param array<array-key, array<string, mixed>> $rows captured emails, newest first where they carry no date
+     */
+    public static function toAnswer(array $rows, callable $fromCustomer): ?array
+    {
+        $rows = array_values($rows);
+        $time = fn (array $row): int => strtotime((string) ($row['sent_at'] ?? '')) ?: 0;
+        $theirs = array_filter($rows, $fromCustomer);
+        uksort($theirs, fn ($a, $b) => [$time($rows[$b]), $a] <=> [$time($rows[$a]), $b]);
+        foreach ($theirs as $index => $row) {
+            if (($row['reply_status'] ?? '') === 'needs_reply') {
+                return $row;
+            }
+            $thread = CrmMail::threadSubject($row);
+            $answered = false;
+            foreach ($rows as $other => $candidate) {
+                if ($fromCustomer($candidate) || $thread === '' || CrmMail::threadSubject($candidate) !== $thread) {
+                    continue;
+                }
+                [$ours, $asked] = [$time($candidate), $time($row)];
+                if ($ours && $asked ? $ours > $asked : $other < $index) {
+                    $answered = true;
+                    break;
+                }
+            }
+            if (! $answered) {
+                return $row;
+            }
+        }
+
+        return $theirs ? reset($theirs) : null;
     }
 
     /** Dates actually supplied to this draft, by channel. Separate clocks keep a later email from hiding a new chat. */

@@ -50,6 +50,18 @@
     "discovery_fields": "Zu prüfende Rechercheergebnisse",
     "writing_samples": "Schreibproben des Kunden",
     "style_fields": "Markenstimme und E-Mail-Hinweise",
+    "currency": "Währung: {{currency}}, laut: {{basis}}.",
+    "currency_unknown": "Die Währung steht nicht fest: Bis dahin nennt dieser Entwurf keinen Preis.",
+    "currency_basis": {
+      "approved_quote": "freigegebenes Angebot",
+      "manager_instruction": "Anweisung eines Managers",
+      "our_earlier_quotation": "unser früheres Angebot",
+      "customer_wrote": "Angabe des Kunden",
+      "recorded_on_lead": "Eintrag im Lead",
+      "customer_country": "Land des Kunden",
+      "only_currency_of_our_prices": "einzige Währung unserer Preise",
+      "house_currency": "Währung der Organisation"
+    },
     "history_limited": "Dieser Entwurf nutzt eine Auswahl aus dem erfassten Verlauf."
   },
   "mail": {

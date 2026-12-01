@@ -334,7 +334,10 @@ class KnowledgeService
             $parts[] = "Q: {$item->question}\nA: {$item->answer}";
         }
         foreach ($this->excerpts($words, $orgId, $brand) as $doc) {
-            $parts[] = "From document \"{$doc['title']}\":\n{$doc['excerpt']}";
+            // A background document is history and marketing: the visitor's assistant is told so with the passage.
+            $parts[] = $doc['kind'] === 'background_document'
+                ? "From background document \"{$doc['title']}\" (history and marketing, may be out of date: never quote a price, a delivery time or a promise from it):\n{$doc['excerpt']}"
+                : "From document \"{$doc['title']}\":\n{$doc['excerpt']}";
         }
 
         return implode("\n\n", $parts);
@@ -345,7 +348,7 @@ class KnowledgeService
         if (! $words) {
             return [];
         }
-        $docs = $this->documents($orgId, $brand)->select(['id', 'file_name', 'extracted_text'])
+        $docs = $this->documents($orgId, $brand)->select(['id', 'file_name', 'extracted_text', 'reference_only'])
             ->where(function ($q) use ($words) {
                 foreach ($words as $word) {
                     $q->orWhereLike('extracted_text', "%{$word}%");
@@ -368,7 +371,7 @@ class KnowledgeService
                 }
             }
             if ($score > 0) {
-                $best[] = ['score' => $score, 'id' => 'doc-'.$doc->id, 'kind' => 'brand_document',
+                $best[] = ['score' => $score, 'id' => 'doc-'.$doc->id, 'kind' => $doc->reference_only ? 'background_document' : 'brand_document',
                     'title' => $doc->file_name, 'excerpt' => trim($excerpt)];
                 usort($best, fn ($a, $b) => $b['score'] <=> $a['score']);
                 $best = array_slice($best, 0, 4);
@@ -413,12 +416,19 @@ class KnowledgeService
                 return;
             }
 
-            $text = match ($doc->mime_type) {
-                'text/plain' => file_get_contents($fullPath),
-                'application/pdf' => $this->extractFromPdf($fullPath),
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => $this->extractFromDocx($fullPath),
+            // The stored type is what the server guessed from the bytes at upload, and a Word file is a zip
+            // archive that some guessers name as one. The file's own name settles what the guess leaves open.
+            $extension = strtolower(pathinfo((string) $doc->file_name, PATHINFO_EXTENSION));
+            $text = match (true) {
+                $doc->mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', $extension === 'docx' => $this->extractFromDocx($fullPath),
+                $doc->mime_type === 'application/pdf', $extension === 'pdf' => $this->extractFromPdf($fullPath),
+                $doc->mime_type === 'text/plain', $extension === 'txt' => file_get_contents($fullPath),
                 default => null,
             };
+            if (is_string($text)) {
+                $text = trim(mb_scrub($text));
+                $text = $text === '' ? null : $text;
+            }
 
             if ($text === null) {
                 $doc->update(['processing_status' => 'failed']);
@@ -460,6 +470,12 @@ class KnowledgeService
 
     private function extractFromDocx(string $path): ?string
     {
+        // The words are read straight from the file's XML (2026-12-01): building the whole document failed on a
+        // logo saved as EMF or SVG, dropped text inside content controls and read deleted tracked changes as text.
+        $text = \App\Support\DocxText::read($path);
+        if ($text !== null) {
+            return $text;
+        }
         if (!class_exists(\PhpOffice\PhpWord\IOFactory::class)) {
             Log::warning('phpoffice/phpword not installed, skipping DOCX extraction');
             return null;

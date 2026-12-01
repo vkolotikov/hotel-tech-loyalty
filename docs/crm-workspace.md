@@ -541,6 +541,71 @@ the instructions) and `LeadAssistantTest` (the plan fields and their order, the 
 On 1 December the old and the new code were run with the production model on synthetic leads (the handoff of that day
 has the drafts' differences); the writing on real correspondence is for the people who send it to judge.
 
+### The live audit of 1 December: money, the latest message, documents, the search
+
+Seven drafts on four FDS Cards leads were read against their correspondence (owner, 2026-12-01). What each showed,
+and what now holds. The cases are tests: `tests/Feature/CrmWorkspace/EmailAuditRegressionTest.php`.
+
+**One currency per enquiry, settled before anything is written** (`App\Services\Crm\EmailPricing`). The writer was
+handed `lead.currency`, which fell back to the organisation's own currency when the lead recorded none: a UK enquiry was
+quoted in it, and an Australian customer we had quoted in AUD was asked about prices in it. The lead now names no money
+at all. `pricing.currency` is settled with its reason (`currency_basis`), most binding first: the approved quote, a
+manager's instruction, what we already quoted this customer, the customer's own words, the lead's record, the
+customer's country when our prices exist in its currency (the contact's country, else the address's country domain,
+else an unambiguous calling code), the only currency our prices are in, the organisation's currency when our prices
+exist in it. Nothing settled means no amount in the draft and a note. `EmailPriceCheck` refuses an amount in another
+currency, and the correction names the currency. **Sources used** shows the currency and what settled it. The
+candidates that lost are not sent to the writer.
+
+**What we already quoted is kept, with what it was for** (`pricing.quoted_by_us`): the passages of our own emails,
+WhatsApp messages and logged outgoing emails that state an amount, each with the lines around it, newest first, read
+from every captured message before anything is shortened. Such a figure may be restated; with an approved quote on the
+opportunity only the quote's figures may. The mailbox reader fetches our own messages in the reply's thread before
+older mail, and a logged email is kept to 4,000 characters (a note to 1,500). A draft that states amounts and none of
+the enquiry's own (a manager's, ours) carries the note that a list price has taken their place. A value or rate
+recorded on the lead is the team's bookkeeping: it is under `pricing.crm_record_not_a_quotation` and supports no figure.
+
+**The customer's latest unanswered email is the one to answer** (`CustomerCorrespondence::toAnswer`, used by the
+mailbox reader and the draft alike). The sync marks the last message of each thread but runs behind the mailbox, so an
+older marked thread could be answered instead of the message that had just arrived. The captured rows now decide: their
+newest email that we have not answered in its thread, else their newest. `conversation.state.reply_is` says
+`continuation` when we had written before it: a file sent, a correction or a confirmation is acknowledged with the next
+step, and settled prices, quantities and terms are not reopened. The lead's first request is `lead.original_enquiry`,
+named as that. **Open questions** list only what the message being answered leaves open.
+
+**No payment hold on the writer's own word** (`App\Services\Crm\EmailTermsGuard`): a sentence that holds a payment,
+promises a refund, cancels an order or waives a charge needs something behind it — a manager's instruction for this
+enquiry, the brand's answers or terms, what we already wrote, or the customer raising it. Otherwise it is sent back
+once by name and, if it returns, taken out with the rest of the email kept and a note for staff. It reads words in five
+languages and catches the plain cases.
+
+**The checklist stays with staff.** The instruction to "say exactly what is missing and what settles it" (earlier the
+same day) put the technical gap list into the customer's email. One sentence now names the open points together; who
+checks what is for **Open questions** and the recommendations.
+
+**A reply nobody needs, a follow-up somebody asked for.** Unchanged and now held by a test: Response email waits when we
+already answered and the next move is the customer's; Follow-up writes unless the buyer named a later date or our last
+message is under three days old.
+
+**Documents.** A Word file was read by building the whole document, which failed on a logo saved as EMF or SVG ("Could
+not be read"), dropped text inside content controls and read deleted tracked changes as text. `App\Support\DocxText`
+reads the words from the file's own XML. The stored type no longer decides alone: the file's name settles what the
+upload's guess left open. A document is now either current or **Background only** (history and marketing): a manager
+switches it under **AI assistant → Knowledge → Documents** (`PUT knowledge/documents/{id}`, `reference_only`). A
+background passage reaches the writer as `background_document`, supports no price, rate, lead time or promise
+(`EmailPriceCheck` ignores it), and the website's assistant is told the same with the passage. A document that could not
+be read before this release is background from the moment it becomes readable, until a manager says it is current.
+After a deploy: press **Read again** on a document marked "Could not be read", open **What the assistant read**, and
+decide which it is. The reviewed-text way stays: **Knowledge → Answers → Draft from a text** turns pasted text into
+answers a manager approves one by one.
+
+**The search.** One pooled search matched "cards" and "price" in every answer: an ordinary card enquiry was handed
+reseller, membership and digital-profile answers. When the search plan names topics, each is looked up on its own and
+weighed by how rare its words are in this library, and an answer about the reseller or referral programme is for a
+buyer who asks about one. A message that continues a conversation is planned for what it asks, three phrases at most.
+
+Not changed: the saved business profile and knowledge answers are read, never written, by all of this.
+
 ### Lead navigation and FDS Cards pricing
 
 **Open value** on Leads, Today and Insights shows one total. FDS Cards and its organisation's all-brand view report in euros. Other brands use the venue

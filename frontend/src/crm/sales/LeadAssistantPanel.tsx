@@ -260,6 +260,9 @@ function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage
         ))}
       </dl>
       <div className="mt-3 space-y-2 border-t border-a-border pt-3 text-xs text-a-text-2">
+        {coverage.currency_basis && <p>{coverage.currency
+          ? t('crm.sales.context.currency', { currency: coverage.currency, basis: t(`crm.sales.context.currency_basis.${coverage.currency_basis}`) })
+          : t('crm.sales.context.currency_unknown')}</p>}
         {coverage.email_state !== 'captured' && <p>{t(`crm.sales.mail.${coverage.email_state}`)}</p>}
         {coverage.whatsapp_state && coverage.whatsapp_state !== 'connected' && <p>{t('crm.whatsapp.title')} · {t(`crm.whatsapp.state.${coverage.whatsapp_state}`)}</p>}
         {coverage.history_limited && <p>{t('crm.sales.context.history_limited')}</p>}

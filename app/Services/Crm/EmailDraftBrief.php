@@ -16,6 +16,9 @@ final class EmailDraftBrief
     private const STYLE = ['email_instructions' => 'email_instructions', 'voice' => 'brand_voice',
         'guidelines' => 'sales_and_claims_guidance', 'next_step' => 'preferred_next_step', 'goal' => 'conversation_goal'];
 
+    /** The lead's own money fields: never a quotation, and read by the writer only through pricing. */
+    private const MONEY = ['currency', 'recorded_rate', 'recorded_currency', 'internal_estimated_deal_value'];
+
     /** Replaced by the timeline, or of no use to a person writing an email. */
     private const DROPPED = ['recent_matched_emails', 'recent_activities', 'recent_chat_messages', 'recent_whatsapp_messages',
         'inbound_email_subject', 'verified_latest', 'email_capture_state', 'whatsapp_capture_state'];
@@ -44,12 +47,23 @@ final class EmailDraftBrief
         $facts = array_diff_key($business, self::STYLE);
         $unreviewed = array_values(array_intersect($input['content_planner_fields'] ?? [], array_keys($facts)));
 
+        // Money has one place, pricing. A value recorded on the lead is the team's bookkeeping and goes there
+        // marked as such; the lead itself names no currency, least of all the organisation's default.
+        $lead = self::present(array_diff_key($input['lead'] ?? [], array_flip(self::MONEY)));
+        if (isset($lead['requests'])) {
+            // What the customer first asked for, as recorded when the lead was made: the reply target is what they ask now.
+            $lead = ['original_enquiry' => $lead['requests'], ...array_diff_key($lead, ['requests' => true])];
+        }
+        $target = $conversation['reply_target'] ?? null;
         $brief = [
             'our_business' => $facts,
             'our_business_fields_not_reviewed_in_crm' => $unreviewed,
             'brand_knowledge' => $input['brand_knowledge'] ?? [],
             'project_evidence' => $evidence,
-            'lead' => self::present($input['lead'] ?? []),
+            // The writer is told what was settled and why, never the candidates that lost: the organisation's own
+            // currency named anywhere in what it reads is how a UK enquiry came to be quoted in it.
+            'pricing' => Arr::only($input['pricing'] ?? [], ['currency', 'currency_basis', 'record_differs', 'quoted_by_us', 'crm_record_not_a_quotation']),
+            'lead' => $lead,
             'contact' => self::present($input['contact'] ?? []),
             'customer_account' => self::present($input['customer_account'] ?? []),
             'reviewed_customer_business' => $input['reviewed_customer_business'] ?? [],
@@ -61,12 +75,12 @@ final class EmailDraftBrief
                     'whatsapp' => $conversation['whatsapp_capture_state'] ?? null]),
                 ...array_diff_key($conversation, array_flip([...self::DROPPED, 'reply_target', 'latest_customer_update'])),
                 'timeline' => $timeline,
-                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now),
+                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now, $target['at'] ?? null),
                 'latest_customer_update' => $conversation['latest_customer_update'] ?? null,
-                'reply_target' => $conversation['reply_target'] ?? null,
+                'reply_target' => $target,
             ],
         ];
-        foreach (['our_business_fields_not_reviewed_in_crm', 'customer_account', 'reviewed_customer_business', 'unreviewed_discovery', 'reviewed_strategies'] as $key) {
+        foreach (['our_business_fields_not_reviewed_in_crm', 'pricing', 'customer_account', 'reviewed_customer_business', 'unreviewed_discovery', 'reviewed_strategies'] as $key) {
             if ($brief[$key] === []) {
                 unset($brief[$key]);
             }
@@ -75,7 +89,7 @@ final class EmailDraftBrief
             unset($brief['conversation']['captured']);
         }
         $used = ['our_business', 'content_planner_fields', 'reviewed_profile_evidence', 'customer_sources', 'chatbot_guidance',
-            'brand_knowledge', 'project_evidence', 'lead', 'contact', 'customer_account', 'reviewed_customer_business',
+            'brand_knowledge', 'project_evidence', 'pricing', 'lead', 'contact', 'customer_account', 'reviewed_customer_business',
             'unreviewed_discovery', 'reviewed_strategies', 'conversation'];
 
         // The request itself comes last: the language, what staff asked for and what is being revised.
@@ -126,7 +140,7 @@ final class EmailDraftBrief
      * Who owes the next message, and for how long. Counted from captured records only: a message sent
      * outside the CRM's channels is not seen, which the writer is told.
      */
-    public static function state(array $timeline, array $verified, ?string $received, int $now): array
+    public static function state(array $timeline, array $verified, ?string $received, int $now, ?string $target = null): array
     {
         $last = ['customer' => 0, 'us' => 0];
         $times = [];
@@ -158,8 +172,13 @@ final class EmailDraftBrief
             default => 'unknown',
         };
         $days = fn (int $at): ?int => $at > 0 ? max(0, intdiv($now - $at, 86400)) : null;
+        // A message to answer after we have already written to this customer continues that conversation:
+        // a file sent, a correction, a confirmation. It is not a new enquiry to be quoted from the start.
+        $asked = strtotime((string) $target) ?: 0;
+        $before = array_filter($times, fn ($time) => $time[0] === 'us' && ($asked === 0 || $time[1] === 0 || $time[1] < $asked));
 
         return array_filter([
+            'reply_is' => $before ? 'continuation' : 'first_answer',
             'next_message_owed_by' => $owed,
             'customer_waiting_days' => $owed === 'us' ? $days($theirs) : null,
             'days_since_customer_last_wrote' => $days($last['customer']),

@@ -24,6 +24,8 @@ final class LeadAssistantWriter
 
     private const PRICE_CORRECTION = 'The amount or tax basis could not be verified for this project. Use only applicable approved figures. If none apply, give the supported scope or feasibility response without an amount and identify what is needed for a quote.';
 
+    private const TERMS_CORRECTION = 'Nobody authorised a change to payment or agreed terms. Remove this sentence and put the suspected mismatch in a review note for staff:';
+
     public function __construct(private LeadAssistantContext $context, private AiUsageService $usage) {}
 
     public function generate(Inquiry $lead, Brand $brand, Organization $org, User $user, array $run, array $strategies, string $feature = 'crm_sales_assistant'): array
@@ -70,6 +72,9 @@ final class LeadAssistantWriter
             }
             $input['manager_guidance'] = array_slice($guidance, -6);
             $meta['manager_guidance'] = $input['manager_guidance'];
+            // One currency for the email and for every note beside it, settled before anything is written.
+            $input['pricing'] = EmailPricing::settle($input);
+            $meta['coverage'] += ['currency' => $input['pricing']['currency'], 'currency_basis' => $input['pricing']['currency_basis']];
             $knowledge = $input['brand_knowledge'];
             unset($input['brand_knowledge']['plan']);
             $meta['knowledge_trace'] = ['questions' => $knowledge['plan']['questions'] ?? [],
@@ -142,18 +147,22 @@ final class LeadAssistantWriter
     {
         $priced = $this->pricedDraft($original, $input);
         $unsafe = $this->text($raw['unsafe_statement'] ?? '', 1200);
-        if ($priced !== null && $unsafe === '') {
-            return $priced;
+        // A payment hold, a refund, a cancellation or a waiver nobody authorised is an unsafe sentence too.
+        $terms = $unsafe === '' ? EmailTermsGuard::sentence($original['subject']."\n".$original['body'], $input) : null;
+        if ($priced !== null && $unsafe === '' && $terms === null) {
+            return $this->notedProjectPrice($priced, $input, $run['language']);
         }
-        if (empty($input['project_evidence']['approved_quote'])) {
-            $corrections = array_values(array_filter([$priced === null ? self::PRICE_CORRECTION : '', $unsafe]));
+        if (empty($input['project_evidence']['approved_quote']) || $terms !== null) {
+            $corrections = array_values(array_filter([$priced === null ? $this->priceCorrection($original, $input) : '', $unsafe,
+                $terms === null ? '' : self::TERMS_CORRECTION.' '.$terms]));
             try {
                 $edit = $write($input + ['corrections' => $corrections, 'candidate_to_correct' => $original['body']], true);
                 $candidate = $this->result($edit, $run['mode'], true, $run['language'], 'correction');
-                if ($candidate['decision'] === 'draft' && trim($edit['unsafe_statement'] ?? '') === '') {
+                if ($candidate['decision'] === 'draft' && trim($edit['unsafe_statement'] ?? '') === ''
+                    && EmailTermsGuard::sentence($candidate['subject']."\n".$candidate['body'], $input) === null) {
                     $corrected = $this->pricedDraft($candidate, $input);
                     if ($corrected !== null) {
-                        return $corrected;
+                        return $this->notedProjectPrice($corrected, $input, $run['language']);
                     }
                 }
             } catch (CrmAssistantGenerationFailed $error) {
@@ -166,7 +175,35 @@ final class LeadAssistantWriter
             }
         }
 
-        return $this->safeRemainder($original, $input, $unsafe, $run['language']);
+        return $this->safeRemainder($original, $input, $unsafe !== '' ? $unsafe : (string) $terms, $run['language'], $terms !== null);
+    }
+
+    /** What to put right about an amount: the wrong currency is named, so the correction is not another guess. */
+    private function priceCorrection(array $draft, array $input): string
+    {
+        $currency = $input['pricing']['currency'] ?? null;
+
+        return $currency && EmailPriceCheck::wrongCurrency($draft['subject']."\n".$draft['body'], $input)
+            ? 'This enquiry is priced in '.$currency.'. State amounts in '.$currency.' only. '.self::PRICE_CORRECTION
+            : self::PRICE_CORRECTION;
+    }
+
+    /**
+     * A price was already given for this enquiry, by a manager or in what we wrote to the customer, and the draft
+     * states amounts and none of them: a list price has taken its place. That is for staff to see, not to find out.
+     */
+    private function notedProjectPrice(array $draft, array $input, string $staffLanguage): array
+    {
+        $project = EmailPriceCheck::projectAmounts($input);
+        if (! $project || ! empty($input['project_evidence']['approved_quote'])) {
+            return $draft;
+        }
+        $stated = EmailPriceCheck::amountsIn($draft['subject']."\n".$draft['body'], (string) ($input['pricing']['currency'] ?? ''));
+        if ($stated && ! array_intersect($stated, $project)) {
+            $draft['review_notes'] = array_slice(array_values(array_unique([trans('crm_email.check_project_price', [], $staffLanguage), ...$draft['review_notes']])), 0, 3);
+        }
+
+        return $draft;
     }
 
     private function pricedDraft(array $result, array $input): ?array
@@ -179,7 +216,7 @@ final class LeadAssistantWriter
             ? [...$result, 'subject' => $subject, 'body' => $body] : null;
     }
 
-    private function safeRemainder(array $draft, array $input, string $unsafe, string $staffLanguage): array
+    private function safeRemainder(array $draft, array $input, string $unsafe, string $staffLanguage, bool $terms = false): array
     {
         $tag = $draft['email_language'] ?: ($input['contact']['preferred_language'] ?? $staffLanguage);
         $language = strtolower(strtok($tag ?: $staffLanguage, '-_') ?: $staffLanguage);
@@ -211,7 +248,7 @@ final class LeadAssistantWriter
             $body = trim($body."\n\n".trans('crm_email.confirm_details', [], $language));
         }
         $draft['body'] = $body;
-        $note = $unsafe !== '' ? 'check_specification' : (($quote['status'] ?? '') === 'valid' ? 'check_agreement' : 'check_price');
+        $note = $terms ? 'check_terms' : ($unsafe !== '' ? 'check_specification' : (($quote['status'] ?? '') === 'valid' ? 'check_agreement' : 'check_price'));
         $draft['review_notes'] = array_slice(array_values(array_unique([...$draft['review_notes'], trans('crm_email.'.$note, [], $staffLanguage)])), 0, 3);
 
         return $draft;

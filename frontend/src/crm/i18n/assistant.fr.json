@@ -41,6 +41,11 @@
   },
   "discard": "Annuler les changements",
   "documents": {
+    "background": "Contexte uniquement",
+    "make_background": "Marquer {{name}} comme simple contexte (historique et marketing)",
+    "make_current": "Utiliser {{name}} comme faits actuels",
+    "now_background": "Contexte uniquement : aucun prix ni délai de livraison n’en est tiré.",
+    "now_current": "Faits actuels : l’assistant peut s’en servir pour répondre.",
     "bad_type": "Ce fichier ne peut pas être lu. Choisissez un PDF, un fichier Word (.docx) ou un fichier texte (.txt), jusqu’à 10 Mo.",
     "completed": "Lu",
     "delete": "Supprimer {{name}}",
