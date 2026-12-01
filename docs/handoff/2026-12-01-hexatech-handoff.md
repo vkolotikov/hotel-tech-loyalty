@@ -312,16 +312,28 @@ new); the whole PHP suite by `scripts/test-php.sh` on SQLite: 82 scopes, 8,117 p
 clean on the nine changed PHP files; `npx tsc -b`, eslint on the changed files and the whole vitest suite (7,685) green.
 Not run on PostgreSQL: the two new queries are a plain ordered read of `pipeline_stages` and of `knowledge_items`.
 
-The provider (api.openai.com) is not reachable from the cloud container, so **the real model was not run**. In its
-place the exact old and new requests for three synthetic leads (a German first enquiry answered six days late, an
-English second follow-up, an English proposal with a product limit) were given to a stand-in model (Claude Sonnet,
-blind to which was which). German enquiry: the old draft named no delivery time; the new one opens with an apology for
-the wait, then production 7–10 working days and shipping 2–3, the sample pack, the two nearest listed prices and one
-request (the artwork file). Follow-up: the old request answered "wait"; the new one wrote a second follow-up from a
-different angle with one question. Proposal: both sound; the new one opens on the requirement, quotes no price of
-another product and lists the three things needed. Two faults of the new instructions showed there and were put right:
-staff notes written in the email's language, and the answer counted as a follow-up. A stand-in is not the production
-model: judge the first real drafts.
+**With the real model.** The owner saved an OpenAI key on the cloud environment (a network secret for
+`api.openai.com`; the proxy injects it, no variable holds it). The code of main and of this branch each wrote, with
+GPT-6.2 Sol, for three synthetic leads of a made-up card maker with twelve knowledge answers in English:
+
+- *A German first enquiry, answered six days late* (price, delivery time to Munich, a sample). Main found 2 knowledge
+  answers and wrote "we are clarifying the production time with our workshop and checking the transit time
+  separately". This branch found 7 (the search phrases worked with the real model) and wrote: an apology in a clause,
+  production 7–10 working days after the proof, DHL Express 2–3 more, the sample pack and its price, the two nearest
+  listed prices with an exact quote offered for 200, and one request (the vector file, proof within a working day).
+  Open questions for staff: the exact price for 200, the shipping charge. With a manager's comment giving both, the
+  next draft stated them and left nothing open.
+- *A second follow-up* (answered 15 days ago, one reminder 8 days ago, no reply). Main and the first version of this
+  branch both answered "wait: the next move is hers". The instructions now say that silence is the reason for a
+  follow-up, and wait is for a later date the buyer named or a last message under three days old; the model then wrote
+  47 words from a new angle ("your layout doesn't have to be final … could you send the layout you have so far?"). A
+  lead whose buyer wrote "our partners meet on the 16th, I will come back after that" still gets "wait".
+- *A proposal with a product limit* (40 NFC cards in metal; minimum 50; no hybrid price in the library). Both sound;
+  this branch's opens on the requirement, says what is checked before the quote and lists three open questions for
+  staff.
+
+Before the key arrived the same requests went to a stand-in model (Claude Sonnet); that caught staff notes written in
+the email's language and the answer counted as a follow-up, both put right in the instructions.
 
 **Set-up notes for the next session on a cloud container.** PHP 8.5 was built from the source tarball inside
 `mirror.gcr.io/library/php:8.5-cli` (`dockerd` has to be started by hand; `docker create` + `docker cp
@@ -332,7 +344,7 @@ notes say; `phpstan/phpstan` has no `source` in the lock and is fetched from `gi
 
 **Left open**
 
-- A run with the real model on real correspondence, and the owner's reading of the first drafts.
+- The owner's and the team's reading of the first drafts on real correspondence.
 - Company style is only as good as what is saved: Settings → Our business → Brand voice, Sales and claims guidance,
   Email writing instructions (with a pasted example). With none saved a draft is neutral and now says so.
 - A price our own earlier email quoted is not a source for the price check; restating it needs the approved quote or a

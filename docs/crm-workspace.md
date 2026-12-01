@@ -527,7 +527,9 @@ fact asked for, an answer, a request or the next step; nothing that could go unc
 who may authorise terms, the commercial limits, style, and one task per kind. The commercial rules are the earlier ones,
 word for word; `EmailPriceCheck` and `LeadQuote` enforce them whatever the instructions say, and they keep reading the
 context as it was collected. A follow-up is told which one it is (`our_messages_since_customer_last_wrote`, the pipeline
-stage): a short question first, another angle second, from the third on whether to keep the project open. A reply to a
+stage): a short question first, another angle second, later whether to keep the project open. Staff asked for it, so
+the buyer's silence is the reason to write and never by itself a reason to wait: **Wait before emailing** is for a later
+date the buyer named, or a last message of ours under three days old. A reply to a
 customer who waited more than three days says so in a few words. `lead.pipeline_stages_in_order` shows the step the
 message should lead to. Briefs and strategies keep the context as it was.
 
@@ -536,7 +538,8 @@ draft says so and links to **Our business**: without them a draft can only be ne
 
 Tests: `tests/Unit/Support/EmailDraftBriefTest.php` (the timeline, the state, style apart from facts, the limits kept in
 the instructions) and `LeadAssistantTest` (the plan fields and their order, the search phrases, a failed search plan).
-The quality of the writing itself can only be judged with the real model on real correspondence.
+On 1 December the old and the new code were run with the production model on synthetic leads (the handoff of that day
+has the drafts' differences); the writing on real correspondence is for the people who send it to judge.
 
 ### Lead navigation and FDS Cards pricing
 
