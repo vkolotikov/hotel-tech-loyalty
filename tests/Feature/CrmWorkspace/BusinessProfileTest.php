@@ -22,7 +22,7 @@ class BusinessProfileTest extends TestCase
         $this->setUpCrmWorkspace();
         $this->setUpLeadAssistantTables();
         $this->org->setWorkspace('content', false);
-        config(['openai.api_key' => 'test-key-for-http-fake']);
+        config(['openai.api_key' => 'test-key-for-http-fake', 'openai.crm_email_search_planner' => false]);
         Http::preventStrayRequests();
         Queue::fake();
     }

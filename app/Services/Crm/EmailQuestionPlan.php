@@ -13,11 +13,17 @@ final class EmailQuestionPlan
             || preg_match('/(?:^|\R)\s*(?:[23][.)]|[②③２３])\s/u', $request) === 1 || preg_match(self::PARTNER, $request) === 1;
     }
 
-    public static function searches(string $request, string $background = ''): array
+    /**
+     * @param list<string> $phrases the request's topics in the library's own words (EmailSearchPlanner). They are
+     *                              looked up first; what a topic is (a sample, a reseller's price) is still read by
+     *                              the patterns below, from the customer's words and the phrase alike.
+     */
+    public static function searches(string $request, string $background = '', array $phrases = []): array
     {
-        $partner = (bool) preg_match(self::PARTNER, $request.' '.$background);
+        $partner = (bool) preg_match(self::PARTNER, $request.' '.$background.' '.implode(' ', $phrases));
         $questions = [];
         $lines = preg_split('/\R+|;\h*|(?<=[?!？。!])\h*|(?<=\.)\h+/u', mb_substr($request, 0, 12000), -1, PREG_SPLIT_NO_EMPTY);
+        $lines = [...$phrases, ...$lines];
         if ($background !== '') {
             $lines[] = mb_substr($background, 0, 600);
         }

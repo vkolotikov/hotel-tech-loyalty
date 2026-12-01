@@ -265,3 +265,99 @@ Nothing for release 9.
 - Teach the AI's form does not re-read after another manager saved; a reload shows it.
 - The assistant's conversation still lives in the browser's session.
 - Everything left open in `2026-11-30-hexatech-handoff.md` still stands.
+
+## A second session this day: CRM email drafts ("more broad than what we needed")
+
+Branch `claude/kind-fermat-s737hn`, cut from main at `40c04fa`. Runbook: `docs/crm-workspace.md` "How an email is
+planned and written (2026-12-01)". Rules: `CLAUDE.md`, CRM-workspace code rules, "Customer email drafts".
+
+**The owner's request** (with a picture of a lead's AI tools → Response email): "I struggled in CRM portal AI email
+response feature … Main goal is to generate responses, follow ups, new proposals with AI, regarding customer details,
+previous communications etc, using our company style, best email practice, achieve our goals with communication … Now
+it works, but emails not quite good enough, it is more broad than what we needed, review the system and provide
+necessary improvements."
+
+**What was found.** The pipeline was sound where it had been worked on most (commercial limits, price checks, quote
+arithmetic, holds). The drafts were general for reasons upstream of the writing:
+
+1. The search for company knowledge matches words. A request in another language, or in other terms than the
+   library's, found little: on a synthetic German enquiry (price, delivery time, sample) it returned two of the six
+   answers that mattered and nothing on production or shipping, so the draft could only say "we will tell you once
+   production confirms".
+2. The writer got five separate lists of messages and no statement of who owes the next message, how long the customer
+   has waited or how many times we already wrote. Our own sent emails were labelled `other`.
+3. Brand voice, email instructions, sales guidance, the preferred next step and the goal sat among sixteen "our
+   business" fields beside the overview, values and proof; the instructions named none of them. The website chat's
+   persona was sent too.
+4. The instructions were five dense paragraphs, four of them about what must not be promised. Nothing said what a good
+   email is, what it is for at this stage of the pipeline, or which follow-up this one is.
+
+**What changed** (all in the writer; the commercial rules and the server's checks are as they were):
+
+- `Crm\EmailDraftBrief`: one `conversation.timeline` with each message's side, `conversation.state`, `writing_style`
+  apart from `our_business`, no chat persona, no duplicates.
+- `Crm\EmailDraftPrompt`: the instructions in sections — reading the input, the plan, substance, the thread, who may
+  authorise terms, commercial limits, style — and one task per kind. A late reply says so; a follow-up knows its number.
+- The plan fields `intent`, `unanswered`, `next_step` for all three kinds, before the subject and body. Staff see them
+  under Conversation assessment, open when something is unanswered, with the hint to add the facts and revise.
+- `Crm\EmailSearchPlanner`: one short request before a reply or proposal for search phrases in the library's own words
+  and the titles an answer needs; fail-open; `CRM_EMAIL_SEARCH_PLANNER=false` switches it off. It is a second paid
+  request per reply or proposal (the email model at low reasoning, a few hundred tokens out).
+- Pipeline steps and the day the enquiry was received reach the writer; the enquiry form's fields join the search.
+- The workspace: the count of saved style fields under Sources used, a notice when none is saved, and the email
+  instructions hint now says an email one was happy with can be pasted as an example of style.
+
+**How it was checked.** `tests/Unit/Support/EmailDraftBriefTest.php` (4) and `LeadAssistantTest` (30, four of them
+new); the whole PHP suite by `scripts/test-php.sh` on SQLite: 82 scopes, 8,117 passed, 31 skipped, 0 failed; PHPStan
+clean on the nine changed PHP files; `npx tsc -b`, eslint on the changed files and the whole vitest suite (7,685) green.
+Not run on PostgreSQL: the two new queries are a plain ordered read of `pipeline_stages` and of `knowledge_items`.
+
+**With the real model.** The owner saved an OpenAI key on the cloud environment (a network secret for
+`api.openai.com`; the proxy injects it, no variable holds it). The code of main and of this branch each wrote, with
+GPT-6.2 Sol, for three synthetic leads of a made-up card maker with twelve knowledge answers in English:
+
+- *A German first enquiry, answered six days late* (price, delivery time to Munich, a sample). Main found 2 knowledge
+  answers and wrote "we are clarifying the production time with our workshop and checking the transit time
+  separately". This branch found 7 (the search phrases worked with the real model) and wrote: an apology in a clause,
+  production 7–10 working days after the proof, DHL Express 2–3 more, the sample pack and its price, the two nearest
+  listed prices with an exact quote offered for 200, and one request (the vector file, proof within a working day).
+  Open questions for staff: the exact price for 200, the shipping charge. With a manager's comment giving both, the
+  next draft stated them and left nothing open.
+- *A second follow-up* (answered 15 days ago, one reminder 8 days ago, no reply). Main and the first version of this
+  branch both answered "wait: the next move is hers". The instructions now say that silence is the reason for a
+  follow-up, and wait is for a later date the buyer named or a last message under three days old; the model then wrote
+  47 words from a new angle ("your layout doesn't have to be final … could you send the layout you have so far?"). A
+  lead whose buyer wrote "our partners meet on the 16th, I will come back after that" still gets "wait".
+- *A proposal with a product limit* (40 NFC cards in metal; minimum 50; no hybrid price in the library). Both sound;
+  this branch's opens on the requirement, says what is checked before the quote and lists three open questions for
+  staff.
+
+Before the key arrived the same requests went to a stand-in model (Claude Sonnet); that caught staff notes written in
+the email's language and the answer counted as a follow-up, both put right in the instructions.
+
+**Deployed** on 1 December by the source-patch recipe: a worktree from `origin/main` at `40c04fa`, the 29 files of
+`git diff --name-status` applied (4 added, 25 changed, none deleted, no migration), parity empty against the branch
+tip. On the artifact: `tests/Feature/CrmWorkspace`, `tests/Unit/Support`, `tests/Feature/Crm`, `tests/Unit/Chatbot`,
+`tests/Feature/Chatbot`, `tests/Feature/Ai` — 900 passed, 1 skipped, 0 failed; `npx tsc -b`; vitest 7,685 passed; a
+fresh build. The live check looks in the CRM bundle (`/spa/assets/CrmApp-*.js`) for `neutral business style`, a
+sentence only this source has. Nothing to set in Laravel Cloud: the search plan is on unless
+`CRM_EMAIL_SEARCH_PLANNER=false` is added. A lead tab left open across the deploy shows drafts made before it as they
+were; a fresh draft uses the new writer.
+
+**Set-up notes for the next session on a cloud container.** PHP 8.5 was built from the source tarball inside
+`mirror.gcr.io/library/php:8.5-cli` (`dockerd` has to be started by hand; `docker create` + `docker cp
+<id>:/usr/src/php.tar.xz`). `apt` reaches `archive.ubuntu.com` over plain HTTP only and hangs on
+`security.ubuntu.com`: disable that source first. Composer's dist cache is filled from shallow fetches as the 31 October
+notes say; `phpstan/phpstan` has no `source` in the lock and is fetched from `github.com/phpstan/phpstan` at its
+`dist.reference`. Tests need a local `.env` with an `APP_KEY`.
+
+**Left open**
+
+- The owner's and the team's reading of the first drafts on real correspondence.
+- Company style is only as good as what is saved: Settings → Our business → Brand voice, Sales and claims guidance,
+  Email writing instructions (with a pasted example). With none saved a draft is neutral and now says so.
+- A price our own earlier email quoted is not a source for the price check; restating it needs the approved quote or a
+  manager's comment, as before.
+- Wording a manager approved is an example for the same lead only. Using approved emails as the brand's examples for
+  other customers would carry one customer's details into another's draft and was left alone.
+- Briefs and strategies keep the earlier context and instructions.

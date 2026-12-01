@@ -246,6 +246,16 @@ class KnowledgeService
         return $items;
     }
 
+    /**
+     * What the brand's library calls things, for a search that must use its words.
+     * @return list<string>
+     */
+    public function salesTitles(Brand $brand, int $limit = 60): array
+    {
+        return $this->items((int) $brand->organization_id, $brand)->orderByDesc('priority')->orderBy('id')->limit($limit)
+            ->pluck('question')->map(fn ($title) => mb_substr(trim((string) $title), 0, 90))->filter()->unique()->values()->all();
+    }
+
     /** Match exact model references first, then rank relevant brand answers and document passages. */
     public function forSales(string $query, Brand $brand): array
     {

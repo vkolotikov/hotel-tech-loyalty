@@ -397,6 +397,14 @@ or add the next dated one, at the end of a session.
   `AppServiceProvider` is not loaded); the sales reports are one service, `Crm\SalesReports`, for both admins; a
   company's booking revenue is shown only to an organisation that may reach bookings. Alerts (`crm/alerts`) are mounted
   once in the shell.
+- Customer email drafts (owner 2026-12-01, "more broad than what we needed"; `docs/crm-workspace.md` "How an email is
+  planned and written"): what the email writer is handed is `Crm\EmailDraftBrief` (one `conversation.timeline` with its
+  `state`, `writing_style` apart from `our_business`), what it is told `Crm\EmailDraftPrompt`; the plan fields (`intent`,
+  `unanswered`, `next_step`) stay before `subject` and `body` in the schema. A new source of style goes into
+  `writing_style`, a new fact about the thread into the timeline or its state, never a new top-level list. The server's
+  checks (`EmailPriceCheck`, `LeadQuote`) read the context as collected: keep the keys they read where they are. The
+  search phrases of `Crm\EmailSearchPlanner` are search terms only, never sent to the writer, and every failure there
+  means the local search alone.
 
 ## Time-Planner-workspace code rules
 

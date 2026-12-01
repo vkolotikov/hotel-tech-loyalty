@@ -48,7 +48,7 @@ final class AssistantEmailText
                 continue;
             }
             $seenMessages[$key] = true;
-            if (($message['from_verified_team_sender'] ?? false) && $message['direction'] === 'other' && ($at = strtotime((string) $message['sent_at']))) {
+            if (($message['from_verified_team_sender'] ?? false) && $message['direction'] !== 'from_customer' && ($at = strtotime((string) $message['sent_at']))) {
                 $later = array_filter($receipts[CrmMail::threadSubject($message)] ?? [], fn ($r) => $r['at'] > $at);
                 $confirmed = [];
                 $remaining = 2200;

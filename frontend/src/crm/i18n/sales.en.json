@@ -49,6 +49,7 @@
     "other_logged_emails": "Earlier logged emails",
     "discovery_fields": "Discovery findings to verify",
     "writing_samples": "Customer writing samples",
+    "style_fields": "Brand voice and email instructions",
     "history_limited": "This draft uses a selection from the captured history."
   },
   "mail": {
@@ -84,6 +85,8 @@
     "intent": "Customer intent",
     "next_step": "Next step",
     "unanswered": "Open questions",
+    "unanswered_hint": "Add the missing facts in the comment and revise the draft: the email then states them.",
+    "no_style": "No brand voice or email writing instructions are saved for {{brand}}, so this draft uses a neutral business style.",
     "approve": "Save reviewed wording",
     "reviewed": "Reviewed wording saved",
     "draft": "Email draft",

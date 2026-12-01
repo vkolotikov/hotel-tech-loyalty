@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { assistantKey, useAssistant, type Assistant, type Coverage } from './assistantData'
+import { assistantKey, useAssistant, type Assistant, type Coverage, type Result } from './assistantData'
 import { LeadAssistantPanel } from './LeadAssistantPanel'
 
 vi.mock('react-i18next', () => ({
@@ -17,12 +17,12 @@ const original: Coverage = {
   email_state: 'captured', strategies: [], reply_to: { channel: 'email', subject: 'Prototype timing' },
 }
 
-function render(coverage: Coverage, decision: 'draft' | 'internal_action' = 'draft') {
+function render(coverage: Coverage, decision: 'draft' | 'internal_action' = 'draft', plan: Partial<Result> = {}) {
   const client = new QueryClient()
   client.setQueryData<Assistant>(assistantKey(41), {
     brand: { id: 1, name: 'Studio' }, revision: 1, strategies: {}, run: null,
     results: { reply: { id: 'reply', generated_at: '2026-11-24T10:00:00Z', subject: 'Proof', body: 'Friday works.',
-      review_notes: ['Verify the finish internally.', 'Check the date.', 'Confirm the sample.', 'Fourth note.'], new_correspondence: true, decision, reason: 'Engineering owes an answer.', coverage } },
+      review_notes: ['Verify the finish internally.', 'Check the date.', 'Confirm the sample.', 'Fourth note.'], new_correspondence: true, decision, reason: 'Engineering owes an answer.', coverage, ...plan } },
   })
   function Panel() {
     return <LeadAssistantPanel leadId={41} recipient="buyer@example.org" mode="reply" query={useAssistant(41)}
@@ -53,6 +53,25 @@ describe('response email sources', () => {
     expect(html).not.toContain('crm.sales.email.use_activity')
     expect(html).not.toContain('Friday works.')
     expect(html).not.toContain('inquiryDetail.proposal.revise')
+  })
+
+  it('keeps what a draft had to leave open in sight, and says when the company saved no style of its own', () => {
+    const plan = { intent: 'Needs the delivery time.', next_step: 'Ask for the artwork.', unanswered: ['Transit time to Riga'] }
+    const html = render({ ...original, style_fields: 0 }, 'draft', plan)
+    expect(html).toMatch(/<details[^>]* open=""[^>]*><summary[^>]*>crm.sales.email.assessment<\/summary>/)
+    for (const word of ['Needs the delivery time.', 'Ask for the artwork.', 'Transit time to Riga', 'crm.sales.email.unanswered_hint',
+      'crm.sales.email.no_style', 'crm.sales.context.style_fields']) expect(html).toContain(word)
+
+    // Everything answered and a style saved: the assessment stays folded and nothing is said about style.
+    const settled = render({ ...original, style_fields: 2 }, 'draft', { ...plan, unanswered: [] })
+    expect(settled).toMatch(/<details[^>]*><summary[^>]*>crm.sales.email.assessment<\/summary>/)
+    expect(settled).not.toMatch(/<details[^>]* open=""[^>]*><summary[^>]*>crm.sales.email.assessment/)
+    for (const word of ['crm.sales.email.unanswered_hint', 'crm.sales.email.no_style']) expect(settled).not.toContain(word)
+
+    // A draft made before the style count was recorded says nothing either, and a held email offers no revision.
+    expect(render(original)).not.toContain('crm.sales.email.no_style')
+    const held = render({ ...original, style_fields: 0 }, 'internal_action', plan)
+    for (const word of ['crm.sales.email.unanswered_hint', 'crm.sales.email.no_style']) expect(held).not.toContain(word)
   })
 
   it('identifies a WhatsApp request, writing samples and incomplete history', () => {

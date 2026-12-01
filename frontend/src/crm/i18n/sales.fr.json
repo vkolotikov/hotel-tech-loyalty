@@ -49,6 +49,7 @@
     "other_logged_emails": "E-mails antérieurs consignés",
     "discovery_fields": "Résultats de recherche à vérifier",
     "writing_samples": "Exemples de messages du client",
+    "style_fields": "Voix de marque et consignes e-mail",
     "history_limited": "Ce brouillon utilise une sélection de l’historique enregistré."
   },
   "mail": {
@@ -84,6 +85,8 @@
     "intent": "Intention du client",
     "next_step": "Prochaine étape",
     "unanswered": "Questions en suspens",
+    "unanswered_hint": "Ajoutez les éléments manquants dans le commentaire et révisez le brouillon : l’e-mail les indiquera.",
+    "no_style": "Aucune voix de marque ni consigne de rédaction d’e-mails n’est enregistrée pour {{brand}} : ce brouillon adopte un style professionnel neutre.",
     "approve": "Enregistrer le texte validé",
     "reviewed": "Texte validé enregistré",
     "draft": "Brouillon d’e-mail",
