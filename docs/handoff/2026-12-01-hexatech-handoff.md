@@ -28,7 +28,7 @@ With a picture of the AI coach's Teach the AI tab and its hotel examples:
 
 | Release | What | State |
 |---|---|---|
-| 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | see "Release 9" below |
+| 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | **live** (be2328cb), see "Release 9" below |
 | 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | not started |
 | 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | not started |
 | — | Item 3: FDS Cards' AI fields | waits for releases 9 and 10, and for the owner (see "Item 3") |
@@ -95,9 +95,30 @@ Server and frontend, one migration.
   Try again and sending the same conversation once, the plan dialog's example, German, Spanish, French (light) and
   Russian, and a phone.
 
-### Deploy
+### Deploy (1 Dec, 10:27 UTC)
 
-Recorded here when it goes out.
+- Production **be2328cb** by the source-patch recipe on `origin/main` **b9e430ec** (its CI green; nothing landed while
+  the release was built): source patch **de13f34e** — the merge-base `b9e430ec` to the branch's **bc84aac5**, 89 files
+  (7 added, 82 changed, none deleted: `app/Services/Time/**`, the Time controllers, `routes/api.php`, `AccessMap`,
+  one migration, `frontend/src/time/**`, tests, the runbook, `CLAUDE.md`, the handoffs). Parity: the artifact's source
+  equals the branch tip, file for file. Fresh build **be2328cb**. **One migration**
+  (`2026_12_01_100000_planner_day_notes_unique_per_organisation`: an index, no rows touched).
+- **On the artifact**: the scoped PHP sweep — **8,103 passed, none failed** (82 runs; 8,094 before: the 9 new tests of
+  `CompanyTest`; the other runs' lines the same, but for more assertions where a test walks the routes); `tsc -b`
+  clean; lint baseline passed (1,377 legacy, none new); **Vitest 510 files / 7,645 tests**; `npm run build`; the built
+  SPA served by `php artisan serve` passed this release's 21 browser checks, the calendar's 54, the date picker's 37
+  and the earlier 45 + 40 + 13.
+- **Live by content** (10:31 UTC, four minutes after the push): `api/v1/admin/time/company` answers 401 without a
+  login (404 before: the route is there); `index-6qwg6jpG.js` → `TimeApp-B9KMmItS.js`; `CoachPage-Dw5STbKN.js` holds
+  the company profile card (`data-company-use`); no chunk of the planner holds a hotel example any more; the same
+  thirty-two `time-*` keyframes; `/time`, `/time/plan`, `/time/coach`, `/time/coach?tab=knowledge`, `/time/assistant`,
+  `/time/team`, `/time/settings`, `/time/insights`, `/time/wins`, `/time/register` 200; the planner's endpoints 401
+  without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main by a merge. Six files conflicted (both sides had changed the same lines since
+  `b9e430ec`: main with release 9, the branch with release 9 and release 10's work on top); each was resolved to the
+  branch's text, and the result was checked: the source equals the branch's tip before the merge, the built files
+  equal main's. The **next source-patch baseline** is `git merge-base origin/main HEAD` = `be2328cb`.
+- CI on be2328cb: running when this was written (started 10:28 UTC); its result is recorded here once it ends.
 
 ## Item 3: FDS Cards' AI fields
 
