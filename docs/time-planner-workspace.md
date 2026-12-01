@@ -821,6 +821,41 @@ admin's switcher its tasks, templates and day note are that brand's too (and wha
 task types stay the organisation's: a brand's own set-up is the workspace's. The CRM's day plan keeps showing the
 organisation's planner assignments whatever brand it shows (`TeamDayPlan` reads without the brand scope).
 
+## One Settings in the menu, and Help & guide (2026-12-01)
+
+The owner: "improve bit menu, there are 2 settings, maybe need else some improvements to easier manage for users" and
+"need to add well designed interactive easy to use help section, where users can understand more about and how
+effectively use time planner". Frontend only.
+
+**The menu** (`shell/nav.ts`). Daily work stands without a heading — My day, Planner, Backlog & pool — then three
+groups instead of five: **Team** (Team & skills, Insights, Achievements, the last still gone when recognition is
+off), **AI** (AI assistant, AI coach), **Set up** (Settings, Help & guide). The two "Settings" were the menu's
+Settings area and the shared frame's quick preferences at the foot (theme, language, Full admin or the other
+products), to which the planner also handed a link to the same page. The foot's menu is now named for what it holds —
+**Appearance & language** — through two optional props of the shared `FrameFooter` (`settingsLabel`, `settingsIcon`;
+every other workspace renders as before), and the planner no longer passes the duplicate link. "Help & resources" at
+the foot leads to the new page too (`guide`).
+
+**Help & guide** (`/time/help`, `time/help/`). One box at the top searches the guides (`?find=`, without regard to
+case or accents) and, when the AI can be asked, hands the typed question to the assistant through its address. Four
+sections, kept in `?tab=`:
+
+- **Start here** — a manager's seven set-up steps, or a staff member's first things to try, with a progress figure
+  and the next step marked. A step the planner can see for itself is ticked from the bootstrap and `usePeople()`
+  (types, tasks, team, skills, first tasks); any other is ticked once it was opened from the page, kept only on the
+  device (`time:help-tried`). No endpoint was added.
+- **How to** — the guides, in five areas, three to five steps each, one open at a time (`?topic=`), each with a
+  button to the page it speaks of (the assistant's guide hands over its own question). A manager's guides are not
+  shown to a staff member; the Achievements guide only where recognition is on; the guide to brands only to a manager
+  of several brands.
+- **Work smarter** — eight habits that make the planner pay off, each with one button.
+- **Shortcuts** — the keys and the calendar's gestures.
+
+A guide never spells a button's name itself: its sentences carry `{{placeholders}}` filled from the bundles that name
+the buttons (`HelpPage`'s `names`), marked `*…*` to stand out, so a guide says what the screen says in every
+language. Every decision is pure in `help/helpLogic.ts`; the words are `time.help.…` (`help.<lang>.json`, 209 strings a
+language), with their English fallbacks read from `help.en.json` through `help/words.ts`, never a second copy in code.
+
 ## The areas
 
 | Area | Address | What it does |
@@ -833,7 +868,8 @@ organisation's planner assignments whatever brand it shows (`TeamDayPlan` reads 
 | AI assistant | `/time/assistant` (`?q=` asks at once) | ask about days, weeks, the pool and the team; an answer writes itself out, with what it looked at; proposed changes applied one by one or all at once, each with a way to its day; follow-ups; what the AI knows (a gauge) and every other AI tool; in the phone's top bar too |
 | AI coach | `/time/coach` (`?tab=overview|durations|people|knowledge`, `?weeks=4|8|12|26`) | readiness, the period's figures, the AI strategy with one-press fixes, task lengths planned against real, people by type, Teach the AI (a manager's) |
 | Insights | `/time/insights` (`?range=`, `?from=`, `?to=`, `?person=`, `?tab=`) | figures with the trend, people, work by type, weekday and hour, days, pool aging, signals, AI review of the period |
-| Settings | `/time/settings` (`?tab=day|planning|recognition|types|tasks|templates|account`) | the working day, who plans whose day (the planning mode), recognition (who sees the ranking, the daily goal, whether characters are shown), task types, tasks, templates (shared with the full admin) |
+| Settings | `/time/settings` (`?tab=day|planning|recognition|types|tasks|templates|brands|account`) | the working day, who plans whose day (the planning mode), recognition (who sees the ranking, the daily goal, whether characters are shown), task types, tasks, templates (shared with the full admin) |
+| Help & guide | `/time/help` (`?tab=start|how|smart|keys`, `?topic=`, `?find=`) | the first steps with what is already done, the guides step by step with a button to each page, the habits that make the planner pay off, the keys and gestures; a search over the guides, and the typed question handed to the AI assistant |
 
 **The task form** (`task/TaskPanel.tsx`, 9 Nov round 3, the owner: "make something like we have before with icons, and
 the tasks shown after type selection as a grid"): the full admin's drawer's pickers — the types as a grid of tiles with
@@ -924,6 +960,11 @@ P Planner, B Backlog, ? shortcuts.
   figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
   hours and the segmented control (`today/TodayPage.test.tsx`); the ring and the badge, a finished row and a
   finished chip without a strike (`ui/DoneMark.test.tsx`), and a finished card's contrast (`timeContrast.test.ts`).
+- **The menu and Help & guide** (2026-12-01): the order and the groups, the area an address names, Help in Find
+  (`shell`/`wins` tests, `find`); the foot's own name and icon without a second Settings, and every other workspace's
+  foot unchanged (`workspace/shell/frameFooter.test.tsx`); which guides a reader is shown, the search, the first steps
+  and what ticks them, the habits, the keys, and the page's markup for a manager and a staff member
+  (`help/help.test.tsx`); every help key in all five bundles (`i18n/timeLocales.test.ts`).
 - **Brands** (2026-12-01): the bootstrap's brands and the brand asked for, someone kept to one brand pinned and
   refused the other, a task that is a brand's or every brand's (and closed to the other brand), the brand's people
   with the offer to add the others, a brand's own set-up beside the organisation's (and back, and back again), what

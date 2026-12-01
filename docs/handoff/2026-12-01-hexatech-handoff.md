@@ -30,7 +30,7 @@ With a picture of the AI coach's Teach the AI tab and its hotel examples:
 |---|---|---|
 | 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | **live** (be2328cb), see "Release 9" below |
 | 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | built and checked, see "Release 10" below |
-| 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | not started |
+| 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | built and checked, goes out with release 10 |
 | — | Item 3: FDS Cards' AI fields | waits for releases 9 and 10, and for the owner (see "Item 3") |
 
 What the survey before the work found, which the later releases build on:
@@ -118,7 +118,11 @@ Server and frontend, one migration.
   `b9e430ec`: main with release 9, the branch with release 9 and release 10's work on top); each was resolved to the
   branch's text, and the result was checked: the source equals the branch's tip before the merge, the built files
   equal main's. The **next source-patch baseline** is `git merge-base origin/main HEAD` = `be2328cb`.
-- CI on be2328cb: running when this was written (started 10:28 UTC); its result is recorded here once it ends.
+- CI on be2328cb: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46626826112 — seven of eight checks
+  green (the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26); **the dependency audit failed**,
+  not on anything this release changed: an advisory published that day against `cross-spawn` 7.0.0–7.0.6
+  (GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files), which only the linter depends on
+  (`npm audit --omit=dev` is clean: nothing shipped to browsers). The lockfile moves it to 7.1.2 in the next release.
 
 ## Release 10: brands in the planner
 
@@ -162,6 +166,39 @@ Server and frontend, one migration. The runbook's "Brands in the planner" has th
 ### Deploy
 
 Recorded here when it goes out.
+
+## Release 11: one Settings in the menu, and Help & guide
+
+Frontend only, built in a parallel worktree by a second agent while release 10 was built here, then merged and
+checked together. The runbook's "One Settings in the menu, and Help & guide" has the rules.
+
+- **The menu**: My day, Planner and Backlog & pool without a heading, then Team, AI and Set up (three headings where
+  there were five). The foot's "Settings" — the shared frame's quick preferences — is "Appearance & language" in the
+  planner, and no longer links to the Settings page a second time.
+- **Help & guide** (`/time/help`): a search over the guides with "Ask the AI" beside it; Start here (set-up steps with
+  live ticks and a progress figure, different for a manager and a staff member); How to (19 guides in five areas, one
+  open at a time, each with a button to the page); Work smarter (eight habits); Shortcuts (keys and gestures). 209
+  strings a language, in five languages.
+- **The lockfile**: `cross-spawn` 7.0.6 → 7.1.2 (see release 9's CI).
+
+### Decisions worth knowing
+
+- **The shared frame got two optional props** (`settingsLabel`, `settingsIcon`) rather than a planner-only footer: the
+  other workspaces pass neither and render as before (their shell tests are untouched and green).
+- **Start here adds no endpoint.** What the planner can see is ticked from what every page already loads; a step it
+  cannot see (the AI was taught, a plan was made with the AI, a staff member's own first steps) is ticked once opened
+  from the page, on that device only. It is a guide, not a record.
+- **A guide quotes the screen.** Button and tab names in the steps come from the bundles that name them, so a renamed
+  button renames itself in Help in all five languages.
+
+### Checks (this container, 1 December)
+
+- **Frontend, releases 10 and 11 together**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new, with the
+  patched `cross-spawn`); `npm audit --audit-level=high` and `--omit=dev --audit-level=low` both clean; **Vitest 513
+  files / 7,683 tests** (510 / 7,645 before).
+- **Real browser**: Help and the menu **35 checks** (the order and headings, a single Settings, the foot, Start here's
+  ticks, guides opening one at a time, Try it and Back, the search, the habits, the shortcuts, Find, a staff member in
+  the light theme, 1024 px, a phone, four languages); brands 24; the AI for any business 21; the calendar by hand 54.
 
 ## Item 3: FDS Cards' AI fields
 

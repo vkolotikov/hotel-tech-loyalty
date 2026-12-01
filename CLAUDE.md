@@ -457,6 +457,16 @@ or add the next dated one, at the end of a session.
   — the organisation's `crm_settings`, or the brand's `planner_brand_settings` once it keeps its own set-up; everything
   else (the working day, the planning mode, recognition) is the organisation's. Levels and thanks are the person's
   across brands (read without the brand scope). With one brand nothing shows and nothing changes.
+- The menu and Help & guide (owner 2026-12-01, "there are 2 settings … a well designed interactive easy to use help
+  section"; the runbook's "One Settings in the menu, and Help & guide"): the menu is `shell/nav.ts` — daily work without
+  a heading, then Team, AI, Set up; the foot's quick preferences are named through `FrameFooter`'s optional
+  `settingsLabel` / `settingsIcon`, and the planner passes no `settings` link there (Settings is an area of the menu).
+  Help is `time/help/`: every decision pure in `helpLogic.ts`; a guide is one line of `TOPICS` (area, steps, whose it is,
+  where "Try it" leads) with its `topic.<id>.title`, `.keys` and `.s1…sN` in all five `help.<lang>.json` and its icon in
+  `HelpPage`'s `TOPIC_ICONS`; a step never spells a button's name but uses a `{{placeholder}}` from `HelpPage`'s `names`
+  (the bundle that names the button), marked `*…*`. Start here ticks a step from the bootstrap and `usePeople()` where
+  the planner can tell, else once opened from the page (the device's `time:help-tried`): no endpoint for it. A feature
+  that changes what a person does gets its guide, or its step, in the same change.
 - Look and motion (owner 2026-11-28, "modern, animated"; `docs/time-planner-workspace.md` "How the AI's screens look
   and move"): what moves is a `time-*` class of `time/theme/time.css` (keyframes named `time-*`) or the shared `animate-a-*`;
   the frame's rule stops every element's animation under reduced motion and time.css's own block stops the ones on
