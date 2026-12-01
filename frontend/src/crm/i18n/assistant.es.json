@@ -41,6 +41,11 @@
   },
   "discard": "Descartar",
   "documents": {
+    "background": "Solo contexto",
+    "make_background": "Marcar {{name}} como solo contexto (historia y marketing)",
+    "make_current": "Usar {{name}} como datos vigentes",
+    "now_background": "Solo contexto: no se toma de él ningún precio ni plazo de entrega.",
+    "now_current": "Datos vigentes: el asistente puede responder con él.",
     "bad_type": "Este archivo no se puede leer. Elija un PDF, un archivo de Word (.docx) o un archivo de texto (.txt), de hasta 10 MB.",
     "completed": "Leído",
     "delete": "Eliminar {{name}}",

@@ -50,6 +50,18 @@
     "discovery_fields": "Discovery findings to verify",
     "writing_samples": "Customer writing samples",
     "style_fields": "Brand voice and email instructions",
+    "currency": "Currency: {{currency}}, from {{basis}}.",
+    "currency_unknown": "The currency is not established: this draft states no price until it is.",
+    "currency_basis": {
+      "approved_quote": "the approved quote",
+      "manager_instruction": "a manager’s instruction",
+      "our_earlier_quotation": "what we already quoted",
+      "customer_wrote": "the customer’s own words",
+      "recorded_on_lead": "the lead’s record",
+      "customer_country": "the customer’s country",
+      "only_currency_of_our_prices": "the only currency of our prices",
+      "house_currency": "the organisation’s currency"
+    },
     "history_limited": "This draft uses a selection from the captured history."
   },
   "mail": {

@@ -976,6 +976,7 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::delete('knowledge/items/{id}',             [KnowledgeBaseController::class, 'destroyItem']);
                 Route::get('knowledge/documents',                 [KnowledgeBaseController::class, 'indexDocuments']);
                 Route::post('knowledge/documents',                [KnowledgeBaseController::class, 'uploadDocument']);
+                Route::put('knowledge/documents/{id}',            [KnowledgeBaseController::class, 'updateDocument'])->whereNumber('id');
                 Route::delete('knowledge/documents/{id}',         [KnowledgeBaseController::class, 'destroyDocument']);
                 Route::post('knowledge/documents/{id}/reprocess', [KnowledgeBaseController::class, 'reprocessDocument']);
                 Route::post('knowledge/extract-faqs',             [KnowledgeBaseController::class, 'extractFaqs']);

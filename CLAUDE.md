@@ -405,6 +405,15 @@ or add the next dated one, at the end of a session.
   checks (`EmailPriceCheck`, `LeadQuote`) read the context as collected: keep the keys they read where they are. The
   search phrases of `Crm\EmailSearchPlanner` are search terms only, never sent to the writer, and every failure there
   means the local search alone.
+- The audit of 2026-12-01 (`docs/crm-workspace.md` "The live audit of 1 December"; its cases are
+  `EmailAuditRegressionTest`): money has one place, `Crm\EmailPricing` — the enquiry's one currency with its reason,
+  what we already quoted, the lead's recorded value as bookkeeping. Never hand the writer the lead's or the
+  organisation's currency, a candidate that lost, or a CRM value as a price; a new source of a price goes into
+  `EmailPricing::settle` and `EmailPriceCheck` together. The message to answer is `CustomerCorrespondence::toAnswer`
+  (their latest unanswered), never the sync's mark alone. A sentence that changes payment or agreed terms passes
+  `Crm\EmailTermsGuard`. A document is current or `reference_only` (background: never the source of a price or a
+  promise, in the CRM and in the chat); Word files are read by `App\Support\DocxText`. A fix to what a draft says starts
+  with what the writer was handed: change the instructions only together with the context or the check they rest on.
 
 ## Time-Planner-workspace code rules
 

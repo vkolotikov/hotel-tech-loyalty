@@ -361,3 +361,53 @@ notes say; `phpstan/phpstan` has no `source` in the lock and is fetched from `gi
 - Wording a manager approved is an example for the same lead only. Using approved emails as the brand's examples for
   other customers would carry one customer's details into another's draft and was left alone.
 - Briefs and strategies keep the earlier context and instructions.
+
+## A third session this day: the live audit of the CRM email assistant
+
+Same branch (`claude/kind-fermat-s737hn`), on top of the release above. Runbook: `docs/crm-workspace.md` "The live
+audit of 1 December". The cases are `tests/Feature/CrmWorkspace/EmailAuditRegressionTest.php`.
+
+**The owner's brief**, after reading seven live drafts on four FDS Cards leads: keep one editable email with a few
+internal notes; no new stages, questionnaire or approval screen; find the demonstrated failure before changing code; no
+cosmetic prompt expansion; at most three further live generations; no customer email sent, no lead stage changed.
+
+**What this session could and could not see.** Neither the live CRM nor the seven outputs were reachable from the
+cloud container (no sign-in to production, the Drive connector without permission). The findings were taken as the
+owner wrote them and each was rebuilt as a case here. The saved FDS business profile and the eight updated knowledge
+answers were not read and are not written by any of this: every change is in code, and the instructions gained no
+FDS-specific words.
+
+| Finding | Cause found | Change |
+|---|---|---|
+| 699 DroneLab: USD for a UK enquiry | `lead.currency` fell back to the organisation's currency and was handed to the writer as the lead's | `EmailPricing` settles one currency with its reason; the price check refuses another; the correction names it |
+| 689 Lleggo: quotation reopened, USD asked for, payment hold | the same currency default; our own AUD quotation was no source for a figure; nothing said the message continued a conversation; the plan listed the whole thread's open points | `pricing.quoted_by_us`, `reply_is: continuation`, `toAnswer` (latest unanswered, not the sync's mark), `EmailTermsGuard`, open questions scoped to the message |
+| 646 Re-En-Invest: checklist in the email | this morning's instruction "say exactly what is missing and what settles it" | one sentence names the open points; the list stays in the notes |
+| 644 KinForge: reply waits, follow-up written | already right | held by a test |
+| Document "Could not be read", zero passages | the Word reader built the whole document and failed on a vector logo; content controls dropped; deleted text read | `DocxText`; `reference_only` documents; failed ones become background when read |
+| Unrelated answers in the context | one pooled search matching "cards" everywhere | per-topic search whenever topics are planned; programme answers for programme questions; three phrases for a continuation |
+
+**Three live generations** (GPT-6.2 Sol, reconstructions with an organisation currency of USD and a price list in GBP,
+EUR and USD): a UK first enquiry came back at "£249.00 excluding VAT and shipping", 78 words, the transit time named
+as still to confirm; an artwork resend after an AUD quotation came back as 32 words acknowledging the PDF and naming
+the proof as next, with no price, no currency and no payment in the email or the notes; a German order with a
+manager's EUR 1,637 came back with the price, "ohne QR-Code", no sample, the known chip facts and one sentence for the
+three open technical points, which were listed for staff. The deployed code handed the writer `lead.currency: USD` for
+the first two. The artwork case still loaded ten answers; the search plan for a continuation was narrowed afterwards
+and checked by tests only (the three runs were used).
+
+**Checked.** The whole PHP suite on SQLite and the whole frontend suite (figures in the release note below); PHPStan on
+the changed files; on PostgreSQL 16 a database from every migration (the new one last) and the assistant, audit,
+builder-knowledge and chatbot test files. One fixture of this morning's test gave `pipelines` no `slug`, which only
+PostgreSQL refused: put right.
+
+**Left open, and missing business facts**
+
+- Whether `FDS-Cards-full-info.docx` reads now was not seen: press **Read again**, look at **What the assistant
+  read**. It stays **Background only** until a manager switches it.
+- The country a UK or Australian lead is recognised by is the contact's country field, else the address's country
+  domain, else the calling code. A lead with none of these and prices in several currencies gets no amount and a note.
+- FDS's prices in AUD and USD: the builder rows carry GBP and EUR. A customer in another currency is priced only from
+  an approved quote, a manager's comment or our own earlier quotation.
+- A shipping time to the UK and outside the EU, and which chip and read range apply to which card, were the open
+  points in the live runs: they are knowledge answers to add, not code.
+- The terms guard reads words in five languages and catches the plain cases only.

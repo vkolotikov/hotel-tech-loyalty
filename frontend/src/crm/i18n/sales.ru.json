@@ -50,6 +50,18 @@
     "discovery_fields": "Результаты поиска для проверки",
     "writing_samples": "Примеры сообщений клиента",
     "style_fields": "Голос бренда и инструкции для писем",
+    "currency": "Валюта: {{currency}}, основание: {{basis}}.",
+    "currency_unknown": "Валюта не установлена: до этого черновик не называет цену.",
+    "currency_basis": {
+      "approved_quote": "утверждённое предложение",
+      "manager_instruction": "указание менеджера",
+      "our_earlier_quotation": "наше прежнее предложение",
+      "customer_wrote": "слова самого клиента",
+      "recorded_on_lead": "запись в лиде",
+      "customer_country": "страна клиента",
+      "only_currency_of_our_prices": "единственная валюта наших цен",
+      "house_currency": "валюта организации"
+    },
     "history_limited": "В черновике учтена часть сохранённой переписки."
   },
   "mail": {

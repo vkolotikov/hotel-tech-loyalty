@@ -382,6 +382,7 @@ trait SetsUpCrmWorkspace
                 $t->integer('chunks_count')->default(0);
                 $t->string('processing_status', 32)->nullable();
                 $t->text('extracted_text')->nullable();
+                $t->boolean('reference_only')->default(false);
                 $t->timestamps();
             });
         }

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FileText, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { BookCheck, FileText, History, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { useBoot } from '../CrmProvider'
 import { send } from '../lib/api'
@@ -56,6 +56,16 @@ export function DocumentsCard({ documents, canManage }: { documents: KnowledgeDo
     onSuccess: () => { knowledgeChanged(qc); say(t('crm.assistant.documents.reread', 'Read again.')) },
     onError: error => say(errorText(t, error), 'danger'),
   })
+  // What holds today, or background only: a manager says which, and a background document supports no price.
+  const use = useMutation({
+    mutationFn: (doc: KnowledgeDocument) => send<KnowledgeDocument>('put', `knowledge/documents/${doc.id}`, { reference_only: !doc.reference_only }),
+    onSuccess: doc => {
+      knowledgeChanged(qc)
+      say(doc.reference_only ? t('crm.assistant.documents.now_background', 'Background only: no price or delivery time is taken from it.')
+        : t('crm.assistant.documents.now_current', 'Current facts: the assistant may answer from it.'))
+    },
+    onError: error => say(errorText(t, error), 'danger'),
+  })
   const remove = useMutation({
     mutationFn: (doc: KnowledgeDocument) => send('delete', `knowledge/documents/${doc.id}`),
     onSuccess: () => { knowledgeChanged(qc); setDeleting(null); say(t('crm.assistant.knowledge.deleted', 'Deleted')) },
@@ -97,6 +107,7 @@ export function DocumentsCard({ documents, canManage }: { documents: KnowledgeDo
                   <p className="truncate text-sm font-medium text-a-text">{doc.file_name}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-a-text-2">
                     <Pill tone={DOCUMENT_TONE[doc.processing_status] ?? 'neutral'}>{statusText[doc.processing_status] ?? doc.processing_status}</Pill>
+                    {doc.reference_only && <Pill tone="neutral">{t('crm.assistant.documents.background', 'Background only')}</Pill>}
                     {fileSize(doc.size_bytes, i18n.language) && <span>{fileSize(doc.size_bytes, i18n.language)}</span>}
                     {(doc.chunks_count ?? 0) > 0 && <span>{t('crm.assistant.documents.parts', '{{count}} parts', { count: doc.chunks_count ?? 0 })}</span>}
                     {doc.created_at && <span>{dateTime(doc.created_at, i18n.language, boot.venue.timezone)}</span>}
@@ -104,6 +115,10 @@ export function DocumentsCard({ documents, canManage }: { documents: KnowledgeDo
                 </div>
                 {canManage && (
                   <div className="flex shrink-0 gap-0.5">
+                    <IconButton icon={doc.reference_only ? BookCheck : History} disabled={use.isPending}
+                      label={doc.reference_only ? t('crm.assistant.documents.make_current', 'Use {{name}} as current facts', { name: doc.file_name })
+                        : t('crm.assistant.documents.make_background', 'Mark {{name}} as background only (history and marketing)', { name: doc.file_name })}
+                      onClick={() => use.mutate(doc)} />
                     {doc.processing_status !== 'completed' && (
                       <IconButton icon={RotateCcw} disabled={reprocess.isPending} label={t('crm.assistant.documents.read_again', 'Read {{name}} again', { name: doc.file_name })} onClick={() => reprocess.mutate(doc)} />
                     )}

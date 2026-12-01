@@ -7,6 +7,7 @@ use App\Models\Guest;
 use App\Models\User;
 use App\Services\Appointments\VenueClock;
 use App\Services\Crm\CrmBrands;
+use App\Services\Crm\CustomerCorrespondence;
 use App\Services\Crm\LeadReplyBadges;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -126,12 +127,14 @@ class CrmMail
         $teamSenders = $rows->where('reply_status', 'awaiting_customer')
             ->flatMap(fn ($row) => $this->addresses($row['participants']['from'] ?? []))->unique()->all();
         $inbound = $rows->filter(fn ($row) => $this->senderMatches($row, $email));
-        $reply = $inbound->firstWhere('reply_status', 'needs_reply') ?? $inbound->first();
+        $reply = CustomerCorrespondence::toAnswer($rows->all(), fn ($row) => $this->senderMatches($row, $email));
         $thread = $reply ? $this->threadSubject($reply) : '';
         $sameThread = $thread !== '' ? $rows->filter(fn ($row) => $this->threadSubject($row) === $thread) : collect();
-        // Fetch the target first even if it is buried under outgoing mail. Reserve space for the original
-        // request in its thread and for earlier samples of the customer's own writing.
-        $selected = collect($reply ? [$reply] : [])->concat($rows->take(4))->concat($sameThread->take(3))
+        // Fetch the target first even if it is buried under outgoing mail. Reserve space for what we wrote in
+        // its thread (our quotation is there, and it must be read before the history is cut to a few bodies),
+        // for the original request and for earlier samples of the customer's own writing.
+        $ours = $sameThread->reject(fn ($row) => $this->senderMatches($row, $email));
+        $selected = collect($reply ? [$reply] : [])->concat($rows->take(4))->concat($ours->take(4))->concat($sameThread->take(3))
             ->concat($sameThread->take(-1))->concat($inbound->take(4))->concat($rows)->unique('id')->take(self::BODY_LIMIT);
         $messages = [];
         $missing = false;

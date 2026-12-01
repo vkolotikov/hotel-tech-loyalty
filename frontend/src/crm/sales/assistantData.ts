@@ -33,6 +33,9 @@ export type Coverage = {
   writing_samples?: number
   discovery_fields?: number
   style_fields?: number
+  /** The one currency settled for this enquiry before the draft was written, and what settled it. */
+  currency?: string | null
+  currency_basis?: string
   email_state: 'captured' | 'empty' | 'partial' | 'unavailable' | 'address_required' | 'review_required' | 'not_connected'
   strategies: Strategy[]
   reply_to: { channel: 'email' | 'whatsapp' | 'chat' | 'activity'; subject?: string } | null

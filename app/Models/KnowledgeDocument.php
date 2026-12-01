@@ -20,11 +20,14 @@ class KnowledgeDocument extends Model
         'extracted_text',
         'chunks_count',
         'processing_status',
+        'reference_only',
     ];
 
     protected $casts = [
         'size_bytes' => 'integer',
         'chunks_count' => 'integer',
+        // History and marketing: read for context, never the source of a price, a lead time or a promise.
+        'reference_only' => 'boolean',
     ];
 
     public function scopePending($query)

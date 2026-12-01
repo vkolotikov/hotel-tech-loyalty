@@ -41,6 +41,11 @@
   },
   "discard": "Discard",
   "documents": {
+    "background": "Background only",
+    "make_background": "Mark {{name}} as background only (history and marketing)",
+    "make_current": "Use {{name}} as current facts",
+    "now_background": "Background only: no price or delivery time is taken from it.",
+    "now_current": "Current facts: the assistant may answer from it.",
     "bad_type": "This file cannot be read. Choose a PDF, a Word file (.docx) or a text file (.txt), up to 10 MB.",
     "completed": "Read",
     "delete": "Delete {{name}}",

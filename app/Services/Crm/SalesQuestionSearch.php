@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Builder;
 /** Search each need across the same active brand sources, reserving space for later questions. */
 final class SalesQuestionSearch
 {
+    /** Titles and keywords of answers written for resellers, distributors and referral partners. */
+    private const PROGRAMME = '/\b(?:resell\pL*|wholesale\pL*|distribut[oe]r\pL*|referral\pL*|affiliate\pL*|commission\pL*|partner\s+(?:program\pL*|pric\pL*)|revendeur\pL*|grossiste\pL*|wiederverkäufer\pL*|mayorista\pL*|distribuidor\pL*|оптов\pL*|реселлер\pL*)\b/iu';
+
     /**
      * @param Builder<KnowledgeItem> $items
      * @param Builder<KnowledgeDocument> $documents
@@ -58,8 +61,13 @@ final class SalesQuestionSearch
                     $weights[$word] = $weight * log(1 + ($total + 1) / (($frequency[$word] ?? 0) + 0.5));
                 }
             }
+            // An answer about the reseller or referral programme is for a buyer who asks about one.
+            $programme = ! $plan['partner_purchase'] && preg_match(self::PROGRAMME, $source['title'].' '.$source['keywords']) === 1;
             foreach ($plan['questions'] as $q) {
                 if ($plan['partner_purchase'] && $q['scope'] !== 'retail' && in_array($source['kind'], ['public_catalog', 'retail_price_list'], true)) {
+                    continue;
+                }
+                if ($programme && ! in_array($q['scope'], ['referral', 'partner_pricing'], true)) {
                     continue;
                 }
                 $subject = $queries[$q['id']]['price_subject'];
@@ -177,11 +185,12 @@ final class SalesQuestionSearch
                 'title' => (string) $item->question, 'keywords' => $keywords, 'text' => (string) $item->answer,
                 'updated' => $item->source_checked_at ?? $item->updated_at?->toDateString()];
         }
-        foreach ((clone $documents)->select(['id', 'file_name', 'extracted_text', 'updated_at'])->lazyById(8) as $doc) {
+        foreach ((clone $documents)->select(['id', 'file_name', 'extracted_text', 'updated_at', 'reference_only'])->lazyById(8) as $doc) {
             $chunks = mb_str_split((string) $doc->extracted_text, 1100);
             foreach ($chunks as $index => $chunk) {
                 $passage = trim($chunk.mb_substr($chunks[$index + 1] ?? '', 0, 300));
-                yield ['id' => 'doc-'.$doc->id.'-'.($index + 1), 'kind' => $this->priceScope($doc->file_name, $passage, 'brand_document'),
+                // History and marketing can explain what we do. It is never the source of a price or a promise.
+                yield ['id' => 'doc-'.$doc->id.'-'.($index + 1), 'kind' => $doc->reference_only ? 'background_document' : $this->priceScope($doc->file_name, $passage, 'brand_document'),
                     'title' => (string) $doc->file_name, 'keywords' => '', 'text' => $passage, 'updated' => $doc->updated_at?->toDateString()];
             }
         }

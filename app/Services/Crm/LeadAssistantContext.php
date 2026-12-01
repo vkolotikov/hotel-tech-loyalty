@@ -87,9 +87,16 @@ final class LeadAssistantContext
         }
         $answering = in_array($mode, ['reply', 'proposal'], true);
         // The customer's own words find nothing in a library written in another language or in other terms.
+        // A message that follows something we wrote continues that conversation: its search is for what it asks, no more.
+        $continues = $target !== null && (collect($email['messages'])->contains('direction', 'to_customer')
+            || collect($whatsapp['messages'])->contains('direction', 'outbound')
+            || collect($activities)->contains(fn ($row) => $row['direction'] === 'outbound' && in_array($row['kind'], ['email', 'chat'], true)));
         $phrases = $answering ? $this->planner->phrases($org, $brand, $user, trim($focus."\n".($target['subject'] ?? '')."\n".$requestText),
-            $recorded, $feature) : [];
-        $needsPlan = $answering && EmailQuestionPlan::needed($requestText.' '.$focus);
+            $recorded, $feature, $continues) : [];
+        // With the topics named, each is looked up on its own and weighed by how rare its words are in this
+        // library: one pooled search matched "cards" and "price" in every answer and crowded an ordinary card
+        // enquiry with reseller, membership and digital-profile answers (audit 2026-12-01).
+        $needsPlan = $answering && ($phrases || EmailQuestionPlan::needed($requestText.' '.$focus));
         $knowledge = $needsPlan
             ? $this->knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($focus."\n".$requestText,
                 trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases))
@@ -139,6 +146,8 @@ final class LeadAssistantContext
                 'brand_knowledge' => $knowledge,
                 'reviewed_profile_evidence' => array_intersect_key((array) $profile['manual'], array_flip(SalesProfile::PUBLIC_FIELDS)),
                 'project_evidence' => $evidence,
+                // What the record and the whole captured conversation say about money (email drafts only).
+                ...($draft ? ['pricing' => EmailPricing::evidence($lead, $guest, $org, $email['messages'], $whatsapp['messages'], $activities)] : []),
                 'chatbot_guidance' => $behavior->exists ? $behavior->only(['identity', 'goal', 'tone', 'core_rules', 'custom_instructions', 'sales_style']) : [],
                 'content_planner_fields' => array_values(array_diff(array_keys((array) $profile['inherited']), array_keys((array) $profile['manual']))),
                 'reviewed_strategies' => array_map(fn ($strategy) => $strategy['body'], $reviewed),
@@ -191,7 +200,9 @@ final class LeadAssistantContext
             ->reverse()->values()->map(fn ($row) => [
                 'kind' => $row->type, 'direction' => $row->direction,
                 'at' => $row->occurred_at->toISOString(), 'subject' => $this->text($row->subject, 240),
-                'body' => $this->text($row->body, 1500),
+                // A logged email is somebody's own words, with the specification, the exclusions and the prices
+                // in it: it is kept longer than a note before the history is shortened.
+                'body' => $this->text($row->body, $row->type === 'email' ? 4000 : 1500),
             ])->all();
     }
 

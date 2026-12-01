@@ -814,11 +814,11 @@ class LeadAssistantTest extends TestCase
 
     public function test_an_email_is_planned_before_it_is_written_from_one_conversation_and_the_companys_own_style(): void
     {
-        $pipeline = DB::table('pipelines')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Sales', 'created_at' => now(), 'updated_at' => now()]);
+        $pipeline = DB::table('pipelines')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Sales', 'slug' => 'sales-'.Str::random(6), 'created_at' => now(), 'updated_at' => now()]);
         $stages = [];
         foreach ([['New enquiry', 'open'], ['Proposal sent', 'open'], ['Won', 'won'], ['Lost', 'lost']] as $order => [$name, $kind]) {
             $stages[$name] = DB::table('pipeline_stages')->insertGetId(['organization_id' => $this->org->id, 'pipeline_id' => $pipeline,
-                'name' => $name, 'kind' => $kind, 'sort_order' => $order, 'created_at' => now(), 'updated_at' => now()]);
+                'name' => $name, 'slug' => Str::slug($name), 'kind' => $kind, 'sort_order' => $order, 'created_at' => now(), 'updated_at' => now()]);
         }
         $lead = $this->lead(['notes' => 'Wants 200 brushed steel cards.', 'pipeline_id' => $pipeline, 'pipeline_stage_id' => $stages['New enquiry'],
             'created_at' => now()->subDays(9)]);
@@ -862,7 +862,7 @@ class LeadAssistantTest extends TestCase
             $this->assertEqualsCanonicalizing(['name', 'offerings'], array_keys($input['our_business']));
             $this->assertSame([['us', 'We replied about the finish.'], ['internal', 'Margin is tight on steel.'], ['customer', 'How long does delivery to Riga take?']],
                 array_map(fn ($row) => [$row['from'], $row['body']], $input['conversation']['timeline']));
-            $this->assertSame(['next_message_owed_by' => 'us', 'customer_waiting_days' => 6, 'days_since_customer_last_wrote' => 6,
+            $this->assertSame(['reply_is' => 'continuation', 'next_message_owed_by' => 'us', 'customer_waiting_days' => 6, 'days_since_customer_last_wrote' => 6,
                 'days_since_our_last_message' => 8, 'our_messages_since_customer_last_wrote' => 0, 'we_have_written_to_this_customer' => true,
                 'enquiry_received_days_ago' => 9], $input['conversation']['state']);
             $this->assertSame('How long does delivery to Riga take?', $input['conversation']['reply_target']['body']);
@@ -918,6 +918,7 @@ class LeadAssistantTest extends TestCase
         $asked = json_decode($plans[0]['input'], true);
         $this->assertStringContainsString('Cik ilgā laikā', $asked['request']);
         $this->assertContains('Production time for engraved metal cards', $asked['library_titles']);
+        $this->assertFalse($asked['conversation_continues']);
         $this->assertSame('low', $plans[0]['reasoning']['effort']);
         $this->assertFalse($plans[0]['store']);
         $this->assertSame(['Engraved metal cards leave production in five working days.', 'One finished sample per material is available before an order.'],

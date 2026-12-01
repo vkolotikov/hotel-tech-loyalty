@@ -273,6 +273,17 @@ class KnowledgeBaseController extends Controller
         ], 201);
     }
 
+    /** Whether a document is what holds today or background only (history and marketing). */
+    public function updateDocument(Request $request, int $id): JsonResponse
+    {
+        $doc = KnowledgeDocument::where('organization_id', $request->user()->organization_id)
+            ->findOrFail($id);
+        $data = $request->validate(['reference_only' => 'required|boolean']);
+        $doc->update(['reference_only' => $data['reference_only']]);
+
+        return response()->json($doc);
+    }
+
     public function reprocessDocument(Request $request, int $id): JsonResponse
     {
         $doc = KnowledgeDocument::where('organization_id', $request->user()->organization_id)
