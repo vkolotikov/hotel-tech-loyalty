@@ -32,6 +32,12 @@ interface FootProps {
    */
   settingsLabel?: string
   settingsIcon?: LucideIcon
+  /**
+   * Another name (and icon) for Help & resources, where the workspace's own menu already has a Help area and this
+   * menu holds only the shortcuts and Find (HexaTech Time Planner, 2026-12-01). Without them it is as ever.
+   */
+  helpLabel?: string
+  helpIcon?: LucideIcon
   /** On modules (owner 2026-11-02), in place of Full admin: the other workspaces bought, then Plan & products (useModuleLinks). */
   moduleLinks?: ModuleLink[]
 }
@@ -117,7 +123,7 @@ export function FrameFooter(props: FootProps) {
       <SideMenu label={props.settingsLabel ?? t('workspace.shell.settings', 'Settings')} icon={props.settingsIcon ?? Settings} kind="panel" place={place} slim={slim} buttonClassName={row}>
         <SettingsPanel look={look} fullAdmin={props.fullAdmin} onLeave={props.onLeave} settings={props.settings} moduleLinks={props.moduleLinks} />
       </SideMenu>
-      <SideMenu label={t('workspace.shell.help', 'Help & resources')} icon={LifeBuoy} kind="menu" place={place} slim={slim} buttonClassName={row}>
+      <SideMenu label={props.helpLabel ?? t('workspace.shell.help', 'Help & resources')} icon={props.helpIcon ?? LifeBuoy} kind="menu" place={place} slim={slim} buttonClassName={row}>
         <HelpList onShortcuts={props.onShortcuts} onFind={props.onFind} guide={props.guide} />
       </SideMenu>
       <div className="border-t border-a-side-2 pt-2">

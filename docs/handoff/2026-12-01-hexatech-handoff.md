@@ -163,9 +163,34 @@ Server and frontend, one migration. The runbook's "Brands in the planner" has th
   company profile on Teach the AI, unbranded work counted, the confirmation naming brand and counts, Cancel, German
   and Russian, a phone.
 
-### Deploy
+### Found while the artifact was being checked
 
-Recorded here when it goes out.
+The CRM's day plan (`Crm\TeamDayPlan`) drew its lanes from `Team::people()`, which release 10 narrows to the chosen
+brand's people: under a brand it would have lost the lanes of everybody else, although its tasks are read without the
+brand scope on purpose. The first artifact run was stopped for it. `Team::everyone()` now gives the organisation's
+whole team whatever brand is shown; `TeamDayPlan` and `Team::ownerKey()` (a name is the same person in any brand's
+view) use it, and `BrandTest` asks the CRM's day plan under another brand for a lane it must keep.
+
+### Deploy of releases 10 and 11 together (1 Dec, 11:38 UTC)
+
+- Source patch `e9d2f99a` on main `be2328cb` (72 files: 20 added, 52 changed, none deleted; the feature branch's tip
+  `32dba330`), parity confirmed file by file and by `git diff --cached --quiet`; build `2318bbfa`.
+- **Artifact checks**: `tsc -b` clean; lint baseline 1,377 (none new); **Vitest 513 files / 7,683 tests**; **PHP, one
+  scoped run per suite: 82 runs, 8,109 passed, 31 skipped, none failed** (8,103 on release 9: the six brand tests);
+  the Time and Planner suites also on PostgreSQL (124 and 59). **Real browser on the served artifact: 269 checks** —
+  brands 24, Help and the menu 35, the AI for any business 21, the calendar by hand 54, the date field 37, My day and
+  the time field 45, less copy 40, its dialogs 13.
+- Pushed `be2328cb..2318bbfa` at 11:38:33 UTC; **live by content at 11:42:26 UTC** (`scratchpad/live-r10.sh`):
+  `api/v1/admin/time/brands` answers 401 without a login (it was 404), the brand switcher is in the served `TimeApp`
+  chunk, the Brands section in `SettingsPage`, Help & guide in `HelpPage`; `/time/help`, `/time/settings?tab=brands`
+  and the other planner pages answer 200; the landing kit and the Hexa Academy site answer as before.
+- The migration `2026_12_01_110000_add_brands_to_the_planner` ran with the deploy (nullable `brand_id` on
+  `planner_tasks`, `planner_templates`, `planner_day_notes`; the table `planner_brand_settings`). Nothing was
+  back-filled: existing rows have no brand.
+- Main merged back into the feature branch (`e934633f`), cleanly this time (merged before anything new was committed):
+  source equal to the pre-merge tip, built files equal to main's. The **next source-patch baseline** is
+  `git merge-base origin/main HEAD` = `2318bbfa`.
+- CI on 2318bbfa: recorded below when it finishes.
 
 ## Release 11: one Settings in the menu, and Help & guide
 
@@ -199,6 +224,16 @@ checked together. The runbook's "One Settings in the menu, and Help & guide" has
 - **Real browser**: Help and the menu **35 checks** (the order and headings, a single Settings, the foot, Start here's
   ticks, guides opening one at a time, Try it and Back, the search, the habits, the shortcuts, Find, a staff member in
   the light theme, 1024 px, a phone, four languages); brands 24; the AI for any business 21; the calendar by hand 54.
+
+### After the deploy: one Help in the menu too
+
+Seen on the artifact's screenshots: "Help & guide" in the menu stood right above the frame's "Help & resources" at the
+foot, and on a phone the same link was in one menu twice — the owner's "there are 2 settings" over again. In the
+planner the foot's menu is now **Shortcuts & search** (two more optional props of the shared `FrameFooter`,
+`helpLabel` and `helpIcon`; the other workspaces pass neither) and holds only the list of shortcuts and Find; the
+planner passes no `guide`. Checked: `tsc -b`, Vitest for `src/time` and `src/workspace` (59 files / 1,020 tests), the
+Help browser check (36 of 36) and a phone, the foot and German by `scratchpad/foot-phone.cjs`. It goes out in its own
+small deploy; that deploy is recorded below.
 
 ## Item 3: FDS Cards' AI fields
 

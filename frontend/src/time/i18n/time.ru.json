@@ -132,6 +132,7 @@
     "not_in_plan": "HexaTech Time Planner не входит в ваш тариф.",
     "open_full_admin": "Открыть полную админку",
     "preferences": "Оформление и язык",
+    "quick_help": "Горячие клавиши и поиск",
     "switched_off": "HexaTech Time Planner отключён для вашей организации. Ваши задачи не изменились."
   },
   "signals": {

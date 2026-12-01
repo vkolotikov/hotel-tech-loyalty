@@ -833,8 +833,10 @@ off), **AI** (AI assistant, AI coach), **Set up** (Settings, Help & guide). The 
 Settings area and the shared frame's quick preferences at the foot (theme, language, Full admin or the other
 products), to which the planner also handed a link to the same page. The foot's menu is now named for what it holds —
 **Appearance & language** — through two optional props of the shared `FrameFooter` (`settingsLabel`, `settingsIcon`;
-every other workspace renders as before), and the planner no longer passes the duplicate link. "Help & resources" at
-the foot leads to the new page too (`guide`).
+every other workspace renders as before), and the planner no longer passes the duplicate link. The same went for
+Help once Help & guide was an area of the menu: the frame's "Help & resources" at the foot would have been a second
+Help (and, on a phone, the same link twice in one menu), so in the planner it is **Shortcuts & search** (`helpLabel`,
+`helpIcon`, optional like the other two) and holds only the list of shortcuts and Find; the planner passes no `guide`.
 
 **Help & guide** (`/time/help`, `time/help/`). One box at the top searches the guides (`?find=`, without regard to
 case or accents) and, when the AI can be asked, hands the typed question to the assistant through its address. Four
