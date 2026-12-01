@@ -35,14 +35,14 @@ class SettingsController extends Controller
     public const KEYS = [
         'business_hours_profile', 'planner_work_hours_per_day', 'planner_work_days_per_week',
         'planner_groups', 'planner_channels', 'planner_employee_prefs', PlanningMode::KEY, 'employees',
-        Knowledge::CONTEXT, Knowledge::TYPE_NOTES, Knowledge::TASK_NOTES,
+        Knowledge::CONTEXT, Knowledge::TYPE_NOTES, Knowledge::TASK_NOTES, Knowledge::COMPANY,
         Recognition::KEY, Recognition::GOAL_KEY, Buddies::KEY,
     ];
 
     public const WRITABLE = [
         'business_hours_profile', 'planner_work_hours_per_day', 'planner_work_days_per_week',
         'planner_groups', 'planner_channels', 'planner_employee_prefs', PlanningMode::KEY,
-        Knowledge::CONTEXT, Knowledge::TYPE_NOTES, Knowledge::TASK_NOTES,
+        Knowledge::CONTEXT, Knowledge::TYPE_NOTES, Knowledge::TASK_NOTES, Knowledge::COMPANY,
         Recognition::KEY, Recognition::GOAL_KEY, Buddies::KEY,
     ];
 
@@ -57,6 +57,7 @@ class SettingsController extends Controller
         $rows[Knowledge::CONTEXT] = $knowledge->context();
         $rows[Knowledge::TYPE_NOTES] = (object) $knowledge->typeNotes();
         $rows[Knowledge::TASK_NOTES] = (object) $knowledge->taskNotes();
+        $rows[Knowledge::COMPANY] = ['use' => $knowledge->companyUse()];
         // Recognition (2026-11-28): who sees the week's ranking, and how many finished tasks make the daily goal.
         $rows[Recognition::KEY] = Recognition::readMode($rows[Recognition::KEY] ?? null);
         $rows[Recognition::GOAL_KEY] = Recognition::readGoal($rows[Recognition::GOAL_KEY] ?? null);
@@ -92,6 +93,7 @@ class SettingsController extends Controller
             Knowledge::CONTEXT => json_encode(Knowledge::cleanContext($this->objectValue($request)), JSON_UNESCAPED_UNICODE),
             Knowledge::TYPE_NOTES => json_encode((object) Knowledge::cleanTypeNotes($this->objectValue($request)), JSON_UNESCAPED_UNICODE),
             Knowledge::TASK_NOTES => json_encode((object) Knowledge::cleanTaskNotes($this->objectValue($request)), JSON_UNESCAPED_UNICODE),
+            Knowledge::COMPANY => json_encode(Knowledge::cleanCompany($this->objectValue($request)), JSON_UNESCAPED_UNICODE),
             default => $this->listValue($request),
         };
 

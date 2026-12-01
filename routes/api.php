@@ -1765,6 +1765,9 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                     Route::get('coach', [\App\Http\Controllers\Api\V1\Admin\Time\AssistantController::class, 'coach']);
                     Route::post('coach/strategy', [\App\Http\Controllers\Api\V1\Admin\Time\AssistantController::class, 'strategy'])->middleware('throttle:10,1,time-coach');
                     Route::post('coach/draft', [\App\Http\Controllers\Api\V1\Admin\Time\AssistantController::class, 'draft'])->middleware('throttle:10,1,time-draft');
+                    // The brand's shared company profile, from the planner (2026-12-01): read and changed by a manager.
+                    Route::get('company', [\App\Http\Controllers\Api\V1\Admin\Time\CompanyController::class, 'show']);
+                    Route::put('company', [\App\Http\Controllers\Api\V1\Admin\Time\CompanyController::class, 'update']);
                 });
             });
 

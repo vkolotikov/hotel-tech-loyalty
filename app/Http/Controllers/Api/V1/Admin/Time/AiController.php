@@ -11,6 +11,7 @@ use App\Services\Time\DayBoard;
 use App\Services\Time\DayPlanner;
 use App\Services\Time\AiFacts;
 use App\Services\Time\Experience;
+use App\Services\Time\BusinessFacts;
 use App\Services\Time\Knowledge;
 use App\Services\Time\Learning;
 use App\Services\Time\PlanApplier;
@@ -95,7 +96,7 @@ class AiController extends Controller
         $aiLines = [];
         if ($status === 'ready') {
             try {
-                $answer = $ai->planDay($orgId, $this->planFacts($board, $candidates, $shown, $assignOthers, $team, $knowledge), $data['instruction'] ?? null, $data['lang'] ?? 'en');
+                $answer = $ai->planDay($orgId, $this->planFacts($orgId, $board, $candidates, $shown, $assignOthers, $team), $data['instruction'] ?? null, $data['lang'] ?? 'en');
                 $aiLines = $answer['proposals'];
                 $summary = $answer['summary'];
                 $source = 'ai';
@@ -397,13 +398,17 @@ class AiController extends Controller
     }
 
     /** The facts the AI plans from: people in scope with their day, and the tasks to place. */
-    private function planFacts(array $board, array $candidates, array $shown, bool $assignOthers, Team $team, Knowledge $knowledge): array
+    private function planFacts(int $orgId, array $board, array $candidates, array $shown, bool $assignOthers, Team $team): array
     {
         $placing = array_flip(array_column($candidates, 'id'));
+        $known = app(BusinessFacts::class)->for($orgId);
 
         return [
-            // What a manager taught the AI (2026-11-14): the business, its rules and goals, notes per type and task.
-            'business'      => $knowledge->forAi() ?: null,
+            // What the AI is taught (2026-11-14; one shape for every prompt since 2026-12-01): the business with its
+            // shared company profile, the planner's rules and goals, a manager's notes per type and task.
+            'business'      => $known['business'],
+            'type_notes'    => $known['type_notes'],
+            'task_notes'    => $known['task_notes'],
             'date'          => $board['date'],
             'weekday'       => CarbonImmutable::createFromFormat('!Y-m-d', $board['date'], 'UTC')->englishDayOfWeek,
             'now'           => $board['now'],

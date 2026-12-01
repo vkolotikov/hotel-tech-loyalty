@@ -17,8 +17,12 @@ use App\Models\CrmSetting;
  *   `typical_minutes` (how long it takes, a manager's figure), `best_time` (morning, midday, afternoon, evening, any);
  * - `planner_task_notes` — per task (a `planner_channels` key): `notes` and `typical_minutes`.
  *
+ * Since 2026-12-01 a fourth, `planner_ai_company`: which fields of the shared company profile (CompanyProfile) the
+ * planner's AI reads — `{use: [...]}`; where nobody chose, CompanyProfile::DEFAULT_USE. The business itself is described
+ * once, in that profile, for every tool; `about` here is what only the planner needs: how the team works.
+ *
  * People's own side (job title, level, knowledge, strengths, what they develop) is their planner profile
- * (PlannerProfiles). The AI reads all of it (forAi()); the rules read `typical_minutes` (typical()).
+ * (PlannerProfiles). The AI reads all of it (BusinessFacts); the rules read `typical_minutes` (typical()).
  */
 final class Knowledge
 {
@@ -28,7 +32,9 @@ final class Knowledge
 
     public const TASK_NOTES = 'planner_task_notes';
 
-    public const KEYS = [self::CONTEXT, self::TYPE_NOTES, self::TASK_NOTES];
+    public const COMPANY = 'planner_ai_company';
+
+    public const KEYS = [self::CONTEXT, self::TYPE_NOTES, self::TASK_NOTES, self::COMPANY];
 
     public const BEST_TIMES = ['morning', 'midday', 'afternoon', 'evening', 'any'];
 
@@ -75,6 +81,18 @@ final class Knowledge
         return self::cleanTaskNotes(self::decode($this->raw()[self::TASK_NOTES] ?? null));
     }
 
+    /**
+     * Which fields of the shared company profile the planner's AI reads: a manager's choice, else the usual ones.
+     *
+     * @return list<string>
+     */
+    public function companyUse(): array
+    {
+        $raw = self::decode($this->raw()[self::COMPANY] ?? null);
+
+        return array_key_exists('use', $raw) ? self::cleanCompany($raw)['use'] : CompanyProfile::DEFAULT_USE;
+    }
+
     /** A manager's typical length for such a task: the task's own, else its type's; null when neither is set. */
     public function typical(?string $group, ?string $category): ?int
     {
@@ -84,7 +102,8 @@ final class Knowledge
     }
 
     /**
-     * What the AI is told, compactly (only what is filled in).
+     * A manager's notes as the AI is told them, compactly (only what is filled in). The whole of what a prompt gets
+     * about the business is BusinessFacts, which reads this.
      *
      * @return array<string, mixed>
      */
@@ -109,6 +128,15 @@ final class Knowledge
         $text = fn (string $k, int $max) => mb_substr(trim(is_string($raw[$k] ?? null) ? $raw[$k] : ''), 0, $max);
 
         return ['about' => $text('about', self::TEXT_MAX), 'rules' => $text('rules', self::TEXT_MAX), 'goals' => $text('goals', 1000)];
+    }
+
+    /** @param array<mixed> $raw @return array{use: list<string>} */
+    public static function cleanCompany(array $raw): array
+    {
+        $use = is_array($raw['use'] ?? null) ? $raw['use'] : [];
+
+        // The name always goes with the business; the website tells an AI nothing it can plan with.
+        return ['use' => array_values(array_intersect(array_diff(CompanyProfile::FIELDS, ['name', 'website']), array_filter($use, 'is_string')))];
     }
 
     /** @param array<mixed> $raw @return array<string, array{notes: string, typical_minutes: ?int, best_time: ?string}> */

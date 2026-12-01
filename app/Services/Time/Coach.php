@@ -28,6 +28,7 @@ final class Coach
         private readonly Team $team,
         private readonly Experience $experience,
         private readonly PlannerCatalogue $catalogue,
+        private readonly BusinessFacts $facts,
     ) {
     }
 
@@ -56,8 +57,11 @@ final class Coach
     {
         $orgId = (int) $org->id;
         $learned = $this->learning->for($orgId, $weeks);
+        $known = $this->facts->for($org);
         $facts = [
-            'business'  => ['name' => (string) $org->name, 'kind' => (string) $org->resolved_industry] + ($this->knowledge->forAi() ?: []),
+            'business'   => $known['business'],
+            'type_notes' => $known['type_notes'],
+            'task_notes' => $known['task_notes'],
             'period'    => ['from' => $learned['from'], 'to' => $learned['to'], 'weeks' => $learned['weeks']],
             'totals'    => $learned['totals'],
             'types'     => array_slice($learned['types'], 0, 25),
@@ -132,9 +136,10 @@ final class Coach
         $learned = $this->learning->for($orgId, Learning::WEEKS);
         $shown = $this->experience->byPerson($orgId);
         $people = array_values(array_filter($this->team->people(), fn ($p) => $p['has_account']));
+        $business = $this->facts->for($org)['business'];
         $facts = match ($kind) {
             'people' => [
-                'business' => ['name' => (string) $org->name, 'kind' => (string) $org->resolved_industry],
+                'business' => $business,
                 'people'   => array_map(function ($p) use ($shown, $learned) {
                     $row = collect($learned['people'])->firstWhere('person', $p['key']);
 
@@ -144,13 +149,14 @@ final class Coach
                 }, $people),
             ],
             'types' => [
-                'business' => ['name' => (string) $org->name, 'kind' => (string) $org->resolved_industry],
+                'business' => $business,
                 'types'    => array_map(fn ($g) => ['type' => $g, 'learned' => collect($learned['types'])->firstWhere('key', $g), 'now' => $this->knowledge->typeNotes()[$g] ?? null], $this->catalogue->groupNames()),
                 'tasks'    => array_map(fn ($c) => ['task_key' => $c['key'], 'label' => $c['label'], 'types' => $c['groups'],
                     'learned' => collect($learned['tasks'])->firstWhere('key', $c['key']), 'now' => $this->knowledge->taskNotes()[$c['key']] ?? null], $this->catalogue->channels()),
             ],
             default => [
-                'business' => ['name' => (string) $org->name, 'kind' => (string) $org->resolved_industry, 'now' => $this->knowledge->context()],
+                // The company is told as it stands in the shared profile; `now` is what the manager already wrote for the planner.
+                'business' => array_diff_key($business, array_flip(['about', 'rules', 'goals'])) + ['now' => $this->knowledge->context()],
                 'types'    => $this->catalogue->groupNames(),
                 'tasks'    => array_map(fn ($c) => $c['label'], $this->catalogue->channels()),
                 'team'     => array_map(fn ($p) => array_filter(['job_title' => $p['profile']['job_title'] ?: null, 'manager' => $p['manager'] ?: null, 'skills' => $p['profile']['skills'] ?? 'any']), $people),
