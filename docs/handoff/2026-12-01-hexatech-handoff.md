@@ -395,9 +395,10 @@ three open technical points, which were listed for staff. The deployed code hand
 the first two. The artwork case still loaded ten answers; the search plan for a continuation was narrowed afterwards
 and checked by tests only (the three runs were used).
 
-**Checked.** The whole PHP suite on SQLite and the whole frontend suite (figures in the release note below); PHPStan on
-the changed files; on PostgreSQL 16 a database from every migration (the new one last) and the assistant, audit,
-builder-knowledge and chatbot test files. One fixture of this morning's test gave `pipelines` no `slug`, which only
+**Checked.** The whole PHP suite on SQLite (`scripts/test-php.sh`: 82 scopes, 8,125 passed, 31 skipped, 0 failed); the
+whole frontend suite (7,686), `npx tsc -b`, eslint on the changed files; PHPStan on the changed PHP files; on
+PostgreSQL 16 a database from every migration (the new one last) and the assistant, audit, builder-knowledge and
+chatbot test files (48 passed). One fixture of this morning's test gave `pipelines` no `slug`, which only
 PostgreSQL refused: put right.
 
 **Left open, and missing business facts**
