@@ -84,5 +84,7 @@
     "review_line": "Ce qui a bien marché et ce qu’il faut changer, dans la journée du planificateur."
   },
   "tools": "Outils IA",
-  "tools_line": "Tout ce que l’IA sait faire, au même endroit."
+  "tools_line": "Tout ce que l’IA sait faire, au même endroit.",
+  "turn_failed": "Aucune réponse n’est arrivée.",
+  "turn_retry": "Réessayer"
 }

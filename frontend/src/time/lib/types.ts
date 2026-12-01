@@ -257,6 +257,22 @@ export interface TypeNote { notes: string; typical_minutes: number | null; best_
 export interface TaskNote { notes: string; typical_minutes: number | null }
 export interface AiContext { about: string; rules: string; goals: string }
 
+/** A field of the brand's shared company profile: its text, where the text comes from, and whether customers are told it. */
+export interface CompanyField { key: string; value: string; from: 'own' | 'content' | 'brand' | null; public: boolean }
+
+/**
+ * The company profile the organisation's tools share (2026-12-01), as the planner reads it: whose it is, its fields,
+ * the revision a save names, the other tools that read it, and which fields the planner's AI reads (`use`).
+ */
+export interface CompanyProfile {
+  brand: { id: number; name: string } | null
+  fields: CompanyField[]
+  revision: number
+  tools: string[]
+  use: string[]
+  default_use: string[]
+}
+
 export interface CoachOverview {
   readiness: { score: number; items: { code: string; pct: number; count: number | null; total: number | null }[] }
   learning: Learned

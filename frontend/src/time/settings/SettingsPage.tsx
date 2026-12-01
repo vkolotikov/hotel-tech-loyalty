@@ -34,7 +34,7 @@ export function SettingsPage() {
   const can = boot.staff.can.manage_settings
 
   const sections: Section<SettingsTab>[] = [
-    { key: 'day', icon: Clock, tone: 'accent', title: t('time.settings.tab.day', 'The working day'), caption: t('time.settings.caption.day', 'The venue’s hours and the standard working time') },
+    { key: 'day', icon: Clock, tone: 'accent', title: t('time.settings.tab.day', 'The working day'), caption: t('time.settings.caption.day', 'The business’s hours and the standard working time') },
     { key: 'planning', icon: Users, tone: 'ai', title: t('time.settings.tab.planning', 'Who plans'), caption: t('time.settings.caption.planning', 'Everyone for the team, or each their own day') },
     { key: 'recognition', icon: Trophy, tone: 'gold', title: t('time.settings.tab.recognition', 'Recognition'), caption: t('time.settings.caption.recognition', 'Points, badges and who sees the ranking') },
     { key: 'types', icon: Shapes, tone: 'progress', title: t('time.settings.tab.types', 'Task types'), caption: t('time.settings.caption.types', 'The kinds of work, with icons and colours') },

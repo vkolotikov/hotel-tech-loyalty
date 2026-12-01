@@ -101,7 +101,7 @@
     "types": "Types de tâches"
   },
   "tasks": {
-    "add_hint": "Une nouvelle tâche, par exemple Contrôle de chambre ou Visite sur site",
+    "add_hint": "Une nouvelle tâche, par exemple Contrôle qualité ou Appel client",
     "add_label": "Une nouvelle tâche",
     "every_type": "Tous les types",
     "for_types": "Pour",
@@ -137,7 +137,7 @@
     "no_task": "Aucune tâche",
     "no_type": "Sans type",
     "none": "Pas encore de modèles",
-    "none_line": "Enregistrez les tâches que vous planifiez encore et encore : un briefing du matin, un contrôle de chambre, une commande hebdomadaire.",
+    "none_line": "Enregistrez les tâches que vous planifiez encore et encore : un briefing du matin, un contrôle qualité, une commande hebdomadaire.",
     "priority": "Priorité",
     "problem_duration": "La durée est un nombre entier de minutes, à partir de 1.",
     "problem_name": "Donnez un nom au modèle.",
@@ -149,7 +149,7 @@
     "type": "Type"
   },
   "types": {
-    "add_hint": "Un nouveau type, par exemple Conciergerie",
+    "add_hint": "Un nouveau type, par exemple Service client",
     "add_label": "Un nouveau type",
     "line": "Vos types de travail, dans l’ordre du planificateur.",
     "name": "Nom du type",

@@ -113,7 +113,8 @@ listed in `frontend/src/time/lib/api.ts` (`AREAS`: `time`, `planner`, `team`), a
   since 2026-11-14 also what the AI is taught about the person: `job_title` (80), `level` (`trainee`, `junior`,
   `experienced`, `senior`, `lead`), `strengths` and `develop` (600 each).
 - **What the AI is taught** (2026-11-14, `Knowledge`, `crm_settings` rows written only through `PUT time/settings/{key}`,
-  a manager's): `planner_ai_context` `{about, rules, goals}` (the business, its house rules, its goals);
+  a manager's): `planner_ai_context` `{about, rules, goals}` (how the team works, the rules plans keep, its goals; the
+  business itself is the shared company profile since 2026-12-01), `planner_ai_company` `{use}` (which of its fields the AI reads);
   `planner_type_notes` per task type `{notes, typical_minutes, best_time}`; `planner_task_notes` per task key
   `{notes, typical_minutes}`. Saved cleaned (`Knowledge::clean*`: 5–720 minutes, best times `morning`, `midday`,
   `afternoon`, `evening`, `any`, empty entries dropped) and answered as objects.
@@ -714,6 +715,65 @@ press on the box): its name is `TipField`'s label by id, or an `aria-label`, whi
 In the task form, "No day" takes the hour with it, as the "No day yet" chip does. `tokens.test.ts` refuses a
 `type="date"` (and `datetime-local`, `month`, `week`) in the workspace.
 
+## The AI for any business, and the company profile every tool shares (2026-12-01)
+
+The owner, with a picture of Teach the AI and its hotel examples: "Lets improve AI assistant and AI coach, check is it
+works correctly … It will need to be universal for any industry not only hotels … we have a knowledge in CRM, AI
+chatbot, content planner … so we fill all data once and then can use between tools, we can make some selections to use
+same data or add new ones, and it could ask individual data to specific tool as well".
+
+**One company profile.** A brand already had one profile shared between tools: `brands.crm_sales_profile`, written
+only by `App\Services\Crm\SalesProfile`, with what HexaTech Content knows standing in where nobody typed, and the
+fields a manager marked for customers read by the AI chatbot. The planner was the one tool that ignored it and asked
+for "About the business" again. Now:
+
+- `App\Services\Time\CompanyProfile` reads and writes that same profile for the planner (`GET|PUT admin/time/company`,
+  a manager's, AccessMap key `admin/time/company`; no CRM area needed — an organisation may have bought the Time Planner
+  alone). It shows the fields that describe the business (`FIELDS`: name, website, what it does, products and services,
+  customers, markets, terms, what sets it apart, values) and leaves the selling-only ones to the CRM. A save sends only
+  the fields changed, names the revision it read (409 `company_changed` when another tool saved meanwhile) and never
+  touches which fields customers are told. Each save is on the audit record (`planner.company_profile`, field names
+  only). Whose profile: the brand the request is for, else the organisation's main brand.
+- **Selections**: `planner_ai_company` = `{use: [...]}` (a planner setting, written like the others through
+  `PUT admin/time/settings/…`) says which of those fields the planner's AI reads; where nobody chose,
+  `CompanyProfile::DEFAULT_USE` (what it does, offers, to whom, where, on what terms). The name always goes with the
+  business; the website is never sent.
+- **Only for the planner**: `planner_ai_context` keeps its three keys with a narrower meaning — `about` is *how the
+  team works*, `rules` the rules plans must keep, `goals` what to aim for. What the business *is* belongs in the
+  company profile.
+- **Teach the AI** (`coach/CompanyCard.tsx`, `coach/KnowledgeSection.tsx`) opens with the company profile — the brand
+  it is for, the other tools that read it, where each text comes from (typed, "From Content", "From the brand"),
+  "Customers are told this" on a field the chatbot may quote, and a switch per paragraph for the planner's AI — then
+  "For the planner only", the task types and tasks, and people. The profile saves on its own.
+
+**One shape for every prompt.** `App\Services\Time\BusinessFacts::for()` is what the day plan, the week plan, the
+assistant, the coach and the drafts are told: `business` = `{name, organisation?, kind?, company{…}, about, rules,
+goals}` and, beside it, `type_notes` and `task_notes`. Before, the week plan's prompt said `business.rules` while the
+facts held them at `business.business.rules`, the coach's facts nested the same way, and the day plan was sent the
+knowledge without a word about it in its prompt. `kind` is the industry the organisation **chose**
+(`explicit_industry`, in words: "real estate"), never the platform's default — an organisation that never chose was
+"a hotel business" to the assistant. No prompt says "venue" or assumes a trade.
+
+**What else was put right** while checking the assistant and the coach:
+
+- A tool call the assistant's model wrote badly (a list where a day belongs) ended the person's turn with a server
+  error; the model is now told the call could not be read and carries on (`PlannerAi::converse`).
+- A turn that got no answer (the provider failed) left the question standing unanswered, and the next message went
+  after it as a second question. The question now offers **Try again** (`AssistantPage`).
+- **Draft with AI** for task types and tasks replaced notes and lengths a manager had set. The prompt now hands over
+  what is set to be kept, and the form fills only what is empty (`withTypeDraft`, `withTaskDraft`); only rows a draft
+  changed are marked to be read. The business draft writes what only the planner needs and is told not to repeat the
+  company profile.
+- **A day's note was unique across the whole platform** (`planner_day_notes.note_date`, from before organisations):
+  the second organisation to write a note for a date was refused by the database. The index is now
+  `(organization_id, note_date)` (migration `2026_12_01_100000`).
+- Every example in the workspace that spoke of rooms, guests, check-ins or the front desk now speaks of no trade, in
+  five languages (26 strings; the examples are a bakery's); English and Russian say "business" where they said
+  "venue".
+
+**Not in this release**: HexaTech Content does not read the shared profile back (it keeps its own, richer one, and
+the shared profile reads *it*); the profile's AI capture from a website stays in the CRM.
+
 ## The areas
 
 | Area | Address | What it does |
@@ -817,6 +877,13 @@ P Planner, B Backlog, ? shortcuts.
   figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
   hours and the segmented control (`today/TodayPage.test.tsx`); the ring and the badge, a finished row and a
   finished chip without a strike (`ui/DoneMark.test.tsx`), and a finished card's contrast (`timeContrast.test.ts`).
+- **The AI for any business** (2026-12-01): the shared profile read and filled through its one writer (only the
+  fields sent, the customers' fields untouched, a stale revision refused, the selling fields refused, on the audit
+  record), the planner's choice of fields, what Content knows standing in, the business told to the assistant and the
+  day plan in one shape with no default trade, a tool call that cannot be read answered, the business draft and its
+  spend, a provider failure in our words, two organisations' notes for one day
+  (`tests/Feature/TimeWorkspace/CompanyTest.php`, on SQLite and PostgreSQL); the profile's pure rules and drafts that
+  fill only what is empty (`coach/coach.test.ts`); Teach the AI's markup (`coach/CoachPage.test.tsx`).
 - **A press opens the form, the date picker** (2026-11-30): the month's six weeks from Monday, the months stepped
   without leaving the month landed in, where each key takes the day in focus, which days may be chosen and where the
   page opens, a day and a month written as dates in the person's language; the field's and the page's markup (the

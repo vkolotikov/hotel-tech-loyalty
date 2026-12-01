@@ -1,7 +1,7 @@
 {
-  "about": "Sobre el negocio",
-  "about_hint": "Qué hace el establecimiento, su tamaño, sus días y horas de más trabajo, qué esperan los clientes.",
-  "about_placeholder": "Hotel boutique de 40 habitaciones junto al mar; salida antes de las 11, entrada desde las 15; los fines de semana, lleno…",
+  "about": "Cómo trabaja el equipo",
+  "about_hint": "Quién hace qué, el ritmo del día y de la semana, las horas punta, los plazos.",
+  "about_placeholder": "Se empieza a hornear a las 4:00; dos personas atienden cada tienda; los repartos salen a las 6:30; los viernes y festivos son los más cargados…",
   "accuracy": "Real frente a planificado",
   "accuracy_hint": "100 % significa que los planes acertaron",
   "accuracy_none": "Cronometre tareas para conocer las duraciones reales",
@@ -26,8 +26,8 @@
   },
   "best_none": "Sin definir",
   "best_time": "Mejor hacerlo",
-  "business": "El negocio",
-  "business_line": "Lo que la IA debe saber antes de planificar el día de nadie.",
+  "business": "Solo para el planificador",
+  "business_line": "Cómo trabaja su equipo, qué normas deben respetar los planes y a qué aspiran. Qué es el negocio va en el perfil de empresa de arriba.",
   "by_task": "Por tarea",
   "by_type": "Por tipo de tarea",
   "caption": {
@@ -53,6 +53,53 @@
     "type": "Tipo",
     "typical": "Anotado"
   },
+  "company": {
+    "brand": "Marca: {{name}}",
+    "field": {
+      "audiences": "Clientes",
+      "markets": "Mercados y ubicaciones",
+      "name": "Nombre",
+      "offerings": "Productos y servicios",
+      "overview": "Qué hace el negocio",
+      "terms": "Condiciones y plazos",
+      "usp": "Qué lo distingue",
+      "values": "Valores",
+      "website": "Sitio web"
+    },
+    "from": {
+      "brand": "De la marca",
+      "content": "De Content"
+    },
+    "from_hint": "Rellenado desde otro lugar. Escriba encima para que pase a ser propio del perfil compartido.",
+    "hint": {
+      "audiences": "Quién les compra y qué espera.",
+      "markets": "Los países, ciudades o sedes que atienden.",
+      "offerings": "Lo que venden o entregan, uno por línea.",
+      "overview": "En dos o tres frases: qué hacen, para quién, qué tamaño tiene el equipo.",
+      "terms": "Horarios, plazos de entrega, condiciones de pago y cancelación: todo lo que marque un plazo.",
+      "usp": "Por qué los clientes los eligen frente a otros.",
+      "values": "Lo que el equipo defiende en su trabajo."
+    },
+    "line": "Describa el negocio una sola vez. Todas las herramientas de HexaTech que usa leen este mismo perfil: un cambio aquí es un cambio también allí.",
+    "only_here": "Por ahora solo lo usa el planificador",
+    "placeholder": {
+      "overview": "Una panadería familiar con dos tiendas y un equipo de nueve personas; horneamos de noche y repartimos a cafeterías antes de las 7…"
+    },
+    "public": "Se comunica a los clientes",
+    "public_hint": "Su chatbot de IA puede decir a los clientes lo que figura aquí.",
+    "save": "Guardar el perfil",
+    "saved": "Perfil de empresa guardado, para todas las herramientas.",
+    "shared_with": "Compartido con",
+    "title": "Perfil de empresa",
+    "tool": {
+      "chatbot": "Chatbot de IA",
+      "content": "Content",
+      "crm": "CRM"
+    },
+    "use": "La IA del planificador lee esto",
+    "use_off": "La IA del planificador no lee esto",
+    "website_problem": "Un sitio web empieza por http:// o https://."
+  },
   "completion": "Terminadas",
   "done_n": "hechas: {{count}}",
   "draft": "Borrador con IA",
@@ -66,8 +113,8 @@
   "fix_typical": "Planificar «{{name}}» para {{length}}",
   "fixed": "Hecho",
   "goals": "Objetivos",
-  "goals_hint": "A qué deben aspirar los planes esta temporada.",
-  "goals_placeholder": "Menos entradas con retraso; formar a dos personas más en recepción…",
+  "goals_hint": "Cómo son las buenas semanas para este equipo.",
+  "goals_placeholder": "Nada agotado antes del mediodía; nadie por encima de sus horas; una persona más formada en los hornos…",
   "impact": {
     "high": "Impacto alto",
     "low": "Impacto bajo",
@@ -79,12 +126,12 @@
     "history": "Trabajo terminado",
     "hours": "Horario de trabajo",
     "people": "Qué hace cada persona",
-    "rules": "Normas de la casa",
+    "rules": "Normas para los planes",
     "skills": "Habilidades",
     "types": "Notas sobre los tipos de tarea"
   },
   "item_hint": {
-    "about": "Qué hace el establecimiento, sus horas punta, qué importa a sus clientes.",
+    "about": "Qué hace el negocio y cómo trabaja su equipo.",
     "clocked": "Las duraciones reales vienen de tareas cronometradas con Iniciar y Terminar.",
     "history": "El planificador aprende de las tareas terminadas; se llena solo mientras el equipo trabaja.",
     "hours": "Las horas y los días de cada persona, para que el plan encaje.",
@@ -136,13 +183,13 @@
   "problem_goals": "Los objetivos: como máximo {{max}} caracteres.",
   "problem_minutes": "Una duración son minutos enteros de {{min}} a {{max}}, o vacía.",
   "problem_note": "Cada nota: como máximo {{max}} caracteres.",
-  "problem_text": "El negocio y las normas: como máximo {{max}} caracteres cada uno.",
+  "problem_text": "Cada uno de estos textos: como máximo {{max}} caracteres.",
   "readiness": "Lo que sabe la IA",
   "readiness_line": "Cuanto más sabe, mejor planifica.",
   "ready_label": "{{pct}} % de lo que la IA podría saber",
-  "rules": "Normas de la casa",
+  "rules": "Normas para los planes",
   "rules_hint": "Qué debe hacerse siempre, en qué orden y qué no puede hacer nadie a solas.",
-  "rules_placeholder": "Las habitaciones se limpian antes de las 14:00; los aprendices nunca cierran la caja solos; el spa abre a las 9…",
+  "rules_placeholder": "Los repartos se cargan antes de las 6:30; nadie abre una tienda a solas; los hornos se revisan al final de cada turno…",
   "save": "Guardar lo que sabe la IA",
   "saved": "Guardado. La IA planifica con ello a partir de ahora.",
   "saved_short": "Guardado",

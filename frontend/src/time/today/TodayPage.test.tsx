@@ -259,7 +259,7 @@ describe('the Planner', () => {
 
   it('says how the board works in the toolbar’s (i), and switches people who are off with an icon', () => {
     // One sentence of how, the venue's zone and the standard day: asked for, not printed under the board.
-    expect(html).toMatch(/aria-label="Drag a task to another time or person, or its edge to make it longer or shorter\. Press an empty hour, or draw on it, to add one\. Tasks without a time can be dragged onto the day\. Alt with the up and down arrows moves the task a quarter of an hour; with Shift it changes its length\. Times are the venue’s \(Europe\/Riga\)\. 8 h is the standard working day\."/)
+    expect(html).toMatch(/aria-label="Drag a task to another time or person, or its edge to make it longer or shorter\. Press an empty hour, or draw on it, to add one\. Tasks without a time can be dragged onto the day\. Alt with the up and down arrows moves the task a quarter of an hour; with Shift it changes its length\. Times are your business’s \(Europe\/Riga\)\. 8 h is the standard working day\."/)
     expect(html).not.toMatch(/<p class="text-xs text-a-text-2">Press an empty hour/)
     expect(html).toMatch(/<button type="button" aria-label="Show people who are off" title="Show people who are off" aria-pressed="false"[^>]*data-show-off=""/)
     // The day's figures, each with what it counts as its tooltip.

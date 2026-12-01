@@ -9,7 +9,7 @@
   },
   "caption": {
     "account": "Team & skills, and the full admin",
-    "day": "The venue’s hours and the standard working time",
+    "day": "The business’s hours and the standard working time",
     "planning": "Everyone for the team, or each their own day",
     "recognition": "Points, badges and who sees the ranking",
     "tasks": "What each type of work consists of",
@@ -25,7 +25,7 @@
     "end": "The day ends",
     "hours": "Standard hours per day",
     "hours_hint": "How much work a person is planned for in a day, unless they have their own hours.",
-    "line": "The venue’s hours and a standard day.",
+    "line": "The business’s hours and a standard day.",
     "people_line": "Each person’s own hours, working days and break are set on Team & skills.",
     "people_short": "Each person’s own hours",
     "problem_days": "Days per week: a whole number from 1 to 7.",
@@ -101,7 +101,7 @@
     "types": "Task types"
   },
   "tasks": {
-    "add_hint": "A new task, such as Room check or Site visit",
+    "add_hint": "A new task, such as Quality check or Customer call",
     "add_label": "A new task",
     "every_type": "Every type",
     "for_types": "For",
@@ -137,7 +137,7 @@
     "no_task": "No task",
     "no_type": "No type",
     "none": "No templates yet",
-    "none_line": "Save the tasks you plan again and again: a morning briefing, a room check, a weekly order.",
+    "none_line": "Save the tasks you plan again and again: a morning briefing, a quality check, a weekly order.",
     "priority": "Priority",
     "problem_duration": "The length is a whole number of minutes, from 1.",
     "problem_name": "Give the template a name.",
@@ -149,7 +149,7 @@
     "type": "Type"
   },
   "types": {
-    "add_hint": "A new type, such as Concierge",
+    "add_hint": "A new type, such as Customer service",
     "add_label": "A new type",
     "line": "Your kinds of work, in the planner’s order.",
     "name": "Type name",

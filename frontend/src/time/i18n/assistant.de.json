@@ -84,5 +84,7 @@
     "review_line": "Was gut lief und was zu ändern ist, in der Tagesansicht des Planers."
   },
   "tools": "KI-Werkzeuge",
-  "tools_line": "Alles, wobei die KI hilft, an einem Ort."
+  "tools_line": "Alles, wobei die KI hilft, an einem Ort.",
+  "turn_failed": "Es kam keine Antwort.",
+  "turn_retry": "Erneut versuchen"
 }

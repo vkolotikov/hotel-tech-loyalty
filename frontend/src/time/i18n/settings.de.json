@@ -101,7 +101,7 @@
     "types": "Aufgabentypen"
   },
   "tasks": {
-    "add_hint": "Eine neue Aufgabe, zum Beispiel Zimmerkontrolle oder Vor-Ort-Termin",
+    "add_hint": "Eine neue Aufgabe, zum Beispiel Qualitätskontrolle oder Kundenanruf",
     "add_label": "Eine neue Aufgabe",
     "every_type": "Jeder Typ",
     "for_types": "Für",
@@ -137,7 +137,7 @@
     "no_task": "Keine Aufgabe",
     "no_type": "Kein Typ",
     "none": "Noch keine Vorlagen",
-    "none_line": "Speichern Sie die Aufgaben, die Sie immer wieder planen: eine Morgenbesprechung, eine Zimmerkontrolle, eine wöchentliche Bestellung.",
+    "none_line": "Speichern Sie die Aufgaben, die Sie immer wieder planen: eine Morgenbesprechung, eine Qualitätskontrolle, eine wöchentliche Bestellung.",
     "priority": "Priorität",
     "problem_duration": "Die Dauer ist eine ganze Zahl von Minuten, ab 1.",
     "problem_name": "Geben Sie der Vorlage einen Namen.",
@@ -149,7 +149,7 @@
     "type": "Typ"
   },
   "types": {
-    "add_hint": "Ein neuer Typ, zum Beispiel Concierge",
+    "add_hint": "Ein neuer Typ, zum Beispiel Kundenservice",
     "add_label": "Ein neuer Typ",
     "line": "Ihre Arten von Arbeit, in der Reihenfolge des Planers.",
     "name": "Name des Typs",

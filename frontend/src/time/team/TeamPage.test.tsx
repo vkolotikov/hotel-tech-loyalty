@@ -96,7 +96,7 @@ describe('Team & skills', () => {
     expect(html).toContain('4 h of 7 h 30 min · 53 %')
     // Boris: a manager takes any type, every day, the venue's hours.
     expect(html).toContain('Any type (a manager)')
-    expect(html).toContain('The venue’s hours')
+    expect(html).toContain('The business’s hours')
     // Every day of the week is lit for someone with no days of their own; Anna's weekend is not.
     expect((html.match(/data-every-day="true"/g) ?? []).length).toBe(2)
     const days = (name: string) => { const card = html.slice(html.indexOf(`>${name}</h2>`)); return card.slice(card.indexOf('aria-label="Work days"'), card.indexOf('</ul>', card.indexOf('aria-label="Work days"'))) }

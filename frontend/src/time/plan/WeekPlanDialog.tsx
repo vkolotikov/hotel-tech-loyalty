@@ -107,7 +107,7 @@ export function WeekPlanDialog({ monday, team, onClose }: { monday: string; team
               <span className="mb-1 block text-xs font-medium text-a-text-2">{t('time.plan.instruction', 'Anything the AI should know? (optional)')}</span>
               <div className="flex items-start gap-2">
                 <TextArea rows={3} value={instruction} maxLength={500} onChange={e => setInstruction(e.target.value)} aria-label={t('time.plan.instruction', 'Anything the AI should know? (optional)')}
-                  placeholder={t('time.plan.week_instruction_hint', 'e.g. “Boris is off on Friday”, “give Elina some front desk practice”')} />
+                  placeholder={t('time.plan.week_instruction_hint', 'e.g. “Boris is off on Friday”, “give Elina some practice with customers”')} />
                 {boot.features.voice && <VoiceButton language={i18n.language} onText={w => setInstruction(before => appendWords(before, w))} />}
               </div>
             </div>

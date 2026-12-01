@@ -1,7 +1,7 @@
 {
-  "about": "À propos de l’entreprise",
-  "about_hint": "Ce que fait l’établissement, sa taille, ses jours et heures chargés, ce qu’attendent les clients.",
-  "about_placeholder": "Hôtel de charme de 40 chambres en bord de mer ; départ avant 11 h, arrivée dès 15 h ; week-ends complets…",
+  "about": "Comment travaille l’équipe",
+  "about_hint": "Qui fait quoi, le rythme de la journée et de la semaine, les périodes chargées, les délais.",
+  "about_placeholder": "La cuisson commence à 4 h ; deux personnes servent chaque boutique ; les livraisons partent à 6 h 30 ; les vendredis et jours fériés sont les plus chargés…",
   "accuracy": "Réel par rapport au prévu",
   "accuracy_hint": "100 % : les prévisions étaient justes",
   "accuracy_none": "Chronométrez des tâches pour connaître les durées réelles",
@@ -26,8 +26,8 @@
   },
   "best_none": "Non défini",
   "best_time": "Idéalement",
-  "business": "L’entreprise",
-  "business_line": "Ce que l’IA doit savoir avant de planifier la journée de quelqu’un.",
+  "business": "Pour le planificateur uniquement",
+  "business_line": "Comment travaille votre équipe, les règles que les plannings doivent respecter et ce qu’ils visent. Ce qu’est l’entreprise va dans le profil d’entreprise ci-dessus.",
   "by_task": "Par tâche",
   "by_type": "Par type de tâche",
   "caption": {
@@ -53,6 +53,53 @@
     "type": "Type",
     "typical": "Noté"
   },
+  "company": {
+    "brand": "Marque : {{name}}",
+    "field": {
+      "audiences": "Clients",
+      "markets": "Marchés et sites",
+      "name": "Nom",
+      "offerings": "Produits et services",
+      "overview": "Ce que fait l’entreprise",
+      "terms": "Conditions et délais",
+      "usp": "Ce qui la distingue",
+      "values": "Valeurs",
+      "website": "Site web"
+    },
+    "from": {
+      "brand": "De la marque",
+      "content": "Depuis Content"
+    },
+    "from_hint": "Repris d’ailleurs. Écrivez par-dessus pour en faire le texte propre du profil partagé.",
+    "hint": {
+      "audiences": "Qui achète chez vous et ce qu’ils attendent.",
+      "markets": "Les pays, villes ou sites que vous servez.",
+      "offerings": "Ce que vous vendez ou livrez, un par ligne.",
+      "overview": "En deux ou trois phrases : ce que vous faites, pour qui, la taille de l’équipe.",
+      "terms": "Horaires, délais de livraison, conditions de paiement et d’annulation : tout ce qui fixe une échéance.",
+      "usp": "Pourquoi les clients vous choisissent plutôt que d’autres.",
+      "values": "Ce que l’équipe défend dans son travail."
+    },
+    "line": "Décrivez l’entreprise une seule fois. Tous les outils HexaTech que vous utilisez lisent ce même profil : une modification ici vaut aussi là-bas.",
+    "only_here": "Pour l’instant, seul le planificateur l’utilise",
+    "placeholder": {
+      "overview": "Une boulangerie familiale avec deux boutiques et une équipe de neuf personnes ; nous cuisons la nuit et livrons les cafés avant 7 h…"
+    },
+    "public": "Communiqué aux clients",
+    "public_hint": "Votre chatbot IA peut dire aux clients ce qui figure ici.",
+    "save": "Enregistrer le profil",
+    "saved": "Profil d’entreprise enregistré, pour tous les outils.",
+    "shared_with": "Partagé avec",
+    "title": "Profil d’entreprise",
+    "tool": {
+      "chatbot": "Chatbot IA",
+      "content": "Content",
+      "crm": "CRM"
+    },
+    "use": "L’IA du planificateur lit ceci",
+    "use_off": "L’IA du planificateur ne lit pas ceci",
+    "website_problem": "Un site web commence par http:// ou https://."
+  },
   "completion": "Terminées",
   "done_n": "terminées : {{count}}",
   "draft": "Ébauche par l’IA",
@@ -66,8 +113,8 @@
   "fix_typical": "Prévoir « {{name}} » pour {{length}}",
   "fixed": "C’est fait",
   "goals": "Objectifs",
-  "goals_hint": "Ce que les plannings doivent viser cette saison.",
-  "goals_placeholder": "Moins d’arrivées en retard ; former deux personnes de plus à la réception…",
+  "goals_hint": "À quoi ressemblent les bonnes semaines pour cette équipe.",
+  "goals_placeholder": "Rien en rupture avant midi ; personne au-delà de ses heures ; une personne de plus formée aux fours…",
   "impact": {
     "high": "Fort impact",
     "low": "Faible impact",
@@ -79,12 +126,12 @@
     "history": "Travail terminé",
     "hours": "Horaires de travail",
     "people": "Ce que fait chacun",
-    "rules": "Règles de la maison",
+    "rules": "Règles pour les plannings",
     "skills": "Compétences",
     "types": "Notes sur les types de tâches"
   },
   "item_hint": {
-    "about": "Ce que fait l’établissement, ses heures de pointe, ce qui compte pour ses clients.",
+    "about": "Ce que fait l’entreprise et comment travaille son équipe.",
     "clocked": "Les durées réelles viennent des tâches chronométrées avec Démarrer et Terminer.",
     "history": "Le planificateur apprend des tâches terminées ; cela se remplit au fil du travail.",
     "hours": "Les horaires et les jours de chacun, pour que le planning leur convienne.",
@@ -136,13 +183,13 @@
   "problem_goals": "Les objectifs : {{max}} caractères au plus.",
   "problem_minutes": "Une durée est un nombre entier de minutes de {{min}} à {{max}}, ou vide.",
   "problem_note": "Chaque note : {{max}} caractères au plus.",
-  "problem_text": "L’entreprise et les règles : {{max}} caractères au plus chacune.",
+  "problem_text": "Chacun de ces textes : {{max}} caractères au plus.",
   "readiness": "Ce que l’IA sait",
   "readiness_line": "Plus elle en sait, mieux elle planifie.",
   "ready_label": "{{pct}} % de ce que l’IA pourrait savoir",
-  "rules": "Règles de la maison",
+  "rules": "Règles pour les plannings",
   "rules_hint": "Ce qui doit toujours se faire, dans quel ordre, et ce que personne ne fait seul.",
-  "rules_placeholder": "Les chambres sont faites avant 14 h ; les stagiaires ne ferment jamais la caisse seuls ; le spa ouvre à 9 h…",
+  "rules_placeholder": "Les livraisons sont chargées avant 6 h 30 ; personne n’ouvre une boutique seul ; les fours sont vérifiés à la fin de chaque service…",
   "save": "Enregistrer ce que sait l’IA",
   "saved": "Enregistré. L’IA planifie désormais avec.",
   "saved_short": "Enregistré",

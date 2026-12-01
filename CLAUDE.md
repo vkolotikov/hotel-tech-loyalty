@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-11-30-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-01-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -437,6 +437,16 @@ or add the next dated one, at the end of a session.
   and carries the full admin's own planner call, sent only when the person presses Apply. A coach fix or an AI draft is
   written by the setting's, the profile's or the Team endpoint's own writer, over the rows as they are now. Spend is
   `time_week_plan`, `time_assistant`, `time_coach`, `time_draft`.
+- The AI for any business (owner 2026-12-01, "universal for any industry … fill all data once and then use between
+  tools"; the runbook's "The AI for any business"): what the business **is** is the brand's one shared company profile
+  (`brands.crm_sales_profile`), read and written for the planner only through `App\Services\Time\CompanyProfile` over
+  its one writer `Crm\SalesProfile` (`admin/time/company`, a manager's; only the fields sent, never which fields
+  customers are told) — never a second "about the business" in the planner. `planner_ai_company` `{use}` chooses which
+  of its fields the planner's AI reads; `planner_ai_context` is what only the planner needs (`about` = how the team
+  works, `rules`, `goals`). Every prompt gets the business from `BusinessFacts::for()` in one shape (`business`,
+  `type_notes`, `task_notes`) — a new prompt reads it there and names the paths it uses; `kind` is the industry the
+  organisation chose (`explicit_industry`), never `resolved_industry`'s default. No prompt, placeholder or example
+  assumes a trade (no hotel, rooms, guests, venue). A draft fills what is empty and never replaces what a manager set.
 - Look and motion (owner 2026-11-28, "modern, animated"; `docs/time-planner-workspace.md` "How the AI's screens look
   and move"): what moves is a `time-*` class of `time/theme/time.css` (keyframes named `time-*`) or the shared `animate-a-*`;
   the frame's rule stops every element's animation under reduced motion and time.css's own block stops the ones on

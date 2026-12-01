@@ -140,7 +140,7 @@ export function PlanPage() {
     q.view === 'week'
       ? t('time.plan.week_hint', 'Drag a task to another day or person; press a cell’s empty space (or its Add) to add one there; press a day to open it.')
       : `${t('time.plan.calendar_hint', 'Drag a task to another time or person, or its edge to make it longer or shorter. Press an empty hour, or draw on it, to add one. Tasks without a time can be dragged onto the day.')} ${t('time.plan.keys_hint', 'Alt with the up and down arrows moves the task a quarter of an hour; with Shift it changes its length.')}`,
-    t('time.plan.units_note', 'Times are the venue’s ({{zone}}).', { zone: boot.venue.timezone }),
+    t('time.plan.units_note', 'Times are your business’s ({{zone}}).', { zone: boot.venue.timezone }),
     `${duration(boot.settings.minutes_per_day, units)} ${t('time.plan.standard_day', 'is the standard working day.')}`,
   ].join(' ')
 

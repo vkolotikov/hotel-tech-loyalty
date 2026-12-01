@@ -1,6 +1,6 @@
 import { api } from '../../lib/api'
 import type {
-  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, Drafts, Insights, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, ThanksAnswer, Today, Week,
+  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, CompanyProfile, Drafts, Insights, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, ThanksAnswer, Today, Week,
   WeekPlanResult,
 } from './types'
 import type { Pulse } from '../../lib/venuePulse'
@@ -149,6 +149,9 @@ export const timeApi = {
   coach: (weeks?: number) => get<CoachOverview>(`time/coach${params({ weeks })}`),
   strategy: (weeks: number, lang: string) => send<Strategy>('post', 'time/coach/strategy', { weeks, lang }),
   draft: (kind: 'people' | 'types' | 'business', lang: string) => send<Drafts>('post', 'time/coach/draft', { kind, lang }),
+  /** The brand's shared company profile (a manager's): read, and changed through its one writer (only the fields sent). */
+  company: () => get<CompanyProfile>('time/company'),
+  saveCompany: (revision: number, fields: Record<string, string>) => send<CompanyProfile>('put', 'time/company', { revision, fields }),
   review: (body: { kind: 'day'; date: string; person?: string | null; lang?: string } | { kind: 'period'; from: string; to: string; person?: string | null; lang?: string }) =>
     send<Review>('post', 'time/review', body),
   capture: (text: string, lang: string, date?: string) => send<{ tasks: CaptureDraft[] }>('post', 'time/capture', { text, lang, ...(date ? { date } : {}) }),

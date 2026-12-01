@@ -84,5 +84,7 @@
     "review_line": "Qué fue bien y qué cambiar, en el día del planificador."
   },
   "tools": "Herramientas de IA",
-  "tools_line": "Todo lo que hace la IA, en un solo lugar."
+  "tools_line": "Todo lo que hace la IA, en un solo lugar.",
+  "turn_failed": "No llegó ninguna respuesta.",
+  "turn_retry": "Intentar de nuevo"
 }

@@ -231,7 +231,7 @@ function PersonCard({ person, canEdit, canPlan, onEdit, onPlan }: { person: Pers
   const titleId = `time-person-${person.key.replace(/[^a-zA-Z0-9_-]/g, '-')}`
   const line = [person.profile.job_title?.trim() || null, roleText(t, person), person.department].filter(Boolean).join(' · ')
   const prefers = person.prefers.groups.length + person.prefers.tasks.length > 0
-  const whose = hours.own ? t('time.team.own_hours', 'Their own hours') : t('time.team.venue_hours', 'The venue’s hours')
+  const whose = hours.own ? t('time.team.own_hours', 'Their own hours') : t('time.team.venue_hours', 'The business’s hours')
   const noAccount = t('time.team.no_account_line', 'Without an account the AI does not plan their day; tasks can still be given to them by hand.')
 
   return (
@@ -359,7 +359,7 @@ function TypesSection({ people }: { people: Person[] }) {
     return (
       <Card>
         <EmptyState icon={Tags} title={t('time.team.no_types_yet', 'No types of work yet')}
-          line={t('time.team.no_types_yet_line', 'Types such as housekeeping or maintenance are set in Settings. Then you can say who takes which.')}
+          line={t('time.team.no_types_yet_line', 'Types such as production or deliveries are set in Settings. Then you can say who takes which.')}
           action={boot.staff.can.manage_settings ? (
             <Link to="/time/settings" className="inline-flex items-center gap-2 rounded-full bg-a-accent px-4 py-2.5 text-sm font-semibold text-a-accent-ink shadow-a-sm">
               <Tags size={15} aria-hidden />{t('time.team.open_settings', 'Set up types')}

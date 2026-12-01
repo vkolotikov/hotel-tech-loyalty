@@ -101,7 +101,7 @@
     "types": "Tipos de tarea"
   },
   "tasks": {
-    "add_hint": "Una tarea nueva, por ejemplo Revisión de habitación o Visita in situ",
+    "add_hint": "Una tarea nueva, por ejemplo Control de calidad o Llamada a un cliente",
     "add_label": "Una tarea nueva",
     "every_type": "Todos los tipos",
     "for_types": "Para",
@@ -137,7 +137,7 @@
     "no_task": "Sin tarea",
     "no_type": "Sin tipo",
     "none": "Aún no hay plantillas",
-    "none_line": "Guarde las tareas que planifica una y otra vez: una reunión de la mañana, una revisión de habitación, un pedido semanal.",
+    "none_line": "Guarde las tareas que planifica una y otra vez: una reunión de la mañana, un control de calidad, un pedido semanal.",
     "priority": "Prioridad",
     "problem_duration": "La duración es un número entero de minutos, a partir de 1.",
     "problem_name": "Ponga un nombre a la plantilla.",
@@ -149,7 +149,7 @@
     "type": "Tipo"
   },
   "types": {
-    "add_hint": "Un tipo nuevo, por ejemplo Conserjería",
+    "add_hint": "Un tipo nuevo, por ejemplo Atención al cliente",
     "add_label": "Un tipo nuevo",
     "line": "Sus tipos de trabajo, en el orden del planificador.",
     "name": "Nombre del tipo",

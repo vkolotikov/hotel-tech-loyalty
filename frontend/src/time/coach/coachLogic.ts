@@ -1,4 +1,4 @@
-import type { AiContext, ChannelDef, CoachOverview, DurationRow, GroupDef, Learned, StrategyFix, TaskNote, TypeNote } from '../lib/types'
+import type { AiContext, ChannelDef, CoachOverview, CompanyField, DurationRow, GroupDef, Learned, StrategyFix, TaskNote, TypeNote } from '../lib/types'
 
 /**
  * The AI coach, decided in pure functions (2026-11-14): its sections, the learning window, where each readiness gap is
@@ -177,18 +177,75 @@ export function personDraftBody(draft: { job_title: string; knowledge: string; s
   return body
 }
 
-/** A drafted type or task note put into the editor's row: a field the AI left empty keeps what the row has. */
+/**
+ * A drafted type or task note put into the editor's row: the draft fills what is empty and never replaces what a
+ * manager already set (2026-12-01: a draft used to overwrite a note or a length someone had typed).
+ */
 export function withTypeDraft(row: TypeRow, draft: Partial<TypeNote>): TypeRow {
   return {
     ...row,
-    notes: draft.notes?.trim() ? draft.notes.trim() : row.notes,
-    minutes: draft.typical_minutes ? String(draft.typical_minutes) : row.minutes,
-    best_time: draft.best_time ? draft.best_time : row.best_time,
+    notes: row.notes.trim() ? row.notes : draft.notes?.trim() ?? '',
+    minutes: row.minutes.trim() ? row.minutes : draft.typical_minutes ? String(draft.typical_minutes) : '',
+    best_time: row.best_time ? row.best_time : draft.best_time ?? '',
   }
 }
 
 export function withTaskDraft(row: TaskRow, draft: Partial<TaskNote>): TaskRow {
-  return { ...row, notes: draft.notes?.trim() ? draft.notes.trim() : row.notes, minutes: draft.typical_minutes ? String(draft.typical_minutes) : row.minutes }
+  return {
+    ...row,
+    notes: row.notes.trim() ? row.notes : draft.notes?.trim() ?? '',
+    minutes: row.minutes.trim() ? row.minutes : draft.typical_minutes ? String(draft.typical_minutes) : '',
+  }
+}
+
+/** Whether a draft changed a row (only those are marked for the manager to read). */
+export function drafted<R extends object>(before: R, after: R): boolean {
+  return (Object.keys(after) as (keyof R)[]).some(key => before[key] !== after[key])
+}
+
+/* ─── The shared company profile (2026-12-01) ─── */
+
+export const COMPANY_MAX = 3000
+
+/** The profile's one-line fields; the others are paragraphs. */
+export const COMPANY_SHORT = ['name', 'website']
+
+/** Whether the planner's AI may be given a field at all: the name always goes with the business, a website tells it nothing. */
+export function companyReadable(key: string): boolean {
+  return !COMPANY_SHORT.includes(key)
+}
+
+/** The fields as the form holds them. */
+export function companyValues(fields: readonly Pick<CompanyField, 'key' | 'value'>[]): Record<string, string> {
+  return Object.fromEntries(fields.map(f => [f.key, f.value]))
+}
+
+/** What a manager changed: only these fields are sent, so what another tool wrote meanwhile in the others stays. */
+export function companyChanges(loaded: readonly Pick<CompanyField, 'key' | 'value'>[], values: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const field of loaded) {
+    const now = (values[field.key] ?? '').trim()
+    if (now !== field.value.trim()) out[field.key] = now
+  }
+  return out
+}
+
+export type CompanyProblem = 'text' | 'website'
+
+export function companyProblem(values: Record<string, string>): CompanyProblem | null {
+  const site = (values.website ?? '').trim()
+  if (site !== '' && !/^https?:\/\/\S+\.\S+/i.test(site)) return 'website'
+  return Object.values(values).some(v => v.trim().length > COMPANY_MAX) ? 'text' : null
+}
+
+/** A field switched on or off for the planner's AI, kept in the profile's own order. */
+export function toggledUse(use: readonly string[], key: string, order: readonly string[]): string[] {
+  const next = use.includes(key) ? use.filter(k => k !== key) : [...use, key]
+  return order.filter(k => next.includes(k) && companyReadable(k))
+}
+
+export function sameUse(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every(k => b.includes(k))
 }
 
 /** Speed against the team as a percentage (1.2 → +20 %); null when there is nothing to compare. */

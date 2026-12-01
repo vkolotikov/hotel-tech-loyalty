@@ -114,7 +114,7 @@ export function TasksSection({ can }: { can: boolean }) {
             }}>
               <div className="min-w-0 flex-1">
                 <TextInput value={adding} onChange={e => setAdding(e.target.value)} maxLength={120} disabled={off}
-                  aria-label={t('time.settings.tasks.add_label', 'A new task')} placeholder={t('time.settings.tasks.add_hint', 'A new task, such as Room check or Site visit')} />
+                  aria-label={t('time.settings.tasks.add_label', 'A new task')} placeholder={t('time.settings.tasks.add_hint', 'A new task, such as Quality check or Customer call')} />
                 {addProblem === 'duplicate' && <p className="mt-1 text-xs font-medium text-a-danger">{problemText.duplicate}</p>}
               </div>
               <Button type="submit" variant="secondary" disabled={off || !adding.trim() || addProblem !== null}><Plus size={15} aria-hidden />{t('time.common.add', 'Add')}</Button>

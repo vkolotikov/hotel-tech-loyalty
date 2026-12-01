@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canUseSuggested, coachTab, driftTone, durationBars, figuresOf, gaps, knowledgeProblem, mergeNotes, minutesValue, personDraftBody, readinessState, readinessWhere, speedPct,
   taskEntry, taskRows, typeEntry, typeRows, typicalWrite, weeksOf, withTaskDraft, withTypeDraft,
+  COMPANY_MAX, companyChanges, companyProblem, companyReadable, companyValues, drafted, sameUse, toggledUse,
 } from './coachLogic'
 import {
   applyProgress, blocks, blocksLength, cutBlocks, dayLink, followUps, historyFor, pending, proposalText, questionOf, sourcesOf, suggestions, type ChatMessage,
@@ -93,9 +94,41 @@ describe('the AI coach', () => {
   it('takes from a draft only what the AI wrote', () => {
     expect(personDraftBody({ job_title: ' Receptionist ', knowledge: '', strengths: 'Calm', develop: ' ' })).toEqual({ job_title: 'Receptionist', strengths: 'Calm' })
     const row = { type: 'Desk', color: null, notes: 'Keep', minutes: '20', best_time: 'any' }
-    expect(withTypeDraft(row, { notes: '', typical_minutes: 30, best_time: null })).toEqual({ ...row, minutes: '30' })
+    // What a manager set is never replaced by a draft; the draft fills only what is empty.
+    expect(withTypeDraft(row, { notes: 'Other', typical_minutes: 30, best_time: 'morning' })).toEqual(row)
+    const bare = { type: 'Desk', color: null, notes: ' ', minutes: '', best_time: '' }
+    expect(withTypeDraft(bare, { notes: ' Calls and mail ', typical_minutes: 30, best_time: 'morning' })).toEqual({ ...bare, notes: 'Calls and mail', minutes: '30', best_time: 'morning' })
+    expect(withTypeDraft({ ...bare, minutes: '45' }, { notes: 'N', typical_minutes: 30, best_time: null })).toEqual({ ...bare, notes: 'N', minutes: '45' })
     const task = { key: 'k', label: 'K', color: '#000', groups: [], notes: '', minutes: '' }
     expect(withTaskDraft(task, { notes: 'New', typical_minutes: null })).toEqual({ ...task, notes: 'New' })
+    expect(withTaskDraft({ ...task, notes: 'Mine', minutes: '20' }, { notes: 'New', typical_minutes: 60 })).toEqual({ ...task, notes: 'Mine', minutes: '20' })
+    // Only a row the draft changed is marked for the manager to read.
+    expect(drafted(row, withTypeDraft(row, { notes: 'Other' }))).toBe(false)
+    expect(drafted(bare, withTypeDraft(bare, { notes: 'N' }))).toBe(true)
+  })
+
+  it('keeps the shared company profile’s rules: what changed, what may be read, what is a problem', () => {
+    const loaded = [{ key: 'name', value: 'Card Works' }, { key: 'website', value: '' }, { key: 'overview', value: 'We print cards.' }, { key: 'terms', value: '' }]
+    expect(companyValues(loaded)).toEqual({ name: 'Card Works', website: '', overview: 'We print cards.', terms: '' })
+    // Only the fields a manager changed are sent (spaces at the ends are no change), an emptied one as ''.
+    expect(companyChanges(loaded, { name: 'Card Works ', website: '', overview: 'We print metal cards.', terms: '' })).toEqual({ overview: 'We print metal cards.' })
+    expect(companyChanges(loaded, { name: 'Card Works', website: '', overview: '  ', terms: 'Ships in 2 days' })).toEqual({ overview: '', terms: 'Ships in 2 days' })
+    expect(companyChanges(loaded, companyValues(loaded))).toEqual({})
+    // The name always goes with the business and a website tells the AI nothing: neither has a switch.
+    expect(['name', 'website', 'overview', 'values'].map(companyReadable)).toEqual([false, false, true, true])
+    const order = ['name', 'website', 'overview', 'offerings', 'terms']
+    expect(toggledUse(['overview'], 'terms', order)).toEqual(['overview', 'terms'])
+    expect(toggledUse(['terms', 'overview'], 'offerings', order)).toEqual(['overview', 'offerings', 'terms'])
+    expect(toggledUse(['overview', 'terms'], 'overview', order)).toEqual(['terms'])
+    expect(toggledUse(['overview'], 'name', order)).toEqual(['overview'])
+    expect(sameUse(['a', 'b'], ['b', 'a'])).toBe(true)
+    expect(sameUse(['a'], ['a', 'b'])).toBe(false)
+    expect(sameUse([], [])).toBe(true)
+    expect(companyProblem({ website: 'https://example.com', overview: 'x' })).toBeNull()
+    expect(companyProblem({ website: '', overview: '' })).toBeNull()
+    expect(companyProblem({ website: 'example.com' })).toBe('website')
+    expect(companyProblem({ website: 'ftp://example.com' })).toBe('website')
+    expect(companyProblem({ website: '', overview: 'x'.repeat(COMPANY_MAX + 1) })).toBe('text')
   })
 })
 

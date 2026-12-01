@@ -52,7 +52,7 @@ export function DaySection({ can }: { can: boolean }) {
   return (
     <div className="space-y-4">
       <Card title={t('time.settings.day.title', 'The working day')} icon={Clock}
-        description={`${t('time.settings.day.line', 'The venue’s hours and a standard day.')} ${t('time.settings.day.window_line', 'The planner fits work into these hours. Anyone without their own hours works them.')}`}>
+        description={`${t('time.settings.day.line', 'The business’s hours and a standard day.')} ${t('time.settings.day.window_line', 'The planner fits work into these hours. Anyone without their own hours works them.')}`}>
         <div className="grid gap-4 sm:grid-cols-2">
           <TipField label={t('time.settings.day.start', 'The day starts')}>
             {id => <TimeField id={id} step={900} clearable={false} value={form.start} disabled={off} aria-invalid={problem === 'start' || problem === 'end_before_start' || undefined}

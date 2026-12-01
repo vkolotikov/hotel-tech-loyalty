@@ -84,5 +84,7 @@
     "review_line": "What went well and what to change, on the planner’s day."
   },
   "tools": "AI tools",
-  "tools_line": "Every way the AI helps, in one place."
+  "tools_line": "Every way the AI helps, in one place.",
+  "turn_failed": "No answer came back.",
+  "turn_retry": "Try again"
 }
