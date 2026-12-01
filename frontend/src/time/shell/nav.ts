@@ -7,7 +7,7 @@ import type { Bootstrap } from '../lib/types'
  * and Set up (settings, and Help & guide). Before, six headings held nine areas, four of them alone under their own.
  * Each area has its address, whether the phone's top bar has it, and its group (an i18n key under time.nav.groups).
  * Achievements (recognition, 2026-11-28) goes when the organisation switched recognition off; on a phone it is in the
- * menu (the top bar is full) and My day's band leads to it. Help is in the menu and under Help & resources at the foot.
+ * menu (the top bar is full) and My day's band leads to it. Help is in the menu only: the foot keeps the shortcuts and Find.
  */
 export type AreaKey = 'today' | 'plan' | 'backlog' | 'team' | 'insights' | 'wins' | 'assistant' | 'coach' | 'settings' | 'help'
 

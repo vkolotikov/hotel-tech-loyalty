@@ -132,6 +132,7 @@
     "not_in_plan": "HexaTech Time Planner ne fait pas partie de votre offre.",
     "open_full_admin": "Ouvrir l’administration complète",
     "preferences": "Apparence et langue",
+    "quick_help": "Raccourcis et recherche",
     "switched_off": "HexaTech Time Planner a été désactivé pour votre organisation. Vos tâches restent inchangées."
   },
   "signals": {

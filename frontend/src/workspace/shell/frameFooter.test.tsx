@@ -37,6 +37,15 @@ describe('the side panel\'s foot (spec 2026-10-21 §4.1)', () => {
     expect(wrap(<FrameFooter {...props} look={look('slim')} settingsLabel="Appearance & language" />)).toMatch(/data-tip="Appearance &amp; language"/)
   })
 
+  it('takes another name for Help & resources where the workspace’s menu already has Help (2026-12-01)', () => {
+    const html = wrap(<FrameFooter {...props} helpLabel="Shortcuts & search" />)
+    expect(html).toMatch(/aria-haspopup="menu"[^>]*>[\s\S]*?Shortcuts &amp; search/)
+    expect(html).not.toContain('Help &amp; resources')
+    // Without it, and for every other workspace, the name is Help & resources as before.
+    expect(wrap(<FrameFooter {...props} />)).toContain('Help &amp; resources')
+    expect(wrap(<FrameFooter {...props} look={look('slim')} helpLabel="Shortcuts & search" />)).toMatch(/data-tip="Shortcuts &amp; search"/)
+  })
+
   it('keeps every name while slim, for a screen reader and as the label beside the icon', () => {
     const html = wrap(<FrameFooter {...props} look={look('slim')} />)
     expect(html).toMatch(/data-tip="Settings"/)

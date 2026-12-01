@@ -460,7 +460,8 @@ or add the next dated one, at the end of a session.
 - The menu and Help & guide (owner 2026-12-01, "there are 2 settings … a well designed interactive easy to use help
   section"; the runbook's "One Settings in the menu, and Help & guide"): the menu is `shell/nav.ts` — daily work without
   a heading, then Team, AI, Set up; the foot's quick preferences are named through `FrameFooter`'s optional
-  `settingsLabel` / `settingsIcon`, and the planner passes no `settings` link there (Settings is an area of the menu).
+  `settingsLabel` / `settingsIcon` (its shortcuts and Find through `helpLabel` / `helpIcon`), and the planner passes
+  neither a `settings` link nor a `guide` there (Settings and Help & guide are areas of the menu).
   Help is `time/help/`: every decision pure in `helpLogic.ts`; a guide is one line of `TOPICS` (area, steps, whose it is,
   where "Try it" leads) with its `topic.<id>.title`, `.keys` and `.s1…sN` in all five `help.<lang>.json` and its icon in
   `HelpPage`'s `TOPIC_ICONS`; a step never spells a button's name but uses a `{{placeholder}}` from `HelpPage`'s `names`
