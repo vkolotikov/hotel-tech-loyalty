@@ -4,11 +4,19 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Traits\BelongsToBrand;
 use App\Traits\BelongsToOrganization;
 
 class PlannerTask extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToBrand, BelongsToOrganization;
+
+    /**
+     * Brands in the planner (owner 2026-12-01): a task added while a brand is chosen is that brand's; one without a
+     * brand (every task from before, and one added under "All brands") is every brand's — BrandScope shows it under
+     * each, and no default brand is filled in. `brand_id` is never client-set (not in $fillable).
+     */
+    public const EVERY_BRAND_WHEN_EMPTY = true;
 
     protected $fillable = [
         'organization_id', 'employee_name', 'assigned_to_user_id',

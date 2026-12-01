@@ -1768,6 +1768,10 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                     // The brand's shared company profile, from the planner (2026-12-01): read and changed by a manager.
                     Route::get('company', [\App\Http\Controllers\Api\V1\Admin\Time\CompanyController::class, 'show']);
                     Route::put('company', [\App\Http\Controllers\Api\V1\Admin\Time\CompanyController::class, 'update']);
+                    // Brands in the planner (2026-12-01): each brand's set-up, and giving unbranded work to one. A manager's.
+                    Route::get('brands', [\App\Http\Controllers\Api\V1\Admin\Time\BrandsController::class, 'index']);
+                    Route::put('brands/{brand}/setup', [\App\Http\Controllers\Api\V1\Admin\Time\BrandsController::class, 'setup'])->whereNumber('brand');
+                    Route::post('brands/{brand}/adopt', [\App\Http\Controllers\Api\V1\Admin\Time\BrandsController::class, 'adopt'])->whereNumber('brand');
                 });
             });
 

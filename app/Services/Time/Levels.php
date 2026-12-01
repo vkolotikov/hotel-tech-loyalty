@@ -79,7 +79,8 @@ final class Levels
 
         // One row a person and day, then the days added up, each at most DAY_CAP: the database does the counting.
         $day = 'coalesce(task_date, date(completed_at))';
-        $perDay = PlannerTask::query()
+        // A level is the person's, whatever brand the page is showing: every task they ever finished.
+        $perDay = PlannerTask::query()->withoutGlobalScope(\App\Scopes\BrandScope::class)
             ->where(fn ($q) => $q->where('completed', true)->orWhere('status', 'done'))
             ->selectRaw('assigned_to_user_id, employee_name, count(*) as finished')
             ->groupByRaw('assigned_to_user_id, employee_name, ' . $day);

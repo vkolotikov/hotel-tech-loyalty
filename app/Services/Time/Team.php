@@ -5,6 +5,7 @@ namespace App\Services\Time;
 use App\Models\PlannerTask;
 use App\Models\Staff;
 use App\Support\AdminAccess\AccessMap;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The people the planner plans for (HexaTech Time Planner, 2026-11-09), as the full admin's Planner lists them: every
@@ -18,6 +19,9 @@ final class Team
 {
     /** @var list<array<string, mixed>>|null */
     private ?array $people = null;
+
+    /** @var list<array<string, mixed>>|null Everyone of the organisation, whatever brand is chosen. */
+    private ?array $everyone = null;
 
     public function __construct(private readonly PlannerCatalogue $catalogue)
     {
@@ -78,8 +82,61 @@ final class Team
             ];
         }
         usort($out, fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
+        $this->everyone = $out;
+
+        // With a brand chosen the planner plans for that brand's people (2026-12-01): those whose planner profile
+        // names it, or names no brand at all — and nobody the platform keeps to other brands (the brand_user pivot).
+        $brand = PlannerSettings::brandId();
+        if ($brand !== null) {
+            $kept = $this->keptToBrands(array_values(array_filter(array_column($out, 'user_id'))));
+            $out = array_values(array_filter($out, fn (array $p) => self::inBrand($p, $brand, $kept)));
+        }
 
         return $this->people = $out;
+    }
+
+    /**
+     * The organisation's people who are not in the planner of the brand chosen (a manager adds them from the Team
+     * page); nobody when no brand is chosen.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function others(): array
+    {
+        $in = array_flip(array_column($this->people(), 'key'));
+
+        return array_values(array_filter($this->everyone ?? [], fn (array $p) => !isset($in[$p['key']])));
+    }
+
+    /**
+     * @param  array<string, mixed>  $person
+     * @param  array<int, list<int>>  $kept
+     */
+    private static function inBrand(array $person, int $brand, array $kept): bool
+    {
+        $own = $person['profile']['brands'] ?? [];
+        if ($own !== [] && !in_array($brand, $own, true)) {
+            return false;
+        }
+        $allowed = $person['user_id'] !== null ? ($kept[$person['user_id']] ?? []) : [];
+
+        return $allowed === [] || in_array($brand, $allowed, true);
+    }
+
+    /**
+     * The brands the platform keeps each of these accounts to (no rows: every brand).
+     *
+     * @param  list<int>  $userIds
+     * @return array<int, list<int>>
+     */
+    private function keptToBrands(array $userIds): array
+    {
+        $out = [];
+        foreach ($userIds === [] ? [] : DB::table('brand_user')->whereIn('user_id', $userIds)->get(['user_id', 'brand_id']) as $row) {
+            $out[(int) $row->user_id][] = (int) $row->brand_id;
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed>|null */

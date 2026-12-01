@@ -2,7 +2,6 @@
 
 namespace App\Services\Time;
 
-use App\Models\CrmSetting;
 
 /**
  * The planner's own lists, read from the full admin's `crm_settings` rows and normalised once on the server
@@ -25,9 +24,8 @@ final class PlannerCatalogue
     /** @return array<string, mixed> */
     private function raw(): array
     {
-        return $this->raw ??= CrmSetting::query()
-            ->whereIn('key', ['planner_groups', 'planner_channels', 'planner_employee_prefs', 'employees', 'planner_work_hours_per_day', 'planner_work_days_per_week'])
-            ->pluck('value', 'key')->all();
+        // A brand with its own set-up reads its own types, tasks and names (PlannerSettings, 2026-12-01).
+        return $this->raw ??= PlannerSettings::read(['planner_groups', 'planner_channels', 'planner_employee_prefs', 'employees', 'planner_work_hours_per_day', 'planner_work_days_per_week']);
     }
 
     /** @return list<mixed> */

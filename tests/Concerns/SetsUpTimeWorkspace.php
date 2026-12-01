@@ -189,6 +189,39 @@ trait SetsUpTimeWorkspace
                 $t->timestamp('created_at')->nullable();
             });
         }
+        if (!Schema::hasTable('planner_templates')) {
+            Schema::create('planner_templates', function (Blueprint $t) {
+                $t->bigIncrements('id');
+                $t->unsignedBigInteger('organization_id');
+                $t->string('name');
+                $t->string('title')->nullable();
+                $t->string('task_group')->nullable();
+                $t->string('task_category')->nullable();
+                $t->string('priority')->nullable();
+                $t->integer('duration_minutes')->nullable();
+                $t->text('description')->nullable();
+                $t->string('category')->nullable();
+                $t->integer('sort_order')->default(0);
+                $t->timestamps();
+            });
+        }
+        // Brands in the planner (2026-12-01): whose a task or a template is, and a brand's own set-up.
+        foreach (['planner_tasks', 'planner_templates'] as $table) {
+            if (Schema::hasTable($table) && !Schema::hasColumn($table, 'brand_id')) {
+                Schema::table($table, fn (Blueprint $t) => $t->unsignedBigInteger('brand_id')->nullable());
+            }
+        }
+        if (!Schema::hasTable('planner_brand_settings')) {
+            Schema::create('planner_brand_settings', function (Blueprint $t) {
+                $t->bigIncrements('id');
+                $t->unsignedBigInteger('organization_id');
+                $t->unsignedBigInteger('brand_id');
+                $t->string('key', 100);
+                $t->text('value')->nullable();
+                $t->timestamps();
+                $t->unique(['organization_id', 'brand_id', 'key'], 'planner_brand_settings_org_brand_key_unique');
+            });
+        }
         if (!Schema::hasTable('planner_day_notes')) {
             Schema::create('planner_day_notes', function (Blueprint $t) {
                 $t->bigIncrements('id');
@@ -196,9 +229,11 @@ trait SetsUpTimeWorkspace
                 $t->date('note_date');
                 $t->text('note_text')->nullable();
                 $t->timestamps();
-                // One note a day per organisation, as the migration of 2026-12-01 builds it.
-                $t->unique(['organization_id', 'note_date'], 'planner_day_notes_org_date_unique');
+                $t->unsignedBigInteger('brand_id')->nullable();
             });
+            // One note a day for the organisation and one for each brand, as the migrations of 2026-12-01 build it.
+            DB::statement('CREATE UNIQUE INDEX planner_day_notes_org_date_own_unique ON planner_day_notes (organization_id, note_date) WHERE brand_id IS NULL');
+            DB::statement('CREATE UNIQUE INDEX planner_day_notes_org_brand_date_unique ON planner_day_notes (organization_id, brand_id, note_date) WHERE brand_id IS NOT NULL');
         }
         // Thanks (2026-11-29), with the index that says "one a day from one person to another", as the migration builds it.
         if (!Schema::hasTable('planner_thanks')) {
