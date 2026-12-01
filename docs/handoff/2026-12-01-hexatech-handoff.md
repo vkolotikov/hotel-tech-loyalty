@@ -421,3 +421,54 @@ in Laravel Cloud.
 - A shipping time to the UK and outside the EU, and which chip and read range apply to which card, were the open
   points in the live runs: they are knowledge answers to add, not code.
 - The terms guard reads words in five languages and catches the plain cases only.
+
+## A fourth session this day: the live CRM audited after the release
+
+No code changed. The owner asked for an audit of the open CRM (FDS Cards: organisation 19, brand 23) after the
+release above: the business profile, the AI settings, the knowledge answers, the company document and up to five
+draft-only generations on real enquiries, with settings improved where justified and a brief for Codex only if code
+still needs work. It does: `docs/crm-email-codex-brief.md` holds fifteen items with their causes,
+expected behaviour and cases. Start there.
+
+**How the live CRM was reached.** The cloud session has no browser control and no attached computer. The owner made
+an admin API token (Settings → Integrations → API tokens) and saved it as a network secret of the cloud environment
+for `app.hexa-tech.uk`; every read and the few writes below went through the admin API with it. It can be revoked on
+that page when the audit is closed.
+
+**What was read.** The saved profile (16 fields filled by hand, revision 11: sound, and already saying which currency
+goes with which market), the chat assistant's behaviour and model, all 71 knowledge answers (the builder rows carry
+GBP, EUR and USD and were checked on 1 December), the document (`FDS-Cards-full-info.docx` now reads: 19 passages,
+18,796 characters, background only — right, since it holds an old EUR price table and "next day" promises), and the
+threads of five leads.
+
+**Five live drafts, nothing sent** (server start to finish: 22.5 s, 17.0 s, 22.5 s, 12.6 s, 8.9 s):
+
+| Lead | Mode | Result |
+|---|---|---|
+| 699 DroneLab | reply | Right. 131 words, pounds from what we had quoted, the sample's limits, the 50-card minimum, 20–25 working days, the thicknesses, one next step. No price for the bespoke run: none is recorded |
+| 689 Lleggo | reply | Right. 35 words acknowledging the file. The currency behind it settled GBP from an automated order email because the staff's AUD quotation was not among the emails read (brief, item 2) |
+| 646 RE-EN-INVEST | reply | Better, not finished. 225 words (297 before), EUR 1,637, no QR, no sample; two sentences still list about twelve open points (item 4) |
+| 673 1. FC Kaiserslautern | reply | Correct and too cautious. German, 36 words: "I will check whether we can invoice". The library's answers on payment and samples were not found (item 3) and no answer states the payment methods |
+| 648 ROYA Activewear | follow-up | Wrong. `wait`, "no additional follow-up was requested", five days after our last message (item 1) |
+
+**Settings changed on the live brand** (each a single field, the earlier values kept in the session's notes):
+
+- The chat assistant's identity. It read "the AI assistant for Kolotikovs, a services company … book a discovery call
+  … never promise a final price", against a brand that publishes its prices. It now names FDS Cards, what it makes,
+  and when a price may be given. The website chat and the inbox's reply drafter read it; the email writer does not.
+- Search keywords on six knowledge answers that had none (samples, prepayment, the start of production, the order
+  process, production time, delivery), in English with the German, French and Spanish words customers use. Checked
+  offline against the live library first: the samples answer is now found for a sample question.
+
+Left as the owner set them: the chat's sales style "Proactive" (stored as `aggressive`) beside "never pushy" in its
+custom instructions, the organisation's currency (USD for a London company; the code no longer falls back to it), and
+the wording of every knowledge answer.
+
+**Found on the way.** The mail bridge stores every message eight hours later than it was sent (brief, item 5); the
+bridge is not in this repository. None of the eight leads looked at has an approved quote saved, which is the one
+place a negotiated price and its currency are pinned.
+
+**Missing business facts** (the writer says "to be confirmed" because nothing is recorded): whether a customer may pay
+by invoice and after delivery; the sample prices staff quote by hand; a guide price for through-cut and other bespoke
+work; the NFC construction and whether every card is read-tested; VAT and import charges by destination; the dispatch
+location and carrier; how long a quotation holds, payment stages and defect terms; prices in AUD.
