@@ -335,6 +335,15 @@ GPT-6.2 Sol, for three synthetic leads of a made-up card maker with twelve knowl
 Before the key arrived the same requests went to a stand-in model (Claude Sonnet); that caught staff notes written in
 the email's language and the answer counted as a follow-up, both put right in the instructions.
 
+**Deployed** on 1 December by the source-patch recipe: a worktree from `origin/main` at `40c04fa`, the 29 files of
+`git diff --name-status` applied (4 added, 25 changed, none deleted, no migration), parity empty against the branch
+tip. On the artifact: `tests/Feature/CrmWorkspace`, `tests/Unit/Support`, `tests/Feature/Crm`, `tests/Unit/Chatbot`,
+`tests/Feature/Chatbot`, `tests/Feature/Ai` — 900 passed, 1 skipped, 0 failed; `npx tsc -b`; vitest 7,685 passed; a
+fresh build. The live check looks in the CRM bundle (`/spa/assets/CrmApp-*.js`) for `neutral business style`, a
+sentence only this source has. Nothing to set in Laravel Cloud: the search plan is on unless
+`CRM_EMAIL_SEARCH_PLANNER=false` is added. A lead tab left open across the deploy shows drafts made before it as they
+were; a fresh draft uses the new writer.
+
 **Set-up notes for the next session on a cloud container.** PHP 8.5 was built from the source tarball inside
 `mirror.gcr.io/library/php:8.5-cli` (`dockerd` has to be started by hand; `docker create` + `docker cp
 <id>:/usr/src/php.tar.xz`). `apt` reaches `archive.ubuntu.com` over plain HTTP only and hangs on
