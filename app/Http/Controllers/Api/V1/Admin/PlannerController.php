@@ -599,7 +599,7 @@ class PlannerController extends Controller
     public function dayNote(Request $request): JsonResponse
     {
         $date = $request->validate(['date' => 'required|date'])['date'];
-        $note = PlannerDayNote::where('note_date', $date)->first();
+        $note = $this->dayNotes()->whereDate('note_date', $date)->first();
         return response()->json($note);
     }
 
@@ -610,12 +610,20 @@ class PlannerController extends Controller
             'note_text' => 'nullable|string',
         ]);
 
-        $note = PlannerDayNote::updateOrCreate(
-            ['note_date' => $validated['note_date']],
-            ['note_text' => $validated['note_text']]
-        );
+        // One note a day for the brand chosen, or for the organisation under "All brands" (2026-12-01).
+        $note = $this->dayNotes()->whereDate('note_date', $validated['note_date'])->first()
+            ?? new PlannerDayNote(['note_date' => $validated['note_date'], 'brand_id' => \App\Services\Time\PlannerSettings::brandId()]);
+        $note->fill(['note_text' => $validated['note_text']])->save();
 
         return response()->json($note);
+    }
+
+    /** The day notes of the brand this request is for: its own, or the organisation's when no brand is chosen. */
+    private function dayNotes(): \Illuminate\Database\Eloquent\Builder
+    {
+        $brand = \App\Services\Time\PlannerSettings::brandId();
+
+        return PlannerDayNote::query()->when($brand !== null, fn ($q) => $q->where('brand_id', $brand), fn ($q) => $q->whereNull('brand_id'));
     }
 
     /* ─── Stats ───────────────────────────────────────────────── */

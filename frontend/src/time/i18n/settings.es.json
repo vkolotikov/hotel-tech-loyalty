@@ -7,8 +7,30 @@
     "planner_line": "Ajustes predefinidos por sector, preferencias de los empleados y los informes propios del planificador.",
     "team_line": "El horario, los días de trabajo, el descanso, las habilidades y los conocimientos de cada persona."
   },
+  "brands": {
+    "give": "Asignarlos a",
+    "give_body": "{{tasks}} tareas y {{templates}} plantillas pasarán a ser solo de {{name}} y dejarán de aparecer en las demás marcas. No se deshace con un solo clic.",
+    "give_button": "Asignar a esta marca",
+    "give_title": "¿Asignar este trabajo a {{name}}?",
+    "given": "Asignado a {{name}}: tareas {{tasks}}, plantillas {{templates}}.",
+    "line": "Una marca puede compartir los tipos de tarea, las tareas y las notas de IA de la organización, o tener los suyos. La jornada, quién planifica y el reconocimiento son iguales para todas las marcas.",
+    "nothing": "No hay nada sin marca.",
+    "now_own": "{{name}} tiene ahora su propia configuración, a partir de la de la organización.",
+    "now_shared": "{{name}} vuelve a compartir la configuración de la organización. La propia se conserva por si vuelve a usarla.",
+    "open_team": "Abrir el equipo",
+    "own": "Propia",
+    "people_hint": "Quién trabaja para cada marca se indica en la página Equipo.",
+    "setup": "Configuración de {{name}}",
+    "shared": "Compartida",
+    "tasks": "Tareas: {{count}}",
+    "title": "Marcas en el planificador",
+    "unbranded_count": "Tareas: {{tasks}} · Plantillas: {{templates}}",
+    "unbranded_line": "Las tareas y plantillas creadas antes de las marcas, o en «Todas las marcas», son de todas y aparecen en cada una.",
+    "unbranded_title": "Trabajo sin marca"
+  },
   "caption": {
     "account": "Equipo y habilidades, y la administración completa",
+    "brands": "La configuración de cada marca y el trabajo sin marca",
     "day": "El horario del establecimiento y la jornada estándar",
     "planning": "Todos para el equipo, o cada uno su día",
     "recognition": "Puntos, insignias y quién ve la clasificación",
@@ -93,6 +115,7 @@
   "sections": "Secciones de ajustes",
   "tab": {
     "account": "Cuenta",
+    "brands": "Marcas",
     "day": "Jornada laboral",
     "planning": "Quién planifica",
     "recognition": "Reconocimiento",

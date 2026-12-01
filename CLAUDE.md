@@ -406,8 +406,8 @@ or add the next dated one, at the end of a session.
   (`time/i18n/<area>.<lang>.json`); Dark is where a device that never chose starts; the palette is `TIME_SURFACES` and
   the accent the planner's own violet, `TIME_ACCENT`, for every organisation (owner's design 2026-11-29; the runbook's
   "The planner's own look") — not the venue's brand colour; headings are the text face, bold.
-- Every call goes through `time/lib/api.ts`, only to its `AREAS` (`time`, `planner`, `team`), always with
-  `brand_id=all`. Tasks, subtasks, the backlog, templates and day notes are written only by the full admin's own
+- Every call goes through `time/lib/api.ts`, only to its `AREAS` (`time`, `planner`, `team`), always with a
+  `brand_id` (the brand chosen in the top bar, or `all`: `time/lib/brand.ts`). Tasks, subtasks, the backlog, templates and day notes are written only by the full admin's own
   `planner/*` endpoints; the planner's settings only through the workspace's `time/settings` (the same `crm_settings`
   rows, only the planner's keys, a manager's change — never `crm-settings`, which a Time-only organisation cannot
   reach); a person's skills only by `team/{id}`; a planner profile only by `PlannerProfiles`; a task's clock only by
@@ -447,6 +447,26 @@ or add the next dated one, at the end of a session.
   `type_notes`, `task_notes`) — a new prompt reads it there and names the paths it uses; `kind` is the industry the
   organisation chose (`explicit_industry`), never `resolved_industry`'s default. No prompt, placeholder or example
   assumes a trade (no hotel, rooms, guests, venue). A draft fills what is empty and never replaces what a manager set.
+- Brands (owner 2026-12-01, "a brand selection on top … each of them have their employees"; the runbook's "Brands in
+  the planner"): a task or a template is a brand's or, with no brand, every brand's (`BelongsToBrand` with
+  `EVERY_BRAND_WHEN_EMPTY` on `PlannerTask` / `PlannerTemplate` — never fill a default brand, never write `brand_id`
+  from a request; a new planner table that a brand should own does the same). A brand's people are the planner's own
+  list (`staff.planner_profile.brands`, `PlannerProfiles`, `Team::people()`), never the platform's `brand_user` pivot,
+  which is access control and is only honoured. A planner setting a brand may own (`PlannerSettings::BRAND_KEYS`: types,
+  tasks, preferences, names, what the AI is taught) is read and written only through `App\Services\Time\PlannerSettings`
+  — the organisation's `crm_settings`, or the brand's `planner_brand_settings` once it keeps its own set-up; everything
+  else (the working day, the planning mode, recognition) is the organisation's. Levels and thanks are the person's
+  across brands (read without the brand scope). With one brand nothing shows and nothing changes.
+- The menu and Help & guide (owner 2026-12-01, "there are 2 settings … a well designed interactive easy to use help
+  section"; the runbook's "One Settings in the menu, and Help & guide"): the menu is `shell/nav.ts` — daily work without
+  a heading, then Team, AI, Set up; the foot's quick preferences are named through `FrameFooter`'s optional
+  `settingsLabel` / `settingsIcon`, and the planner passes no `settings` link there (Settings is an area of the menu).
+  Help is `time/help/`: every decision pure in `helpLogic.ts`; a guide is one line of `TOPICS` (area, steps, whose it is,
+  where "Try it" leads) with its `topic.<id>.title`, `.keys` and `.s1…sN` in all five `help.<lang>.json` and its icon in
+  `HelpPage`'s `TOPIC_ICONS`; a step never spells a button's name but uses a `{{placeholder}}` from `HelpPage`'s `names`
+  (the bundle that names the button), marked `*…*`. Start here ticks a step from the bootstrap and `usePeople()` where
+  the planner can tell, else once opened from the page (the device's `time:help-tried`): no endpoint for it. A feature
+  that changes what a person does gets its guide, or its step, in the same change.
 - Look and motion (owner 2026-11-28, "modern, animated"; `docs/time-planner-workspace.md` "How the AI's screens look
   and move"): what moves is a `time-*` class of `time/theme/time.css` (keyframes named `time-*`) or the shared `animate-a-*`;
   the frame's rule stops every element's animation under reduced motion and time.css's own block stops the ones on

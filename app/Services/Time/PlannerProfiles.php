@@ -69,14 +69,26 @@ final class PlannerProfiles
             'gear'          => Buddies::gearChoice($profile['gear'] ?? null),
             // The person's own daily goal, or null for the organisation's.
             'daily_goal'    => self::goal($profile['daily_goal'] ?? null),
+            // The brands whose planner the person is in (2026-12-01); none means every brand.
+            'brands'        => self::brandIds($profile['brands'] ?? null),
         ];
+    }
+
+    /** @return list<int> */
+    public static function brandIds(mixed $value): array
+    {
+        $ids = is_array($value) ? array_filter(array_map('intval', $value), fn (int $id) => $id > 0) : [];
+        $ids = array_values(array_unique($ids));
+        sort($ids);
+
+        return $ids;
     }
 
     /** A blank profile, for a name without an account. */
     public static function blank(): array
     {
         return ['skills' => null, 'knowledge' => '', 'work_start' => null, 'work_end' => null, 'work_days' => null, 'break_minutes' => 0,
-            'job_title' => '', 'level' => null, 'strengths' => '', 'develop' => '', 'buddy' => null, 'gear' => null, 'daily_goal' => null];
+            'job_title' => '', 'level' => null, 'strengths' => '', 'develop' => '', 'buddy' => null, 'gear' => null, 'daily_goal' => null, 'brands' => []];
     }
 
     /** A personal daily goal as it is kept: a whole number from 1 to Recognition::GOAL_MAX, else none. */
@@ -111,6 +123,8 @@ final class PlannerProfiles
                 'buddy'         => $current['buddy'],
                 'gear'          => $current['gear'],
                 'daily_goal'    => array_key_exists('daily_goal', $data) ? self::goal($data['daily_goal']) : $current['daily_goal'],
+                // Ids the controller checked are this organisation's brands; an empty list is every brand.
+                'brands'        => array_key_exists('brands', $data) ? self::brandIds($data['brands']) : $current['brands'],
             ];
             if ($profile['work_start'] !== null && $profile['work_end'] !== null
                 && WorkWindow::toMinutes($profile['work_end']) <= WorkWindow::toMinutes($profile['work_start'])) {

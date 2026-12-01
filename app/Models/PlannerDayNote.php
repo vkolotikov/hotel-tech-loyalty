@@ -9,7 +9,8 @@ class PlannerDayNote extends Model
 {
     use BelongsToOrganization;
 
-    protected $fillable = ['organization_id', 'note_date', 'note_text'];
+    /** `brand_id`: the brand whose note it is, or NULL for the organisation's own ("All brands"); set by the controller. */
+    protected $fillable = ['organization_id', 'brand_id', 'note_date', 'note_text'];
 
     protected $casts = [
         'note_date' => 'date',

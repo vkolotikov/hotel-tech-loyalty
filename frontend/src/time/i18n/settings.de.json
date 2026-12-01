@@ -7,8 +7,30 @@
     "planner_line": "Branchenvorlagen, Vorlieben der Mitarbeitenden und die eigenen Berichte des Planers.",
     "team_line": "Eigene Arbeitszeit, Arbeitstage, Pause, Fähigkeiten und Wissen jeder Person."
   },
+  "brands": {
+    "give": "Zuweisen an",
+    "give_body": "{{tasks}} Aufgaben und {{templates}} Vorlagen gehören dann nur noch {{name}} und erscheinen nicht mehr bei den anderen Marken. Das lässt sich nicht mit einem Klick rückgängig machen.",
+    "give_button": "Dieser Marke zuweisen",
+    "give_title": "Diese Arbeit {{name}} zuweisen?",
+    "given": "{{name}} zugewiesen: Aufgaben {{tasks}}, Vorlagen {{templates}}.",
+    "line": "Eine Marke kann Aufgabentypen, Aufgaben und KI-Notizen der Organisation teilen oder eigene führen. Arbeitstag, Planungsmodus und Anerkennung gelten für alle Marken.",
+    "nothing": "Nichts ist ohne Marke.",
+    "now_own": "{{name}} führt jetzt eine eigene Einrichtung, ausgehend von der der Organisation.",
+    "now_shared": "{{name}} teilt wieder die Einrichtung der Organisation. Die eigene bleibt für später erhalten.",
+    "open_team": "Team öffnen",
+    "own": "Eigene",
+    "people_hint": "Wer für welche Marke arbeitet, legen Sie auf der Teamseite fest.",
+    "setup": "Einrichtung von {{name}}",
+    "shared": "Geteilt",
+    "tasks": "Aufgaben: {{count}}",
+    "title": "Marken im Planer",
+    "unbranded_count": "Aufgaben: {{tasks}} · Vorlagen: {{templates}}",
+    "unbranded_line": "Aufgaben und Vorlagen aus der Zeit vor den Marken oder unter „Alle Marken“ gehören allen Marken und erscheinen bei jeder.",
+    "unbranded_title": "Arbeit ohne Marke"
+  },
   "caption": {
     "account": "Team & Fähigkeiten und die vollständige Verwaltung",
+    "brands": "Die Einrichtung jeder Marke und Arbeit ohne Marke",
     "day": "Zeiten des Betriebs und die Standardarbeitszeit",
     "planning": "Alle für das Team oder jede Person ihren Tag",
     "recognition": "Punkte, Abzeichen und wer die Rangliste sieht",
@@ -93,6 +115,7 @@
   "sections": "Bereiche der Einstellungen",
   "tab": {
     "account": "Konto",
+    "brands": "Marken",
     "day": "Arbeitstag",
     "planning": "Wer plant",
     "recognition": "Anerkennung",

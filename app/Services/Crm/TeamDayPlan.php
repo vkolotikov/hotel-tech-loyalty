@@ -27,11 +27,12 @@ final class TeamDayPlan
         $people = [];
         if ($planner) {
             $teamEdit = PlanningMode::mayPlanOthers($user);
-            foreach ($this->team->people() as $person) {
+            // The organisation's team under any brand, as before brands came to the planner (2026-12-01).
+            foreach ($this->team->everyone() as $person) {
                 $mayAssign = $teamEdit || PlanningMode::mayAssign($user, $person['user_id'], $person['name']);
                 $people[$person['key']] = $this->lane($person['key'], $person['name'], $person['user_id'], $mayAssign);
             }
-            foreach (PlannerTask::where('organization_id', $org->id)->whereDate('task_date', $day->toDateString())->orderBy('id')->get() as $task) {
+            foreach (PlannerTask::withoutGlobalScope(\App\Scopes\BrandScope::class)->where('organization_id', $org->id)->whereDate('task_date', $day->toDateString())->orderBy('id')->get() as $task) {
                 $key = $this->team->ownerKey($task) ?? 'unassigned';
                 $status = TaskView::isDone($task) ? 'done' : ($task->status ?: ($task->started_at ? 'in_progress' : 'todo'));
                 $people[$key] ??= $this->lane($key, $task->employee_name, $task->assigned_to_user_id, false);

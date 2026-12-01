@@ -90,11 +90,10 @@
     "coach": "AI coach",
     "groups": {
       "ai": "AI",
-      "people": "People",
-      "planning": "Planning",
-      "reports": "Reports",
-      "setup": "Set up"
+      "setup": "Set up",
+      "team": "Team"
     },
+    "help": "Help & guide",
     "insights": "Insights",
     "plan": "Planner",
     "settings": "Settings",
@@ -116,6 +115,11 @@
   "shell": {
     "ai_over": "This month's AI allowance is used up: plans are made by the rules, and AI capture and reviews stop until next month.",
     "ai_warn": "{{percent}} % of this month's AI allowance is used.",
+    "brand_all": "All brands",
+    "brand_choose": "Choose a brand",
+    "brand_default": "Main",
+    "brand_label": "Brand: {{name}}. Choose another",
+    "brand_line": "What the planner shows: every brand together, or one brand’s tasks, people and set-up.",
     "capture": "Add with AI",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -127,6 +131,7 @@
     "new_task": "New task",
     "not_in_plan": "HexaTech Time Planner is not part of your plan.",
     "open_full_admin": "Open the full admin",
+    "preferences": "Appearance & language",
     "switched_off": "HexaTech Time Planner has been switched off for your organisation. Your tasks are unchanged."
   },
   "signals": {

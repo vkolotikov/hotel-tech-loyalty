@@ -28,9 +28,9 @@ With a picture of the AI coach's Teach the AI tab and its hotel examples:
 
 | Release | What | State |
 |---|---|---|
-| 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | see "Release 9" below |
-| 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | not started |
-| 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | not started |
+| 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | **live** (be2328cb), see "Release 9" below |
+| 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | built and checked, see "Release 10" below |
+| 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | built and checked, goes out with release 10 |
 | — | Item 3: FDS Cards' AI fields | waits for releases 9 and 10, and for the owner (see "Item 3") |
 
 What the survey before the work found, which the later releases build on:
@@ -95,9 +95,110 @@ Server and frontend, one migration.
   Try again and sending the same conversation once, the plan dialog's example, German, Spanish, French (light) and
   Russian, and a phone.
 
+### Deploy (1 Dec, 10:27 UTC)
+
+- Production **be2328cb** by the source-patch recipe on `origin/main` **b9e430ec** (its CI green; nothing landed while
+  the release was built): source patch **de13f34e** — the merge-base `b9e430ec` to the branch's **bc84aac5**, 89 files
+  (7 added, 82 changed, none deleted: `app/Services/Time/**`, the Time controllers, `routes/api.php`, `AccessMap`,
+  one migration, `frontend/src/time/**`, tests, the runbook, `CLAUDE.md`, the handoffs). Parity: the artifact's source
+  equals the branch tip, file for file. Fresh build **be2328cb**. **One migration**
+  (`2026_12_01_100000_planner_day_notes_unique_per_organisation`: an index, no rows touched).
+- **On the artifact**: the scoped PHP sweep — **8,103 passed, none failed** (82 runs; 8,094 before: the 9 new tests of
+  `CompanyTest`; the other runs' lines the same, but for more assertions where a test walks the routes); `tsc -b`
+  clean; lint baseline passed (1,377 legacy, none new); **Vitest 510 files / 7,645 tests**; `npm run build`; the built
+  SPA served by `php artisan serve` passed this release's 21 browser checks, the calendar's 54, the date picker's 37
+  and the earlier 45 + 40 + 13.
+- **Live by content** (10:31 UTC, four minutes after the push): `api/v1/admin/time/company` answers 401 without a
+  login (404 before: the route is there); `index-6qwg6jpG.js` → `TimeApp-B9KMmItS.js`; `CoachPage-Dw5STbKN.js` holds
+  the company profile card (`data-company-use`); no chunk of the planner holds a hotel example any more; the same
+  thirty-two `time-*` keyframes; `/time`, `/time/plan`, `/time/coach`, `/time/coach?tab=knowledge`, `/time/assistant`,
+  `/time/team`, `/time/settings`, `/time/insights`, `/time/wins`, `/time/register` 200; the planner's endpoints 401
+  without a login; `hexa-academy` 200, its kit 64,577 bytes.
+- The branch was brought up to main by a merge. Six files conflicted (both sides had changed the same lines since
+  `b9e430ec`: main with release 9, the branch with release 9 and release 10's work on top); each was resolved to the
+  branch's text, and the result was checked: the source equals the branch's tip before the merge, the built files
+  equal main's. The **next source-patch baseline** is `git merge-base origin/main HEAD` = `be2328cb`.
+- CI on be2328cb: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46626826112 — seven of eight checks
+  green (the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26); **the dependency audit failed**,
+  not on anything this release changed: an advisory published that day against `cross-spawn` 7.0.0–7.0.6
+  (GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files), which only the linter depends on
+  (`npm audit --omit=dev` is clean: nothing shipped to browsers). The lockfile moves it to 7.1.2 in the next release.
+
+## Release 10: brands in the planner
+
+Server and frontend, one migration. The runbook's "Brands in the planner" has the rules; in short:
+
+- **A switcher in the top bar** where the organisation's name stood, once there is more than one brand: All brands, or
+  one. With one brand nothing shows and nothing changes.
+- **A brand's work**: a task or template added under a brand is that brand's; everything from before, and what is
+  added under All brands, has no brand and shows under every brand. A day's note is per brand.
+- **A brand's people**: the planner's own list on each person's profile (Brands chips; none = every brand); the Team
+  page of a brand offers "not in this brand yet → Add".
+- **A brand's set-up**: Settings → Brands — each brand shares the organisation's task types, tasks and AI notes, or
+  keeps its own (starting from the organisation's). The working day, who plans and recognition stay the organisation's.
+- **Work without a brand** is counted there and can be given to a brand (asked first).
+
+### Decisions worth knowing
+
+- **Nothing disappears on the day this goes out.** Existing tasks have no brand, so every brand shows them; existing
+  people are in every brand; every brand shares the set-up. Separation is three deliberate moves by a manager.
+- **People are the planner's own list, not the platform's brand access list** (`brand_user`): assigning someone to a
+  brand in the planner must not take the CRM or the chats of the other brands away from them. The access list is
+  still honoured.
+- **The full admin's own Planner is scoped by the full admin's brand switcher from now on** (the same models): with
+  a brand chosen there, it shows that brand's tasks and what has no brand, and what it adds is that brand's. This is
+  a change to a full-admin screen that the owner did not ask for in so many words; it follows from brands existing
+  and is said to the owner in the report.
+- **The CRM's day plan is unchanged**: it keeps showing the organisation's planner assignments under any brand.
+
+### Checks (this container, 1 December)
+
+- **PHP**: `tests/Feature/TimeWorkspace/` 124 passed (118 before; `BrandTest.php` is new, 6 tests),
+  `tests/Feature/AdminAccess/` 95, `tests/Feature/Planner/` 59, `tests/Feature/CrmWorkspace/` 196.
+- **Frontend**: `tsc -b` clean; **Vitest `src/time` 33 files / 606 tests** (31 / 591 before).
+- **Real browser** (the Riga demo with a second brand): **24 checks** — the switcher and its list, a brand named on
+  every planner call, a brand's own task hidden from the other brand while unbranded work shows in both, the choice
+  kept on the device, a person's brands on the profile, leaving a brand's team and being offered back, "Add", the
+  Brands section, a brand going its own way from the organisation's types and changing only its own, the brand's
+  company profile on Teach the AI, unbranded work counted, the confirmation naming brand and counts, Cancel, German
+  and Russian, a phone.
+
 ### Deploy
 
 Recorded here when it goes out.
+
+## Release 11: one Settings in the menu, and Help & guide
+
+Frontend only, built in a parallel worktree by a second agent while release 10 was built here, then merged and
+checked together. The runbook's "One Settings in the menu, and Help & guide" has the rules.
+
+- **The menu**: My day, Planner and Backlog & pool without a heading, then Team, AI and Set up (three headings where
+  there were five). The foot's "Settings" — the shared frame's quick preferences — is "Appearance & language" in the
+  planner, and no longer links to the Settings page a second time.
+- **Help & guide** (`/time/help`): a search over the guides with "Ask the AI" beside it; Start here (set-up steps with
+  live ticks and a progress figure, different for a manager and a staff member); How to (19 guides in five areas, one
+  open at a time, each with a button to the page); Work smarter (eight habits); Shortcuts (keys and gestures). 209
+  strings a language, in five languages.
+- **The lockfile**: `cross-spawn` 7.0.6 → 7.1.2 (see release 9's CI).
+
+### Decisions worth knowing
+
+- **The shared frame got two optional props** (`settingsLabel`, `settingsIcon`) rather than a planner-only footer: the
+  other workspaces pass neither and render as before (their shell tests are untouched and green).
+- **Start here adds no endpoint.** What the planner can see is ticked from what every page already loads; a step it
+  cannot see (the AI was taught, a plan was made with the AI, a staff member's own first steps) is ticked once opened
+  from the page, on that device only. It is a guide, not a record.
+- **A guide quotes the screen.** Button and tab names in the steps come from the bundles that name them, so a renamed
+  button renames itself in Help in all five languages.
+
+### Checks (this container, 1 December)
+
+- **Frontend, releases 10 and 11 together**: `tsc -b` clean; lint baseline passed (1,377 legacy, none new, with the
+  patched `cross-spawn`); `npm audit --audit-level=high` and `--omit=dev --audit-level=low` both clean; **Vitest 513
+  files / 7,683 tests** (510 / 7,645 before).
+- **Real browser**: Help and the menu **35 checks** (the order and headings, a single Settings, the foot, Start here's
+  ticks, guides opening one at a time, Try it and Back, the search, the habits, the shortcuts, Find, a staff member in
+  the light theme, 1024 px, a phone, four languages); brands 24; the AI for any business 21; the calendar by hand 54.
 
 ## Item 3: FDS Cards' AI fields
 

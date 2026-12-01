@@ -2,8 +2,6 @@
 
 namespace App\Services\Time;
 
-use App\Models\CrmSetting;
-
 /**
  * What a manager teaches the planner's AI (HexaTech Time Planner, 2026-11-14, the AI assistant: "some education before
  * AI about our employees, about the tasks, what they do, about the roles, about the knowledge of them"). Three planner
@@ -50,7 +48,7 @@ final class Knowledge
     /** @return array<string, mixed> */
     private function raw(): array
     {
-        return $this->raw ??= CrmSetting::query()->whereIn('key', self::KEYS)->pluck('value', 'key')->all();
+        return $this->raw ??= PlannerSettings::read(self::KEYS);
     }
 
     /** @return array<mixed> */

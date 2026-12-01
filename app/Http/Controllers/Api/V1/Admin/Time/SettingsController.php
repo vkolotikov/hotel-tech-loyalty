@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Api\V1\Admin\Time;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\CrmSetting;
 use App\Services\Time\Buddies;
 use App\Services\Time\Knowledge;
+use App\Services\Time\PlannerSettings;
 use App\Services\Time\PlanningMode;
 use App\Services\Time\Recognition;
 use App\Services\Time\TimeAccess;
@@ -51,7 +51,8 @@ class SettingsController extends Controller
 
     public function index(): JsonResponse
     {
-        $rows = CrmSetting::query()->whereIn('key', self::KEYS)->pluck('value', 'key')->all();
+        // Each from where it lives for the brand asked for: its own set-up, or the organisation's (PlannerSettings).
+        $rows = PlannerSettings::read(self::KEYS);
         $rows[PlanningMode::KEY] = PlanningMode::read($rows[PlanningMode::KEY] ?? null);
         $knowledge = new Knowledge();
         $rows[Knowledge::CONTEXT] = $knowledge->context();
@@ -97,8 +98,8 @@ class SettingsController extends Controller
             default => $this->listValue($request),
         };
 
-        $before = CrmSetting::query()->where('key', $key)->value('value');
-        CrmSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+        $before = PlannerSettings::read([$key])[$key] ?? null;
+        PlannerSettings::write($key, $value);
         if ($key === PlanningMode::KEY && PlanningMode::read($before) !== $value) {
             AuditLog::record('planner.planning_mode', null, ['mode' => $value], ['mode' => PlanningMode::read($before)], $request->user(),
                 $value === PlanningMode::OWN ? 'Planner: everyone plans only their own day' : 'Planner: everyone may plan for the team');
@@ -118,7 +119,7 @@ class SettingsController extends Controller
         return response()->json(['key' => $key, 'value' => match (true) {
             $key === PlanningMode::KEY, $key === Recognition::KEY, $key === Recognition::GOAL_KEY, $key === Buddies::KEY => $value,
             in_array($key, Knowledge::KEYS, true) => json_decode((string) $value),
-            default => CrmSetting::query()->where('key', $key)->value('value'),
+            default => PlannerSettings::read([$key])[$key] ?? null,
         }]);
     }
 

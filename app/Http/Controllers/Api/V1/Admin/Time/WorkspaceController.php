@@ -14,6 +14,7 @@ use App\Services\Time\Knowledge;
 use App\Services\Time\PlannerAi;
 use App\Services\Time\PlannerCatalogue;
 use App\Services\Time\PlannerProfiles;
+use App\Services\Time\PlannerSettings;
 use App\Services\Time\PlanningMode;
 use App\Services\Time\Recognition;
 use App\Services\Time\TaskClock;
@@ -52,6 +53,7 @@ class WorkspaceController extends Controller
         $today = VenueClock::today($orgId);
         $me = 'u' . $user->id;
         $recognition = Recognition::settings();
+        $brands = \App\Services\Crm\CrmBrands::for($user);
 
         $counts = ['today_open' => 0, 'overdue' => 0, 'pool' => 0];
         if ($entitled) {
@@ -71,6 +73,12 @@ class WorkspaceController extends Controller
         return response()->json([
             'name'         => self::NAME,
             'organization' => ['id' => $orgId, 'name' => (string) $org->name, 'industry' => (string) $org->resolved_industry],
+            // Brands (2026-12-01): the ones this person may work in, whether "All brands" is theirs to choose, the brand
+            // this request was scoped to, and whether that brand keeps its own set-up or shares the organisation's.
+            'brands'       => $brands['brands'],
+            'all_brands'   => $brands['all'],
+            'brand_id'     => PlannerSettings::brandId(),
+            'brand_setup'  => PlannerSettings::setupOf(PlannerSettings::brandId()),
             'accent'       => OrgAccent::of($orgId),
             'venue'        => ['timezone' => VenueClock::zone($orgId), 'today' => $today],
             // The full admin's Planner is the plan's `time_management`; without it the workspace shows what it would do.
@@ -261,7 +269,11 @@ class WorkspaceController extends Controller
             'today'      => isset($loads[$p['key']])
                 ? ['works' => $loads[$p['key']]['works'], 'planned_minutes' => $loads[$p['key']]['planned_minutes'], 'capacity_minutes' => $loads[$p['key']]['capacity_minutes'], 'load_pct' => $loads[$p['key']]['load_pct'], 'window' => $loads[$p['key']]['window']]
                 : null,
-        ], $team->people()), 'knowledge_max' => PlannerProfiles::KNOWLEDGE_MAX, 'note_max' => PlannerProfiles::NOTE_MAX, 'levels' => PlannerProfiles::LEVELS]);
+        ], $team->people()), 'knowledge_max' => PlannerProfiles::KNOWLEDGE_MAX, 'note_max' => PlannerProfiles::NOTE_MAX, 'levels' => PlannerProfiles::LEVELS,
+            // With a brand chosen, a manager also gets the people who are not in its planner yet, to add them.
+            'others' => TimeAccess::isManager($request->user())
+                ? array_map(fn (array $p) => ['key' => $p['key'], 'user_id' => $p['user_id'], 'name' => $p['name'], 'has_account' => $p['has_account'], 'brands' => $p['profile']['brands'] ?? []], $team->others())
+                : []]);
     }
 
     /** A person's planner profile (a manager's): knowledge, hours, days, break. Skills stay the full admin's `team/{id}`. */
@@ -282,6 +294,9 @@ class WorkspaceController extends Controller
             'develop'       => 'sometimes|nullable|string|max:' . PlannerProfiles::NOTE_MAX,
             // The person's own daily goal in recognition (2026-11-29); null = the organisation's.
             'daily_goal'    => 'sometimes|nullable|integer|between:1,' . Recognition::GOAL_MAX,
+            // The brands whose planner the person is in (2026-12-01): this organisation's brands; none = every brand.
+            'brands'        => 'sometimes|array|max:100',
+            'brands.*'      => ['integer', \App\Services\Booking\Setup\OwnRows::rule('brands')->whereNull('deleted_at')],
         ]);
         $profiles->write($user, $data);
 

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api', () => ({ api: {} }))
 
 import type { ChannelDef, Template } from '../lib/types'
+import { adoptTarget, hasBrandsSection } from './settingsLogic'
 import {
   GENERAL, NEW_CHANNEL_LOOK, NEW_GROUP_LOOK, addChannel, addGroup, categoriesOf, channelOf, channelsFor, channelsPayload, clockValue, dayChanges,
   dayFormOf, dayProblem, groupEntries, groupsPayload, lookOf, renamedNotes, taskLookOf, typeRenames, moved, nameProblems, newNameProblem, replaced, sameChannels, sameDay, sameGroups,
@@ -215,5 +216,28 @@ describe('templates', () => {
     ])
     expect(groups.map(g => [g.category, g.items.map(i => i.id)])).toEqual([['General', [2, 4]], ['Rooms', [1, 3]]])
     expect(categoriesOf([template(1, { category: 'Rooms' })])).toEqual(['General', 'Rooms'])
+  })
+})
+
+describe('the Brands section of Settings', () => {
+  it('is there for a manager of several brands, and its address falls back where it is not', () => {
+    expect(hasBrandsSection([{ id: 1 }, { id: 2 }], true)).toBe(true)
+    expect(hasBrandsSection([{ id: 1 }, { id: 2 }], false)).toBe(false)
+    expect(hasBrandsSection([{ id: 1 }], true)).toBe(false)
+    expect(hasBrandsSection(undefined, true)).toBe(false)
+    expect(settingsTabOf('brands', true)).toBe('brands')
+    expect(settingsTabOf('brands', false)).toBe('day')
+    expect(settingsTabOf('brands')).toBe('day')
+    expect(settingsTabOf('types', false)).toBe('types')
+  })
+
+  it('offers unbranded work to the brand picked, else the brand on screen, else the main one', () => {
+    const brands = [{ id: 7, is_default: false }, { id: 23, is_default: true }, { id: 31, is_default: false }]
+    expect(adoptTarget(31, 7, brands)).toBe(31)
+    expect(adoptTarget(null, 7, brands)).toBe(7)
+    expect(adoptTarget(99, null, brands)).toBe(23)
+    expect(adoptTarget(null, 99, brands)).toBe(23)
+    expect(adoptTarget(null, null, [{ id: 7, is_default: false }])).toBe(7)
+    expect(adoptTarget(null, null, [])).toBeNull()
   })
 })

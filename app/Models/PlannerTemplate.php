@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToBrand;
 use App\Traits\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,7 +17,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PlannerTemplate extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToBrand, BelongsToOrganization;
+
+    /** A template made under a brand is that brand's; one without a brand is every brand's (2026-12-01, as PlannerTask). */
+    public const EVERY_BRAND_WHEN_EMPTY = true;
 
     protected $fillable = [
         'organization_id',

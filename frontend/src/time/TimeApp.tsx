@@ -21,6 +21,7 @@ const SettingsPage = lazy(() => import('./settings/SettingsPage').then(m => ({ d
 const AssistantPage = lazy(() => import('./assistant/AssistantPage').then(m => ({ default: m.AssistantPage })))
 const CoachPage = lazy(() => import('./coach/CoachPage').then(m => ({ default: m.CoachPage })))
 const WinsPage = lazy(() => import('./wins/WinsPage').then(m => ({ default: m.WinsPage })))
+const HelpPage = lazy(() => import('./help/HelpPage').then(m => ({ default: m.HelpPage })))
 
 function PageLoad({ children }: { children: ReactNode }) {
   return (
@@ -61,6 +62,7 @@ export function TimeApp() {
                 <Route path="team" element={<TeamPage />} />
                 <Route path="insights" element={<InsightsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
+                <Route path="help" element={<HelpPage />} />
                 <Route path="*" element={<Navigate to="/time" replace />} />
               </Routes>
             </PageLoad>

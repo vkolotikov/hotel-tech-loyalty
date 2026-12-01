@@ -6,6 +6,7 @@ import { SIGNAL_CODES } from '../lib/signals'
 import { REASONS, SKIPPED, UNPLACED } from '../plan/planLogic'
 import { SOURCES } from '../assistant/assistantLogic'
 import { READINESS } from '../coach/coachLogic'
+import { GUIDE_AREAS, HANDS, HELP_TABS, IN_FIELDS, ON_CALENDAR, START_IDS, TIPS, TOPICS, stepKeys } from '../help/helpLogic'
 import { BUDDY_KINDS, GEAR, MOODS } from '../wins/buddyLogic'
 import { REASONS as THANKS_REASONS } from '../wins/thanksLogic'
 import { BADGE_CODES, CHEER_KINDS, LEVEL_TITLES, MODES, RULE_CODES } from '../wins/winsLogic'
@@ -40,7 +41,7 @@ const files = Object.fromEntries(fs.readdirSync(I18N).filter(f => f.endsWith('.j
 const bundles = timeBundles(files)
 const used = [...new Set(sources(DIR).flatMap(file => [...fs.readFileSync(file, 'utf8').matchAll(/\bt\(\s*['"`](time\.[a-zA-Z0-9_.]+)['"`]/g)].map(m => m[1])))].sort()
 const built = [
-  ...['today', 'wins', 'plan', 'backlog', 'team', 'insights', 'settings', 'assistant', 'coach'].map(a => `time.nav.${a}`),
+  ...['today', 'wins', 'plan', 'backlog', 'team', 'insights', 'settings', 'assistant', 'coach', 'help'].map(a => `time.nav.${a}`),
   // Recognition (2026-11-28): the words its codes pick — badges, celebrations, the ways to earn, who sees the ranking.
   ...BADGE_CODES.flatMap(code => [`time.wins.badge.${code}`, `time.wins.badge_hint.${code}`]),
   ...CHEER_KINDS.flatMap(kind => [`time.wins.cheer.${kind}`, `time.wins.cheer_line.${kind}`]),
@@ -55,7 +56,17 @@ const built = [
   'time.wins.cheer_line.level_gear',
   // Thanks (2026-11-29): what a thank-you is for.
   ...THANKS_REASONS.map(reason => `time.wins.thanks.reason.${reason}`),
-  ...['planning', 'people', 'reports', 'setup', 'ai'].map(g => `time.nav.groups.${g}`),
+  ...['team', 'ai', 'setup'].map(g => `time.nav.groups.${g}`),
+  // Help & guide (2026-12-01): its sections, the first steps, every guide with its steps, the habits, the keys.
+  ...HELP_TABS.flatMap(tab => [`time.help.tab.${tab}`, `time.help.caption.${tab}`]),
+  ...START_IDS.flatMap(id => [`time.help.start.step.${id}.title`, `time.help.start.step.${id}.line`]),
+  ...GUIDE_AREAS.map(area => `time.help.area.${area}`),
+  ...TOPICS.flatMap(topic => [`time.help.topic.${topic.id}.title`, `time.help.topic.${topic.id}.keys`, ...stepKeys(topic).map(key => `time.help.${key}`), ...(topic.ask ? [`time.help.topic.${topic.id}.ask`] : [])]),
+  ...TIPS.flatMap(tip => [`time.help.smart.${tip.id}.title`, `time.help.smart.${tip.id}.line`]),
+  ...[...ON_CALENDAR, ...IN_FIELDS].map(row => `time.help.keys.row.${row.id}`),
+  ...HANDS.map(id => `time.help.hand.${id}`),
+  ...['start.title_manager', 'start.title_staff', 'start.line_manager', 'start.line_staff', 'start.progress', 'start.progress_label', 'start.done', 'start.next', 'start.open', 'start.all_done',
+    'how.none', 'how.manager', 'how.steps', 'how.try', 'open_page', 'keys.everywhere', 'keys.calendar', 'keys.fields', 'keys.hands', 'keys.or'].map(key => `time.help.${key}`),
   // The AI assistant and coach (2026-11-14): the words their codes pick.
   ...['plan_tomorrow_team', 'fill_week', 'best_at', 'last_week', 'longer_than_planned', 'plan_my_day', 'pool_for_me', 'my_week'].map(k => `time.assistant.suggest.${k}`),
   ...READINESS.flatMap(code => [`time.coach.item.${code}`, `time.coach.item_hint.${code}`]),

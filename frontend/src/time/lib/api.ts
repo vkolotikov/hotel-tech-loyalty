@@ -1,6 +1,7 @@
 import { api } from '../../lib/api'
+import { brandParam } from './brand'
 import type {
-  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, CaptureDraft, CoachOverview, CompanyProfile, Drafts, Insights, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, ThanksAnswer, Today, Week,
+  ApplyResult, AssistantAnswer, AssistantProposal, Board, Bootstrap, BrandSetup, BrandsAnswer, CaptureDraft, CoachOverview, CompanyProfile, Drafts, Insights, OtherPerson, Person, PlanResult, Recognition, RecognitionHistory, Review, Strategy, Task, ThanksAnswer, Today, Week,
   WeekPlanResult,
 } from './types'
 import type { Pulse } from '../../lib/venuePulse'
@@ -20,14 +21,15 @@ export type Area = (typeof AREAS)[number]
 const AREA_SET = new Set<string>(AREAS)
 
 /**
- * The address of a call: `/v1/admin/<area>/…`. Every call names `brand_id=all`: the planner is the organisation's, and
- * the full admin's request hook (src/lib/api.ts) otherwise adds the brand someone last picked there.
+ * The address of a call: `/v1/admin/<area>/…`. Every call names its `brand_id`: the brand chosen in the header's
+ * switcher, or `all` (lib/brand.ts, since 2026-12-01; an organisation with one brand is always `all`). Naming it also
+ * keeps the full admin's request hook (src/lib/api.ts) from adding the brand someone last picked there.
  */
 export function timeUrl(path: string): string {
   const clean = path.replace(/^\/+/, '')
   const area = clean.split(/[/?]/)[0]
   if (!AREA_SET.has(area)) throw new Error(`HexaTech Time Planner does not call /v1/admin/${area}`)
-  return `/v1/admin/${clean}${clean.includes('?') ? '&' : '?'}brand_id=all`
+  return `/v1/admin/${clean}${clean.includes('?') ? '&' : '?'}brand_id=${encodeURIComponent(brandParam())}`
 }
 
 /** Query parameters with nothing empty in them. */
@@ -116,7 +118,11 @@ export const timeApi = {
   pulse: () => get<Pulse>('time/pulse'),
   day: (date: string, person?: string | null) => get<Board>(`time/day${params({ date, person })}`),
   week: (start: string, person?: string | null) => get<Week>(`time/week${params({ start, person })}`),
-  people: () => get<{ people: Person[]; knowledge_max: number; note_max?: number; levels?: string[] }>('time/people'),
+  people: () => get<{ people: Person[]; knowledge_max: number; note_max?: number; levels?: string[]; others?: OtherPerson[] }>('time/people'),
+  /** Brands in the planner (a manager's): each brand's set-up; a brand going its own way or sharing again; unbranded work given to one. */
+  brands: () => get<BrandsAnswer>('time/brands'),
+  brandSetup: (brandId: number, setup: BrandSetup) => send<BrandsAnswer>('put', `time/brands/${brandId}/setup`, { setup }),
+  adoptUnbranded: (brandId: number) => send<BrandsAnswer>('post', `time/brands/${brandId}/adopt`),
   /** The backlog as the full admin's `planner/backlog` chooses it, in the workspace's task shape. */
   backlog: (scope: 'mine' | 'pool') => get<{ tasks: Task[] }>(`time/backlog${params({ scope })}`),
   teamBacklog: () => get<{ pool: Task[]; buckets: { key: string; user_id: number; name: string; tasks: Task[] }[] }>('time/backlog?scope=team'),

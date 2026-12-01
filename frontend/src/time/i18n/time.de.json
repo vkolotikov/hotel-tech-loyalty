@@ -90,11 +90,10 @@
     "coach": "KI-Coach",
     "groups": {
       "ai": "KI",
-      "people": "Personen",
-      "planning": "Planung",
-      "reports": "Berichte",
-      "setup": "Einrichtung"
+      "setup": "Einrichtung",
+      "team": "Team"
     },
+    "help": "Hilfe & Anleitung",
     "insights": "Auswertungen",
     "plan": "Planer",
     "settings": "Einstellungen",
@@ -116,6 +115,11 @@
   "shell": {
     "ai_over": "Das KI-Kontingent dieses Monats ist aufgebraucht: Pläne entstehen nach den Regeln, KI-Erfassung und KI-Analysen pausieren bis zum nächsten Monat.",
     "ai_warn": "{{percent}} % des KI-Kontingents dieses Monats sind verbraucht.",
+    "brand_all": "Alle Marken",
+    "brand_choose": "Marke wählen",
+    "brand_default": "Hauptmarke",
+    "brand_label": "Marke: {{name}}. Andere wählen",
+    "brand_line": "Was der Planer zeigt: alle Marken zusammen oder Aufgaben, Team und Einrichtung einer Marke.",
     "capture": "Mit KI hinzufügen",
     "collapse": "Menü einklappen",
     "expand": "Menü ausklappen",
@@ -127,6 +131,7 @@
     "new_task": "Neue Aufgabe",
     "not_in_plan": "HexaTech Time Planner ist nicht Teil Ihres Tarifs.",
     "open_full_admin": "Vollständige Verwaltung öffnen",
+    "preferences": "Darstellung & Sprache",
     "switched_off": "HexaTech Time Planner wurde für Ihre Organisation ausgeschaltet. Ihre Aufgaben bleiben unverändert."
   },
   "signals": {

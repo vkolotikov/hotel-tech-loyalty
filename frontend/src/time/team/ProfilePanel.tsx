@@ -22,6 +22,7 @@ import {
   BREAK_MAX, BREAKS, GOAL_MAX, NOTE_MAX, TITLE_MAX, WEEKDAYS, canEditProfile, canSetSkills, choices, formOf, formProblem, hasChanges, mergePrefs,
   parsePrefs, savePlan, toggleIn, type FormProblem, type TeamForm,
 } from './teamLogic'
+import { BrandsField } from './BrandControls'
 
 /** A problem with the form, in words. */
 function problemText(t: TFunction, problem: FormProblem, max: number): string {
@@ -111,6 +112,8 @@ export function ProfilePanel({ person, knowledgeMax, levels = LEVELS, onClose }:
           <p className="min-w-0 truncate font-a-display text-xl text-a-text">{person.name}</p>
           <InfoTip text={t('time.team.profile_line', 'The planner and its AI plan this person’s days from what you set here.')} />
         </div>
+
+        <BrandsField person={person} />
 
         {!profile && (
           <Notice>{t('time.team.no_account_note', '{{name}} has no account, so only their preferred work is kept here.', { name: person.name })}</Notice>

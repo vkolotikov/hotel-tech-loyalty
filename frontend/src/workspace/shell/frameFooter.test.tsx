@@ -28,6 +28,15 @@ describe('the side panel\'s foot (spec 2026-10-21 §4.1)', () => {
     expect(html).toContain('Manager')
   })
 
+  it('takes another name for its quick preferences where the workspace’s menu already has Settings (2026-12-01)', () => {
+    const html = wrap(<FrameFooter {...props} settingsLabel="Appearance & language" />)
+    expect(html).toMatch(/aria-expanded="false"[^>]*>[\s\S]*?Appearance &amp; language/)
+    expect(html).not.toMatch(/>Settings</)
+    // Without it, and for every other workspace, the name is Settings as before.
+    expect(wrap(<FrameFooter {...props} />)).not.toContain('Appearance')
+    expect(wrap(<FrameFooter {...props} look={look('slim')} settingsLabel="Appearance & language" />)).toMatch(/data-tip="Appearance &amp; language"/)
+  })
+
   it('keeps every name while slim, for a screen reader and as the label beside the icon', () => {
     const html = wrap(<FrameFooter {...props} look={look('slim')} />)
     expect(html).toMatch(/data-tip="Settings"/)
