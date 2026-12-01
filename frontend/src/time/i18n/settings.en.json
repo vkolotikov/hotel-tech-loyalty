@@ -7,8 +7,30 @@
     "planner_line": "Industry presets, employee preferences and the planner’s own reports.",
     "team_line": "Each person’s own hours, working days, break, skills and what they know."
   },
+  "brands": {
+    "give": "Give them to",
+    "give_body": "{{tasks}} tasks and {{templates}} templates will be {{name}}’s only and no longer show under the other brands. This is not undone with one press.",
+    "give_button": "Give to this brand",
+    "give_title": "Give this work to {{name}}?",
+    "given": "Given to {{name}}: tasks {{tasks}}, templates {{templates}}.",
+    "line": "A brand can share the organisation’s task types, tasks and AI notes, or keep its own. The working day, who plans and recognition are the same for every brand.",
+    "nothing": "Nothing is without a brand.",
+    "now_own": "{{name}} now keeps its own set-up, starting from the organisation’s.",
+    "now_shared": "{{name}} shares the organisation’s set-up again. Its own is kept in case it returns.",
+    "open_team": "Open the team",
+    "own": "Its own",
+    "people_hint": "Who works for which brand is set on the Team page.",
+    "setup": "Set-up of {{name}}",
+    "shared": "Shared",
+    "tasks": "Tasks: {{count}}",
+    "title": "Brands in the planner",
+    "unbranded_count": "Tasks: {{tasks}} · Templates: {{templates}}",
+    "unbranded_line": "Tasks and templates made before brands, or under All brands, belong to every brand and show under each.",
+    "unbranded_title": "Work without a brand"
+  },
   "caption": {
     "account": "Team & skills, and the full admin",
+    "brands": "Each brand’s set-up, and work that has no brand",
     "day": "The business’s hours and the standard working time",
     "planning": "Everyone for the team, or each their own day",
     "recognition": "Points, badges and who sees the ranking",
@@ -93,6 +115,7 @@
   "sections": "Settings sections",
   "tab": {
     "account": "Account",
+    "brands": "Brands",
     "day": "The working day",
     "planning": "Who plans",
     "recognition": "Recognition",

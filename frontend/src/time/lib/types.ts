@@ -3,9 +3,27 @@
 export interface GroupDef { name: string; icon: string | null; color: string | null }
 export interface ChannelDef { key: string; label: string; icon: string; color: string; groups: string[] }
 
+/** A brand of the organisation, as the switcher lists it. */
+export interface BrandOption { id: number; name: string; is_default: boolean; color: string | null; logo: string | null }
+
+/** How a brand is set up in the planner: sharing the organisation's types, tasks and AI notes, or keeping its own. */
+export type BrandSetup = 'shared' | 'own'
+
+/** Brands in the planner, for a manager: each brand's set-up and task count, and what belongs to no brand yet. */
+export interface BrandsAnswer {
+  brands: (BrandOption & { setup: BrandSetup; tasks: number })[]
+  unbranded: { tasks: number; templates: number }
+  moved?: { tasks: number; templates: number }
+}
+
 export interface Bootstrap {
   name: string
   organization: { id: number; name: string; industry: string }
+  /** Brands (2026-12-01; absent on an older answer): the ones I may work in, whether "All brands" is mine to choose, the brand this answer is for, and that brand's set-up. */
+  brands?: BrandOption[]
+  all_brands?: boolean
+  brand_id?: number | null
+  brand_setup?: BrandSetup
   accent: string | null
   venue: { timezone: string; today: string }
   features: { time_management: boolean; voice: boolean }
@@ -141,7 +159,12 @@ export interface Profile {
   job_title?: string; level?: string | null; strengths?: string; develop?: string
   /** The person's own daily goal in recognition (2026-11-29); null or absent = the organisation's. */
   daily_goal?: number | null
+  /** The brands whose planner the person is in (2026-12-01); none or absent = every brand. */
+  brands?: number[]
 }
+
+/** Someone of the organisation who is not in the chosen brand's planner (a manager may add them). */
+export interface OtherPerson { key: string; user_id: number | null; name: string; has_account: boolean; brands: number[] }
 
 export interface Person {
   key: string

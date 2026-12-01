@@ -1,18 +1,19 @@
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Building2, ClipboardList, Clock, ListChecks, Lock, Settings2, Shapes, Trophy, Users } from 'lucide-react'
+import { Building2, ClipboardList, Clock, Layers, ListChecks, Lock, Settings2, Shapes, Trophy, Users } from 'lucide-react'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../TimeProvider'
 import { Page } from '../ui/Page'
 import { SectionNav, type Section } from '../ui/SectionNav'
 import { AccountSection } from './AccountSection'
+import { BrandsSection } from './BrandsSection'
 import { DaySection } from './DaySection'
 import { PlanningSection } from './PlanningSection'
 import { RecognitionSection } from './RecognitionSection'
 import { TasksSection } from './TasksSection'
 import { TemplatesSection } from './TemplatesSection'
 import { TypesSection } from './TypesSection'
-import { settingsTabOf, withTab, type SettingsTab } from './settingsLogic'
+import { hasBrandsSection, settingsTabOf, withTab, type SettingsTab } from './settingsLogic'
 
 const PANEL = 'time-settings-panel'
 const PREFIX = 'time-settings-section'
@@ -30,8 +31,9 @@ export function SettingsPage() {
   const { t } = useTranslation()
   const boot = useBoot()
   const [search, setSearch] = useSearchParams()
-  const tab = settingsTabOf(search.get('tab'))
   const can = boot.staff.can.manage_settings
+  const brands = hasBrandsSection(boot.brands, can)
+  const tab = settingsTabOf(search.get('tab'), brands)
 
   const sections: Section<SettingsTab>[] = [
     { key: 'day', icon: Clock, tone: 'accent', title: t('time.settings.tab.day', 'The working day'), caption: t('time.settings.caption.day', 'The business’s hours and the standard working time') },
@@ -40,6 +42,7 @@ export function SettingsPage() {
     { key: 'types', icon: Shapes, tone: 'progress', title: t('time.settings.tab.types', 'Task types'), caption: t('time.settings.caption.types', 'The kinds of work, with icons and colours') },
     { key: 'tasks', icon: ListChecks, tone: 'success', title: t('time.settings.tab.tasks', 'Tasks'), caption: t('time.settings.caption.tasks', 'What each type of work consists of') },
     { key: 'templates', icon: ClipboardList, tone: 'pending', title: t('time.settings.tab.templates', 'Templates'), caption: t('time.settings.caption.templates', 'Ready-made tasks to start from') },
+    ...(brands ? [{ key: 'brands' as const, icon: Layers, tone: 'accent' as const, title: t('time.settings.tab.brands', 'Brands'), caption: t('time.settings.caption.brands', 'Each brand’s set-up, and work that has no brand') }] : []),
     { key: 'account', icon: Building2, tone: 'neutral', title: t('time.settings.tab.account', 'Account'), caption: t('time.settings.caption.account', 'Team & skills, and the full admin') },
   ]
 
@@ -61,6 +64,7 @@ export function SettingsPage() {
         <div hidden={tab !== 'types'}><TypesSection can={can} /></div>
         <div hidden={tab !== 'tasks'}><TasksSection can={can} /></div>
         <div hidden={tab !== 'templates'}><TemplatesSection can={boot.staff.can.manage_templates} /></div>
+        {brands && <div hidden={tab !== 'brands'}><BrandsSection /></div>}
         <div hidden={tab !== 'account'}><AccountSection /></div>
       </div>
     </Page>

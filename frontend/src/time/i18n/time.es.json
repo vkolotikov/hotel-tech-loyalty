@@ -116,6 +116,11 @@
   "shell": {
     "ai_over": "El cupo de IA de este mes está agotado: los planes se hacen con las reglas, y la captura y las revisiones con IA se detienen hasta el mes que viene.",
     "ai_warn": "Se ha usado el {{percent}} % del cupo de IA de este mes.",
+    "brand_all": "Todas las marcas",
+    "brand_choose": "Elegir una marca",
+    "brand_default": "Principal",
+    "brand_label": "Marca: {{name}}. Elegir otra",
+    "brand_line": "Lo que muestra el planificador: todas las marcas juntas, o las tareas, el equipo y la configuración de una.",
     "capture": "Añadir con IA",
     "collapse": "Contraer el menú",
     "expand": "Expandir el menú",

@@ -116,6 +116,11 @@
   "shell": {
     "ai_over": "Le quota d’IA de ce mois est épuisé : les plans suivent les règles, et la saisie et les analyses par l’IA s’arrêtent jusqu’au mois prochain.",
     "ai_warn": "{{percent}} % du quota d’IA de ce mois est utilisé.",
+    "brand_all": "Toutes les marques",
+    "brand_choose": "Choisir une marque",
+    "brand_default": "Principale",
+    "brand_label": "Marque : {{name}}. En choisir une autre",
+    "brand_line": "Ce que montre le planificateur : toutes les marques ensemble, ou les tâches, l’équipe et la configuration d’une seule.",
     "capture": "Ajouter avec l’IA",
     "collapse": "Réduire le menu",
     "expand": "Développer le menu",

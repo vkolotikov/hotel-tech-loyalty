@@ -13,11 +13,29 @@ import type { Bootstrap, ChannelDef, GroupDef, Template } from '../lib/types'
 
 /* ─── The page's sections ────────────────────────────────────────── */
 
-export const SETTINGS_TABS = ['day', 'planning', 'recognition', 'types', 'tasks', 'templates', 'account'] as const
+export const SETTINGS_TABS = ['day', 'planning', 'recognition', 'types', 'tasks', 'templates', 'brands', 'account'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
-export function settingsTabOf(value: string | null | undefined): SettingsTab {
-  return (SETTINGS_TABS as readonly string[]).includes(value ?? '') ? (value as SettingsTab) : 'day'
+/** The section an address names; Brands only where there is that section (a manager of several brands), else the first. */
+export function settingsTabOf(value: string | null | undefined, brands = false): SettingsTab {
+  const tab = (SETTINGS_TABS as readonly string[]).includes(value ?? '') ? (value as SettingsTab) : 'day'
+  return tab === 'brands' && !brands ? 'day' : tab
+}
+
+/** Whether Settings has a Brands section: several brands, and a manager to set them up. */
+export function hasBrandsSection(brands: readonly unknown[] | undefined, manager: boolean): boolean {
+  return manager && (brands?.length ?? 0) > 1
+}
+
+/**
+ * The brand unbranded work would be given to: the one picked in the list, else the brand the page is showing, else
+ * the organisation's main brand, else the first there is.
+ */
+export function adoptTarget(picked: number | null, shown: number | null, brands: readonly { id: number; is_default: boolean }[]): number | null {
+  const has = (id: number | null) => id !== null && brands.some(b => b.id === id)
+  if (has(picked)) return picked
+  if (has(shown)) return shown
+  return brands.find(b => b.is_default)?.id ?? brands[0]?.id ?? null
 }
 
 /**

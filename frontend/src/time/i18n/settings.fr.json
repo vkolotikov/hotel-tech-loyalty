@@ -7,8 +7,30 @@
     "planner_line": "Préréglages par secteur, préférences des employés et rapports propres au planificateur.",
     "team_line": "Les horaires, jours travaillés, pause, compétences et connaissances propres à chaque personne."
   },
+  "brands": {
+    "give": "Les attribuer à",
+    "give_body": "{{tasks}} tâches et {{templates}} modèles n’appartiendront plus qu’à {{name}} et ne s’afficheront plus sous les autres marques. Cela ne s’annule pas d’un seul geste.",
+    "give_button": "Attribuer à cette marque",
+    "give_title": "Attribuer ce travail à {{name}} ?",
+    "given": "Attribué à {{name}} : tâches {{tasks}}, modèles {{templates}}.",
+    "line": "Une marque peut partager les types de tâches, les tâches et les notes d’IA de l’organisation, ou garder les siens. La journée de travail, qui planifie et la reconnaissance sont les mêmes pour toutes les marques.",
+    "nothing": "Rien n’est sans marque.",
+    "now_own": "{{name}} a désormais sa propre configuration, à partir de celle de l’organisation.",
+    "now_shared": "{{name}} partage de nouveau la configuration de l’organisation. La sienne est conservée au cas où.",
+    "open_team": "Ouvrir l’équipe",
+    "own": "La sienne",
+    "people_hint": "Qui travaille pour quelle marque se définit sur la page Équipe.",
+    "setup": "Configuration de {{name}}",
+    "shared": "Partagée",
+    "tasks": "Tâches : {{count}}",
+    "title": "Les marques dans le planificateur",
+    "unbranded_count": "Tâches : {{tasks}} · Modèles : {{templates}}",
+    "unbranded_line": "Les tâches et modèles créés avant les marques, ou sous « Toutes les marques », appartiennent à toutes et s’affichent sous chacune.",
+    "unbranded_title": "Travail sans marque"
+  },
   "caption": {
     "account": "Équipe et compétences, et l’administration complète",
+    "brands": "La configuration de chaque marque et le travail sans marque",
     "day": "Les horaires de l’établissement et le temps de travail standard",
     "planning": "Tous pour l’équipe, ou chacun sa journée",
     "recognition": "Points, badges et qui voit le classement",
@@ -93,6 +115,7 @@
   "sections": "Sections des paramètres",
   "tab": {
     "account": "Compte",
+    "brands": "Marques",
     "day": "Journée de travail",
     "planning": "Qui planifie",
     "recognition": "Reconnaissance",

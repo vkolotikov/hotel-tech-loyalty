@@ -27,6 +27,7 @@ import { QueryState } from '../ui/QueryState'
 import { SectionNav, type Section } from '../ui/SectionNav'
 import { StatRow, StatTile } from '../ui/StatTile'
 import { Toolbar } from '../ui/Toolbar'
+import { OthersCard } from './BrandControls'
 import { ProfilePanel } from './ProfilePanel'
 import {
   WEEKDAYS, experienceRows, filterPeople, hoursOf, loadBar, roleKind, skillsKind, teamFigures, teamTab, typeRoster, workDays,
@@ -136,6 +137,8 @@ export function TeamPage() {
                   ))}
                 </div>
               )}
+              {/* With a brand chosen: the organisation's people who are not in its planner yet (a manager's). */}
+              {canEdit && <OthersCard others={people.data?.others ?? []} />}
             </QueryState>
           </>
         )}
