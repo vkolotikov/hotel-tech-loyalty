@@ -36,6 +36,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | CRM email drafts: plan the knowledge search with the model
+    |--------------------------------------------------------------------------
+    |
+    | Before a response or proposal email is written, one short request turns the
+    | customer's message into search phrases in the knowledge library's own words
+    | (App\Services\Crm\EmailSearchPlanner). Set to false to search with the
+    | customer's own words only, as before.
+    */
+
+    'crm_email_search_planner' => (bool) env('CRM_EMAIL_SEARCH_PLANNER', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Content Planner Image Model
     |--------------------------------------------------------------------------
     |

@@ -11,7 +11,7 @@
   "visitor_facts": "Company facts for the public chatbot",
   "visitor_hint": "Select the facts visitors may receive in a chat. Saving the profile makes future changes to these values available to the chatbot.",
   "goal_hint": "Shared with this brand’s chatbot. What should a successful customer conversation achieve?",
-  "email_instructions_hint": "Used for proposals and email replies. For example, lead with the answer and ask one question if artwork is missing. Your email app adds the signature.",
+  "email_instructions_hint": "Used for proposals and email replies. For example, lead with the answer and ask one question if artwork is missing. You can also paste an email you were happy with: drafts follow its style, never its facts. Your email app adds the signature.",
   "steps_label": "Business profile steps",
   "progress": "{{filled}} of {{total}} fields filled",
   "website": "Public website",

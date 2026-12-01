@@ -49,6 +49,7 @@
     "other_logged_emails": "Frühere protokollierte E-Mails",
     "discovery_fields": "Zu prüfende Rechercheergebnisse",
     "writing_samples": "Schreibproben des Kunden",
+    "style_fields": "Markenstimme und E-Mail-Hinweise",
     "history_limited": "Dieser Entwurf nutzt eine Auswahl aus dem erfassten Verlauf."
   },
   "mail": {
@@ -84,6 +85,8 @@
     "intent": "Kundenanliegen",
     "next_step": "Nächster Schritt",
     "unanswered": "Offene Fragen",
+    "unanswered_hint": "Ergänzen Sie die fehlenden Angaben im Kommentar und überarbeiten Sie den Entwurf: Die E-Mail nennt sie dann.",
+    "no_style": "Für {{brand}} sind weder Markenstimme noch Hinweise zum E-Mail-Schreiben gespeichert, daher nutzt dieser Entwurf einen neutralen Geschäftsstil.",
     "approve": "Geprüfte Fassung speichern",
     "reviewed": "Geprüfte Fassung gespeichert",
     "draft": "E-Mail-Entwurf",

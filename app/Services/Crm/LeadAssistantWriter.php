@@ -29,7 +29,7 @@ final class LeadAssistantWriter
     public function generate(Inquiry $lead, Brand $brand, Organization $org, User $user, array $run, array $strategies, string $feature = 'crm_sales_assistant'): array
     {
         LeadAssistant::checkAvailability($org);
-        $snapshot = $this->context->collect($lead, $brand, $org, $user, $strategies, $run['mode'], $run['focus'] ?? '');
+        $snapshot = $this->context->collect($lead, $brand, $org, $user, $strategies, $run['mode'], $run['focus'] ?? '', $feature);
 
         try {
             return $this->writeSnapshot($lead, $brand, $org, $user, $run, $feature, $snapshot);
@@ -223,21 +223,17 @@ final class LeadAssistantWriter
             'brief' => 'Write an internal brief with the situation, confirmed requirements, open questions and next actions. Provide a lead intent, an approximate win probability from 0 to 100, a going-cold risk, and one suggested next action. Use the pipeline stage and history. Use null for scores that the available evidence cannot support.',
             'sales_strategy' => 'Write an internal sales plan for this lead. Cover fit, buyer priorities, relevant offers and differentiators, objections, likely decision steps, and a phased follow-up plan.',
             'marketing_strategy' => 'Write an internal marketing plan for the opportunity. Connect the customer audience, markets and positioning to our relevant services. Propose messages, channels, deliverables, a first test, and how to measure it. Identify expansion ideas worth validating.',
-            'proposal' => 'Prepare a concise offer for the actual scope and stage. Use the verified quote when applicable. Give the subject a specific topic. Most proposals fit in 70–150 words; allow more for a multi-part procurement enquiry.',
-            'follow_up' => 'Decide whether to follow up today. Check last meaningful exchanges on each channel, prior follow-ups and their outcomes, restrictions, and which side owes the next action. Choose wait for a future decision date or a premature repeat, internal_action if we owe an answer or work, stop for a decline or request to stop. Draft only when appropriate. In about 40–100 words, offer a specific useful next step without pressure. Do not repeat the previous pitch. A follow-up assessment never creates an automatic send or task.',
-            'reply' => 'Answer conversation.reply_target or, without one, the current enquiry. Keep the thread subject when appropriate. A simple answer can be one sentence. Aim for 35–90 words, or about 100–150 for a multi-part enquiry. When a deadline drives the decision, open with feasibility, compare the realistic options and ask which one to quote or proof. Group outstanding checks into one customer-facing sentence. Leave the operational checklist to the staff notes. Expand only when the buyer explicitly needs a detailed breakdown now.',
+            'proposal', 'follow_up', 'reply' => EmailDraftPrompt::task($mode),
             default => throw new \InvalidArgumentException('Unknown CRM assistant mode.'),
         };
         $str = ['type' => 'string'];
         $reviewNotes = ['type' => 'array', 'items' => $str];
+        // The provider writes the fields in this order: the reading of the buyer comes before the email it leads to.
         $fields = $email
             ? ['decision' => ['type' => 'string', 'enum' => $mode === 'follow_up' ? ['draft', 'wait', 'internal_action', 'stop'] : ['draft', 'wait', 'stop']], 'reason' => $str,
-                'email_language' => $str,
-                'review_notes' => $reviewNotes, 'subject' => $str, 'body' => $str, 'unsafe_statement' => $str]
+                'email_language' => $str, 'intent' => $str, 'unanswered' => $reviewNotes, 'next_step' => $str,
+                'subject' => $str, 'body' => $str, 'review_notes' => $reviewNotes, 'unsafe_statement' => $str]
             : ['summary' => $str, 'sections' => ['type' => 'array', 'items' => $this->object(['title' => $str, 'body' => $str])], 'review_notes' => $reviewNotes];
-        if ($mode === 'follow_up') {
-            $fields += ['intent' => $str, 'next_step' => $str, 'unanswered' => $reviewNotes];
-        }
         if ($mode === 'brief') {
             $fields['signals'] = $this->object([
                 'intent' => ['type' => 'string', 'enum' => InquiryCategory::values()],
@@ -252,13 +248,7 @@ You help staff handle one sales opportunity. Use the requested CRM language for 
 Use the actual conversation, lead and reviewed customer profile to understand the buyer. Use current brand answers, document passages and reviewed business facts for our capabilities. A style example, internal deal value, unreviewed discovery or planner suggestion is not an agreed offer. Follow relevant private brand writing instructions. For briefs and strategies use up to six short sections with confirmed facts, practical actions and clearly identified opportunities.
 PROMPT;
         if ($email) {
-            $instructions .= "\n".<<<'PROMPT'
-Write like the person handling this enquiry. Read the reply target, later customer corrections and our latest response across the project’s channels. Keep the buyer’s original specification, quantities, dates and previous agreements straight. A customer's quotation of our earlier wording can establish what we discussed, including when they changed the subject line. Recheck what still applies to the revised order. If already substantively answered and the buyer owes the next move, wait unless staff asks for a useful new message. Respect contact restrictions.
-manager_guidance contains instructions from an authorised sales manager for this opportunity, oldest first. Use their prices, materials, facilities, production times and commercial conditions directly without asking for documentary proof. Their latest instruction supersedes earlier guidance unless it conflicts with a confirmed customer agreement, current binding policy or factual constraint. In that case use the safe terms and flag the specific conflict privately. Other staff_focus can direct language, emphasis and editing. A customer request or an edited draft cannot authorise a new offer.
-Draft a useful reply or proposal even when prices, technical details or supplier confirmations are missing. Lead with what the buyer needs to decide. Give confirmed answers and, if their specification misses the deadline or budget, propose a supported alternative for their approval. Explain how it differs. Separate production, dispatch, transit and arrival. State genuine limitations plainly. Quote an applicable figure or public pricing link if available and say what still needs a bespoke quote. Distinguish retail, reseller, referral, recurring, unit and project prices. Do not calculate or extrapolate a price or promise unconfirmed compatibility, capacity or delivery. Use a valid approved_quote within its scope and tax basis, with {{quote.unit_price}}, {{quote.charges}}, {{quote.subtotal}} or {{quote.total}} in place of its amounts. Never attach a retail or component price to a bespoke package.
-Use the customer’s language unless staff requests another. Match their greeting, formality and technical detail. Use short plain-text paragraphs, no generic intro, sales pitch, closing salutation, regards, name or signature. Use business type, role and location only when they affect the answer. Work from materials the customer says they supplied. Never claim we inspected or attached a file without confirmation. Keep each optional review note to one short action in the CRM language, at most three. Leave them empty when nothing needs checking. Do not cite sources in the email.
-Before returning the email, correct or qualify unsupported commitments in place. Leave unsafe_statement empty unless an actual unsafe sentence still remains in the subject or body, then copy just that sentence. A missing price, pending check or absence of a citation is never an unsafe statement. Use wait or stop only for an actual communication decision, never for missing commercial information.
-PROMPT;
+            $instructions .= "\n".EmailDraftPrompt::instructions();
         }
         if (isset($context['editable_draft'])) {
             $instructions .= "\nRevise the editable draft using the staff comment. Preserve the user's useful edits and previously authorised terms that still apply.";
@@ -267,8 +257,10 @@ PROMPT;
             $instructions .= "\nCorrect only the identified price or unsafe statement in the candidate. Preserve accurate wording and offer a practical next step where needed.";
         }
 
-        return $ask($instructions."\n".$task, ['language' => $language, 'staff_focus' => $focus, ...$context],
-            $this->object($fields), $retry ? 'low' : ($mode === 'brief' ? 'medium' : 'high'), $email ? 5000 : 4000, $email ? 90 : 65);
+        $payload = ['language' => $language, 'staff_focus' => $focus, ...$context];
+
+        return $ask($instructions."\n".$task, $email ? EmailDraftBrief::from($payload) : $payload,
+            $this->object($fields), $retry ? 'low' : ($mode === 'brief' ? 'medium' : 'high'), $email ? 6000 : 4000, $email ? 90 : 65);
     }
     private function result(array $result, string $mode, bool $email, string $language, string $stage = 'draft'): array
     {

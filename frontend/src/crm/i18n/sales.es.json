@@ -49,6 +49,7 @@
     "other_logged_emails": "Correos anteriores registrados",
     "discovery_fields": "Hallazgos de investigación por verificar",
     "writing_samples": "Muestras de escritura del cliente",
+    "style_fields": "Voz de marca e instrucciones de correo",
     "history_limited": "Este borrador utiliza una selección del historial registrado."
   },
   "mail": {
@@ -84,6 +85,8 @@
     "intent": "Intención del cliente",
     "next_step": "Próximo paso",
     "unanswered": "Preguntas pendientes",
+    "unanswered_hint": "Añada los datos que faltan en el comentario y revise el borrador: el correo los indicará.",
+    "no_style": "No hay voz de marca ni instrucciones de redacción de correos guardadas para {{brand}}, por lo que este borrador usa un estilo profesional neutro.",
     "approve": "Guardar texto revisado",
     "reviewed": "Texto revisado guardado",
     "draft": "Borrador de correo",

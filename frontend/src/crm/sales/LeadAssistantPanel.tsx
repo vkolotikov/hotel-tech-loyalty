@@ -69,6 +69,8 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
   const held = result?.decision && result.decision !== 'draft'
   const review = data.reviews?.[mode]
   const showSetup = !emailMode || !result || held
+  // What the draft had to leave open is what a comment can settle, so it is in sight while the draft is edited.
+  const openQuestions = Boolean(emailMode && !held && result?.unanswered?.length)
   const notes = [...new Set(result?.review_notes ?? [])].filter(note => note.trim() && (!held || note !== result?.reason)).slice(0, emailMode ? 3 : 6)
   const generate = useMutation({
     onMutate: () => cache.cancelQueries({ queryKey: key }),
@@ -116,6 +118,10 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
                 busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
               : <Insight result={result} />}
           </Card>
+          {emailMode && !held && result.coverage.style_fields === 0 && <Notice tone="info">
+            {t('crm.sales.email.no_style', { brand: data.brand.name })}{' '}
+            <Link to={`/crm/settings?tab=business&for_brand=${data.brand.id}`} className="font-medium text-a-accent-text hover:underline">{t('crm.sales.profile.title')}</Link>
+          </Notice>}
           {notes.length > 0 && <Card title={t(emailMode ? 'crm.sales.email.recommendations' : 'crm.sales.review')} icon={Clipboard} tone="pending">
             <ul className="list-disc space-y-1 pl-4 text-sm text-a-text">{notes.map(note => <li key={note} className="[overflow-wrap:anywhere]">{note}</li>)}</ul>
           </Card>}
@@ -132,13 +138,14 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
             </details>
 
             {(result.intent || result.next_step || Boolean(result.unanswered?.length)) && (
-              <details className="rounded-xl border border-a-border p-3 text-sm text-a-text">
+              <details className="rounded-xl border border-a-border p-3 text-sm text-a-text" open={openQuestions}>
                 <summary className="cursor-pointer font-medium">{t('crm.sales.email.assessment')}</summary>
                 <dl className="mt-3 space-y-2 text-sm">{(['intent', 'next_step', 'unanswered'] as const).map(field => {
                   const value = result[field]
                   return value?.length ? <div key={field}><dt className="font-medium text-a-text">{t(`crm.sales.email.${field}`)}</dt>
                     <dd className="whitespace-pre-line text-a-text-2">{Array.isArray(value) ? value.join('\n') : value}</dd></div> : null
                 })}</dl>
+                {openQuestions && <p className="mt-2 text-xs text-a-text-2">{t('crm.sales.email.unanswered_hint')}</p>}
               </details>
             )}
           </div>
@@ -237,7 +244,7 @@ function StrategyEditor({ leadId, mode, data, result }: { leadId: number; mode: 
 
 function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage']; mode: Mode; onEmails: () => void }) {
   const { t } = useTranslation()
-  const fields = [...CONTEXT_FIELDS, ...(['knowledge_answers', 'knowledge_documents'] as const).filter(key => coverage[key] !== undefined),
+  const fields = [...CONTEXT_FIELDS, ...(['knowledge_answers', 'knowledge_documents', 'style_fields'] as const).filter(key => coverage[key] !== undefined),
     ...(['other_logged_emails', 'discovery_fields', 'writing_samples', 'project_files', 'recorded_tasks', 'prior_orders'] as const).filter(key => coverage[key])]
   const target = coverage.reply_to
   const channelLabels = { whatsapp: 'crm.whatsapp.title', chat: 'crm.sales.context.chats', activity: 'crm.sales.context.activities' } as const

@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Services\Crm;
+
+use Illuminate\Support\Arr;
+
+/**
+ * What the email writer is handed. The facts are the assistant's own context; here they are laid out for
+ * writing: one conversation in time order with who owes the next message, the company's style apart from
+ * its facts, and nothing that only invites a general answer. The server's own checks keep reading the
+ * context as it was collected (EmailPriceCheck, LeadQuote), and the keys they read stay where they are.
+ */
+final class EmailDraftBrief
+{
+    /** Profile fields that say how to write, not what is true about the business. */
+    private const STYLE = ['email_instructions' => 'email_instructions', 'voice' => 'brand_voice',
+        'guidelines' => 'sales_and_claims_guidance', 'next_step' => 'preferred_next_step', 'goal' => 'conversation_goal'];
+
+    /** Replaced by the timeline, or of no use to a person writing an email. */
+    private const DROPPED = ['recent_matched_emails', 'recent_activities', 'recent_chat_messages', 'recent_whatsapp_messages',
+        'inbound_email_subject', 'verified_latest', 'email_capture_state', 'whatsapp_capture_state'];
+
+    public static function from(array $input, ?int $now = null): array
+    {
+        $now ??= now()->getTimestamp();
+        $conversation = $input['conversation'] ?? [];
+        $timeline = self::timeline($conversation);
+        $business = $input['our_business'] ?? [];
+        $evidence = $input['project_evidence'] ?? [];
+        $style = [];
+        foreach (self::STYLE as $field => $name) {
+            if (filled($business[$field] ?? null)) {
+                $style[$name] = $business[$field];
+            }
+        }
+        $chat = array_filter(Arr::only($input['chatbot_guidance'] ?? [], ['tone', 'core_rules', 'custom_instructions', 'sales_style']), 'filled');
+        if ($chat) {
+            $style['website_chat_assistant_setup'] = $chat;
+        }
+        if (! empty($evidence['approved_writing_examples_this_lead'])) {
+            $style['reviewed_examples'] = $evidence['approved_writing_examples_this_lead'];
+        }
+        unset($evidence['approved_writing_examples_this_lead']);
+        $facts = array_diff_key($business, self::STYLE);
+        $unreviewed = array_values(array_intersect($input['content_planner_fields'] ?? [], array_keys($facts)));
+
+        $brief = [
+            'our_business' => $facts,
+            'our_business_fields_not_reviewed_in_crm' => $unreviewed,
+            'brand_knowledge' => $input['brand_knowledge'] ?? [],
+            'project_evidence' => $evidence,
+            'lead' => self::present($input['lead'] ?? []),
+            'contact' => self::present($input['contact'] ?? []),
+            'customer_account' => self::present($input['customer_account'] ?? []),
+            'reviewed_customer_business' => $input['reviewed_customer_business'] ?? [],
+            'unreviewed_discovery' => $input['unreviewed_discovery'] ?? [],
+            'reviewed_strategies' => $input['reviewed_strategies'] ?? [],
+            'writing_style' => $style,
+            'conversation' => [
+                'captured' => array_filter(['email' => $conversation['email_capture_state'] ?? null,
+                    'whatsapp' => $conversation['whatsapp_capture_state'] ?? null]),
+                ...array_diff_key($conversation, array_flip([...self::DROPPED, 'reply_target', 'latest_customer_update'])),
+                'timeline' => $timeline,
+                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now),
+                'latest_customer_update' => $conversation['latest_customer_update'] ?? null,
+                'reply_target' => $conversation['reply_target'] ?? null,
+            ],
+        ];
+        foreach (['our_business_fields_not_reviewed_in_crm', 'customer_account', 'reviewed_customer_business', 'unreviewed_discovery', 'reviewed_strategies'] as $key) {
+            if ($brief[$key] === []) {
+                unset($brief[$key]);
+            }
+        }
+        if ($brief['conversation']['captured'] === []) {
+            unset($brief['conversation']['captured']);
+        }
+        $used = ['our_business', 'content_planner_fields', 'reviewed_profile_evidence', 'customer_sources', 'chatbot_guidance',
+            'brand_knowledge', 'project_evidence', 'lead', 'contact', 'customer_account', 'reviewed_customer_business',
+            'unreviewed_discovery', 'reviewed_strategies', 'conversation'];
+
+        // The request itself comes last: the language, what staff asked for and what is being revised.
+        return [...$brief, ...array_diff_key($input, array_flip($used))];
+    }
+
+    /** Every captured message of every channel as one conversation, oldest first. */
+    public static function timeline(array $conversation): array
+    {
+        $rows = [];
+        foreach ($conversation['recent_matched_emails'] ?? [] as $row) {
+            $rows[] = ['at' => $row['sent_at'] ?? null, 'channel' => 'email',
+                'from' => match ($row['direction'] ?? '') { 'from_customer' => 'customer', 'to_customer' => 'us', default => 'unknown' },
+                'subject' => $row['subject'] ?? '', 'body' => $row['body'] ?? '',
+                'customer_quoted_our_words' => $row['customer_quoted_team_text'] ?? '',
+                'quoted_earlier_message' => $row['quoted_context'] ?? '',
+                'awaiting_our_reply' => ($row['reply_status'] ?? '') === 'needs_reply'];
+        }
+        foreach ($conversation['recent_whatsapp_messages'] ?? [] as $row) {
+            $rows[] = ['at' => $row['sent_at'] ?? null, 'channel' => 'whatsapp',
+                'from' => ($row['direction'] ?? '') === 'inbound' ? 'customer' : 'us', 'body' => $row['body'] ?? ''];
+        }
+        foreach ($conversation['recent_chat_messages'] ?? [] as $row) {
+            $rows[] = ['at' => $row['at'] ?? null, 'channel' => 'website_chat',
+                'from' => match ($row['sender'] ?? '') { 'visitor' => 'customer', 'agent' => 'us', default => 'our_chat_assistant' },
+                'body' => $row['body'] ?? ''];
+        }
+        foreach ($conversation['recent_activities'] ?? [] as $row) {
+            // A note, and a call or meeting nobody gave a direction, is the team's own record of events.
+            $from = match (true) {
+                ($row['kind'] ?? '') === 'note' => 'internal',
+                ($row['direction'] ?? '') === 'inbound' => 'customer',
+                ($row['direction'] ?? '') === 'outbound' => 'us',
+                default => 'internal',
+            };
+            $rows[] = ['at' => $row['at'] ?? null, 'channel' => 'crm_'.($row['kind'] ?? 'note'), 'from' => $from,
+                'recorded_by_staff' => true, 'subject' => $row['subject'] ?? '', 'body' => $row['body'] ?? ''];
+        }
+        foreach ($rows as $index => $row) {
+            $rows[$index] = ['order' => [strtotime((string) $row['at']) ?: 0, $index]] + array_filter($row, fn ($value) => $value !== '' && $value !== false && $value !== null);
+        }
+        usort($rows, fn ($a, $b) => $a['order'] <=> $b['order']);
+
+        return array_map(fn ($row) => Arr::except($row, 'order'), $rows);
+    }
+
+    /**
+     * Who owes the next message, and for how long. Counted from captured records only: a message sent
+     * outside the CRM's channels is not seen, which the writer is told.
+     */
+    public static function state(array $timeline, array $verified, ?string $received, int $now): array
+    {
+        $last = ['customer' => 0, 'us' => 0];
+        $times = [];
+        foreach ($timeline as $row) {
+            $at = strtotime((string) ($row['at'] ?? '')) ?: 0;
+            if (isset($last[$row['from']])) {
+                $last[$row['from']] = max($last[$row['from']], $at);
+                $times[] = [$row['from'], $at];
+            }
+        }
+        // The mail and WhatsApp sync know the last direction of a thread even when its body was not read.
+        foreach ($verified as $row) {
+            $side = match ($row['direction'] ?? '') { 'inbound' => 'customer', 'outbound' => 'us', default => null };
+            $at = strtotime((string) ($row['at'] ?? '')) ?: 0;
+            if ($side && $at > $last[$side]) {
+                $last[$side] = $at;
+                $times[] = [$side, $at];
+            }
+        }
+        $hasCustomer = array_any($timeline, fn ($row) => $row['from'] === 'customer');
+        $hasUs = array_any($timeline, fn ($row) => $row['from'] === 'us') || $last['us'] > 0;
+        $enquiry = strtotime((string) $received) ?: 0;
+        $theirs = $last['customer'] ?: ($hasCustomer ? 0 : $enquiry);
+        $since = count(array_filter($times, fn ($time) => $time[0] === 'us' && $time[1] > $theirs));
+        $owed = match (true) {
+            $theirs > 0 && $theirs >= $last['us'] => 'us',
+            $last['us'] > 0 => 'customer',
+            ! $hasUs && ($hasCustomer || $enquiry > 0) => 'us',
+            default => 'unknown',
+        };
+        $days = fn (int $at): ?int => $at > 0 ? max(0, intdiv($now - $at, 86400)) : null;
+
+        return array_filter([
+            'next_message_owed_by' => $owed,
+            'customer_waiting_days' => $owed === 'us' ? $days($theirs) : null,
+            'days_since_customer_last_wrote' => $days($last['customer']),
+            'days_since_our_last_message' => $days($last['us']),
+            'our_messages_since_customer_last_wrote' => $since,
+            'we_have_written_to_this_customer' => $hasUs,
+            'enquiry_received_days_ago' => $days($enquiry),
+        ], fn ($value) => $value !== null);
+    }
+
+    private static function present(array $fields): array
+    {
+        return array_filter($fields, fn ($value) => $value !== null && $value !== '' && $value !== []);
+    }
+}

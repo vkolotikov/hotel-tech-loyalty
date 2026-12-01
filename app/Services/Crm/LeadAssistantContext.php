@@ -10,6 +10,7 @@ use App\Models\ChatMessage;
 use App\Models\GuestBusinessProfile;
 use App\Models\Inquiry;
 use App\Models\Organization;
+use App\Models\PipelineStage;
 use App\Models\User;
 use App\Models\Visitor;
 use App\Services\Integrations\CrmMail;
@@ -25,9 +26,11 @@ final class LeadAssistantContext
         private readonly CrmMail $mail,
         private readonly CrmWhatsApp $whatsapp,
         private readonly KnowledgeService $knowledge,
+        private readonly EmailSearchPlanner $planner,
     ) {}
 
-    public function collect(Inquiry $lead, Brand $brand, Organization $org, User $user, array $strategies, string $mode, string $focus = ''): array
+    public function collect(Inquiry $lead, Brand $brand, Organization $org, User $user, array $strategies, string $mode, string $focus = '',
+        string $feature = 'crm_sales_assistant'): array
     {
         $guest = $lead->guest;
         $account = $lead->corporateAccount;
@@ -71,17 +74,26 @@ final class LeadAssistantContext
                     && strtotime((string) $row['sent_at']) <= strtotime((string) $target['at']))
                 ->take(2)->map(fn ($row) => mb_substr($row['body'], 0, 900))->all();
         }
+        // What the enquiry form recorded names the product in the business's own words, which the customer's
+        // message may not, least of all in another language.
+        $recorded = trim(implode('. ', array_filter([$lead->event_name, ...array_map(fn ($row) => $row['field'].': '.$row['value'],
+            array_slice($evidence['submitted_fields'] ?? [], 0, 8))])));
         $topic = implode("\n", [$focus, $update['body'] ?? '', $target['subject'] ?? '', $target['body'] ?? '',
             ...$background, ...array_column(array_slice($whatsapp['messages'], -3), 'body'), $lead->special_requests, $lead->notes,
-            ...array_column(array_slice($chat, -3), 'body')]);
+            ...array_column(array_slice($chat, -3), 'body'), $recorded]);
         $requestText = trim((string) ($target['body'] ?? '')) ?: trim($lead->special_requests."\n".$lead->notes);
         if ($update) {
             $requestText = "Latest customer update:\n".$update['body']."\nEarlier request:\n".$requestText;
         }
-        $needsPlan = in_array($mode, ['reply', 'proposal'], true) && EmailQuestionPlan::needed($requestText.' '.$focus);
+        $answering = in_array($mode, ['reply', 'proposal'], true);
+        // The customer's own words find nothing in a library written in another language or in other terms.
+        $phrases = $answering ? $this->planner->phrases($org, $brand, $user, trim($focus."\n".($target['subject'] ?? '')."\n".$requestText),
+            $recorded, $feature) : [];
+        $needsPlan = $answering && EmailQuestionPlan::needed($requestText.' '.$focus);
         $knowledge = $needsPlan
-            ? $this->knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($focus."\n".$requestText, trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests]))))
-            : $this->knowledge->forSales($topic, $brand);
+            ? $this->knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($focus."\n".$requestText,
+                trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases))
+            : $this->knowledge->forSales(implode("\n", [...$phrases, $topic]), $brand);
         $company = Arr::only($customer->fields ?? [], array_keys(BusinessProfile::definitions()));
         $research = $draft ? BusinessProfile::sourcedDiscovery($customer, $company) : [];
         $enquiry = $lead->only([
@@ -104,6 +116,8 @@ final class LeadAssistantContext
                     'internal_estimated_deal_value' => $lead->total_value,
                     'currency' => $lead->currency ?: PortalBootstrap::currency($org),
                     'pipeline_stage' => $stage?->only(['name', 'kind', 'default_win_probability']),
+                    'pipeline_stages_in_order' => $stage ? $this->stages($stage) : [],
+                    'received_at' => $lead->created_at?->toISOString(),
                 ],
                 'contact' => array_map(fn ($value) => $this->text($value, 350), $guest?->only([
                     'full_name', 'first_name', 'salutation', 'company', 'position_title', 'country', 'city', 'preferred_language',
@@ -148,6 +162,7 @@ final class LeadAssistantContext
                 'email_state' => $email['state'],
                 'message_times' => CustomerCorrespondence::times($email['messages'], $whatsapp['messages'], $chat, $activities, $multiple ? [] : $previous),
                 'strategies' => array_keys($reviewed),
+                'style_fields' => count(array_filter(Arr::only((array) $profile['fields'], ['email_instructions', 'voice', 'guidelines']), 'filled')),
                 'reply_to' => $mode === 'reply' && $target ? Arr::only($target, ['channel', 'subject']) : null,
             ],
         ];
@@ -178,6 +193,14 @@ final class LeadAssistantContext
                 'at' => $row->occurred_at->toISOString(), 'subject' => $this->text($row->subject, 240),
                 'body' => $this->text($row->body, 1500),
             ])->all();
+    }
+
+    /** The steps of this lead's pipeline, so a message can aim at the one that follows. */
+    private function stages(PipelineStage $stage): array
+    {
+        return PipelineStage::query()->where('organization_id', $stage->organization_id)->where('pipeline_id', $stage->pipeline_id)
+            ->orderBy('sort_order')->orderBy('id')->limit(20)->get(['name', 'kind'])
+            ->map(fn ($row) => $row->kind === 'open' ? $row->name : $row->name.' ('.$row->kind.')')->all();
     }
 
     private function previousEmails(Inquiry $lead, Brand $brand): array

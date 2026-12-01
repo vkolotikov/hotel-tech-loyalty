@@ -11,7 +11,7 @@
   "visitor_facts": "Informations de l’entreprise pour le chatbot public",
   "visitor_hint": "Sélectionnez les informations que les visiteurs peuvent recevoir dans le chat. Une fois la fiche enregistrée, les modifications de ces valeurs sont aussi accessibles au chatbot.",
   "goal_hint": "Cet objectif est partagé avec le chatbot de la marque. À quoi doit aboutir un échange réussi avec un client ?",
-  "email_instructions_hint": "Pour les propositions et les réponses par e-mail. Par exemple, commencez par la réponse et posez une question si le visuel manque. Votre messagerie ajoute la signature.",
+  "email_instructions_hint": "Pour les propositions et les réponses par e-mail. Par exemple, commencez par la réponse et posez une question si le visuel manque. Vous pouvez aussi coller un e-mail dont vous étiez satisfait : les brouillons en reprennent le style, jamais les faits. Votre messagerie ajoute la signature.",
   "steps_label": "Étapes du profil de l’entreprise",
   "progress": "{{filled}} champs remplis sur {{total}}",
   "website": "Site web public",

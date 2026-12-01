@@ -11,7 +11,7 @@
   "visitor_facts": "Datos de empresa para el chatbot público",
   "visitor_hint": "Elija qué datos pueden recibir los visitantes en el chat. Al guardar el perfil, los cambios posteriores en estos datos también llegarán al chatbot.",
   "goal_hint": "Se comparte con el chatbot de esta marca. ¿Qué debería conseguir una buena conversación con un cliente?",
-  "email_instructions_hint": "Se aplica a propuestas y respuestas por correo. Por ejemplo, comience con la respuesta y haga una pregunta si falta el diseño. Su aplicación de correo añade la firma.",
+  "email_instructions_hint": "Se aplica a propuestas y respuestas por correo. Por ejemplo, comience con la respuesta y haga una pregunta si falta el diseño. También puede pegar un correo que le haya gustado: los borradores siguen su estilo, nunca sus datos. Su aplicación de correo añade la firma.",
   "steps_label": "Pasos del perfil de empresa",
   "progress": "{{filled}} de {{total}} campos completos",
   "website": "Sitio web público",

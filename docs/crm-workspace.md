@@ -453,7 +453,7 @@ For ordinary enquiries, retrieval ranks exact model references and searches acti
 
 **Focus** and **Comment for AI** accept opportunity-specific guidance. An authorised sales manager can supply prices, materials, facilities, production dates or delivery estimates. The writer can use those facts immediately. A binding agreement or policy takes precedence over a conflicting instruction. Guidance stays with the relevant draft and its revisions. Changing global company policy is a separate edit in **Settings → Our business**.
 
-A normal reply or proposal takes one model request. The writer answers confirmed points, offers relevant alternatives for the buyer to approve and keeps outstanding checks in up to three optional staff notes. An urgent reply leads with deadline feasibility and groups the practical options and next decision. Typical lengths are 35–90 words for replies, about 100–150 for multi-part replies, 70–150 for proposals and 40–100 for follow-ups. The customer’s language and style guide the default. The email ends before the signature.
+A reply or proposal takes one short request that plans the knowledge search and one that writes the email; a follow-up takes the writing request alone. The writer answers confirmed points, offers relevant alternatives for the buyer to approve and keeps outstanding checks in up to three optional staff notes. An urgent reply leads with deadline feasibility and groups the practical options and next decision. A reply is as long as the questions need: one to three sentences for one question, about 100–150 words for a multi-part enquiry, 70–150 for proposals and 40–100 for follow-ups. The company's own email instructions override these lengths. The email ends before the signature.
 
 The server checks explicit prices, commercial percentages and current quote terms. A concrete problem can receive one targeted correction. If that correction fails, the server removes the affected wording and returns the safe remainder. If it has no useful text left, it returns a short confirmation that the seller will check the details. Initial provider failures appear as technical errors and leave a previous draft available. Application logs record the failed stage, category and HTTP status without correspondence or provider response bodies.
 
@@ -488,6 +488,55 @@ After editing an email, a manager can select **Save reviewed wording**. The CRM 
 for the most recently reviewed email of each type on this lead and uses it as a writing example in future drafts
 for the same contact and opportunity. Update approved terms in the quote or **Settings → Our business** when a
 correction changes a fact. Copying, opening an email or composing an activity leaves delivery with the staff member.
+
+### How an email is planned and written (2026-12-01)
+
+Owner 2026-12-01: "emails not quite good enough, it is more broad than what we needed … using our company style, best
+email practice, achieve our goals with communication". The drafts were general for four reasons, each put right in the
+writer and none in the workspace:
+
+- **One conversation, in order, with its state.** The writer was handed five separate lists (emails, WhatsApp, chat,
+  activities, earlier emails) and had to work out for itself who said what last. `App\Services\Crm\EmailDraftBrief` now
+  lays every captured message out as `conversation.timeline`, oldest first, each with its side: `customer`, `us`,
+  `our_chat_assistant`, `internal` (a staff note or a logged call, never the customer's words) or `unknown`. An email
+  addressed to the customer that they did not send is ours (`CrmMail::assistantHistory`: `to_customer`).
+  `conversation.state` says who owes the next message, how many days the customer has waited, and how many messages we
+  sent since they last wrote — from captured records only, which the writer is told. A new enquiry with no message yet
+  waits from the day it was received (`lead.received_at`).
+- **The company's style apart from its facts.** Brand voice, email writing instructions, sales and claims guidance, the
+  preferred next step and the shared goal were five of sixteen fields of one "our business" list, beside the overview,
+  values and proof. They are now `writing_style`, which the instructions name and put first; the facts stay in
+  `our_business` and are used only where they answer this buyer. The website chat's persona is not sent; its rules are,
+  marked as written for the chat. A manager's reviewed wording for this lead and our earlier emails in the thread are the
+  examples of style (never of facts). The duplicate of the reviewed profile and the research source links are not sent.
+- **A plan before the email.** For all three email kinds the provider fills `intent` (what the buyer needs now),
+  `unanswered` (what the supplied facts cannot settle) and `next_step` (the one action asked for) before the subject and
+  body, in schema order, and writes the email that carries out that plan. Staff see them under **Conversation
+  assessment**; with open questions the section is open and says to add the missing facts in the comment and revise.
+- **A search in the library's own words.** The local search matches words, so a request in another language, or in other
+  terms than the library's, found nothing and the email could only be general. `App\Services\Crm\EmailSearchPlanner`
+  asks the email model once, at low reasoning, for up to ten search phrases in English and in the language of the
+  library's titles: what the customer asks, then the library titles an answer will need although nobody asked (a
+  minimum order, payment terms, which files to send); `EmailQuestionPlan::searches()` looks them up first, and what a topic is (a sample, a reseller's
+  price) is still read by the local patterns. The phrases are search terms only, never handed to the writer. Every
+  failure means no phrases and the search as before. `CRM_EMAIL_SEARCH_PLANNER=false` switches the request off. What the
+  enquiry form recorded (product, quantity) joins the search too.
+
+The instructions are `App\Services\Crm\EmailDraftPrompt`: how to read the input, the plan, substance (every sentence a
+fact asked for, an answer, a request or the next step; nothing that could go unchanged to another customer), the thread,
+who may authorise terms, the commercial limits, style, and one task per kind. The commercial rules are the earlier ones,
+word for word; `EmailPriceCheck` and `LeadQuote` enforce them whatever the instructions say, and they keep reading the
+context as it was collected. A follow-up is told which one it is (`our_messages_since_customer_last_wrote`, the pipeline
+stage): a short question first, another angle second, from the third on whether to keep the project open. A reply to a
+customer who waited more than three days says so in a few words. `lead.pipeline_stages_in_order` shows the step the
+message should lead to. Briefs and strategies keep the context as it was.
+
+**Sources used** counts the saved style fields (brand voice, email instructions, sales guidance). With none saved the
+draft says so and links to **Our business**: without them a draft can only be neutral.
+
+Tests: `tests/Unit/Support/EmailDraftBriefTest.php` (the timeline, the state, style apart from facts, the limits kept in
+the instructions) and `LeadAssistantTest` (the plan fields and their order, the search phrases, a failed search plan).
+The quality of the writing itself can only be judged with the real model on real correspondence.
 
 ### Lead navigation and FDS Cards pricing
 

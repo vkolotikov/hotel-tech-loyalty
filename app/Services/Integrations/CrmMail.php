@@ -157,10 +157,11 @@ class CrmMail
                 $body = $response instanceof Response && $response->successful() ? $response->json('body') : null;
                 $missing = $missing || ! is_string($body) || trim($body) === '';
                 $from = $this->addresses($row['participants']['from'] ?? []);
+                // The mailbox is ours: a message addressed to the customer that they did not send is our side's.
+                $toCustomer = in_array($email, $this->addresses($row['participants']['to'] ?? []), true);
                 $messages[$row['id']] = [
-                    'direction' => $this->senderMatches($row, $email) ? 'from_customer' : 'other',
-                    'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true)
-                        && in_array($email, $this->addresses($row['participants']['to'] ?? []), true),
+                    'direction' => $this->senderMatches($row, $email) ? 'from_customer' : ($toCustomer ? 'to_customer' : 'other'),
+                    'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $toCustomer,
                     ...isset($row['reply_status']) ? ['reply_status' => $row['reply_status']] : [],
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),
                     'sent_at' => $row['sent_at'] ?? null,

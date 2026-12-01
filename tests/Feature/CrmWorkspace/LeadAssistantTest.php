@@ -32,7 +32,8 @@ class LeadAssistantTest extends TestCase
         $this->setUpCrmWorkspace();
         $this->org->forceFill(['entitled_products' => ['crm_chat']])->save();
         $this->setUpLeadAssistantTables();
-        config(['openai.api_key' => 'fake-key-for-sales-assistant']);
+        // The search plan is one more provider request; the tests that are not about it fake only the writer's.
+        config(['openai.api_key' => 'fake-key-for-sales-assistant', 'openai.crm_email_search_planner' => false]);
         Http::preventStrayRequests();
         Queue::fake();
         Mail::fake();
@@ -493,7 +494,9 @@ class LeadAssistantTest extends TestCase
         $this->assertSame('64.85', $evidence['approved_quote']['total']);
         $this->assertSame('drawings.pdf', $evidence['lead_files_metadata_only'][0]['filename']);
         $this->assertSame([], $evidence['attachments_in_outgoing_email']);
-        $this->assertSame($review['body'], $evidence['approved_writing_examples_this_lead'][0]['reviewed_wording']);
+        // Wording a manager approved is an example of style, handed over with the company's other writing rules.
+        $this->assertSame($review['body'], $input['writing_style']['reviewed_examples'][0]['reviewed_wording']);
+        $this->assertArrayNotHasKey('approved_writing_examples_this_lead', $evidence);
         $this->assertStringNotContainsString('signed-download', json_encode($evidence));
         $this->travel(2)->days();
         $this->getJson($url())->assertOk()->assertJsonPath('results.reply.reason_code', 'quote_changed')
@@ -807,6 +810,172 @@ class LeadAssistantTest extends TestCase
         $this->assertTrue(\App\Services\Crm\EmailPriceCheck::supported('From the second order the discount is 5%. Referrals earn 10% commission.', $context));
         $this->assertFalse(\App\Services\Crm\EmailPriceCheck::supported('We offer a 10% discount on your order.', $context));
         $this->assertFalse(\App\Services\Crm\EmailPriceCheck::supported('We offer a 30% commission.', $context));
+    }
+
+    public function test_an_email_is_planned_before_it_is_written_from_one_conversation_and_the_companys_own_style(): void
+    {
+        $pipeline = DB::table('pipelines')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Sales', 'created_at' => now(), 'updated_at' => now()]);
+        $stages = [];
+        foreach ([['New enquiry', 'open'], ['Proposal sent', 'open'], ['Won', 'won'], ['Lost', 'lost']] as $order => [$name, $kind]) {
+            $stages[$name] = DB::table('pipeline_stages')->insertGetId(['organization_id' => $this->org->id, 'pipeline_id' => $pipeline,
+                'name' => $name, 'kind' => $kind, 'sort_order' => $order, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $lead = $this->lead(['notes' => 'Wants 200 brushed steel cards.', 'pipeline_id' => $pipeline, 'pipeline_stage_id' => $stages['New enquiry'],
+            'created_at' => now()->subDays(9)]);
+        foreach ([['inbound', 'email', 'How long does delivery to Riga take?', 6], ['outbound', 'email', 'We replied about the finish.', 8],
+            [null, 'note', 'Margin is tight on steel.', 7]] as [$direction, $type, $body, $daysAgo]) {
+            DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
+                'type' => $type, 'direction' => $direction, 'body' => $body, 'occurred_at' => now()->subDays($daysAgo)]);
+        }
+        $this->asManager()->putJson($this->crmApi('sales-profile?brand_id='.$this->brandId), ['profile_brand' => $this->brandId, 'revision' => 0,
+            'fields' => ['offerings' => 'Steel cards', 'voice' => 'Direct and warm', 'email_instructions' => 'Open with the delivery date']])->assertOk();
+        $captured = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$captured) {
+            if (isset($request['text']['format']['schema']['properties']['summary'])) {
+                return Http::response($this->providerOutput(['summary' => 'Waiting on us.', 'sections' => [], 'review_notes' => [],
+                    'signals' => ['intent' => 'info_request', 'win_probability' => null, 'going_cold_risk' => null, 'suggested_action' => 'Reply today.']]));
+            }
+            $captured[] = $request;
+
+            return Http::response($this->providerOutput(['decision' => 'draft', 'reason' => '', 'email_language' => 'en',
+                'intent' => 'Needs the delivery time to Riga to place the order.', 'unanswered' => ['Transit time to Riga'],
+                'next_step' => 'Ask for the artwork file.', 'subject' => 'Delivery to Riga',
+                'body' => 'Production takes five working days. Could you send the artwork?', 'review_notes' => [], 'unsafe_statement' => '']));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        foreach (['reply', 'proposal', 'follow_up'] as $mode) {
+            $this->asStaffMember()->postJson($path, ['mode' => $mode, 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+            $this->getJson($path)->assertOk()->assertJsonPath("results.$mode.intent", 'Needs the delivery time to Riga to place the order.')
+                ->assertJsonPath("results.$mode.unanswered", ['Transit time to Riga'])->assertJsonPath("results.$mode.next_step", 'Ask for the artwork file.')
+                ->assertJsonPath("results.$mode.coverage.style_fields", 2);
+        }
+        $this->assertCount(3, $captured);
+        foreach ($captured as $request) {
+            // The provider fills the fields in schema order: the reading of the buyer comes before the email.
+            $fields = array_keys($request['text']['format']['schema']['properties']);
+            $this->assertSame(['decision', 'reason', 'email_language', 'intent', 'unanswered', 'next_step', 'subject', 'body', 'review_notes', 'unsafe_statement'], $fields);
+            $this->assertSame($fields, $request['text']['format']['schema']['required']);
+            $this->assertStringContainsString('Plan before you write.', $request['instructions']);
+            $input = json_decode($request['input'], true);
+            $this->assertSame(['Open with the delivery date', 'Direct and warm'], [$input['writing_style']['email_instructions'], $input['writing_style']['brand_voice']]);
+            $this->assertEqualsCanonicalizing(['name', 'offerings'], array_keys($input['our_business']));
+            $this->assertSame([['us', 'We replied about the finish.'], ['internal', 'Margin is tight on steel.'], ['customer', 'How long does delivery to Riga take?']],
+                array_map(fn ($row) => [$row['from'], $row['body']], $input['conversation']['timeline']));
+            $this->assertSame(['next_message_owed_by' => 'us', 'customer_waiting_days' => 6, 'days_since_customer_last_wrote' => 6,
+                'days_since_our_last_message' => 8, 'our_messages_since_customer_last_wrote' => 0, 'we_have_written_to_this_customer' => true,
+                'enquiry_received_days_ago' => 9], $input['conversation']['state']);
+            $this->assertSame('How long does delivery to Riga take?', $input['conversation']['reply_target']['body']);
+            $this->assertSame(['New enquiry', 'Proposal sent', 'Won (won)', 'Lost (lost)'], $input['lead']['pipeline_stages_in_order']);
+            $this->assertSame('New enquiry', $input['lead']['pipeline_stage']['name']);
+            foreach (['recent_activities', 'recent_matched_emails', 'verified_latest'] as $replaced) {
+                $this->assertArrayNotHasKey($replaced, $input['conversation']);
+            }
+            foreach (['chatbot_guidance', 'reviewed_profile_evidence', 'customer_sources', 'content_planner_fields'] as $gone) {
+                $this->assertArrayNotHasKey($gone, $input);
+            }
+        }
+        // A brief keeps the context as it was collected.
+        $this->postJson($path, ['mode' => 'brief', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.brief.summary', 'Waiting on us.');
+        $brief = json_decode(Http::recorded()->last()[0]['input'], true);
+        $this->assertArrayHasKey('recent_activities', $brief['conversation']);
+        $this->assertArrayNotHasKey('writing_style', $brief);
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_request_in_other_words_than_the_librarys_finds_its_answers_through_planned_search_phrases(): void
+    {
+        config(['openai.crm_email_search_planner' => true]);
+        $lead = $this->lead(['notes' => 'Labdien! Cik ilgā laikā varat izgatavot 200 metāla kartes ar gravējumu? Vai var saņemt paraugu?']);
+        foreach (['Opening hours', 'Payment terms', 'Returns', 'File formats', 'Company address', 'Careers'] as $title) {
+            DB::table('knowledge_items')->insert(['organization_id' => $this->org->id, 'brand_id' => $this->brandId,
+                'question' => $title, 'answer' => "General note on $title.", 'is_active' => true]);
+        }
+        DB::table('knowledge_items')->insert([
+            ['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'question' => 'Production time for engraved metal cards',
+                'answer' => 'Engraved metal cards leave production in five working days.', 'is_active' => true],
+            ['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'question' => 'Samples',
+                'answer' => 'One finished sample per material is available before an order.', 'is_active' => true],
+        ]);
+        $plans = $drafts = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$plans, &$drafts) {
+            if ($request['text']['format']['name'] === 'crm_email_search') {
+                $plans[] = $request;
+
+                return Http::response($this->providerOutput(['phrases' => ['production time engraved metal cards', 'sample availability', 'sample availability', '']]));
+            }
+            $drafts[] = json_decode($request['input'], true);
+
+            return Http::response($this->providerOutput(['subject' => 'Metāla kartes', 'body' => 'Izgatavošana aizņem piecas darba dienas.', 'review_notes' => []]));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.decision', 'draft')->assertJsonPath('results.reply.coverage.knowledge_answers', 2);
+        $this->assertCount(1, $plans);
+        $asked = json_decode($plans[0]['input'], true);
+        $this->assertStringContainsString('Cik ilgā laikā', $asked['request']);
+        $this->assertContains('Production time for engraved metal cards', $asked['library_titles']);
+        $this->assertSame('low', $plans[0]['reasoning']['effort']);
+        $this->assertFalse($plans[0]['store']);
+        $this->assertSame(['Engraved metal cards leave production in five working days.', 'One finished sample per material is available before an order.'],
+            array_column($drafts[0]['brand_knowledge']['answers'], 'answer'));
+        // The phrases are search terms only: the writer is not handed them as a request or a fact.
+        $this->assertStringNotContainsString('sample availability', json_encode(array_diff_key($drafts[0], ['brand_knowledge' => true])));
+        $this->assertSame(2, DB::table('ai_usage_logs')->where('organization_id', $this->org->id)->where('feature', 'crm_sales_assistant')->count());
+
+        // A follow-up and a brief answer no new question and plan no search.
+        foreach (['follow_up', 'brief'] as $mode) {
+            $this->postJson($path, ['mode' => $mode, 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+        }
+        $this->assertCount(1, $plans);
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_draft_is_still_written_from_the_local_search_when_the_search_plan_cannot_be_made(): void
+    {
+        config(['openai.crm_email_search_planner' => true]);
+        $lead = $this->lead(['notes' => 'Can the enamel proof be supplied on a bronze card?']);
+        DB::table('knowledge_items')->insert(['organization_id' => $this->org->id, 'brand_id' => $this->brandId,
+            'question' => 'Which enamel finish?', 'answer' => 'The enamel code is Cobalt-18.', 'is_active' => true]);
+        $asked = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$asked) {
+            $asked[] = $request['text']['format']['name'];
+            if ($request['text']['format']['name'] === 'crm_email_search') {
+                return count($asked) === 1 ? Http::response(['error' => 'private provider diagnostic'], 500)
+                    : Http::response($this->providerOutput(['phrases' => 'not a list']));
+            }
+
+            return Http::response($this->providerOutput(['subject' => 'Enamel proof', 'review_notes' => [],
+                'body' => str_contains($request['input'], 'Cobalt-18') ? 'The finish is Cobalt-18.' : 'We will check the finish.']));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        foreach (['reply', 'proposal'] as $mode) {
+            $this->asStaffMember()->postJson($path, ['mode' => $mode, 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+            $this->getJson($path)->assertOk()->assertJsonPath("results.$mode.body", 'The finish is Cobalt-18.')->assertJsonPath('run.error', null);
+        }
+        $this->assertSame(['crm_email_search', 'crm_lead_assistant', 'crm_email_search', 'crm_lead_assistant'], $asked);
+
+        // With an empty library there is nothing to look up, and nothing is asked.
+        DB::table('knowledge_items')->where('organization_id', $this->org->id)->delete();
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.body', 'We will check the finish.');
+        $this->assertSame('crm_lead_assistant', $asked[4]);
+        $this->assertCount(5, $asked);
+    }
+
+    public function test_planned_phrases_are_looked_up_first_and_a_topic_is_still_read_by_the_local_rules(): void
+    {
+        $plan = \App\Services\Crm\EmailQuestionPlan::searches('Hinnapakkumine 500 kaardile?', 'Kaardid', ['wholesale price 500 metal cards', 'sample set']);
+        $this->assertTrue($plan['partner_purchase']);
+        $this->assertSame(['wholesale price 500 metal cards', 'sample set', 'Hinnapakkumine 500 kaardile?', 'Kaardid'], array_column($plan['questions'], 'need'));
+        $this->assertSame(['partner_pricing', 'samples', 'operations', 'operations'], array_column($plan['questions'], 'scope'));
+        $this->assertFalse(\App\Services\Crm\EmailQuestionPlan::searches('Hinnapakkumine 500 kaardile?', 'Kaardid')['partner_purchase']);
     }
 
     private function brand(?int $id = null): int
