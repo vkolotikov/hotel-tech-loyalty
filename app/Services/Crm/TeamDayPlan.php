@@ -27,7 +27,8 @@ final class TeamDayPlan
         $people = [];
         if ($planner) {
             $teamEdit = PlanningMode::mayPlanOthers($user);
-            foreach ($this->team->people() as $person) {
+            // The organisation's team under any brand, as before brands came to the planner (2026-12-01).
+            foreach ($this->team->everyone() as $person) {
                 $mayAssign = $teamEdit || PlanningMode::mayAssign($user, $person['user_id'], $person['name']);
                 $people[$person['key']] = $this->lane($person['key'], $person['name'], $person['user_id'], $mayAssign);
             }

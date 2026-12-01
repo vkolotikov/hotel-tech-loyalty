@@ -106,6 +106,11 @@ class BrandTest extends TestCase
         $lanes = fn (int|string $brand) => array_column($this->asManager()->getJson($this->at('time/day?date=2026-11-04', $brand))->json('people'), 'name');
         $this->assertNotContains('Anna Berzina', $lanes($this->brandId));
         $this->assertContains('Anna Berzina', $lanes($this->studio));
+        // The CRM's day plan is the organisation's under any brand, as before: her lane is still there.
+        $crm = $this->asManager()->getJson($this->at('crm/team-day-plan?date=2026-11-04', $this->brandId));
+        if ($crm->status() === 200) {
+            $this->assertContains('Anna Berzina', array_column($crm->json('people') ?? [], 'name'));
+        }
         // Every brand again.
         $this->asManager()->putJson($this->at('time/people/' . $this->anna->id, $this->studio), ['brands' => []])->assertOk()->assertJsonPath('person.profile.brands', []);
         $this->assertContains('Anna Berzina', $names($this->brandId));

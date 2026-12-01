@@ -96,6 +96,19 @@ final class Team
     }
 
     /**
+     * Everyone of the organisation, whatever brand the request is for: for a reader that is not the brand's planner
+     * (the CRM's day plan shows the organisation's team under any brand, as it did before brands).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function everyone(): array
+    {
+        $this->people();
+
+        return $this->everyone ?? [];
+    }
+
+    /**
      * The organisation's people who are not in the planner of the brand chosen (a manager adds them from the Team
      * page); nobody when no brand is chosen.
      *
@@ -170,7 +183,8 @@ final class Team
         if ($name === '') {
             return null;
         }
-        foreach ($this->people() as $p) {
+        // Among everyone, whatever brand is chosen: a name is the same person in any brand's view.
+        foreach ($this->everyone() as $p) {
             if (mb_strtolower($p['name']) === mb_strtolower($name)) {
                 return $p['key'];
             }
