@@ -105,7 +105,7 @@ describe('a task form becomes what the full admin’s endpoints take', () => {
 })
 
 describe('calls', () => {
-  it('reach only the listed areas, for every brand', () => {
+  it('reach only the listed areas, naming the brand (every brand until one is chosen: brand.test.ts)', () => {
     expect(timeUrl('time/today')).toBe('/v1/admin/time/today?brand_id=all')
     expect(timeUrl('planner/tasks?date=2026-11-04')).toBe('/v1/admin/planner/tasks?date=2026-11-04&brand_id=all')
     expect(() => timeUrl('loyalty/members')).toThrow()

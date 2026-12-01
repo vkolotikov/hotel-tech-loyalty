@@ -63,7 +63,7 @@ export function BrandSwitcher() {
         aria-label={t('time.shell.brand_label', 'Brand: {{name}}. Choose another', { name })}
         className="inline-flex h-9 max-w-60 items-center gap-2 rounded-lg border border-a-border bg-a-surface px-2 text-sm font-medium text-a-text transition-colors hover:border-a-accent focus-visible:outline-2 focus-visible:outline-a-accent">
         <BrandMark brand={brand} />
-        <span className="hidden truncate sm:inline">{name}</span>
+        <span className="truncate">{name}</span>
         <ChevronDown size={14} aria-hidden className={`shrink-0 text-a-text-2 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (

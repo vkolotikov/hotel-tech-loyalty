@@ -101,7 +101,8 @@ Everything else is the **full admin's own endpoints**, under their own rules: `p
 `planner/backlog`, `planner/tasks/{id}/claim|release`, `planner/templates*`, `planner/day-note`, `team/{id}` (a person's
 skills, a manager's). The planner's settings go through the workspace's own `time/settings` (the same rows), so an
 organisation that bought only the Time Planner never needs the CRM's settings area. The frontend may call only the areas
-listed in `frontend/src/time/lib/api.ts` (`AREAS`: `time`, `planner`, `team`), always with `brand_id=all`;
+listed in `frontend/src/time/lib/api.ts` (`AREAS`: `time`, `planner`, `team`), always with a `brand_id` — the brand chosen in the
+top bar, or `all` (`lib/brand.ts`, since 2026-12-01);
 `time/tokens.test.ts` refuses any other path.
 
 ## The data the planner plans from
@@ -774,6 +775,52 @@ knowledge without a word about it in its prompt. `kind` is the industry the orga
 **Not in this release**: HexaTech Content does not read the shared profile back (it keeps its own, richer one, and
 the shared profile reads *it*); the profile's AI capture from a website stays in the CRM.
 
+## Brands in the planner (2026-12-01)
+
+The owner: "Please make a brand selection on top, as some companies manage few brands and each of them have their
+employees etc. We also manage FDS cards and Hexa Academy". Until this day nothing in the planner knew a brand: tasks,
+people and settings were the organisation's, and every call said `brand_id=all`.
+
+**What a brand is here.** With more than one brand, the top bar shows a switcher where the organisation's name stood
+(`shell/BrandSwitcher.tsx`, `lib/brand.ts`; the choice is kept per device and named on every call; with one brand
+nothing changes anywhere). "All brands" shows everything; a brand shows:
+
+| | Under a brand | The rule |
+|---|---|---|
+| Tasks and templates | the brand's own, **and every one that has no brand** | `planner_tasks.brand_id`, `planner_templates.brand_id`; `PlannerTask` and `PlannerTemplate` use `BelongsToBrand` with `EVERY_BRAND_WHEN_EMPTY`: a task added while a brand is chosen is that brand's, one added under All brands (and everything from before) is every brand's |
+| The day's note | the brand's own; under All brands the organisation's | `planner_day_notes.brand_id`, exact match (`PlannerController::dayNotes()`) |
+| People | those whose planner profile names the brand, or names none | `staff.planner_profile.brands` (`PlannerProfiles`, a manager's, through `PUT admin/time/people/{user}`); `Team::people()` filters, and leaves out anyone the platform keeps to other brands (`brand_user`) |
+| Task types, tasks, names without an account, what the AI is taught | the organisation's, or the brand's own | `App\Services\Time\PlannerSettings`: a brand **shares** the organisation's `crm_settings` rows (the default) or keeps **its own** set-up in `planner_brand_settings` (`BRAND_KEYS`); `PUT admin/time/brands/{brand}/setup` |
+| The company profile | the brand's | it was the brand's already (`CompanyProfile`) |
+| The working day, who plans, recognition, characters | the organisation's, for every brand | not in `BRAND_KEYS` |
+| Levels, thanks | the person's, whatever brand is shown | `Levels` reads without the brand scope |
+
+**Separating brands that were one planner.** An organisation that set the planner up before choosing brands has
+everything "without a brand", so it shows under every brand. Three moves, all a manager's, separate it:
+
+1. *People*: on a person's profile panel, the **Brands** chips (none = every brand). With a brand chosen, the Team
+   page lists who is "not in this brand yet" with an **Add** button (`team/BrandControls.tsx`; the server sends them
+   only then and only to a manager).
+2. *Set-up*: Settings → **Brands** (`settings/BrandsSection.tsx`, there for a manager of several brands): **Shared** or
+   **Its own** per brand. A brand that goes its own way starts from the organisation's set-up as it stands
+   (`PlannerSettings::start`), so nothing is typed twice; sharing again keeps its own rows, unused, in case it returns.
+3. *Work*: the same section counts the tasks and templates without a brand and gives them to one
+   (`POST admin/time/brands/{brand}/adopt`, asked first: it is not undone with one press). What already has a brand
+   is left alone.
+
+Each of the three is on the audit record (`planner.brand_setup`, `planner.brand_adopt`; a profile save is not).
+
+**Why the people are the planner's own list and not the platform's.** The platform's `brand_user` pivot is access
+control for every tool: a person with rows there is refused the other brands in the CRM, the chats and Content, and
+someone with exactly one is pinned to it. Assigning a person to a brand in the planner must not quietly take the CRM
+away from them, so the planner keeps its own list — and still honours the pivot (someone kept to other brands is
+never in this brand's team; someone kept to one brand opens the planner in it and is not offered All brands).
+
+**Beside the workspace.** The full admin's own Planner uses the same models, so with a brand chosen in the full
+admin's switcher its tasks, templates and day note are that brand's too (and what it adds there is that brand's). Its
+task types stay the organisation's: a brand's own set-up is the workspace's. The CRM's day plan keeps showing the
+organisation's planner assignments whatever brand it shows (`TeamDayPlan` reads without the brand scope).
+
 ## The areas
 
 | Area | Address | What it does |
@@ -877,6 +924,13 @@ P Planner, B Backlog, ? shortcuts.
   figures with its two bars, the day's column beside the calendar in its order, the legend, a lane's head, the half
   hours and the segmented control (`today/TodayPage.test.tsx`); the ring and the badge, a finished row and a
   finished chip without a strike (`ui/DoneMark.test.tsx`), and a finished card's contrast (`timeContrast.test.ts`).
+- **Brands** (2026-12-01): the bootstrap's brands and the brand asked for, someone kept to one brand pinned and
+  refused the other, a task that is a brand's or every brand's (and closed to the other brand), the brand's people
+  with the offer to add the others, a brand's own set-up beside the organisation's (and back, and back again), what
+  stays the organisation's, unbranded work given to a brand and nobody else's touched, a day's note per brand
+  (`tests/Feature/TimeWorkspace/BrandTest.php`, on SQLite and PostgreSQL); the choice and its settling, the address
+  that names it (`lib/brand.test.ts`); the Brands section's rules (`settings/settingsLogic.test.ts`); the switcher,
+  the section and the Team controls as markup (`shell/BrandSwitcher.test.tsx`).
 - **The AI for any business** (2026-12-01): the shared profile read and filled through its one writer (only the
   fields sent, the customers' fields untouched, a stale revision refused, the selling fields refused, on the audit
   record), the planner's choice of fields, what Content knows standing in, the business told to the assistant and the

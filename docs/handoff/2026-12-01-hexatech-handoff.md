@@ -29,7 +29,7 @@ With a picture of the AI coach's Teach the AI tab and its hotel examples:
 | Release | What | State |
 |---|---|---|
 | 9 | Items 1 and 2: the AI checked and put right, any business, the company profile shared between tools | **live** (be2328cb), see "Release 9" below |
-| 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | not started |
+| 10 | Item 4: a brand switcher; a brand's own tasks, people and set-up | built and checked, see "Release 10" below |
 | 11 | Items 5 and 6: one Settings in the menu, the areas regrouped, the Help section | not started |
 | — | Item 3: FDS Cards' AI fields | waits for releases 9 and 10, and for the owner (see "Item 3") |
 
@@ -119,6 +119,49 @@ Server and frontend, one migration.
   branch's text, and the result was checked: the source equals the branch's tip before the merge, the built files
   equal main's. The **next source-patch baseline** is `git merge-base origin/main HEAD` = `be2328cb`.
 - CI on be2328cb: running when this was written (started 10:28 UTC); its result is recorded here once it ends.
+
+## Release 10: brands in the planner
+
+Server and frontend, one migration. The runbook's "Brands in the planner" has the rules; in short:
+
+- **A switcher in the top bar** where the organisation's name stood, once there is more than one brand: All brands, or
+  one. With one brand nothing shows and nothing changes.
+- **A brand's work**: a task or template added under a brand is that brand's; everything from before, and what is
+  added under All brands, has no brand and shows under every brand. A day's note is per brand.
+- **A brand's people**: the planner's own list on each person's profile (Brands chips; none = every brand); the Team
+  page of a brand offers "not in this brand yet → Add".
+- **A brand's set-up**: Settings → Brands — each brand shares the organisation's task types, tasks and AI notes, or
+  keeps its own (starting from the organisation's). The working day, who plans and recognition stay the organisation's.
+- **Work without a brand** is counted there and can be given to a brand (asked first).
+
+### Decisions worth knowing
+
+- **Nothing disappears on the day this goes out.** Existing tasks have no brand, so every brand shows them; existing
+  people are in every brand; every brand shares the set-up. Separation is three deliberate moves by a manager.
+- **People are the planner's own list, not the platform's brand access list** (`brand_user`): assigning someone to a
+  brand in the planner must not take the CRM or the chats of the other brands away from them. The access list is
+  still honoured.
+- **The full admin's own Planner is scoped by the full admin's brand switcher from now on** (the same models): with
+  a brand chosen there, it shows that brand's tasks and what has no brand, and what it adds is that brand's. This is
+  a change to a full-admin screen that the owner did not ask for in so many words; it follows from brands existing
+  and is said to the owner in the report.
+- **The CRM's day plan is unchanged**: it keeps showing the organisation's planner assignments under any brand.
+
+### Checks (this container, 1 December)
+
+- **PHP**: `tests/Feature/TimeWorkspace/` 124 passed (118 before; `BrandTest.php` is new, 6 tests),
+  `tests/Feature/AdminAccess/` 95, `tests/Feature/Planner/` 59, `tests/Feature/CrmWorkspace/` 196.
+- **Frontend**: `tsc -b` clean; **Vitest `src/time` 33 files / 606 tests** (31 / 591 before).
+- **Real browser** (the Riga demo with a second brand): **24 checks** — the switcher and its list, a brand named on
+  every planner call, a brand's own task hidden from the other brand while unbranded work shows in both, the choice
+  kept on the device, a person's brands on the profile, leaving a brand's team and being offered back, "Add", the
+  Brands section, a brand going its own way from the organisation's types and changing only its own, the brand's
+  company profile on Teach the AI, unbranded work counted, the confirmation naming brand and counts, Cancel, German
+  and Russian, a phone.
+
+### Deploy
+
+Recorded here when it goes out.
 
 ## Item 3: FDS Cards' AI fields
 

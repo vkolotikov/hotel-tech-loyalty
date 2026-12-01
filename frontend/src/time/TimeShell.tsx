@@ -21,7 +21,6 @@ import { APP_NAME, FULL_ADMIN } from './lib/links'
 import { loadBrandPaint, rememberBrandPaint, useLook } from './lib/look'
 import { BrandSwitcher } from './shell/BrandSwitcher'
 import { areaOf, areasFor, countOf, type AreaGroup, type AreaKey } from './shell/nav'
-import { showsSwitcher } from './lib/brand'
 import { Celebration } from './wins/Celebration'
 
 const ICONS: Record<AreaKey, LucideIcon> = {
@@ -136,14 +135,13 @@ export function TimeShell({ children }: { children: ReactNode }) {
     else if (target.run === 'new-task') openTask(null, mine)
     else if (target.run === 'capture') openCapture()
   }
-  // Where the organisation's name stood: the brand switcher, once there is more than one brand (2026-12-01). On a
-  // phone the name and the page give way, but a switcher stays: a brand is chosen there too.
-  const switches = showsSwitcher(data?.brands ?? [])
+  // Where the organisation's name stood: the brand switcher, once there is more than one brand (2026-12-01). The
+  // crumb is drawn in the top bar, and on a phone in its own row over the page; a brand is chosen in either.
   const crumb = data ? (
     <div className="flex min-w-0 items-center gap-2 text-sm">
-      <div className={switches ? 'min-w-0' : 'hidden min-w-0 sm:block'}><BrandSwitcher /></div>
-      <span aria-hidden className="hidden text-a-text-2 sm:inline">/</span>
-      <span className="hidden truncate font-medium text-a-text sm:inline">{pageName}</span>
+      <BrandSwitcher />
+      <span aria-hidden className="text-a-text-2">/</span>
+      <span className="truncate font-medium text-a-text">{pageName}</span>
     </div>
   ) : null
   // The side menu's size, in sight (owner 2026-11-30: "make left side menu option to collapse"): one press at the top
@@ -162,7 +160,7 @@ export function TimeShell({ children }: { children: ReactNode }) {
       nav={nav} fullAdmin={fullAdmin} moduleLinks={modules.links}
       footer={<FrameFooter {...foot} />}
       phoneMenu={<PhoneMenu {...foot} />}
-      crumbs={<div className="flex min-w-0 items-center gap-2">{railToggle}{crumb}</div>}
+      crumbs={<div className="flex min-w-0 items-center gap-2">{railToggle}{crumb && <div className="hidden min-w-0 sm:flex">{crumb}</div>}</div>}
       header={<>
         <button ref={findButton} type="button" onClick={() => { if (ready) setFindOpen(true) }} disabled={!ready} aria-label={findLabel}
           aria-keyshortcuts={modKey === '⌘' ? 'Meta+K' : 'Control+K'} aria-haspopup="dialog"

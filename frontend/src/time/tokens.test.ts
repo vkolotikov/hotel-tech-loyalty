@@ -8,7 +8,7 @@ import { AREAS } from './lib/api'
  *  1. Only Atelier `a-*` colour classes (and the `time-*` classes theme/time.css defines). An admin class paints the
  *     workspace in the full admin's palette; a portal class reads variables that exist only under [data-portal].
  *  2. Only the API areas lib/api.ts lists: every `/v1/…` path here is `/v1/admin/<area>`, and every call goes through
- *     timeUrl, which names `brand_id=all`.
+ *     timeUrl, which names the brand chosen (`brand_id`: a brand, or `all`; lib/brand.ts since 2026-12-01).
  *  3. Nothing from the other workspaces: they share src/workspace, never each other.
  *  4. Every rule of the stylesheet is scoped under [data-time]; its keyframes are named time-*, and what moves on a
  *     pseudo-element stops under reduced motion (the frame's rule stops the elements).
