@@ -190,7 +190,17 @@ view) use it, and `BrandTest` asks the CRM's day plan under another brand for a 
 - Main merged back into the feature branch (`e934633f`), cleanly this time (merged before anything new was committed):
   source equal to the pre-merge tip, built files equal to main's. The **next source-patch baseline** is
   `git merge-base origin/main HEAD` = `2318bbfa`.
-- CI on 2318bbfa: recorded below when it finishes.
+- CI on 2318bbfa: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46638406372 — the three SQLite
+  shards, the SPA on Node 24 and 26 and the dependency audit green (the `cross-spawn` patch closed the advisory);
+  **Larastan ("new findings only") failed, and this release caused it**: two findings on
+  `app/Services/Time/PlannerProfiles.php:127`, because the annotated shapes of `of()` and `write()` did not name the
+  new `brands` field the code returns and accepts. Types only — nothing behaves differently, and every test passes —
+  but main was red. Reproduced here (`php8.5 -d memory_limit=4G vendor/bin/phpstan analyse`: the same two lines),
+  fixed by declaring the field in both shapes (`[OK] No errors`), shipped with the follow-up below. PostgreSQL 18 was
+  still running when this was written; its result is with the follow-up's CI.
+- **The artifact's checks now run Larastan too** (`vendor/bin/phpstan analyse --no-progress` in the deploy worktree,
+  after the build and before the PHP sweep): the recipe ran everything CI runs except this, which is how a red check
+  reached main. Keep it in every artifact script.
 
 ## Release 11: one Settings in the menu, and Help & guide
 

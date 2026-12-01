@@ -39,7 +39,7 @@ final class PlannerProfiles
     public const LEVELS = ['trainee', 'junior', 'experienced', 'senior', 'lead'];
 
     /**
-     * @return array{skills: ?list<string>, knowledge: string, work_start: ?string, work_end: ?string, work_days: ?list<int>, break_minutes: int, job_title: string, level: ?string, strengths: string, develop: string, buddy: ?string, gear: ?string, daily_goal: ?int}
+     * @return array{skills: ?list<string>, knowledge: string, work_start: ?string, work_end: ?string, work_days: ?list<int>, break_minutes: int, job_title: string, level: ?string, strengths: string, develop: string, buddy: ?string, gear: ?string, daily_goal: ?int, brands: list<int>}
      */
     public static function of(Staff $staff): array
     {
@@ -100,7 +100,7 @@ final class PlannerProfiles
     /**
      * Saves the fields present in $data (validated by the controller); a field left out keeps its value.
      *
-     * @param  array{knowledge?: ?string, work_start?: ?string, work_end?: ?string, work_days?: ?list<int>, break_minutes?: ?int, job_title?: ?string, level?: ?string, strengths?: ?string, develop?: ?string, daily_goal?: ?int}  $data
+     * @param  array{knowledge?: ?string, work_start?: ?string, work_end?: ?string, work_days?: ?list<int>, break_minutes?: ?int, job_title?: ?string, level?: ?string, strengths?: ?string, develop?: ?string, daily_goal?: ?int, brands?: ?list<int>}  $data
      */
     public function write(int $userId, array $data): Staff
     {
