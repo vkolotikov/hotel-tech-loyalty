@@ -1117,6 +1117,7 @@ class AuthController extends Controller
             // instead: same response shape as the success path.
             if ($this->passwordMatches($validated['password'], $existingUser->password)) {
                 $token = $existingUser->createToken('admin')->plainTextToken;
+                $this->stampSignIn($existingStaff);
                 $resumedUser = $existingUser->fresh()->toArray();
                 $resumedOrg = \App\Models\Organization::find($existingStaff->organization_id);
                 if ($workspaces = $resumedOrg?->workspacesPayload()) {
@@ -1506,6 +1507,9 @@ class AuthController extends Controller
 
         $sanctumToken = $localUser->createToken('admin')->plainTextToken;
         $staff = Staff::withoutGlobalScopes()->where('user_id', $localUser->id)->first();
+        // Signed in by this answer, as sign-in stamps it: without it the new owner's own row stood under
+        // "Pending invitations" on their Team page until their first sign-in with a password.
+        $this->stampSignIn($staff);
 
         try {
             $planLabel = $signupModules !== null
@@ -2354,6 +2358,35 @@ class AuthController extends Controller
             });
     }
 
+    /** When this answer signs a staff member in. Never fails the answer; schemas without the column are left alone. */
+    private function stampSignIn(?Staff $staff): void
+    {
+        try {
+            if ($staff && \Illuminate\Support\Facades\Schema::hasColumn('staff', 'last_login_at')) {
+                $staff->forceFill(['last_login_at' => now()])->save();
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * The user as an activation answers it: as sign-in does, with the scan-only hint and, for staff, the
+     * organisation's workspaces — so a teammate invited into an organisation on modules (HexaTech Loyalty, CRM, Time
+     * Planner… bought on their own) lands in its workspace, not in a full admin they cannot use (2026-12-02).
+     */
+    private function signedInUser(User $user): array
+    {
+        $data = $user->toArray();
+        $data['loyalty_scan_only'] = \App\Services\Loyalty\Partners\PartnerAccess::authHint($user);
+        if ($user->isStaff() && $user->organization_id
+            && ($workspaces = \App\Models\Organization::find($user->organization_id)?->workspacesPayload())) {
+            $data['workspaces'] = $workspaces;
+        }
+
+        return $data;
+    }
+
     /** An invitation grants exactly its identity; the credential, grant, audit and new session commit together. */
     public function claimAccount(Request $request): JsonResponse
     {
@@ -2371,8 +2404,7 @@ class AuthController extends Controller
                 ]);
                 $member = LoyaltyMember::withoutGlobalScopes()->where('user_id', $user->id)->with('tier')->first();
                 $token = $user->createToken('mobile-app')->plainTextToken;
-                $userData = $user->toArray();
-                $userData['loyalty_scan_only'] = \App\Services\Loyalty\Partners\PartnerAccess::authHint($user);
+                $userData = $this->signedInUser($user);
                 if ($user->isStaff() && \Illuminate\Support\Facades\Schema::hasColumn('staff', 'last_login_at')) {
                     Staff::where('user_id', $user->id)->where('is_active', true)->update(['last_login_at' => now()]);
                 }
@@ -2496,19 +2528,27 @@ class AuthController extends Controller
 
             $staff = Staff::withoutGlobalScopes()->where('user_id', $localUser->id)->where('organization_id', $org->id)->first();
             if (!$staff) {
+                $role = match (strtoupper((string) ($saasOrg['role'] ?? 'STAFF'))) {
+                    'OWNER', 'SUPER_ADMIN' => 'super_admin', 'ADMIN', 'MANAGER' => 'manager', default => 'receptionist',
+                };
+                // What a role may do is the sign-in's own rule (provisionLocalUserFromSaas): everyone awards points;
+                // redeeming, offers and analytics are a manager's. This path gave all four to every role (2026-12-02).
+                $manages = in_array($role, ['super_admin', 'manager'], true);
                 $staff = Staff::withoutGlobalScopes()->create([
                     'user_id'            => $localUser->id,
                     'organization_id'    => $org->id,
-                    'role'               => match (strtoupper((string) ($saasOrg['role'] ?? 'STAFF'))) {
-                        'OWNER', 'SUPER_ADMIN' => 'super_admin', 'ADMIN', 'MANAGER' => 'manager', default => 'receptionist',
-                    },
+                    'role'               => $role,
                     'hotel_name'         => $org->name,
                     'can_award_points'   => true,
-                    'can_redeem_points'  => true,
-                    'can_manage_offers'  => true,
-                    'can_view_analytics' => true,
+                    'can_redeem_points'  => $manages,
+                    'can_manage_offers'  => $manages,
+                    'can_view_analytics' => $manages,
                 ]);
             }
+                // The person is signed in by this answer: the Team page reads "never signed in" as an open invitation.
+                if ($staff->is_active !== false && \Illuminate\Support\Facades\Schema::hasColumn('staff', 'last_login_at')) {
+                    $staff->forceFill(['last_login_at' => now()])->save();
+                }
 
                 // SaaS accepted the account-specific emailed activation grant.
                 $localUser->email_verified_at = now();
@@ -2542,8 +2582,10 @@ class AuthController extends Controller
             }
         } catch (\Throwable $e) {
             report($e);
+            // The password IS set at billing by now and the link is used up: trying the link again can only fail.
+            // Signing in with the new password finishes the set-up (login() provisions the same records).
             return response()->json([
-                'error' => 'Could not finish setting up your account: ' . $e->getMessage(),
+                'error' => 'Your password is set, but we could not finish setting up your account here. Please sign in with your email and the new password.',
             ], 500);
         }
 
@@ -2552,7 +2594,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $sanctumToken,
-            'user'  => $localUser,
+            'user'  => $this->signedInUser($localUser),
             'staff' => $staff,
         ]);
     }

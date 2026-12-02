@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '../i18n'
 import { AccountTeam } from './AccountTeam.tsx'
-import { inviteRoles, memberState, type TeamList } from './accountTeam'
+import { canResend, emailWentOut, inviteRoles, memberState, type TeamList } from './accountTeam'
 
 const auth = vi.hoisted(() => ({
   token: 'test-session' as string | null,
@@ -57,5 +57,26 @@ describe('Team for an organisation on modules', () => {
     expect(memberState(team.staff[0])).toBe('active')
     expect(memberState(team.staff[1])).toBe('invited')
     expect(memberState(team.staff[2])).toBe('off')
+  })
+
+  it('keeps "Send again" for a colleague whose invitation ran out before they signed in', () => {
+    const lapsed = { is_active: true, last_login_at: null, invite_expires_at: null }
+    // Read as "active" until 2 December 2026: the row lost its button exactly when a new invitation was needed.
+    expect(memberState(lapsed)).toBe('waiting')
+    expect(canResend('waiting')).toBe(true)
+    expect(canResend('invited')).toBe(true)
+    expect(canResend('active')).toBe(false)
+    expect(canResend('off')).toBe(false)
+    // Whoever reads the page is signed in, whatever their own row says.
+    expect(memberState({ ...lapsed, is_me: true })).toBe('active')
+    expect(memberState({ ...lapsed, is_active: false })).toBe('off')
+  })
+
+  it('reads an answer that kept the invitation but could not send its email', () => {
+    expect(emailWentOut({ email_sent: false, message: 'saved, not sent' })).toBe(false)
+    expect(emailWentOut({ email_sent: true })).toBe(true)
+    // An older server that does not say is believed, as before.
+    expect(emailWentOut({ ok: true })).toBe(true)
+    expect(emailWentOut(undefined)).toBe(true)
   })
 })

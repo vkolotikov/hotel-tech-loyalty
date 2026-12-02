@@ -212,6 +212,30 @@ class AuditLogModelTest extends TestCase
         $this->assertSame($causer->id, (int) $row->causer_id);
     }
 
+    public function test_a_writer_that_names_the_person_as_user_id_records_them_as_the_causer(): void
+    {
+        // Until 2 December 2026 the key was dropped (not fillable, no column): a role change read "System".
+        $manager = $this->makeUser();
+
+        $row = $this->audit(['action' => 'team.update', 'user_id' => $manager->id, 'description' => 'Role: staff → manager']);
+
+        $fresh = AuditLog::findOrFail($row->id);
+        $this->assertSame(User::class, $fresh->causer_type);
+        $this->assertSame($manager->id, (int) $fresh->causer_id);
+        $this->assertSame($manager->id, $fresh->causer?->id);
+        $this->assertArrayNotHasKey('user_id', $row->getAttributes(), 'nothing is written to a user_id column');
+    }
+
+    public function test_a_row_that_names_its_causer_itself_keeps_it_and_no_user_means_no_causer(): void
+    {
+        $named = $this->audit(['causer_type' => User::class, 'causer_id' => 42, 'user_id' => 7]);
+        $this->assertSame(42, (int) $named->causer_id);
+
+        $system = $this->audit(['action' => 'cron.sweep', 'user_id' => null]);
+        $this->assertNull($system->causer_id);
+        $this->assertNull($system->causer_type);
+    }
+
     public function test_record_stores_new_and_old_values_arrays(): void
     {
         // record(action, subject, newValues, oldValues, …)
