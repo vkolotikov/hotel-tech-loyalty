@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-01-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-02-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -61,6 +61,33 @@ or add the next dated one, at the end of a session.
 - An id a staff request names is validated with `OwnRows::rule('<table>')` (this organisation's rows; tiers and
   benefits add `->whereNull('deleted_at')`), never a bare `exists:<table>,id`, which takes another organisation's row;
   `tests/Feature/CrmWorkspace/OwnIdsTest.php` refuses a bare rule anywhere under `app/Http` (2026-11-08).
+
+## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
+
+- A teammate's invitation keeps ONE code for as long as it lasts (`EmailVerificationCode::invitationFor`): a resend
+  sends the same link again and gives it its two days back, never a new code while one is live (five resends in seven
+  minutes once left every email but the last with a dead link). An administrator's resend lifts the wrong-code lock
+  (`AccountRecovery::forgive`). The mail is `TeamInvitationMail` (queued, three tries); `invite` and `resend` answer
+  `email_sent`, and both Team screens say so (`pages/accountTeam.ts` `emailWentOut`).
+- `/activate` is reached by two emails, told apart in `pages/activation.ts` (pure, tested): a six-digit code goes to
+  `auth/claim`, billing's long token to `auth/activate`. Never send one to the other's endpoint. Every answer that signs
+  a staff member in (`login`, `claim`, `activate`, `trial`) carries `workspaces` and stamps `staff.last_login_at`.
+- `AuditLog`: writers name the person as `user_id`; the model turns it into the causer (there is no such column).
+- Sign-up (`auth/trial`): an email is verified unless verification cannot be had (`mailIsDown()`: no real transport, or
+  this application just failed to send that address its code) — never "no code was requested". The organisation's slug
+  is `Organization::freeSlug`. What billing is told of the visitor is `SaasBilling::signupHeaders` (signed); billing's
+  `reason: trial_guard` refusal is said to the person, never worked around with a local trial. A value the form allows
+  must fit every column it is copied into on PostgreSQL (`scripts/test-pg.sh hexa_test tests/Feature/Auth`).
+- A password set here (reset, accepted invitation) is this account's password: it is reported to billing
+  (`SaasBilling::reportPassword`) and `login()` does not fall back to billing for such an account.
+- The local copy of the subscription: every writer of it calls `SaasBilling::noteLateOrEnded` after its own `if ($sub)`.
+  PAST_DUE has `Billing\PaymentGrace::DAYS` days from its first sight (never Stripe's period end, which has already
+  moved on); the "trial ran out" flip is for trials only; a refusal from billing (403, 429, 5xx) is never read as
+  "expired" — what was last mirrored stands. A teammate billing does not know gets the organisation's token through an
+  owner it does know (`SaasBilling::getSaasToken`); who may pay is still the route's admin access rule.
+- The billing application (`vkolotikov/hotel-tech-saas`, deploys from its `main`) answers `subscription_status`, a
+  PAST_DUE plan, `reason` codes and `auth/service-set-password` since its release of the same day; this application
+  must keep working against a billing that does not (every one of those is optional here).
 
 ## Full admin menu and dashboards (2026-11-09, `docs/dashboards.md`)
 
