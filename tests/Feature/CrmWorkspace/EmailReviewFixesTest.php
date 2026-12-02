@@ -90,13 +90,13 @@ class EmailReviewFixesTest extends TestCase
                 return Http::response(['body' => collect($rows)->firstWhere('id', $request['message_id'])['body']]);
             },
             'contacts.hexa-tech.uk/api/integrations/crm-whatsapp/*' => Http::response(['state' => 'not_connected', 'messages' => []]),
-            'api.openai.com/v1/responses' => function (Request $request) use (&$requests) {
+            'api.openai.com/v1/responses' => function (Request $request) use (&$requests, &$body) {
                 $requests[] = json_decode($request['input'], true);
 
-                return Http::response($this->provider(['subject' => 'Re: Custom metal cards', 'body' => 'Thanks, the PDF opens fine. We send the proof tomorrow.',
-                    'review_notes' => [], 'email_language' => 'en']));
+                return Http::response($this->provider(['subject' => 'Re: Custom metal cards', 'body' => $body, 'review_notes' => [], 'email_language' => 'en']));
             },
         ]);
+        $body = 'Thanks, the PDF opens fine. We send the proof tomorrow.';
         $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
         $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
         $this->runLatest();
@@ -116,6 +116,15 @@ class EmailReviewFixesTest extends TestCase
         $this->assertStringNotContainsString('GBP', json_encode($pricing));
         $this->assertArrayNotHasKey('quoted_elsewhere', $pricing);
         $this->assertArrayNotHasKey('quoted_in_other_threads', $pricing);
+        // The builder's figure is for staff, and only when it matters: a draft that states no price says nothing of it,
+        // one that restates our quotation is shown that another figure exists in another currency.
+        $note = 'Another message of ours to this customer names a figure in another currency (GBP 512.4)';
+        $this->assertSame([], array_filter($this->getJson($path)->json('results.reply.review_notes'), fn ($line) => str_contains($line, 'another currency')));
+        $body = 'Thanks, the PDF opens fine. As quoted, 100 cards are AUD 620.';
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $priced = $this->getJson($path)->assertJsonPath('results.reply.body', $body)->json('results.reply.review_notes');
+        $this->assertStringStartsWith($note, $priced[0]);
 
         // What the reader hands on, and what is settled from it: the other thread's figure is named for staff.
         $history = app(CrmMail::class)->assistantHistory($guest);

@@ -156,7 +156,8 @@ final class LeadAssistantWriter
             }
         }
         if ($email && $result['decision'] === 'draft') {
-            $result = $this->notedOpenPoints($this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand), $input, $run['language']);
+            $result = $this->notedOtherQuote($this->notedOpenPoints($this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand),
+                $input, $run['language']), $input, $run['language']);
         }
         if (isset($run['revise']) && $result['decision'] !== 'draft') {
             throw new AiHelperRefused('draft_revision_failed', $result['reason'], 422);
@@ -233,6 +234,24 @@ final class LeadAssistantWriter
             return $draft;
         }
         $draft['review_notes'] = array_slice(array_values(array_unique([trans('crm_email.check_open_points', [], $staffLanguage), ...$draft['review_notes']])), 0, 3);
+
+        return $draft;
+    }
+
+    /**
+     * Another thread with this customer holds a figure of ours in another currency (a saved builder order beside a
+     * hand-written quotation). The enquiry's currency was settled from the thread being answered; when the draft
+     * states a price, staff are told the other figure exists. It is never handed to the writer.
+     */
+    private function notedOtherQuote(array $draft, array $input, string $staffLanguage): array
+    {
+        $elsewhere = $input['pricing']['quoted_elsewhere'] ?? [];
+        if (! $elsewhere || ! EmailPriceCheck::amountsIn($draft['subject']."\n".$draft['body'], (string) ($input['pricing']['currency'] ?? ''))) {
+            return $draft;
+        }
+        $figure = EmailPriceCheck::amountsIn((string) ($elsewhere[0]['said'] ?? ''), '', true)[0] ?? '';
+        $draft['review_notes'] = array_slice(array_values(array_unique([
+            trim(trans('crm_email.check_other_quote', ['figure' => $figure], $staffLanguage)), ...$draft['review_notes']])), 0, 3);
 
         return $draft;
     }

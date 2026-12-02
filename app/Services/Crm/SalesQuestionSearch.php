@@ -76,7 +76,9 @@ final class SalesQuestionSearch
             }
             // An answer about the reseller or referral programme is for a buyer who asks about one.
             $marks = $source['title'].' '.$source['keywords'];
-            $programme = ! $plan['partner_purchase'] && preg_match(self::PROGRAMME, $marks) === 1 && preg_match(self::ANY_BUYER, $marks) !== 1;
+            // The title says whom an answer is for. A reseller answer tagged "volume discount" among its keywords is
+            // still the resellers': read by its keywords it reached an ordinary buyer's draft with the partner discounts.
+            $programme = ! $plan['partner_purchase'] && preg_match(self::PROGRAMME, $marks) === 1 && preg_match(self::ANY_BUYER, $source['title']) !== 1;
             foreach ($plan['questions'] as $q) {
                 if ($plan['partner_purchase'] && $q['scope'] !== 'retail' && in_array($source['kind'], ['public_catalog', 'retail_price_list'], true)) {
                     continue;

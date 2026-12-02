@@ -119,6 +119,9 @@ final class EmailPricing
             'quoted_in_other_threads' => self::quoted($apart, 3, 1800),
             'customer_wrote_in' => self::currencyOf($theirs),
             'recorded_on_lead' => $chosen,
+            // EUR that may be the intake's default is weak, not worthless: a market's own form sends it too (a lead
+            // from the Spanish site). It gives way to the customer's country and still comes before the house's currency.
+            'lead_default_currency' => $chosen === null && strtoupper(trim((string) $lead->currency)) === self::UNCHOSEN ? self::UNCHOSEN : null,
             'customer_country' => $country,
             'country_currency' => $country ? (self::REGION_CURRENCY[$country] ?? null) : null,
             'house_currency' => PortalBootstrap::currency($org) ?: null,
@@ -165,6 +168,7 @@ final class EmailPricing
             'customer_wrote' => ! $listed || in_array($pricing['customer_wrote_in'] ?? null, $listed, true) ? [$pricing['customer_wrote_in'] ?? null] : [],
             'recorded_on_lead' => [$pricing['recorded_on_lead'] ?? null],
             'customer_country' => $country && in_array($country, $listed, true) ? [$country] : [],
+            'recorded_on_lead_by_default' => ! $listed || in_array($pricing['lead_default_currency'] ?? null, $listed, true) ? [$pricing['lead_default_currency'] ?? null] : [],
             'only_currency_of_our_prices' => count($listed) === 1 ? $listed : [],
             'house_currency' => in_array($pricing['house_currency'] ?? null, $listed, true) ? [$pricing['house_currency']] : [],
         ];
@@ -176,8 +180,9 @@ final class EmailPricing
                 break;
             }
         }
-        unset($pricing['currency'], $pricing['currency_basis'], $pricing['record_differs'], $pricing['quoted_in_other_threads']);
-        $settled = ['currency' => $currency, 'currency_basis' => $basis ?? 'not_established'];
+        unset($pricing['currency'], $pricing['currency_basis'], $pricing['record_differs'], $pricing['quoted_in_other_threads'], $pricing['lead_default_currency']);
+        // To staff the default is what the lead records: one reason on the screen, two places in the order.
+        $settled = ['currency' => $currency, 'currency_basis' => $basis === 'recorded_on_lead_by_default' ? 'recorded_on_lead' : ($basis ?? 'not_established')];
         // The lead's record naming another currency is for staff to put right, not for the customer to read.
         if ($currency && isset($pricing['recorded_on_lead']) && $pricing['recorded_on_lead'] !== $currency) {
             $settled['record_differs'] = 'The lead records '.$pricing['recorded_on_lead'].': a note for staff, never for the email.';
