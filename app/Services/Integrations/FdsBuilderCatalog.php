@@ -120,7 +120,7 @@ final class FdsBuilderCatalog
         $this->check($lines !== []);
         ksort($lines, SORT_NUMERIC);
         $body = 'Net total for the whole run at the listed quantity, before optional packaging or other extras. '.$terms
-            .' Match product, quantity, service and currency exactly. Use the builder for another quantity. Access-control cards, custom chips and bespoke work need their own quote. An agreed customer quote takes precedence.';
+            .' Match product, quantity, service and currency exactly. Use the builder for another quantity. A custom shape, through-cut or embossing costs the same: it changes the production time and the minimum quantity, not the price. Access-control cards and custom chips need their own quote. An agreed customer quote takes precedence.';
         foreach ($lines as $quantity => $values) {
             $body .= "\n".$quantity.' cards — '.$values;
         }

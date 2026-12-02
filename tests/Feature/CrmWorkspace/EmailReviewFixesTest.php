@@ -124,7 +124,9 @@ class EmailReviewFixesTest extends TestCase
         $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
         $this->runLatest();
         $priced = $this->getJson($path)->assertJsonPath('results.reply.body', $body)->json('results.reply.review_notes');
-        $this->assertStringStartsWith($note, $priced[0]);
+        // (The customer's message says a file came with it, so the note about the attachment stands beside it.)
+        $this->assertCount(1, array_filter($priced, fn ($line) => str_starts_with($line, $note)));
+        $this->assertContains(trans('crm_email.check_attachment', [], 'en'), $priced);
 
         // What the reader hands on, and what is settled from it: the other thread's figure is named for staff.
         $history = app(CrmMail::class)->assistantHistory($guest);
