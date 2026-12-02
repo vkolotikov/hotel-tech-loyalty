@@ -7,6 +7,22 @@ final class EmailQuestionPlan
 {
     private const PARTNER = '/\b(resell\pL*|wholesale|distribut[oe]r|white[- ]label|private[- ]label|manufacturing partner|revendeur|grossiste|wiederverkäufer|mayorista|distribuidor|оптов\pL*|реселлер\pL*)\b/iu';
 
+    /**
+     * A topic a line may name, with the library's usual words for it. Each is looked up on its own and may add
+     * a match to what the customer's own words found; it never decides which of those are kept. A proof is not a
+     * sample: with "proof" among the sample words, a question about paying for a sample pack was answered from
+     * the proofing answer alone (audit 2026-12-01).
+     */
+    private const TOPICS = [
+        'samples' => ['samples sample', '/sample|échantillon|muestra|muster|образец/iu'],
+        'pricing' => ['pricing price quantity', '/price|pricing|quote|prix|tarif|precio|preis|цен[аыу]/iu'],
+        'shipping' => ['shipping delivery transit', '/shipping|delivery|livraison|entrega|versand|доставк/iu'],
+        'referral' => ['commission referral affiliate', '/referral|commission|affiliate|partner(?:ship)?\s+program|parrainage|provision|comisi[oó]n|комисси/iu'],
+        'payment' => ['payment prepayment invoice', '/\b(?:pay(?:ments?|ing|able)?|prepay\pL*|invoic\pL*|rechnung\pL*|bezahl\pL*|zahlung\pL*|vorkasse|paiement\pL*|factur\pL*|pagos?|pagar|оплат\pL*|предоплат\pL*)\b/iu'],
+        'customs' => ['invoice customs duty', '/customs|duties|douane|aduana|zoll|тамож/iu'],
+        'partner' => ['reseller wholesale partner', self::PARTNER],
+    ];
+
     public static function needed(string $request): bool
     {
         return mb_strlen($request) > 650 || substr_count($request, '?') + substr_count($request, '？') >= 2
@@ -31,28 +47,23 @@ final class EmailQuestionPlan
             if (mb_strlen($line) < 4) {
                 continue;
             }
-            $terms = [];
-            foreach ([
-                'samples sample proof' => '/sample|échantillon|muestra|muster|образец/iu',
-                'pricing price quantity' => '/price|pricing|quote|prix|tarif|precio|preis|цен[аыу]/iu',
-                'shipping delivery transit' => '/shipping|delivery|livraison|entrega|versand|доставк/iu',
-                'commission referral' => '/referral|commission|parrainage|provision|comisi[oó]n|комисси/iu',
-                'invoice customs duty' => '/customs|duties|douane|aduana|zoll|тамож/iu',
-                'reseller wholesale partner' => self::PARTNER,
-            ] as $aliases => $pattern) {
+            $topics = [];
+            foreach (self::TOPICS as $topic => [$aliases, $pattern]) {
                 if (preg_match($pattern, $line)) {
-                    $terms[] = $aliases;
+                    $topics[$topic] = $aliases;
                 }
             }
             $scope = match (true) {
-                in_array('samples sample proof', $terms, true) => 'samples',
-                in_array('commission referral', $terms, true) => 'referral',
+                isset($topics['samples']) => 'samples',
+                isset($topics['referral']) => 'referral',
                 preg_match('/\b(?:retail|rrp|prix public|precio minorista|einzelhandelspreis|розничн\pL*)\b/iu', $line) === 1 => 'retail',
-                in_array('pricing price quantity', $terms, true) => $partner ? 'partner_pricing' : 'retail',
+                isset($topics['pricing']) => $partner ? 'partner_pricing' : 'retail',
                 default => 'operations',
             };
+            // `alternate` is every alias of the line in one string (the pre-filter and the trace read it);
+            // `aliases` keeps them topic by topic, which is how they are searched.
             $questions[] = ['id' => 'q'.(count($questions) + 1), 'need' => mb_substr($line, 0, 320),
-                'search' => mb_substr($line, 0, 500), 'alternate' => implode(' ', $terms), 'scope' => $scope];
+                'search' => mb_substr($line, 0, 500), 'alternate' => implode(' ', $topics), 'aliases' => array_values($topics), 'scope' => $scope];
             if (count($questions) === 16) {
                 break;
             }

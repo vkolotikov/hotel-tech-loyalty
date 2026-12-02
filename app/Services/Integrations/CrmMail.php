@@ -23,7 +23,16 @@ class CrmMail
     public const BRAND = 23;
     private const ENDPOINT = 'https://contacts.hexa-tech.uk/api/integrations/crm-mail/';
     private const HEADER_PAGES = 4;
-    private const BODY_LIMIT = 12;
+    private const BODY_LIMIT = 16;
+
+    /** Our own messages in the thread being answered that are read before anything else: the quotation is among them. */
+    private const THREAD_OURS = 8;
+
+    /** Mailbox providers: two addresses there are not colleagues. */
+    private const PUBLIC_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com',
+        'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'gmx.de', 'gmx.net', 'gmx.com', 'web.de',
+        't-online.de', 'mail.ru', 'yandex.ru', 'yandex.com', 'proton.me', 'protonmail.com', 'zoho.com', 'mail.com', 'orange.fr',
+        'free.fr', 'btinternet.com', 'inbox.lv'];
 
     public function available(User $user): bool
     {
@@ -125,16 +134,22 @@ class CrmMail
         $page = LeadReplyBadges::emailPage($guest, null, ['connected' => true, 'messages' => $rows->all()]);
         $rows = collect($page['messages']);
         $teamSenders = $rows->where('reply_status', 'awaiting_customer')
-            ->flatMap(fn ($row) => $this->addresses($row['participants']['from'] ?? []))->unique()->all();
-        $inbound = $rows->filter(fn ($row) => $this->senderMatches($row, $email));
-        $reply = CustomerCorrespondence::toAnswer($rows->all(), fn ($row) => $this->senderMatches($row, $email));
+            ->flatMap(fn ($row) => $this->addresses($row['participants']['from'] ?? []))->unique()->values()->all();
+        // Whether our side is seen writing to this customer from outside their own mail domain.
+        $domain = $this->domain($email);
+        $weWriteFromElsewhere = $rows->contains(fn ($row) => ! $this->senderMatches($row, $email) && $this->addressedTo($row, $email)
+            && array_filter($this->addresses($row['participants']['from'] ?? []), fn ($address) => $this->domain($address) !== $domain) !== []);
+        $rows = $rows->map(fn ($row) => [...$row, 'direction' => $this->direction($row, $email, $teamSenders, $weWriteFromElsewhere)]);
+        $inbound = $rows->where('direction', 'from_customer');
+        $reply = CustomerCorrespondence::toAnswer($rows->all(), fn ($row) => $row['direction'] === 'from_customer');
         $thread = $reply ? $this->threadSubject($reply) : '';
         $sameThread = $thread !== '' ? $rows->filter(fn ($row) => $this->threadSubject($row) === $thread) : collect();
-        // Fetch the target first even if it is buried under outgoing mail. Reserve space for what we wrote in
-        // its thread (our quotation is there, and it must be read before the history is cut to a few bodies),
-        // for the original request and for earlier samples of the customer's own writing.
-        $ours = $sameThread->reject(fn ($row) => $this->senderMatches($row, $email));
-        $selected = collect($reply ? [$reply] : [])->concat($rows->take(4))->concat($ours->take(4))->concat($sameThread->take(3))
+        // Fetch the target first even if it is buried under outgoing mail, then what we wrote in its thread: our
+        // quotation is there, and in a long thread it lay beyond the few bodies that were read (a figure from
+        // another thread then settled the currency). After those the newest mail, the original request and
+        // earlier samples of the customer's own writing.
+        $ours = $sameThread->where('direction', '!==', 'from_customer');
+        $selected = collect($reply ? [$reply] : [])->concat($ours->take(self::THREAD_OURS))->concat($rows->take(4))->concat($sameThread->take(3))
             ->concat($sameThread->take(-1))->concat($inbound->take(4))->concat($rows)->unique('id')->take(self::BODY_LIMIT);
         $messages = [];
         $missing = false;
@@ -160,11 +175,11 @@ class CrmMail
                 $body = $response instanceof Response && $response->successful() ? $response->json('body') : null;
                 $missing = $missing || ! is_string($body) || trim($body) === '';
                 $from = $this->addresses($row['participants']['from'] ?? []);
-                // The mailbox is ours: a message addressed to the customer that they did not send is our side's.
-                $toCustomer = in_array($email, $this->addresses($row['participants']['to'] ?? []), true);
                 $messages[$row['id']] = [
-                    'direction' => $this->senderMatches($row, $email) ? 'from_customer' : ($toCustomer ? 'to_customer' : 'other'),
-                    'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $toCustomer,
+                    'direction' => $row['direction'],
+                    'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $this->addressedTo($row, $email),
+                    // Whether the message belongs to the thread being answered (EmailPricing: what we quoted there comes first).
+                    ...($thread !== '' ? ['same_thread' => $this->threadSubject($row) === $thread] : []),
                     ...isset($row['reply_status']) ? ['reply_status' => $row['reply_status']] : [],
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),
                     'sent_at' => $row['sent_at'] ?? null,
@@ -186,6 +201,57 @@ class CrmMail
         $subject = mb_strtolower(trim((string) ($row['subject'] ?? '')));
 
         return trim(preg_replace('/^(?:(?:re|fw|fwd|aw|wg|sv|tr|rv)\s*:\s*)+/u', '', $subject));
+    }
+
+    /**
+     * Whose message a captured row is. The mailbox is ours: a message addressed to the customer that they did not
+     * send is our side's — unless their own side wrote it. A colleague of the customer replying to all is neither
+     * the customer nor us (`other`): "another supplier offered us £1,100" was kept as our quotation, and the reply
+     * counted as our answer. A sender is told apart from us by a verified team sender (the sync's outbound mark)
+     * and by the customer's own company domain; with neither to go on the message stays ours, as before.
+     *
+     * @param list<string> $team addresses the sync verified as ours
+     */
+    private function direction(array $row, string $email, array $team, bool $weWriteFromElsewhere): string
+    {
+        $from = $this->addresses($row['participants']['from'] ?? []);
+        if (in_array($email, $from, true)) {
+            return 'from_customer';
+        }
+        if (! $this->addressedTo($row, $email)) {
+            return 'other';
+        }
+        $private = fn (string $address): ?string => in_array($this->domain($address), self::PUBLIC_DOMAINS, true) ? null : $this->domain($address);
+        $teamDomains = array_filter(array_map($private, $team));
+        $ours = fn (string $address): bool => in_array($address, $team, true) || in_array($private($address), $teamDomains, true);
+        if (array_filter($from, $ours)) {
+            return 'to_customer';
+        }
+        $others = array_diff([...$this->addresses($row['participants']['to'] ?? []), ...$this->addresses($row['participants']['cc'] ?? [])], [$email], $from);
+        // Written to one of us as well as to the customer: somebody else's message.
+        if (array_filter($others, $ours)) {
+            return 'other';
+        }
+        $domain = $private($email);
+        if ($domain === null || ! $from || array_filter($from, fn ($address) => $this->domain($address) !== $domain)) {
+            return 'to_customer';
+        }
+        // From the customer's own company: a colleague's, when we are seen writing from another domain or the
+        // message also goes outside theirs (to us). Where every sender shares their domain, so may we.
+        $leavesTheirDomain = array_filter($others, fn ($address) => $this->domain($address) !== $domain) !== [];
+
+        return $weWriteFromElsewhere || $leavesTheirDomain ? 'other' : 'to_customer';
+    }
+
+    /** Whether the row is addressed to this address, directly or in copy. */
+    private function addressedTo(array $row, string $email): bool
+    {
+        return in_array($email, [...$this->addresses($row['participants']['to'] ?? []), ...$this->addresses($row['participants']['cc'] ?? [])], true);
+    }
+
+    private function domain(string $address): string
+    {
+        return (string) substr(strrchr($address, '@') ?: '', 1);
     }
 
     private function senderMatches(array $row, string $email): bool
