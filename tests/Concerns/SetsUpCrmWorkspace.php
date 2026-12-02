@@ -98,6 +98,9 @@ trait SetsUpCrmWorkspace
                 $table->string('payment_status')->nullable();
             });
         }
+        if (! Schema::hasTable('crm_email_lessons')) {
+            (require database_path('migrations/2026_12_02_120000_create_crm_email_lessons.php'))->up();
+        }
         if (! Schema::hasColumn('crm_lead_assistant', 'approved_quote')) {
             (require database_path('migrations/2026_11_25_160000_add_reviewed_email_records.php'))->up();
         }

@@ -5,24 +5,25 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, BookOpen, Clipboard, Clock3, FileText, ListPlus, Mail, Megaphone, Save, Sparkles, Target } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
-import { failureOf, send } from '../lib/api'
+import { failureOf, params, send } from '../lib/api'
 import { errorText } from '../lib/errors'
 import { timeAgo } from '../lib/format'
 import { Card } from '../ui/Card'
 import { Confirm } from '../ui/Confirm'
+import { InfoTip } from '../ui/InfoTip'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { SectionNav } from '../ui/SectionNav'
 import { useToast } from '../ui/Toast'
 import { assistantKey, MODES, SALES_FIELD, strategyMode, working, type Assistant, type Mode, type Result, type Strategy, type useAssistant } from './assistantData'
-
+import { keep, LEARN_KEY, learnChoice, learnFlag, stored } from './lessonLogic'
 import { OpportunityQuote } from './OpportunityQuote'
 
 const ICONS = { brief: Sparkles, sales_strategy: Target, marketing_strategy: Megaphone, proposal: FileText, reply: Mail, follow_up: Clock3 }
 const CONTEXT_FIELDS = ['customer_fields', 'business_fields', 'activities', 'chats', 'emails', 'whatsapp'] as const
 const OUTPUT_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-a-text'
 type Email = { subject: string; body: string }
-type DraftAction = { focus: string; revise?: Email & { source_id: string; revision: number } }
+type DraftAction = { focus: string; learn?: true; revise?: Email & { source_id: string; revision: number } }
 type Actions = { onEmails: () => void; onUse: (email: Email) => void }
 
 export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onEmails, onUse }: {
@@ -293,8 +294,17 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
   const [confirmFresh, setConfirmFresh] = useState(false)
   const edited = draft.subject !== initial.subject || draft.body !== initial.body
   const [comment, setComment] = useState('')
+  // A manager's comment is remembered for later emails unless they switched that off on this device.
+  const [learn, setLearn] = useState(() => learnChoice(stored(LEARN_KEY)))
+  const chooseLearn = (on: boolean) => { setLearn(on); keep(LEARN_KEY, on ? 'on' : 'off') }
+  const teaching = learnFlag(data.can_review === true, comment, learn)
+  const learned = data.results[mode]?.learned
   const cache = useQueryClient()
   const key = assistantKey(leadId)
+  const forget = useMutation({
+    mutationFn: (id: number) => send('delete', `crm/email-lessons/${id}${params({ for_brand: data.brand.id })}`),
+    onSettled: () => cache.invalidateQueries({ queryKey: key }),
+  })
   const save = useMutation({
     mutationFn: () => send<Assistant>('put', `crm/leads/${leadId}/assistant/review`, {
       mode, revision, source_id: resultId, subject: draft.subject, body: draft.body,
@@ -333,13 +343,25 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
           <textarea className={SALES_FIELD} rows={2} maxLength={600} value={comment} disabled={busy}
             placeholder={t('inquiryDetail.proposal.comment_hint')} onChange={event => setComment(event.target.value)} />
         </label>
+        {data.can_review && <label className="flex cursor-pointer items-center gap-2 text-sm text-a-text">
+          <input type="checkbox" className="h-4 w-4 rounded border-a-border accent-a-accent" checked={learn} disabled={busy} onChange={event => chooseLearn(event.target.checked)} />
+          <span>{t('crm.sales.lessons.remember')}</span>
+          <InfoTip text={t('crm.sales.lessons.remember_tip')} />
+        </label>}
         <div className="flex flex-wrap items-center gap-2">
           {data.results[mode]?.can_revise !== false && <Button type="button" size="sm" className="crm-ai-fill" disabled={busy || save.isPending || !ready || !comment.trim()}
-            onClick={() => onGenerate({ focus: comment.trim(), revise: { source_id: resultId, revision, ...draft } })}>
+            onClick={() => onGenerate({ focus: comment.trim(), ...teaching, revise: { source_id: resultId, revision, ...draft } })}>
             <Sparkles size={15} aria-hidden />{t('inquiryDetail.proposal.revise')}</Button>}
           <Button type="button" size="sm" variant="secondary" disabled={busy || save.isPending}
-            onClick={() => edited ? setConfirmFresh(true) : onGenerate({ focus: comment.trim() })}>{t('inquiryDetail.proposal.fresh')}</Button>
+            onClick={() => edited ? setConfirmFresh(true) : onGenerate({ focus: comment.trim(), ...teaching })}>{t('inquiryDetail.proposal.fresh')}</Button>
         </div>
+        {learned && <Notice tone="success">
+          <span className="font-medium">{t('crm.sales.lessons.learned')}</span> “{learned.text}”
+          <span className="mt-1.5 flex flex-wrap items-center gap-3">
+            {data.can_review && <button type="button" className="font-medium underline" disabled={forget.isPending} onClick={() => forget.mutate(learned.id)}>{t('crm.sales.lessons.undo')}</button>}
+            <Link to={`/crm/settings?tab=business&for_brand=${data.brand.id}`} className="font-medium underline">{t('crm.sales.lessons.all')}</Link>
+          </span>
+        </Notice>}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {data.can_review && <Button type="button" size="sm" variant="secondary" loading={save.isPending} disabled={busy || !ready || (data.reviews?.[mode]?.source_id === resultId && draft.subject === initial.subject && draft.body === initial.body)}
@@ -349,7 +371,7 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
         {href && <a href={href} className="crm-ai-soft inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold"><Mail size={15} aria-hidden />{t('crm.sales.email.open')}</a>}
       </div>
       {confirmFresh && <Confirm title={t('crm.sales.email.replace_edits')} confirm={t('inquiryDetail.proposal.fresh')} danger={false}
-        onClose={() => setConfirmFresh(false)} onConfirm={() => { setConfirmFresh(false); onGenerate({ focus: comment.trim() }) }} />}
+        onClose={() => setConfirmFresh(false)} onConfirm={() => { setConfirmFresh(false); onGenerate({ focus: comment.trim(), ...teaching }) }} />}
       {save.error && <Notice tone="danger">{failureOf(save.error).code === 'strategy_changed'
         ? <button type="button" className="underline" onClick={async () => {
           await cache.invalidateQueries({ queryKey: key })

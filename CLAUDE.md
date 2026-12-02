@@ -414,6 +414,15 @@ or add the next dated one, at the end of a session.
   `Crm\EmailTermsGuard`. A document is current or `reference_only` (background: never the source of a price or a
   promise, in the CRM and in the chat); Word files are read by `App\Support\DocxText`. A fix to what a draft says starts
   with what the writer was handed: change the instructions only together with the context or the check they rest on.
+- What the writer is taught (owner 2026-12-02, "learn from our revised emails"; `docs/crm-workspace.md` "What the writer
+  is taught"): a manager's comment on a draft is kept as a rule only when they asked (`learn`, the tick under the
+  comment), restated by the writer in the same call (`EmailDraftPrompt::lesson()`) and written only by
+  `Crm\EmailLessons` (`crm_email_lessons`, 40 a brand). A lesson says how to write, never what to charge or promise:
+  `EmailLessons::refusal()` refuses money, terms and contact details, and no check reads a lesson as support. A new
+  source of learning (an approved edit, an inbox reply) goes through `EmailLessons::learn()` and its refusals; lessons
+  reach the writer only as `writing_style.lessons_from_corrections`. Whether a follow-up is due is
+  `conversation.state.follow_up` (arithmetic in `EmailDraftBrief::state()`), never the writer's reading of the dates;
+  the terms guard reads every draft and every sentence, whatever the writer reported about itself.
 
 ## Time-Planner-workspace code rules
 

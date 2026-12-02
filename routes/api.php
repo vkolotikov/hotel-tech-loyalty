@@ -1686,6 +1686,11 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                     ->whereNumber('inquiry')->middleware('throttle:12,1,crm-lead-assistant');
                 Route::put('leads/{inquiry}/assistant/quote', [\App\Http\Controllers\Api\V1\Admin\Crm\LeadAssistantController::class, 'quote'])->whereNumber('inquiry');
                 Route::put('leads/{inquiry}/assistant/review', [\App\Http\Controllers\Api\V1\Admin\Crm\LeadAssistantController::class, 'review'])->whereNumber('inquiry');
+                // What the email writer was taught by a manager's comment on a draft (EmailLessons, 2026-12-02).
+                Route::get('email-lessons', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'index']);
+                Route::post('email-lessons', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'store'])->middleware('throttle:30,1,crm-email-lessons');
+                Route::put('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'update'])->whereNumber('id');
+                Route::delete('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'destroy'])->whereNumber('id');
                 Route::get('bootstrap', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'bootstrap']);
                 Route::get('pulse', [\App\Http\Controllers\Api\V1\Admin\PulseController::class, 'show']);
                 Route::get('today', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'today']);

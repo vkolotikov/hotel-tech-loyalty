@@ -23,6 +23,8 @@ final class LeadAssistantController extends Controller
             $assistant->start($inquiry, $brand, $request->attributes->get('workspace_org'), $request->validate([
                 'mode' => ['required', Rule::in(LeadAssistant::MODES)],
                 'language' => 'required|in:en,de,fr,es,ru',
+                // Remember the comment for later emails: a manager's choice, checked again when the draft is written.
+                'learn' => 'sometimes|boolean',
                 ...EmailDraftRevision::rules(true),
             ]), (int) $request->user()->id);
         }

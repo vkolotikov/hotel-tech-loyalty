@@ -26,7 +26,7 @@ final class LeadAssistantWriter
 
     private const TERMS_CORRECTION = 'Nobody authorised a change to payment or agreed terms. Remove this sentence and put the suspected mismatch in a review note for staff:';
 
-    public function __construct(private LeadAssistantContext $context, private AiUsageService $usage) {}
+    public function __construct(private LeadAssistantContext $context, private AiUsageService $usage, private EmailLessons $lessons) {}
 
     public function generate(Inquiry $lead, Brand $brand, Organization $org, User $user, array $run, array $strategies, string $feature = 'crm_sales_assistant'): array
     {
@@ -72,6 +72,11 @@ final class LeadAssistantWriter
             }
             $input['manager_guidance'] = array_slice($guidance, -6);
             $meta['manager_guidance'] = $input['manager_guidance'];
+            // A manager's comment may also teach the writer for every later draft (EmailLessons): asked for with the comment.
+            $learns = ! empty($run['learn']) && $focus !== '' && CrmAccess::isManager($user);
+            if ($learns) {
+                $input['learn_from_comment'] = true;
+            }
             // One currency for the email and for every note beside it, settled before anything is written.
             $input['pricing'] = EmailPricing::settle($input);
             $meta['coverage'] += ['currency' => $input['pricing']['currency'], 'currency_basis' => $input['pricing']['currency_basis']];
@@ -133,11 +138,32 @@ final class LeadAssistantWriter
         $write = fn (array $context, bool $retry = false) => $this->request($ask, $mode, $email, $run['language'], $run['focus'] ?? '', $context, $retry);
         $raw = $write($input);
         $result = $this->result($raw, $mode, $email, $run['language']);
+        if ($mode === 'follow_up' && $result['decision'] === 'wait'
+            && (EmailDraftBrief::from($input)['conversation']['state']['follow_up']['due'] ?? false)) {
+            // A person asked for this follow-up and the dates call for one (audit: a "wait" five days after our
+            // last message, "no additional follow-up was requested"). Asked once more; a second wait stands,
+            // because only the thread can hold a date the buyer named.
+            try {
+                $again = $write($input + ['follow_up_asked_again' => true]);
+                [$raw, $result] = [$again, $this->result($again, $mode, $email, $run['language'])];
+            } catch (CrmAssistantGenerationFailed $error) {
+                Log::error('CRM assistant follow-up could not be asked again', ['organization_id' => $org->id, 'brand_id' => $brand->id,
+                    'stage' => $error->stage, 'reason' => $error->reason, 'http_status' => $error->httpStatus]);
+            } catch (AiHelperRefused $error) {
+                if ($error->errorCode !== 'ai_budget_used_up') {
+                    throw $error;
+                }
+            }
+        }
         if ($email && $result['decision'] === 'draft') {
-            $result = $this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand);
+            $result = $this->notedOpenPoints($this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand), $input, $run['language']);
         }
         if (isset($run['revise']) && $result['decision'] !== 'draft') {
             throw new AiHelperRefused('draft_revision_failed', $result['reason'], 422);
+        }
+        if (! empty($learns) && $result['decision'] === 'draft' && ($lesson = $this->text($raw['lesson'] ?? '', 300)) !== ''
+            && ($learned = $this->lessons->learn($brand, $user, $lead, $lesson)) !== null) {
+            $meta['learned'] = ['id' => $learned['id'], 'text' => $learned['text']];
         }
 
         return [...$result, ...$meta];
@@ -147,19 +173,20 @@ final class LeadAssistantWriter
     {
         $priced = $this->pricedDraft($original, $input);
         $unsafe = $this->text($raw['unsafe_statement'] ?? '', 1200);
-        // A payment hold, a refund, a cancellation or a waiver nobody authorised is an unsafe sentence too.
-        $terms = $unsafe === '' ? EmailTermsGuard::sentence($original['subject']."\n".$original['body'], $input) : null;
-        if ($priced !== null && $unsafe === '' && $terms === null) {
+        // A payment hold, a refund, a cancellation or a waiver nobody authorised is an unsafe sentence too, and it
+        // is looked for whatever the writer reported about itself: a draft that owned up to one sentence shipped another.
+        $terms = $this->refusedTerms($original['subject']."\n".$original['body'], $input);
+        if ($priced !== null && $unsafe === '' && ! $terms) {
             return $this->notedProjectPrice($priced, $input, $run['language']);
         }
-        if (empty($input['project_evidence']['approved_quote']) || $terms !== null) {
+        if (empty($input['project_evidence']['approved_quote']) || $terms) {
             $corrections = array_values(array_filter([$priced === null ? $this->priceCorrection($original, $input) : '', $unsafe,
-                $terms === null ? '' : self::TERMS_CORRECTION.' '.$terms]));
+                $terms ? self::TERMS_CORRECTION.' '.implode(' ', $terms) : '']));
             try {
                 $edit = $write($input + ['corrections' => $corrections, 'candidate_to_correct' => $original['body']], true);
                 $candidate = $this->result($edit, $run['mode'], true, $run['language'], 'correction');
                 if ($candidate['decision'] === 'draft' && trim($edit['unsafe_statement'] ?? '') === ''
-                    && EmailTermsGuard::sentence($candidate['subject']."\n".$candidate['body'], $input) === null) {
+                    && ! $this->refusedTerms($candidate['subject']."\n".$candidate['body'], $input)) {
                     $corrected = $this->pricedDraft($candidate, $input);
                     if ($corrected !== null) {
                         return $this->notedProjectPrice($corrected, $input, $run['language']);
@@ -175,7 +202,44 @@ final class LeadAssistantWriter
             }
         }
 
-        return $this->safeRemainder($original, $input, $unsafe !== '' ? $unsafe : (string) $terms, $run['language'], $terms !== null);
+        return $this->safeRemainder($original, $input, array_values(array_filter([$unsafe, ...$terms])), $run['language'], (bool) $terms);
+    }
+
+    /** Every sentence the terms guard refuses, not the first alone: a refund kept beside a removed payment hold is no fix. */
+    private function refusedTerms(string $text, array $input): array
+    {
+        $found = [];
+        while (count($found) < 8 && ($sentence = EmailTermsGuard::sentence($text, $input)) !== null) {
+            $found[] = $sentence;
+            $text = str_replace($sentence, ' ', $text);
+        }
+
+        return $found;
+    }
+
+    /**
+     * The customer email names two or three open points; the list is the colleague's (audit: twelve pending items in
+     * two sentences of a 225-word reply). The email is not rewritten here: a long draft with a long list gets a note.
+     */
+    private function notedOpenPoints(array $draft, array $input, string $staffLanguage): array
+    {
+        if ($draft['decision'] !== 'draft' || count($draft['unanswered'] ?? []) <= 3) {
+            return $draft;
+        }
+        // The company's own style often names its length ("120–220 words"); where it does not, 200.
+        $style = ($input['our_business']['email_instructions'] ?? '').' '.($input['our_business']['voice'] ?? '');
+        $limit = preg_match('/\b\d{2,3}\s*(?:[–—-]|to)\s*(\d{2,3})\s*(?:words|Wörter|mots|palabras|слов)/iu', $style, $found) ? (int) $found[1] : 200;
+        if ($this->words($draft['body']) <= $limit) {
+            return $draft;
+        }
+        $draft['review_notes'] = array_slice(array_values(array_unique([trans('crm_email.check_open_points', [], $staffLanguage), ...$draft['review_notes']])), 0, 3);
+
+        return $draft;
+    }
+
+    private function words(string $text): int
+    {
+        return count(preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: []);
     }
 
     /** What to put right about an amount: the wrong currency is named, so the correction is not another guess. */
@@ -216,14 +280,15 @@ final class LeadAssistantWriter
             ? [...$result, 'subject' => $subject, 'body' => $body] : null;
     }
 
-    private function safeRemainder(array $draft, array $input, string $unsafe, string $staffLanguage, bool $terms = false): array
+    /** @param list<string> $unsafe every sentence that has to come out: the writer's own report and the guard's findings */
+    private function safeRemainder(array $draft, array $input, array $unsafe, string $staffLanguage, bool $terms = false): array
     {
         $tag = $draft['email_language'] ?: ($input['contact']['preferred_language'] ?? $staffLanguage);
         $language = strtolower(strtok($tag ?: $staffLanguage, '-_') ?: $staffLanguage);
         $quote = $input['project_evidence']['approved_quote'];
         $keep = function (string $sentence) use ($unsafe, $input, $quote, $language): ?string {
             $sentence = trim($sentence);
-            if ($sentence === '' || ($unsafe !== '' && (str_contains($sentence, $unsafe) || str_contains($unsafe, $sentence)))) {
+            if ($sentence === '' || array_any($unsafe, fn ($refused) => str_contains($sentence, $refused) || str_contains($refused, $sentence))) {
                 return null;
             }
             $filled = LeadQuote::fillAmounts($sentence, $quote, $language);
@@ -239,6 +304,13 @@ final class LeadAssistantWriter
             }
         }
         $body = implode("\n\n", $paragraphs);
+        // What is left is read once more: a sentence cut differently here than in the guard must not slip back in.
+        foreach ($this->refusedTerms($body, $input) as $refused) {
+            $body = trim(str_replace($refused, '', $body));
+        }
+        if (EmailTermsGuard::sentence($draft['subject'], $input) !== null) {
+            $draft['subject'] = trans('crm_email.enquiry_subject', [], $language);
+        }
         if (! EmailPriceCheck::supported($draft['subject']."\n".$body, $input)) {
             // A separate tax or discount clause can change the meaning of an otherwise valid amount.
             $draft['subject'] = trans('crm_email.enquiry_subject', [], $language);
@@ -248,7 +320,7 @@ final class LeadAssistantWriter
             $body = trim($body."\n\n".trans('crm_email.confirm_details', [], $language));
         }
         $draft['body'] = $body;
-        $note = $terms ? 'check_terms' : ($unsafe !== '' ? 'check_specification' : (($quote['status'] ?? '') === 'valid' ? 'check_agreement' : 'check_price'));
+        $note = $terms ? 'check_terms' : ($unsafe ? 'check_specification' : (($quote['status'] ?? '') === 'valid' ? 'check_agreement' : 'check_price'));
         $draft['review_notes'] = array_slice(array_values(array_unique([...$draft['review_notes'], trans('crm_email.'.$note, [], $staffLanguage)])), 0, 3);
 
         return $draft;
@@ -271,6 +343,11 @@ final class LeadAssistantWriter
                 'email_language' => $str, 'intent' => $str, 'unanswered' => $reviewNotes, 'next_step' => $str,
                 'subject' => $str, 'body' => $str, 'review_notes' => $reviewNotes, 'unsafe_statement' => $str]
             : ['summary' => $str, 'sections' => ['type' => 'array', 'items' => $this->object(['title' => $str, 'body' => $str])], 'review_notes' => $reviewNotes];
+        $learn = ! empty($context['learn_from_comment']) && ! $retry;
+        unset($context['learn_from_comment']);
+        if ($learn) {
+            $fields['lesson'] = $str;
+        }
         if ($mode === 'brief') {
             $fields['signals'] = $this->object([
                 'intent' => ['type' => 'string', 'enum' => InquiryCategory::values()],
@@ -289,6 +366,13 @@ PROMPT;
         }
         if (isset($context['editable_draft'])) {
             $instructions .= "\nRevise the editable draft using the staff comment. Preserve the user's useful edits and previously authorised terms that still apply.";
+        }
+        if ($learn) {
+            $instructions .= "\n".EmailDraftPrompt::lesson();
+        }
+        if (! empty($context['follow_up_asked_again'])) {
+            unset($context['follow_up_asked_again']);
+            $instructions .= "\nYou answered wait. The colleague asked for this follow-up now and conversation.state.follow_up.due is true, so write it. Answer wait again only if a message in the timeline names a later date for the buyer's decision or reply that has not passed, and then name that date in the reason.";
         }
         if ($retry) {
             $instructions .= "\nCorrect only the identified price or unsafe statement in the candidate. Preserve accurate wording and offer a practical next step where needed.";

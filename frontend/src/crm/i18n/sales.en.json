@@ -111,6 +111,32 @@
     "reply_missing": "This draft uses the lead history. No captured inbound email was available.",
     "edit_hint": "Review the draft before sending. The CRM retains the generated version."
   },
+  "lessons": {
+    "remember": "Remember this for future emails",
+    "remember_tip": "Your comment is restated as one general rule and every later draft is written with it. A price, a discount or a detail of this customer is never remembered.",
+    "learned": "Remembered for future emails:",
+    "undo": "Undo",
+    "all": "All rules",
+    "title": "What the email writer has learned",
+    "description": "Rules taken from your comments on drafts. Every email draft for this brand is written with the ones in use.",
+    "count": "{{used}} of {{limit}} in use",
+    "empty": "Nothing yet. Comment on a draft, keep “Remember this for future emails” ticked and revise it: the rule appears here.",
+    "rule": "Rule",
+    "in_use": "In use",
+    "add": "Add a rule yourself",
+    "add_placeholder": "For example: lead with the price and keep a first reply under 150 words.",
+    "from_comment": "From a comment",
+    "by_hand": "Added by hand",
+    "errors": {
+      "short": "A rule needs a few words.",
+      "long": "A rule is one short instruction.",
+      "money": "A rule says how to write. A price, a discount or a currency belongs in a quote or in the knowledge answers.",
+      "terms": "A rule says how to write. Payment and cancellation terms belong in the business profile.",
+      "contact": "A rule carries no address, link or phone number.",
+      "full": "The list is full. Remove a rule before adding another.",
+      "known": "This rule is already in the list."
+    }
+  },
   "quote": {
     "title": "Approved quote for this opportunity",
     "reference": "Quote reference",

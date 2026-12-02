@@ -8,6 +8,7 @@ return [
     'check_specification' => 'Offene Spezifikationen oder Termine vor einer Zusage bestätigen.',
     'check_terms' => 'Ein Satz zu Zahlung oder vereinbarten Bedingungen wurde entfernt: Niemand hat ihn freigegeben. Ergänzen Sie eine Anweisung im Kommentar, wenn er gesagt werden soll.',
     'check_project_price' => 'Für diese Anfrage wurde bereits ein Preis genannt, und dieser Entwurf nennt einen anderen Betrag. Prüfen Sie, welcher gilt.',
+    'check_open_points' => 'Dieser Entwurf ist lang und nennt viele offene Punkte. Behalten Sie die zwei oder drei, die über den Auftrag entscheiden; der Rest kann mit dem Korrekturabzug oder dem Angebot folgen.',
     'suppressed' => 'Diese Adresse steht auf der E-Mail-Sperrliste.',
     'opted_out' => 'Der Kontakt hat Vertriebs-E-Mails abbestellt.',
     'declined' => 'Diese Verkaufschance wurde abgelehnt oder verloren.',

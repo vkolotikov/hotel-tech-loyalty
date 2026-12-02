@@ -17,10 +17,10 @@ const original: Coverage = {
   email_state: 'captured', strategies: [], reply_to: { channel: 'email', subject: 'Prototype timing' },
 }
 
-function render(coverage: Coverage, decision: 'draft' | 'internal_action' = 'draft', plan: Partial<Result> = {}) {
+function render(coverage: Coverage, decision: 'draft' | 'internal_action' = 'draft', plan: Partial<Result> = {}, state: Partial<Assistant> = {}) {
   const client = new QueryClient()
   client.setQueryData<Assistant>(assistantKey(41), {
-    brand: { id: 1, name: 'Studio' }, revision: 1, strategies: {}, run: null,
+    ...state, brand: { id: 1, name: 'Studio' }, revision: 1, strategies: {}, run: null,
     results: { reply: { id: 'reply', generated_at: '2026-11-24T10:00:00Z', subject: 'Proof', body: 'Friday works.',
       review_notes: ['Verify the finish internally.', 'Check the date.', 'Confirm the sample.', 'Fourth note.'], new_correspondence: true, decision, reason: 'Engineering owes an answer.', coverage, ...plan } },
   })
@@ -72,6 +72,23 @@ describe('response email sources', () => {
     expect(render(original)).not.toContain('crm.sales.email.no_style')
     const held = render({ ...original, style_fields: 0 }, 'internal_action', plan)
     for (const word of ['crm.sales.email.unanswered_hint', 'crm.sales.email.no_style']) expect(held).not.toContain(word)
+  })
+
+  it('lets a manager have a comment remembered, and shows what a draft taught with a way back', () => {
+    const learned = { id: 7, text: 'Lead with the price and the production time.' }
+    // Teaching the writer is a manager's: staff are not offered the choice.
+    expect(render(original)).not.toContain('crm.sales.lessons.remember')
+    const manager = render(original, 'draft', { learned }, { can_review: true })
+    expect(manager).toMatch(/<input type="checkbox"[^>]*checked=""/)
+    expect(manager).toContain('crm.sales.lessons.remember')
+    expect(manager).toContain('crm.sales.lessons.learned')
+    expect(manager).toContain(learned.text)
+    expect(manager).toContain('crm.sales.lessons.undo')
+    expect(manager).toContain('/crm/settings?tab=business&amp;for_brand=1')
+    // Everyone sees what the writer was taught; taking it back is a manager's.
+    const staff = render(original, 'draft', { learned })
+    expect(staff).toContain(learned.text)
+    expect(staff).not.toContain('crm.sales.lessons.undo')
   })
 
   it('says which currency the draft was written in and what settled it', () => {

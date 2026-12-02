@@ -111,6 +111,32 @@
     "reply_missing": "Ce brouillon utilise l’historique du prospect. Aucun e-mail entrant enregistré n’était disponible.",
     "edit_hint": "Relisez le brouillon avant l’envoi. Le CRM conserve la version générée."
   },
+  "lessons": {
+    "remember": "Retenir pour les prochains e-mails",
+    "remember_tip": "Votre commentaire est reformulé en une règle générale et chaque brouillon suivant est rédigé avec elle. Un prix, une remise ou un détail de ce client n’est jamais retenu.",
+    "learned": "Retenu pour les prochains e-mails :",
+    "undo": "Annuler",
+    "all": "Toutes les règles",
+    "title": "Ce que l’assistant e-mail a appris",
+    "description": "Règles tirées de vos commentaires sur les brouillons. Chaque brouillon d’e-mail de cette marque est rédigé avec celles qui sont actives.",
+    "count": "{{used}} sur {{limit}} actives",
+    "empty": "Rien pour l’instant. Commentez un brouillon, laissez « Retenir pour les prochains e-mails » coché et révisez-le : la règle apparaît ici.",
+    "rule": "Règle",
+    "in_use": "Active",
+    "add": "Ajouter une règle vous-même",
+    "add_placeholder": "Par exemple : commencez par le prix et gardez la première réponse sous 150 mots.",
+    "from_comment": "Tirée d’un commentaire",
+    "by_hand": "Ajoutée à la main",
+    "errors": {
+      "short": "Une règle demande quelques mots.",
+      "long": "Une règle est une instruction courte.",
+      "money": "Une règle dit comment écrire. Un prix, une remise ou une devise a sa place dans un devis ou dans les réponses de la base de connaissances.",
+      "terms": "Une règle dit comment écrire. Les conditions de paiement et d’annulation ont leur place dans le profil de l’entreprise.",
+      "contact": "Une règle ne contient ni adresse, ni lien, ni numéro de téléphone.",
+      "full": "La liste est pleine. Supprimez une règle avant d’en ajouter une autre.",
+      "known": "Cette règle figure déjà dans la liste."
+    }
+  },
   "quote": {
     "title": "Devis validé pour cette affaire",
     "reference": "Référence du devis",

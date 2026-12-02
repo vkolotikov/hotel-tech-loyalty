@@ -606,6 +606,35 @@ buyer who asks about one. A message that continues a conversation is planned for
 
 Not changed: the saved business profile and knowledge answers are read, never written, by all of this.
 
+### What the writer is taught (2026-12-02)
+
+Owner 2026-12-02: "learn from our revised emails, when I do Comment for the AI and regenerate". A manager's comment
+on a draft can be kept as a rule for every later email of the brand.
+
+- **How one is learned.** Under the comment box a manager sees **Remember this for future emails**, ticked unless they
+  switched it off on that device. The request carries `learn`; `LeadAssistant::start()` keeps it on the run only for an
+  email mode with a comment, and `LeadAssistantWriter` asks for a lesson only when the person who asked is a manager.
+  The same call that writes the email then has one more field, `lesson`, and one more paragraph
+  (`EmailDraftPrompt::lesson()`): restate the comment as one instruction of at most 30 words that would hold for any
+  customer, or leave it empty when the comment is about this customer, this enquiry, a price, a term or a date. The
+  writer sees the enquiry, which is how it tells a way of writing from a fact of one deal. No second call, no extra wait.
+- **What is refused.** `App\Services\Crm\EmailLessons` is the table's one writer. `EmailLessons::refusal()` refuses a
+  text with an amount, a percentage or a currency (`money`), a sentence the terms guard would stop (`terms`), an
+  address, link or phone number (`contact`), fewer than 12 characters or more than 240. The same instruction said
+  again (eight in ten of its words) is not kept twice, and a brand keeps 40 at most. A draft is never held up by what
+  could not be learned from it: nothing is kept and nothing is said.
+- **How it is used.** `LeadAssistantContext` hands the brand's active lessons, oldest first, as `email_lessons`;
+  `EmailDraftBrief` puts them in `writing_style.lessons_from_corrections`; the instructions rank them after the
+  company's own `email_instructions` and say a lesson never stands behind a price, a term or a promise. No check
+  (`EmailPriceCheck`, `EmailTermsGuard`) reads a lesson. `coverage.lessons` is how many a draft was written with.
+- **In sight, and taken back.** The draft that taught a rule shows it ("Remembered for future emails: …") with **Undo**
+  for a manager; `LeadAssistant::data()` stops reporting it once it is removed or switched off. The whole list is in
+  **Settings → Business profile → What the email writer has learned** (`sales/EmailLessonsCard.tsx`,
+  `admin/crm/email-lessons`: everyone reads, a manager adds a rule by hand, rewords, switches off, removes).
+- **Not learned from.** A staff member's comment, a comment without the tick, the email a manager edits by hand and
+  approves (that stays an example for the same customer), and the full admin's proposal screen.
+- Cases: `tests/Feature/CrmWorkspace/EmailLessonsTest.php`; the screens' rules are `sales/lessonLogic.ts`.
+
 ### Lead navigation and FDS Cards pricing
 
 **Open value** on Leads, Today and Insights shows one total. FDS Cards and its organisation's all-brand view report in euros. Other brands use the venue

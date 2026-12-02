@@ -111,6 +111,32 @@
     "reply_missing": "Dieser Entwurf verwendet den Lead-Verlauf. Es gab keine erfasste eingehende E-Mail.",
     "edit_hint": "Prüfen Sie den Entwurf vor dem Senden. Das CRM speichert die erstellte Version."
   },
+  "lessons": {
+    "remember": "Für künftige E-Mails merken",
+    "remember_tip": "Ihr Kommentar wird als eine allgemeine Regel festgehalten, und jeder spätere Entwurf wird damit geschrieben. Ein Preis, ein Rabatt oder ein Detail dieses Kunden wird nie gemerkt.",
+    "learned": "Für künftige E-Mails gemerkt:",
+    "undo": "Rückgängig",
+    "all": "Alle Regeln",
+    "title": "Was der E-Mail-Assistent gelernt hat",
+    "description": "Regeln aus Ihren Kommentaren zu Entwürfen. Jeder E-Mail-Entwurf dieser Marke wird mit den aktiven Regeln geschrieben.",
+    "count": "{{used}} von {{limit}} aktiv",
+    "empty": "Noch nichts. Kommentieren Sie einen Entwurf, lassen Sie „Für künftige E-Mails merken“ angehakt und überarbeiten Sie ihn: Die Regel erscheint hier.",
+    "rule": "Regel",
+    "in_use": "Aktiv",
+    "add": "Selbst eine Regel hinzufügen",
+    "add_placeholder": "Zum Beispiel: Beginnen Sie mit dem Preis und halten Sie die erste Antwort unter 150 Wörtern.",
+    "from_comment": "Aus einem Kommentar",
+    "by_hand": "Von Hand hinzugefügt",
+    "errors": {
+      "short": "Eine Regel braucht ein paar Wörter.",
+      "long": "Eine Regel ist eine kurze Anweisung.",
+      "money": "Eine Regel sagt, wie geschrieben wird. Ein Preis, ein Rabatt oder eine Währung gehört in ein Angebot oder in die Wissensantworten.",
+      "terms": "Eine Regel sagt, wie geschrieben wird. Zahlungs- und Stornobedingungen gehören ins Unternehmensprofil.",
+      "contact": "Eine Regel enthält keine Adresse, keinen Link und keine Telefonnummer.",
+      "full": "Die Liste ist voll. Entfernen Sie eine Regel, bevor Sie eine weitere hinzufügen.",
+      "known": "Diese Regel steht bereits in der Liste."
+    }
+  },
   "quote": {
     "title": "Freigegebenes Angebot für dieses Projekt",
     "reference": "Angebotsreferenz",

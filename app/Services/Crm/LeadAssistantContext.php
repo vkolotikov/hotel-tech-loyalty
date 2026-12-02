@@ -18,6 +18,7 @@ use App\Services\Integrations\CrmWhatsApp;
 use App\Services\KnowledgeService;
 use App\Services\Portal\PortalBootstrap;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
 
 final class LeadAssistantContext
 {
@@ -57,6 +58,12 @@ final class LeadAssistantContext
             if (! $multiple) {
                 $whatsapp = $this->whatsapp->assistantHistory($guest);
             }
+        }
+        // The mail bridge stored every message eight hours late (audit 2026-12-01). A time after now is that skew
+        // showing: day counts run short by it and email sorts late against notes, chat and WhatsApp. Said once a run.
+        $ahead = collect($email['messages'])->max(fn ($row) => (strtotime((string) ($row['sent_at'] ?? '')) ?: 0) - now()->getTimestamp());
+        if ($ahead > 300) {
+            Log::warning('CRM mail times are ahead of the clock', ['organization_id' => $org->id, 'brand_id' => $brand->id, 'seconds_ahead' => $ahead]);
         }
         $capturedEmails = count($email['messages']);
         $email['messages'] = AssistantEmailText::messages($email['messages']);
@@ -149,6 +156,8 @@ final class LeadAssistantContext
                 // What the record and the whole captured conversation say about money (email drafts only).
                 ...($draft ? ['pricing' => EmailPricing::evidence($lead, $guest, $org, $email['messages'], $whatsapp['messages'], $activities)] : []),
                 'chatbot_guidance' => $behavior->exists ? $behavior->only(['identity', 'goal', 'tone', 'core_rules', 'custom_instructions', 'sales_style']) : [],
+                // What a manager's comments on earlier drafts taught the writer, for every customer of this brand.
+                ...($draft ? ['email_lessons' => $lessons = EmailLessons::forWriter($brand)] : []),
                 'content_planner_fields' => array_values(array_diff(array_keys((array) $profile['inherited']), array_keys((array) $profile['manual']))),
                 'reviewed_strategies' => array_map(fn ($strategy) => $strategy['body'], $reviewed),
             ],
@@ -172,6 +181,7 @@ final class LeadAssistantContext
                 'message_times' => CustomerCorrespondence::times($email['messages'], $whatsapp['messages'], $chat, $activities, $multiple ? [] : $previous),
                 'strategies' => array_keys($reviewed),
                 'style_fields' => count(array_filter(Arr::only((array) $profile['fields'], ['email_instructions', 'voice', 'guidelines']), 'filled')),
+                'lessons' => count($lessons ?? []),
                 'reply_to' => $mode === 'reply' && $target ? Arr::only($target, ['channel', 'subject']) : null,
             ],
         ];

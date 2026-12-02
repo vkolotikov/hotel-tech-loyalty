@@ -8,6 +8,7 @@ return [
     'check_specification' => 'Confirm the outstanding specification or timing before making a commitment.',
     'check_terms' => 'A sentence about payment or agreed terms was removed: nobody authorised it. Add an instruction in the comment if it should be said.',
     'check_project_price' => 'A price was already given for this enquiry, and this draft states a different figure. Check which applies.',
+    'check_open_points' => 'This draft is long and names many open points. Keep the two or three that decide the order; the rest can go with the proof or the quotation.',
     'suppressed' => 'This address is on the email suppression list.',
     'opted_out' => 'The contact has opted out of sales email.',
     'declined' => 'This opportunity is marked as declined or lost.',

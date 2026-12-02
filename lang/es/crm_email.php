@@ -8,6 +8,7 @@ return [
     'check_specification' => 'Confirma las especificaciones o el plazo pendiente antes de comprometerte.',
     'check_terms' => 'Se retiró una frase sobre el pago o las condiciones acordadas: nadie la autorizó. Añada una instrucción en el comentario si debe decirse.',
     'check_project_price' => 'Ya se dio un precio para esta solicitud, y este borrador indica otra cifra. Compruebe cuál se aplica.',
+    'check_open_points' => 'Este borrador es largo y enumera muchos puntos pendientes. Conserve los dos o tres que deciden el pedido; el resto puede ir con la prueba o el presupuesto.',
     'suppressed' => 'Esta dirección figura en la lista de exclusión de correo.',
     'opted_out' => 'El contacto ha rechazado los correos comerciales.',
     'declined' => 'Esta oportunidad figura como rechazada o perdida.',

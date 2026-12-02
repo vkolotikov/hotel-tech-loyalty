@@ -4,6 +4,7 @@ import { Building2, ClipboardList, Columns3, Mails, MessageSquareReply, Settings
 import { useBoot } from '../CrmProvider'
 import { Page } from '../ui/Page'
 import { SectionNav, type Section } from '../ui/SectionNav'
+import { EmailLessonsCard } from '../sales/EmailLessonsCard'
 import { SalesProfileTab } from '../sales/SalesProfileTab'
 import { AccountTab } from './AccountTab'
 import { CannedTab } from './CannedTab'
@@ -54,7 +55,10 @@ export function SettingsPage() {
         {tab === 'forms' && <LeadFormsTab />}
         {tab === 'fields' && <CustomFieldsTab canManage={can.manage_pipelines} />}
         {tab === 'templates' && <TemplatesTab canManage={can.manage_templates === true} />}
-        {tab === 'business' && <SalesProfileTab canEdit={can.manage_integrations === true} />}
+        {tab === 'business' && <>
+          <SalesProfileTab canEdit={can.manage_integrations === true} />
+          <EmailLessonsCard canEdit={can.manage_integrations === true} />
+        </>}
         {tab === 'account' && <AccountTab />}
       </div>
     </Page>
