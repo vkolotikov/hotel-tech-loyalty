@@ -1,1 +1,0 @@
-import{t as e}from"./vendor-react-B90Q-QDl.js";import{N as t}from"./index-CLzAIjGX.js";import{t as n}from"./CrmEmailHistory-Du_lpx4N.js";var r=e();function i({resource:e,id:i}){let a=t();return(0,r.jsx)(`div`,{"data-workspace":``,"data-theme":a.theme_style===`light`?`light`:`dark`,className:`rounded-2xl`,children:(0,r.jsx)(n,{resource:e,id:i})})}export{i as t};
