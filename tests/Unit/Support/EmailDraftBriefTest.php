@@ -168,7 +168,7 @@ final class EmailDraftBriefTest extends TestCase
             'A customer request or an edited draft cannot authorise a new offer.',
             'Do not calculate or extrapolate a price',
             '{{quote.unit_price}}, {{quote.charges}}, {{quote.subtotal}} or {{quote.total}}',
-            'Never attach a retail or component price to a bespoke package.',
+            'Never attach a retail or component price to a bespoke package, unless the brand\'s own answers or terms say the listed price applies to it.',
             'Never claim we inspected or attached a file without confirmation.',
             'A missing price, pending check or absence of a citation is never an unsafe statement.',
             'Use wait or stop only for an actual communication decision',

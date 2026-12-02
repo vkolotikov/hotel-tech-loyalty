@@ -98,6 +98,9 @@ final class EmailDraftBrief
                 'reply_target' => $target,
             ],
         ];
+        if (self::unseenAttachment($timeline, $target)) {
+            $brief['conversation']['state']['unseen_attachment'] = true;
+        }
         foreach (['our_business_fields_not_reviewed_in_crm', 'pricing', 'customer_account', 'reviewed_customer_business', 'unreviewed_discovery', 'reviewed_strategies'] as $key) {
             if ($brief[$key] === []) {
                 unset($brief[$key]);
@@ -114,6 +117,27 @@ final class EmailDraftBrief
         return [...$brief, ...array_diff_key($input, array_flip($used))];
     }
 
+    /**
+     * Whether the customer sent a file we have not answered for: the message to answer says so, or an email of
+     * theirs since our last message does. The file itself is not among what the writer is handed.
+     */
+    public static function unseenAttachment(array $timeline, ?array $target): bool
+    {
+        if ($target && EmailAttachmentHints::mentioned((string) ($target['subject'] ?? ''), (string) ($target['body'] ?? ''))) {
+            return true;
+        }
+        $said = false;
+        foreach ($timeline as $row) {
+            if ($row['from'] === 'us') {
+                $said = false;
+            } elseif ($row['from'] === 'customer' && ! empty($row['says_a_file_came_with_it'])) {
+                $said = true;
+            }
+        }
+
+        return $said;
+    }
+
     /** Every captured message of every channel as one conversation, oldest first. */
     public static function timeline(array $conversation): array
     {
@@ -124,7 +148,10 @@ final class EmailDraftBrief
                 'subject' => $row['subject'] ?? '', 'body' => $row['body'] ?? '',
                 'customer_quoted_our_words' => $row['customer_quoted_team_text'] ?? '',
                 'quoted_earlier_message' => $row['quoted_context'] ?? '',
-                'awaiting_our_reply' => ($row['reply_status'] ?? '') === 'needs_reply'];
+                'awaiting_our_reply' => ($row['reply_status'] ?? '') === 'needs_reply',
+                // The mail service hands over a message's words and nothing of its attachments: their words say a file came.
+                'says_a_file_came_with_it' => ($row['direction'] ?? '') === 'from_customer'
+                    && EmailAttachmentHints::mentioned((string) ($row['subject'] ?? ''), (string) ($row['body'] ?? ''))];
         }
         foreach ($conversation['recent_whatsapp_messages'] ?? [] as $row) {
             $rows[] = ['at' => $row['sent_at'] ?? null, 'channel' => 'whatsapp',

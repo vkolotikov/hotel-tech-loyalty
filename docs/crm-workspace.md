@@ -676,6 +676,35 @@ changed here. Cases: `EmailAuditRegressionTest`, `EmailReviewFixesTest` (feature
 - **Mail times.** The bridge stores each message eight hours later than it was sent (proof in the brief). That is
   fixed in the bridge's own repository, not here; a message time later than now is logged once a run.
 
+### The owner's facts, and a file the assistant cannot see (2026-12-02)
+
+**The facts.** The owner answered what the audit found missing, and the answers are in the brand's own settings, not
+in code: payment (bank transfer against an invoice, PayPal, card; always in advance), the sample prices (GBP 35 plus
+UK VAT or EUR 35 for the pack, EUR 50 for one custom sample, shipping included), VAT (20% for UK deliveries, 0%
+elsewhere), import charges and delivery (FDS pays them; free DHL or FedEx Express from London or Riga; usually one
+working day in Europe, two to four elsewhere), the chip (NTAG213, others on request from 50 cards; every card tested),
+a defect (the cards are produced again), a quotation's life (two weeks), currencies outside the list (quoted by
+hand) and bespoke work (**the same price for any specification**: only the production time and the minimum change).
+Five knowledge answers were added and five corrected; the profile's `terms`, `guidelines` and `markets` say the same.
+Two places in code said otherwise and follow: the builder price rows' sentence (`FdsBuilderCatalog::cardTable()`) and
+the instruction "never attach a retail or component price to a bespoke package", which now yields to a brand whose
+own answers say the listed price applies.
+
+**Attachments.** The mail bridge hands the CRM a message's subject, participants, time and text: nothing says that a
+file came with it, and nothing of the file. A draft therefore asked for artwork the customer had just sent. Until the
+bridge sends attachments, the customer's own words are read (`App\Services\Crm\EmailAttachmentHints`: "attached",
+"im Anhang", "ci-joint", a file's name, a bare "here you are"; a footer's "this email and any attachments" is not
+one). A customer's email that says so is marked in the timeline (`says_a_file_came_with_it`); when the message to
+answer, or an email of theirs since our last message, says so, the writer gets `conversation.state.unseen_attachment`
+(do not ask for the file again, do not say what it shows) and staff get the note `check_attachment`, with
+`coverage.unseen_attachment`. It reads words: a file sent without a word about it is still not seen. Reading the
+files themselves needs the bridge to list each message's attachments (name, type, size) and to serve their content;
+the CRM side would hand names to the timeline and the readable ones (PDF, images) to the writer.
+
+**The order of the server's notes** is `LeadAssistantWriter::noted()`: the notes that a sentence was taken out or a
+price needs checking come first, then the server's other notes, then the writer's own, three in all. The note that a
+sentence was removed used to be added last and could be cut off by the writer's three.
+
 ### Lead navigation and FDS Cards pricing
 
 **Open value** on Leads, Today and Insights shows one total. FDS Cards and its organisation's all-brand view report in euros. Other brands use the venue

@@ -518,3 +518,22 @@ bundle for `Remember this for future emails`. Nothing to set in Laravel Cloud.
   that customer alone; taking a rule from such an edit would go through `EmailLessons::learn()`.
 - The business facts the writer still lacks are listed at the end of `docs/crm-email-codex-brief.md`; they are answers
   for the owner to give, then knowledge answers to add.
+
+### Later on 2 December: the owner's facts, and attachments
+
+The owner answered the eight questions. **In the live settings** (FDS Cards, through the admin API; earlier values
+kept in the session's notes): knowledge answers 96, 97, 100, 104 and 717 corrected, five added (721 How can I pay, 722
+bespoke at the same price, 723 the NFC chip and testing, 724 a defect, 725 a quotation's two weeks), and the profile's
+`terms`, `guidelines` and `markets` brought into line (revision 12). One inference to confirm with the owner: "the same
+price for any specification" was written as "no separate setup or tooling charge".
+
+**In code**: the builder price rows no longer say bespoke work needs its own quote (the live rows change at the next
+builder sync); the prompt's ban on a list price for a bespoke package yields to a brand that says the listed price
+applies; `Crm\EmailAttachmentHints` reads a customer's words for a file that came with their message
+(`conversation.state.unseen_attachment`, the staff note `check_attachment`); the server's notes are ordered by
+`LeadAssistantWriter::noted()`.
+
+**Attachments are not read.** The mail bridge sends no attachment data at all (checked on a live message that carried
+a file: a row has id, participants, time and subject, its content a body). Listing and reading them starts in the
+bridge's repository (`hexa-contacts`, not attached to this session).
+

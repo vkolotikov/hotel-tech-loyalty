@@ -328,6 +328,33 @@ class EmailAuditRegressionTest extends TestCase
         }
     }
 
+    public function test_a_file_the_customer_says_they_sent_is_named_to_the_writer_and_to_staff_as_unseen(): void
+    {
+        $requests = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests) {
+            $requests[] = ['instructions' => $request['instructions'], 'input' => json_decode($request['input'], true)];
+
+            return Http::response($this->provider(['subject' => 'Re: Steel cards', 'body' => 'Thanks, we have the file and are checking it for the proof.', 'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $note = trans('crm_email.check_attachment', [], 'en');
+        foreach ([['Here is the artwork again as a PDF. Let me know if it works.', true], ['Thanks. When will the proof be ready?', false]] as $index => [$theirs, $expected]) {
+            $lead = $this->lead(['notes' => 'Steel cards with our logo.'], 'Buyer '.$index);
+            foreach ([['outbound', 'Please send the logo as a vector file.', 2], ['inbound', $theirs, 1]] as [$direction, $body, $daysAgo]) {
+                DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
+                    'type' => 'email', 'direction' => $direction, 'subject' => 'Steel cards', 'body' => $body, 'occurred_at' => now()->subDays($daysAgo)]);
+            }
+            $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+            $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+            $draft = $this->getJson($path)->assertOk()->json('results.reply');
+            $this->assertSame($theirs, $requests[$index]['input']['conversation']['reply_target']['body']);
+            $this->assertSame($expected, $requests[$index]['input']['conversation']['state']['unseen_attachment'] ?? false);
+            $this->assertSame($expected, in_array($note, $draft['review_notes'], true));
+            $this->assertSame($expected, $draft['coverage']['unseen_attachment'] ?? false);
+        }
+        $this->assertStringContainsString('do not ask for it again and do not say what it shows', $requests[0]['instructions']);
+    }
+
     public function test_a_reseller_answer_tagged_with_volume_discount_stays_out_of_an_ordinary_buyers_draft(): void
     {
         // The live library's own rows (2026-12-02): the reseller answer carries "volume discount" among its keywords.

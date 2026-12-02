@@ -430,6 +430,13 @@ or add the next dated one, at the end of a session.
   customer's or `other` by `CrmMail::direction()`, and only a message of ours answers theirs. EUR on a lead beside no
   money is weak evidence (after the customer's country, before the house currency), never none. An answer is the
   resellers' by its title, not by a keyword. In the search the customer's own words set the bar; an alias only adds.
+- Attachments and the brand's facts (owner 2026-12-02, `docs/crm-workspace.md` "The owner's facts, and a file the
+  assistant cannot see"): the mail bridge hands over no attachment and no word of one, so `Crm\EmailAttachmentHints`
+  reads the customer's own words; the writer gets `conversation.state.unseen_attachment` and staff the note
+  `check_attachment` — never treat a hint as knowledge of the file. Reading files starts in the bridge. The server's
+  notes are placed only by `LeadAssistantWriter::noted()` (a removed sentence or a price first, then the server's
+  others, then the writer's). What FDS charges, promises and pays (VAT, import charges, bespoke at the listed price,
+  payment in advance) is the brand's saved answers and profile: change it there, never in a prompt.
 
 ## Time-Planner-workspace code rules
 

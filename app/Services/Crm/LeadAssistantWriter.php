@@ -162,6 +162,11 @@ final class LeadAssistantWriter
         if (isset($run['revise']) && $result['decision'] !== 'draft') {
             throw new AiHelperRefused('draft_revision_failed', $result['reason'], 422);
         }
+        // The customer says a file came with their message and no attachment can be opened here: staff look before sending.
+        if ($email && (EmailDraftBrief::from($input)['conversation']['state']['unseen_attachment'] ?? false)) {
+            $meta['coverage'] += ['unseen_attachment' => true];
+            $result = $this->noted($result, trans('crm_email.check_attachment', [], $run['language']), $run['language']);
+        }
         if (! empty($learns) && $result['decision'] === 'draft' && ($lesson = $this->text($raw['lesson'] ?? '', 300)) !== ''
             && ($learned = $this->lessons->learn($brand, $user, $lead, $lesson)) !== null) {
             $meta['learned'] = ['id' => $learned['id'], 'text' => $learned['text']];
@@ -233,7 +238,24 @@ final class LeadAssistantWriter
         if ($this->words($draft['body']) <= $limit) {
             return $draft;
         }
-        $draft['review_notes'] = array_slice(array_values(array_unique([trans('crm_email.check_open_points', [], $staffLanguage), ...$draft['review_notes']])), 0, 3);
+        return $this->noted($draft, trans('crm_email.check_open_points', [], $staffLanguage), $staffLanguage);
+    }
+
+    /**
+     * A note of the server's own: before the writer's notes, which are three at most, and after the notes that say
+     * a sentence was taken out or a price needs checking. Those come first whatever else there is to say.
+     */
+    private function noted(array $draft, string $line, string $staffLanguage): array
+    {
+        $first = array_map(fn ($key) => trans('crm_email.'.$key, [], $staffLanguage),
+            ['check_terms', 'check_specification', 'check_agreement', 'check_price', 'check_project_price']);
+        $notes = array_values(array_diff($draft['review_notes'], [$line]));
+        $at = 0;
+        while (isset($notes[$at]) && in_array($notes[$at], $first, true)) {
+            $at++;
+        }
+        array_splice($notes, $at, 0, [$line]);
+        $draft['review_notes'] = array_slice($notes, 0, 3);
 
         return $draft;
     }
@@ -250,10 +272,7 @@ final class LeadAssistantWriter
             return $draft;
         }
         $figure = EmailPriceCheck::amountsIn((string) ($elsewhere[0]['said'] ?? ''), '', true)[0] ?? '';
-        $draft['review_notes'] = array_slice(array_values(array_unique([
-            trim(trans('crm_email.check_other_quote', ['figure' => $figure], $staffLanguage)), ...$draft['review_notes']])), 0, 3);
-
-        return $draft;
+        return $this->noted($draft, trim(trans('crm_email.check_other_quote', ['figure' => $figure], $staffLanguage)), $staffLanguage);
     }
 
     private function words(string $text): int
@@ -340,7 +359,8 @@ final class LeadAssistantWriter
         }
         $draft['body'] = $body;
         $note = $terms ? 'check_terms' : ($unsafe ? 'check_specification' : (($quote['status'] ?? '') === 'valid' ? 'check_agreement' : 'check_price'));
-        $draft['review_notes'] = array_slice(array_values(array_unique([...$draft['review_notes'], trans('crm_email.'.$note, [], $staffLanguage)])), 0, 3);
+        // First, so that the writer's own three notes never push it off the end.
+        $draft['review_notes'] = array_slice(array_values(array_unique([trans('crm_email.'.$note, [], $staffLanguage), ...$draft['review_notes']])), 0, 3);
 
         return $draft;
     }
