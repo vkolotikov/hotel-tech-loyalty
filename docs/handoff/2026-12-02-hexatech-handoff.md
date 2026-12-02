@@ -181,9 +181,9 @@ here.
   `/account/team`, `/time`, `/crm`, `/loyalty` 200; `api/v1/admin/team` 200 with the day's invitation still open
   until 4 December 11:09 UTC (its code unchanged: **the last email of that morning works as it is**); `hexa-academy`
   200 with no `rp-` marker.
-- CI on 9a18160: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46964261274 — Larastan, both SPA jobs
-  and SQLite shards 1 and 2 green when this was written, shard 3 and PostgreSQL still running. **The dependency audit
-  fails as it did on the two commits before**: `minimatch` in the SPA's build tools (GHSA-cf2h-pxjq-68xw,
+- CI on 9a18160: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46964261274 — seven of eight checks
+  green (the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26). **The dependency audit fails
+  as it did on the two commits before**: `minimatch` in the SPA's build tools (GHSA-cf2h-pxjq-68xw,
   GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75; `npm audit --omit=dev` is clean). Not touched here.
 - The branch was brought up to main by a merge (`8776af1`): its source equals main's. The **next source-patch
   baseline** is `git merge-base origin/main HEAD` = `9a18160`.
