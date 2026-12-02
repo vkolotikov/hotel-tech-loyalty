@@ -54,8 +54,10 @@ class CheckSubscription
         if ($org
             && $org->trial_end
             && $org->trial_end->isPast()
-            && $org->subscription_status !== 'EXPIRED'
-            && $org->subscription_status !== 'ACTIVE' // paid plan, not on trial — ignore
+            // A trial only: a subscription that was paid for (ACTIVE, or PAST_DUE and the other states a paid one
+            // passes through) keeps its old trial_end for ever, and is not a trial that ran out. PAST_DUE was
+            // flipped to EXPIRED here, which took the grace days away before they began.
+            && !in_array($org->subscription_status, ['EXPIRED', 'ACTIVE', 'PAST_DUE', 'UNPAID', 'PAUSED', 'CANCELED'], true)
         ) {
             $org->update(['subscription_status' => 'EXPIRED']);
             // Bust any cached "TRIALING"/"ACTIVE" so downstream paths can't re-grant.
@@ -101,14 +103,13 @@ class CheckSubscription
             // succeed AND the customer can fix their card themselves.
             // The wall-banner UI uses `grace_until` to show a warning
             // instead of a full lockout during this window.
-            $graceUntil = null;
-            if ($effectiveStatus === 'PAST_DUE') {
-                $periodEnd = $status['periodEnd'] ?? null;
-                $graceUntil = $periodEnd
-                    ? strtotime($periodEnd . ' +3 days')
-                    : strtotime('+3 days');
-                $status['grace_until'] = date('c', $graceUntil);
-                if ($graceUntil > time()) {
+            // The clock is App\Services\Billing\PaymentGrace's: three days from the first sight of PAST_DUE.
+            // (It was Stripe's period end + 3 days — but a failed renewal has already moved the period a month
+            // on, so that was a month of grace; and nothing ever reached this branch, see fetchSubscriptionStatus.)
+            if ($effectiveStatus === 'PAST_DUE' && $org) {
+                $graceUntil = \App\Services\Billing\PaymentGrace::until($org);
+                $status['grace_until'] = $graceUntil->toIso8601String();
+                if ($graceUntil->isFuture()) {
                     // Inside the grace window — let the request through
                     // but mark the status so the frontend shows a banner.
                     $request->attributes->set('subscription_status', 'PAST_DUE_GRACE');
@@ -148,12 +149,20 @@ class CheckSubscription
                 $request->attributes->set('subscription_plan', $org->plan_slug);
                 return $next($request);
             }
+            // A failed renewal: the days of grace, as for a session from billing (Path 1).
+            if ($org->subscription_status === 'PAST_DUE' && \App\Services\Billing\PaymentGrace::running($org)) {
+                $request->attributes->set('subscription_status', 'PAST_DUE_GRACE');
+                $request->attributes->set('subscription_plan', $org->plan_slug);
+                return $next($request);
+            }
 
             return response()->json([
                 'error' => 'subscription_required',
-                'message' => $org->subscription_status === 'EXPIRED'
-                    ? 'Your trial has expired. Please upgrade to continue.'
-                    : 'Your subscription has expired. Please renew to continue using the platform.',
+                'message' => match ($org->subscription_status) {
+                    'EXPIRED'            => 'Your trial has expired. Please upgrade to continue.',
+                    'PAST_DUE', 'UNPAID' => 'Your most recent payment failed. Please update your payment method to restore access.',
+                    default              => 'Your subscription has expired. Please renew to continue using the platform.',
+                },
             ], 403);
         }
 
@@ -214,8 +223,29 @@ class CheckSubscription
                         ];
                     }
                 }
+                // None is live: say how the newest one stands (billing lists them newest first). PAST_DUE has its
+                // days of grace and CANCELED, UNPAID and PAUSED their own words; all of them read "your free trial
+                // has expired" until 2 December 2026. A trial that ran out unpaid is CANCELED at billing with no
+                // Stripe subscription behind it: that one IS an expired trial.
+                foreach ($subs as $sub) {
+                    $state = $sub['status'] ?? '';
+                    if (in_array($state, ['PAST_DUE', 'UNPAID', 'PAUSED', 'CANCELED'], true)) {
+                        return [
+                            'status'   => $state === 'CANCELED' && empty($sub['stripeSubscriptionId']) ? 'EXPIRED' : $state,
+                            'plan'     => $sub['plan']['slug'] ?? $sub['plan']['name'] ?? 'unknown',
+                            'planName' => $sub['plan']['name'] ?? 'Unknown',
+                            'trialEnd' => $sub['trialEnd'] ?? null,
+                            'periodEnd'=> $sub['currentPeriodEnd'] ?? null,
+                        ];
+                    }
+                }
                 return ['status' => 'EXPIRED'];
             }
+
+            // Billing answered, but not with the plan: 403 (an older billing lets only an owner read it), 429, 5xx.
+            // That says nothing about the subscription — it read as "trial expired" for the member AND, through the
+            // per-organisation cache, for the owner too. What we last knew stands, as when billing cannot be reached.
+            return $this->lastKnownStatus($orgId) ?? ['status' => 'EXPIRED', 'fallback' => 'unknown'];
         } catch (\Throwable $e) {
             // On network error, fall back to the cached org status rather
             // than fail-open. The previous behaviour returned a synthetic
@@ -224,20 +254,25 @@ class CheckSubscription
             // unscrupulous user to weaponise (even a brief SaaS outage
             // would unlock everyone).
             report($e);
-            $org = \App\Models\Organization::where('saas_org_id', $orgId)->first();
-            if ($org && $org->subscription_status) {
-                return [
-                    'status'   => $org->subscription_status,
-                    'plan'     => $org->plan_slug,
-                    'trialEnd' => $org->trial_end?->toIso8601String(),
-                    'periodEnd'=> $org->period_end?->toIso8601String(),
-                    'fallback' => 'cached',
-                ];
-            }
             // No cached state to fall back on — fail closed.
-            return ['status' => 'EXPIRED', 'fallback' => 'unknown'];
+            return $this->lastKnownStatus($orgId) ?? ['status' => 'EXPIRED', 'fallback' => 'unknown'];
+        }
+    }
+
+    /** The organisation's subscription as this application last mirrored it, or null when it never did. */
+    private function lastKnownStatus(string $saasOrgId): ?array
+    {
+        $org = \App\Models\Organization::where('saas_org_id', $saasOrgId)->first();
+        if (!$org || !$org->subscription_status) {
+            return null;
         }
 
-        return ['status' => 'EXPIRED'];
+        return [
+            'status'   => $org->subscription_status,
+            'plan'     => $org->plan_slug,
+            'trialEnd' => $org->trial_end?->toIso8601String(),
+            'periodEnd'=> $org->period_end?->toIso8601String(),
+            'fallback' => 'cached',
+        ];
     }
 }

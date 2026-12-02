@@ -159,6 +159,8 @@ class SaasAuthMiddleware
             $entitledProducts = $data['entitled_product_slugs'] ?? null;
             $entitledArray = is_array($entitledProducts) ? $entitledProducts : [];
 
+            \App\Services\Billing\SaasBilling::noteLateOrEnded($org, (array) $data);
+
             $subActive = $sub && in_array(($sub['status'] ?? ''), ['ACTIVE', 'TRIALING'], true);
             if (!$subActive || !empty($featuresArray)) {
                 $org->plan_features = $featuresArray;

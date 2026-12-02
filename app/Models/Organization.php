@@ -57,6 +57,21 @@ class Organization extends Model
     /** Fallback industry id for orgs that have never picked one. */
     public const DEFAULT_INDUSTRY = 'hotel';
 
+    /**
+     * A slug no organisation has yet, from a business's name: `sunrise-spa`, then `sunrise-spa-2`, `-3`…
+     * (`organizations.slug` is unique; two businesses may share a name).
+     */
+    public static function freeSlug(string $name): string
+    {
+        $base = substr(\Illuminate\Support\Str::slug($name), 0, 200) ?: 'organisation';
+        $slug = $base;
+        for ($n = 2; static::where('slug', $slug)->exists(); $n++) {
+            $slug = $base . '-' . $n;
+        }
+
+        return $slug;
+    }
+
     protected $fillable = [
         'name', 'slug', 'saas_org_id', 'widget_token', 'legal_name', 'tax_id', 'email', 'phone',
         'address', 'country', 'currency', 'timezone', 'logo_url',

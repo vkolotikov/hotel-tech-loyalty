@@ -15,7 +15,7 @@ import { landingPath, safeRedirect } from '../appointments/lib/landing'
 import { AccessOffNotice } from '../components/AccessOffNotice'
 import { sessionBoundTask } from '../lib/sessionBoundTask'
 import { IndustryTiles } from './IndustryTiles'
-import { accountStepProblem, authPath, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
+import { accountStepProblem, authPath, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
 import { countryName, DIAL_CODES, flagOf, fullPhone, guessCountry } from '../lib/dialCodes'
 
 /**
@@ -522,10 +522,17 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       }
       if (err.response?.status === 429) {
         // The 1-per-60s resend guard. Reuse the visible countdown instead
-        // of a bare error so the user knows it's a wait, not a failure.
-        setCodeSent(true)
-        setCountdown(err.response?.data?.retry_after ?? 60)
-        setView('verify')
+        // of a bare error so the user knows it's a wait, not a failure —
+        // but only when a code really is on its way: the server says
+        // `code_sent: false` when the earlier request never sent one, and
+        // "enter the code we sent" would then be a wait for nothing.
+        if (signupCodeIsOnItsWay(err.response?.data)) {
+          setCodeSent(true)
+          setCountdown(err.response?.data?.retry_after ?? 60)
+          setView('verify')
+          return
+        }
+        setError(t('auth.verify.not_sent_yet', 'No code has been sent yet. Please wait a minute, then try again.'))
         return
       }
       setError(err.response?.data?.error || 'Could not send verification code.')
@@ -887,7 +894,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 <div>
                   <label htmlFor="trial-business" className={label}>{signup.businessName}</label>
                   <input id="trial-business" name="organization" type="text" autoComplete="organization" required
-                    value={hotelName} onChange={e => setHotelName(e.target.value)}
+                    value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100}
                     placeholder={signup.businessPlaceholder} className={field} />
                 </div>
                 {askIndustry && (
@@ -1185,7 +1192,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                     <label className="block text-[13px] font-medium text-slate-300 mb-1.5">{industryCopy.orgLabel}</label>
                     <div className="relative">
                       <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input type="text" value={hotelName} onChange={e => setHotelName(e.target.value)} required placeholder={industryCopy.orgPlaceholder}
+                      <input type="text" value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100} required placeholder={industryCopy.orgPlaceholder}
                         className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
                     </div>
                   </div>

@@ -280,6 +280,7 @@
     },
     "verify": {
       "back_to_register": "Retour à l'inscription",
+      "not_sent_yet": "Aucun code n’a encore été envoyé. Patientez une minute, puis réessayez.",
       "no_code": "Vous n'avez pas reçu le code ?",
       "resend": "Renvoyer le code",
       "resend_in": "Renvoyer dans {{seconds}} s",
