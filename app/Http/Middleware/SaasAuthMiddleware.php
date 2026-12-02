@@ -159,6 +159,8 @@ class SaasAuthMiddleware
             $entitledProducts = $data['entitled_product_slugs'] ?? null;
             $entitledArray = is_array($entitledProducts) ? $entitledProducts : [];
 
+            \App\Services\Billing\SaasBilling::noteLateOrEnded($org, (array) $data);
+
             $subActive = $sub && in_array(($sub['status'] ?? ''), ['ACTIVE', 'TRIALING'], true);
             if (!$subActive || !empty($featuresArray)) {
                 $org->plan_features = $featuresArray;
@@ -465,6 +467,14 @@ class SaasAuthMiddleware
                     'old_role' => $existingStaff->getOriginal('role'),
                     'new_role' => $expectedLocalRole,
                 ]);
+            }
+            // A session from billing is a sign-in: Team lists whoever "never signed in" under Pending invitations
+            // with a Resend button, which is where every owner who arrives this way stood (2026-12-02). Stamped
+            // once, not on every request.
+            if ($existingStaff && $existingStaff->is_active
+                && array_key_exists('last_login_at', $existingStaff->getAttributes())
+                && $existingStaff->last_login_at === null) {
+                $existingStaff->forceFill(['last_login_at' => now()])->save();
             }
         } catch (\Throwable $e) {
             \Log::warning('Staff reconcile failed during SSO — continuing', [

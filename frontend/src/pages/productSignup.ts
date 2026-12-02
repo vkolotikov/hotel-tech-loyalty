@@ -373,3 +373,12 @@ export function accountStepProblem(email: string, password: string): 'email' | '
   if (password.length < 8) return 'password'
   return null
 }
+
+/**
+ * A 429 from `auth/send-code`: whether a code really is on its way. The server says `code_sent: false` when the
+ * request that holds the one-minute lock never sent one (it failed first); the page then says to wait and try again
+ * instead of "enter the code we sent". An older server does not say, and is believed as before.
+ */
+export function signupCodeIsOnItsWay(answer: unknown): boolean {
+  return (answer as { code_sent?: unknown } | null | undefined)?.code_sent !== false
+}

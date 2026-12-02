@@ -280,6 +280,7 @@
     },
     "verify": {
       "back_to_register": "Volver al registro",
+      "not_sent_yet": "Todavía no se ha enviado ningún código. Espere un minuto e inténtelo de nuevo.",
       "no_code": "¿No has recibido el código?",
       "resend": "Reenviar código",
       "resend_in": "Reenviar en {{seconds}}s",
@@ -3870,6 +3871,9 @@
       "off": "desactivado",
       "resend": "Enviar de nuevo",
       "resent": "Invitación enviada de nuevo.",
+      "waiting_state": "aún no ha iniciado sesión",
+      "unsent": "La invitación para {{email}} está guardada, pero no se pudo enviar el correo. Pulse «Enviar de nuevo».",
+      "resend_failed": "No se pudo enviar el correo. Inténtelo de nuevo en un momento.",
       "make_staff": "Pasar a personal",
       "make_manager": "Pasar a gerente",
       "role_changed": "Rol cambiado.",

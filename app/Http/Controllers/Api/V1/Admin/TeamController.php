@@ -31,8 +31,11 @@ use Illuminate\Support\Str;
  * Invite flow (does NOT require SaaS):
  *   1. Admin enters email + name + role
  *   2. We create User + Staff locally with a random initial password
- *   3. Generate a 6-digit invite code (EmailVerificationCode, 48h TTL)
- *   4. Email the teammate a link to /activate?email=…
+ *   3. The invitation's 6-digit code (EmailVerificationCode::invitationFor,
+ *      48h): ONE code for as long as the invitation lasts, so a resend
+ *      sends the same link again and every earlier email keeps working
+ *   4. Email the teammate a link to /activate?email=…&code=… (queued,
+ *      TeamInvitationMail)
  *   5. They follow the existing claimAccount() flow to set their
  *      password and log in
  *
@@ -50,6 +53,9 @@ use Illuminate\Support\Str;
 class TeamController extends Controller
 {
     private const ROLES = ['super_admin', 'manager', 'staff'];
+
+    /** How long an invitation lasts; a resend gives it this long again. */
+    private const INVITE_HOURS = 48;
 
     private function partnerRules(): array
     {
@@ -277,10 +283,10 @@ class TeamController extends Controller
                     $staff = Staff::withoutGlobalScopes()->create($payload);
                 }
 
-                // Generate a fresh invite code. Wipe any prior unverified
-                // codes for this email first so re-invitations don't
-                // collide with a stale code.
-                $code = EmailVerificationCode::issueFor($user, 'claim', now()->addHours(48))->code;
+                // The invitation's code: the live one again when there is
+                // one (an invitation sent twice is one invitation), a new one
+                // only when none is live.
+                $code = EmailVerificationCode::invitationFor($user, now()->addHours(self::INVITE_HOURS))->code;
 
                 return ['user' => $user, 'staff' => $staff, 'code' => $code];
             });
@@ -290,9 +296,9 @@ class TeamController extends Controller
         }
         if ($result instanceof JsonResponse) return $result;
 
-        // Send the invite email outside the transaction so an SMTP hiccup
+        // Send the invite email outside the transaction so a mail failure
         // doesn't roll back the user creation. Admin can always Resend.
-        $emailSent = $this->sendInviteEmail($email, $validated['name'], $result['code']);
+        $emailSent = $this->sendInviteEmail($email, $result['user']->name ?: $validated['name'], $result['code']);
 
         AuditLog::create([
             'organization_id' => $orgId,
@@ -305,7 +311,7 @@ class TeamController extends Controller
         ]);
 
         return response()->json([
-            'message'    => 'Invite sent to ' . $email,
+            'message'    => $emailSent ? 'Invite sent to ' . $email : self::unsent($email),
             'staff_id'   => $result['staff']->id,
             'email_sent' => $emailSent,
         ]);
@@ -509,8 +515,10 @@ class TeamController extends Controller
 
     /**
      * POST /v1/admin/team/{id}/resend
-     * Wipe old codes and email a fresh one. Useful when an invite
-     * expires or the recipient lost the email.
+     * Email the invitation again: the same code while it is live (so the
+     * link in an earlier email still works), with its full life back; a
+     * new code once it has expired. Useful when an invite expires or the
+     * recipient lost the email.
      */
     public function resend(Request $request, int $id): JsonResponse
     {
@@ -520,7 +528,7 @@ class TeamController extends Controller
         }
         $email = $staff->user->email;
 
-        $code = EmailVerificationCode::issueFor($staff->user, 'claim', now()->addHours(48))->code;
+        $code = EmailVerificationCode::invitationFor($staff->user, now()->addHours(self::INVITE_HOURS))->code;
 
         $emailSent = $this->sendInviteEmail($email, $staff->user->name ?? $email, $code);
 
@@ -534,17 +542,30 @@ class TeamController extends Controller
             'ip_address'      => $request->ip(),
         ]);
 
-        return response()->json(['ok' => true, 'email_sent' => $emailSent]);
+        return response()->json([
+            'ok' => true,
+            'email_sent' => $emailSent,
+            'message' => $emailSent ? 'Invite sent again to ' . $email : self::unsent($email),
+        ]);
     }
 
     /**
-     * Send a simple invitation email. Uses Mail::raw so we don't
-     * need a Mailable class — keeps the surface area small. The
-     * /activate URL on the admin SPA handles code-based password
+     * Queue the invitation email (TeamInvitationMail: three tries, like the
+     * other account mails) and lift the wrong-code lock for the address —
+     * an administrator sending the invitation is what lets the teammate
+     * try again. Answers false when the email could not even be handed to
+     * the queue; the invitation itself stands and Resend sends it again.
+     * The /activate URL on the admin SPA handles code-based password
      * setup via the existing claimAccount() endpoint.
      */
     private function sendInviteEmail(string $email, string $name, string $code): bool
     {
+        try {
+            \App\Services\Auth\AccountRecovery::forgive($email, 'claim');
+        } catch (\Throwable $e) {
+            // The shared cache out of reach must not cost the teammate their email.
+            report($e);
+        }
         try {
             $org = Organization::find(app('current_organization_id'));
             $orgName = $org?->name ?? 'your team';
@@ -556,22 +577,18 @@ class TeamController extends Controller
             // to) and shows "missing required information".
             $link = $appUrl . '/activate?email=' . urlencode($email) . '&code=' . urlencode($code);
 
-            Mail::raw(
-                "Hi {$name},\n\n" .
-                "You've been invited to join {$orgName} on Hotel Tech.\n\n" .
-                "Your activation code: {$code}\n\n" .
-                "Click here to set your password and log in:\n{$link}\n\n" .
-                "This invitation expires in 48 hours.\n\n" .
-                "— The {$orgName} team",
-                function ($m) use ($email, $orgName) {
-                    $m->to($email)->subject("You're invited to join {$orgName}");
-                }
-            );
+            Mail::to($email)->queue(new \App\Mail\TeamInvitationMail($name, $orgName, $code, $link, self::INVITE_HOURS));
             return true;
         } catch (\Throwable $e) {
             Log::warning('Team invite email failed', ['email' => $email, 'error' => $e->getMessage()]);
             return false;
         }
+    }
+
+    /** What the Team page says when the invitation stands but its email did not go out. */
+    private static function unsent(string $email): string
+    {
+        return "The invitation for {$email} is saved, but the email could not be sent. Press Resend to try again.";
     }
 
     private function isCurrentUserSuperAdmin(Request $request): bool

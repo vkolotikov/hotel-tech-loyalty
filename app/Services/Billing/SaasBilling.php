@@ -14,6 +14,89 @@ use Illuminate\Support\Facades\Http;
 class SaasBilling
 {
     /**
+     * Who is signing up, for billing's register: the visitor's address and browser, signed with the shared secret.
+     *
+     * Billing's trial guard counts sign-ups per network. This application registers people server-to-server, so
+     * without these headers billing counted every sign-up against THIS server's address and refused the sixth of a
+     * day ("too many trial signups from this network"); the person then got a trial with no billing record and
+     * could never pay (found 2026-12-02). Billing ignores the address unless the signature over `email|ip` holds.
+     *
+     * @return array<string, string>
+     */
+    public static function signupHeaders(string $email, ?string $ip, ?string $userAgent): array
+    {
+        $secret = (string) config('services.saas.jwt_secret', '');
+        if ($secret === '' || !$ip || !filter_var($ip, FILTER_VALIDATE_IP)) {
+            return [];
+        }
+        $email = strtolower(trim($email));
+
+        return [
+            'X-Signup-Ip'         => $ip,
+            'X-Signup-User-Agent' => mb_substr((string) $userAgent, 0, 500),
+            'X-Signup-Signature'  => hash_hmac('sha256', $email . '|' . $ip, $secret),
+        ];
+    }
+
+    /**
+     * Tell billing the password a staff member just set here (a reset, an accepted invitation).
+     *
+     * Sign-in falls back to billing when the local password does not match, and takes the password billing accepts
+     * as the local one. Billing was never told of a reset made here, so the password the person had just replaced
+     * kept working — and signing in with it put it back (found 2026-12-02). Best effort: billing out of reach, or an
+     * older billing without the endpoint, changes nothing here; AuthController::login() refuses the fallback for an
+     * account whose password was set here in any case. 404 is a teammate billing does not know: nothing to retire.
+     */
+    public static function reportPassword(string $email, string $password): void
+    {
+        $saasApi = config('services.saas.api_url');
+        $secret = (string) config('services.saas.jwt_secret', '');
+        if (!$saasApi || $secret === '') {
+            return;
+        }
+        $email = strtolower(trim($email));
+        try {
+            $answer = Http::connectTimeout(2)->timeout(5)
+                ->withHeaders(['X-Service-Signature' => hash_hmac('sha256', $email . '|set-password', $secret)])
+                ->post(rtrim($saasApi, '/') . '/auth/service-set-password', ['email' => $email, 'password' => $password]);
+            if (!$answer->successful() && $answer->status() !== 404) {
+                \Log::warning('Billing did not take the new password', ['status' => $answer->status()]);
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Billing could not be told of the new password', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * What billing's bootstrap says about a subscription that is late or over, written onto the organisation (the
+     * caller saves it). Every writer of the local mirror calls this after its own `if ($sub)` block.
+     *
+     * - No live subscription, and billing says how the last one stands (`subscription_status`, since 2026-12-02): that
+     *   becomes the local status. Until then the local row kept its last ACTIVE for ever while its features were
+     *   emptied — a cancelled customer kept every route that had no feature gate. A trial that ran out unpaid is
+     *   CANCELED at billing and EXPIRED here, the word the paywall knows. An older billing does not say; the row
+     *   then stays as it is.
+     * - PAST_DUE starts the days of grace (PaymentGrace); any other status ends them.
+     */
+    public static function noteLateOrEnded(\App\Models\Organization $org, array $bootstrap): void
+    {
+        $sub = $bootstrap['subscription'] ?? null;
+        $state = is_array($sub) ? ($sub['status'] ?? null) : ($bootstrap['subscription_status'] ?? null);
+        if (!is_string($state) || $state === '') {
+            return;
+        }
+        if (!is_array($sub) && !in_array($state, ['ACTIVE', 'TRIALING'], true)) {
+            $wasTrial = in_array($org->subscription_status, ['TRIALING', 'EXPIRED', null, ''], true);
+            $org->subscription_status = $state === 'CANCELED' && $wasTrial ? 'EXPIRED' : $state;
+        }
+        try {
+            $state === 'PAST_DUE' ? PaymentGrace::mark($org) : PaymentGrace::clear($org);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
      * Sync entitlements from SaaS bootstrap endpoint onto the local Organization.
      */
     public function syncEntitlementsFromSaas(Request $request, string $saasToken): void
@@ -36,6 +119,7 @@ class SaasBilling
                     $org->trial_end           = $sub['trialEnd'] ?? null;
                     $org->period_end          = $sub['currentPeriodEnd'] ?? null;
                 }
+                self::noteLateOrEnded($org, (array) $data);
                 $org->entitled_products     = $data['entitled_product_slugs'] ?? [];
                 $org->plan_features         = (array) ($data['features'] ?? []);
                 $org->entitlements_synced_at = now();
@@ -44,6 +128,21 @@ class SaasBilling
         } catch (\Exception $e) {
             report($e);
         }
+    }
+
+    /**
+     * The organisation's active owners' addresses, oldest first, without the one already tried: at most two.
+     *
+     * @return list<string>
+     */
+    private function ownerEmails(\App\Models\Organization $org, string $except): array
+    {
+        return \App\Models\Staff::withoutGlobalScopes()
+            ->where('organization_id', $org->id)->where('role', 'super_admin')->where('is_active', true)
+            ->orderBy('id')->with('user:id,email')->get()
+            ->map(fn ($staff) => strtolower(trim((string) $staff->user?->email)))
+            ->filter(fn (string $email) => $email !== '' && $email !== strtolower(trim($except)))
+            ->unique()->take(2)->values()->all();
     }
 
     /**
@@ -120,6 +219,22 @@ class SaasBilling
                 return $response->json('token');
             }
 
+            // Billing does not know this person: 404, or 403 "not a member". A teammate invited on the Team page
+            // exists only here, so their sessions could never refresh the plan — a team whose owner had not signed
+            // in since the trial became a paid plan read "your trial has expired" — and a second owner could not
+            // open billing at all (2026-12-02). The plan is the organisation's: ask as an owner billing does know.
+            // Who may pay is still decided here, by the admin access rules of the route that asked.
+            if (in_array($response->status(), [403, 404], true)) {
+                foreach ($this->ownerEmails($org, (string) $user->email) as $ownerEmail) {
+                    $asOwner = Http::timeout(2)->connectTimeout(2)
+                        ->withHeaders(['X-Service-Signature' => hash_hmac('sha256', $ownerEmail . '|' . $org->saas_org_id, $jwtSecret)])
+                        ->post("{$saasApi}/auth/service-token", ['email' => $ownerEmail, 'orgId' => $org->saas_org_id]);
+                    if ($asOwner->successful()) {
+                        return $asOwner->json('token');
+                    }
+                }
+            }
+
             // Non-2xx: SaaS is up but rejecting. Don't trip the circuit on
             // a 401/403 — that's our problem (bad signature / disabled org),
             // not theirs, and we don't want to mask it. Only trip on 5xx.
@@ -192,7 +307,9 @@ class SaasBilling
         $tempPassword = \Illuminate\Support\Str::random(40);
 
         try {
-            $response = Http::connectTimeout(2)->timeout(4)->post("{$saasApi}/auth/register", [
+            $response = Http::connectTimeout(2)->timeout(4)
+                ->withHeaders(self::signupHeaders((string) $user->email, $request->ip(), $request->userAgent()))
+                ->post("{$saasApi}/auth/register", [
                 'name'     => $user->name,
                 'email'    => $user->email,
                 'password' => $tempPassword,

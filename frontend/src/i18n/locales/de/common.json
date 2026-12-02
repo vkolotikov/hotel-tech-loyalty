@@ -280,6 +280,7 @@
     },
     "verify": {
       "back_to_register": "Zurück zur Registrierung",
+      "not_sent_yet": "Es wurde noch kein Code gesendet. Bitte warten Sie eine Minute und versuchen Sie es dann erneut.",
       "no_code": "Keinen Code erhalten?",
       "resend": "Code erneut senden",
       "resend_in": "Erneut senden in {{seconds}}s",
@@ -3870,6 +3871,9 @@
       "off": "deaktiviert",
       "resend": "Erneut senden",
       "resent": "Einladung erneut gesendet.",
+      "waiting_state": "noch nicht angemeldet",
+      "unsent": "Die Einladung für {{email}} ist gespeichert, aber die E-Mail konnte nicht gesendet werden. Bitte „Erneut senden“ wählen.",
+      "resend_failed": "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch einmal.",
       "make_staff": "Zu Mitarbeitenden machen",
       "make_manager": "Zur Leitung machen",
       "role_changed": "Rolle geändert.",

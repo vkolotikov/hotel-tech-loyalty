@@ -36,6 +36,16 @@ final class AccountRecovery
         }
     }
 
+    /**
+     * Forget the refused codes counted against an address: an administrator has just sent its invitation again
+     * (2026-12-02). Without this the teammate who tried a dead link ten times stayed locked out for an hour with the
+     * right code in hand, and Resend could not help them. Only a signed-in administrator's own action reaches this.
+     */
+    public static function forgive(string $email, string $purpose): void
+    {
+        SharedCache::store()->forget('recovery-failures:' . $purpose . ':' . sha1(strtolower(trim($email))));
+    }
+
     private static function attempt(string $email, string $code, string $password, string $purpose, callable $after): mixed
     {
         return DB::transaction(function () use ($email, $code, $password, $purpose, $after) {

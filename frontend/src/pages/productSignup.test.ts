@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '../i18n'
-import { authPath, formatMonthly, industryOrder, packageLines, packageSlug, packagesFor, priceFor, productCopy, productHome, SIGNUP_PRODUCTS, viewFromPath, type ModulePlan } from './productSignup'
+import { authPath, formatMonthly, industryOrder, packageLines, packageSlug, packagesFor, priceFor, productCopy, productHome, signupCodeIsOnItsWay, SIGNUP_PRODUCTS, viewFromPath, type ModulePlan } from './productSignup'
 import { PICKER_INDUSTRIES } from '../lib/industryCopy'
 import { stepIndex } from './radioKeys'
 import {
@@ -248,5 +248,15 @@ describe('Plan & products decisions', () => {
     expect(productName('loyalty', names, 'standard', pkgs)).toBe('HexaTech Loyalty')
     expect(planName({ crm: 'pro', content: 'standard' }, names, pkgs)).toBe('HexaTech Content + HexaTech CRM Pro')
     expect(planName({ time: 'lite', crm: 'standard' }, names, pkgs)).toBe('HexaTech CRM + HexaTech Time Planner Lite')
+  })
+})
+
+describe('a sign-up code asked for again too soon', () => {
+  it('is on its way unless the server says none was sent', () => {
+    // Until 2 December 2026 every 429 read "enter the code we sent", also when nothing had been sent.
+    expect(signupCodeIsOnItsWay({ error: 'Please wait before requesting another code.', code_sent: false })).toBe(false)
+    expect(signupCodeIsOnItsWay({ error: 'Please wait before requesting another code.', code_sent: true })).toBe(true)
+    expect(signupCodeIsOnItsWay({ error: 'Please wait before requesting another code.' })).toBe(true)
+    expect(signupCodeIsOnItsWay(undefined)).toBe(true)
   })
 })
