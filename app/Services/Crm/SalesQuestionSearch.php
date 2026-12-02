@@ -14,6 +14,9 @@ final class SalesQuestionSearch
     /** Titles and keywords of answers written for resellers, distributors and referral partners. */
     private const PROGRAMME = '/\b(?:resell\pL*|wholesale\pL*|distribut[oe]r\pL*|referral\pL*|affiliate\pL*|commission\pL*|partner\s+(?:program\pL*|pric\pL*)|revendeur\pL*|grossiste\pL*|wiederverkäufer\pL*|mayorista\pL*|distribuidor\pL*|оптов\pL*|реселлер\pL*)\b/iu';
 
+    /** A title that also names buying in quantity is for any buyer: "Do you offer wholesale or bulk discounts?". */
+    private const ANY_BUYER = '/\b(?:bulk|volume|quantity\s+discount\pL*|mengenrabatt\pL*|staffelpreis\pL*|remises?\s+(?:sur\s+)?(?:quantité|volume)|descuentos?\s+por\s+(?:volumen|cantidad)|оптом)\b/iu';
+
     /**
      * @param Builder<KnowledgeItem> $items
      * @param Builder<KnowledgeDocument> $documents
@@ -22,12 +25,21 @@ final class SalesQuestionSearch
     {
         $queries = [];
         $ranked = [];
+        $topical = [];
+        $asksProgramme = [];
         foreach ($plan['questions'] as $q) {
-            foreach (['search', 'alternate', 'price_subject'] as $pass) {
-                $terms = $q[$pass] ?? '';
+            // Each alias (a topic's usual words) is its own pass: searched together, one topic's words outweighed the next.
+            $passes = ['search' => $q['search'] ?? '', 'price_subject' => $q['price_subject'] ?? ''];
+            foreach ($q['aliases'] ?? array_filter([$q['alternate'] ?? '']) as $number => $alias) {
+                $passes['alias'.$number] = $alias;
+            }
+            foreach ($passes as $pass => $terms) {
                 preg_match_all('/\b(?:qr|us|uk|eu|[\pL]+\d[\pL\d.-]*|[\pL]+[-.][\pL\d.-]*\d[\pL\d.-]*)\b/iu', $terms, $special);
                 $queries[$q['id']][$pass] = array_slice(array_unique([...array_map('mb_strtolower', $special[0]), ...$tokenise($terms)]), 0, 18);
             }
+            // The buyer who asks about the programme by name is told about it, whatever else the enquiry is.
+            $asksProgramme[$q['id']] = in_array($q['scope'], ['referral', 'partner_pricing'], true)
+                || preg_match(self::PROGRAMME, ($q['need'] ?? '').' '.($q['search'] ?? '')) === 1;
         }
         // Count how often each term occurs in this brand. A material, policy or product code
         // carries more weight than vocabulary that appears in nearly every answer.
@@ -52,6 +64,7 @@ final class SalesQuestionSearch
                 }
             }
         }
+        $few = max(2, (int) ceil($total * 0.05));
         foreach ($this->sources($items, $documents, $plan['partner_purchase']) as $source) {
             $weights = [];
             foreach ($vocabulary as $word => $pattern) {
@@ -62,19 +75,22 @@ final class SalesQuestionSearch
                 }
             }
             // An answer about the reseller or referral programme is for a buyer who asks about one.
-            $programme = ! $plan['partner_purchase'] && preg_match(self::PROGRAMME, $source['title'].' '.$source['keywords']) === 1;
+            $marks = $source['title'].' '.$source['keywords'];
+            // The title says whom an answer is for. A reseller answer tagged "volume discount" among its keywords is
+            // still the resellers': read by its keywords it reached an ordinary buyer's draft with the partner discounts.
+            $programme = ! $plan['partner_purchase'] && preg_match(self::PROGRAMME, $marks) === 1 && preg_match(self::ANY_BUYER, $source['title']) !== 1;
             foreach ($plan['questions'] as $q) {
                 if ($plan['partner_purchase'] && $q['scope'] !== 'retail' && in_array($source['kind'], ['public_catalog', 'retail_price_list'], true)) {
                     continue;
                 }
-                if ($programme && ! in_array($q['scope'], ['referral', 'partner_pricing'], true)) {
+                if ($programme && ! $asksProgramme[$q['id']]) {
                     continue;
                 }
                 $subject = $queries[$q['id']]['price_subject'];
                 $subjectMatch = array_intersect_key($weights, array_flip($subject));
-                foreach (['search', 'alternate'] as $pass) {
-                    $words = $queries[$q['id']][$pass];
-                    $score = array_sum(array_intersect_key($weights, array_flip($words)));
+                foreach (array_diff_key($queries[$q['id']], ['price_subject' => true]) as $pass => $words) {
+                    $matched = array_intersect_key($weights, array_flip($words));
+                    $score = array_sum($matched);
                     if ($score <= 0) {
                         continue;
                     }
@@ -83,8 +99,21 @@ final class SalesQuestionSearch
                     }
                     // A matching price subject helps rank a source. Only its actual terms can support a figure.
                     $score += array_sum($subjectMatch);
+                    $hit = ['score' => round($score, 2), 'source' => $source];
+                    if ($pass === 'search') {
+                        // Which of the line's own words this source matches, and which of them it is about: a word
+                        // in its title or keywords that few sources of this library use at all.
+                        $hit += ['terms' => $matched, 'about' => array_filter($matched,
+                            fn ($word) => ($frequency[$word] ?? 0) <= $few && preg_match($vocabulary[$word], $marks) === 1, ARRAY_FILTER_USE_KEY)];
+                        foreach ($matched as $word => $weight) {
+                            $top = $topical[$q['id']][$word] ?? null;
+                            if ($top === null || [$weight, $hit['score']] > [$top['terms'][$word], $top['score']]) {
+                                $topical[$q['id']][$word] = $hit;
+                            }
+                        }
+                    }
                     $rows = $ranked[$q['id']][$pass] ?? [];
-                    $rows[$source['id']] = ['score' => round($score, 2), 'source' => $source];
+                    $rows[$source['id']] = $hit;
                     uasort($rows, fn ($a, $b) => $b['score'] <=> $a['score'] ?: strcmp($a['source']['id'], $b['source']['id']));
                     $ranked[$q['id']][$pass] = array_slice($rows, 0, 10, true);
                 }
@@ -95,34 +124,11 @@ final class SalesQuestionSearch
         $sources = [];
         $remaining = 24000;
         foreach ($plan['questions'] as &$q) {
-            $first = $ranked[$q['id']]['search'] ?? [];
-            $alternate = $ranked[$q['id']]['alternate'] ?? [];
-            // A differently worded policy or passage can answer a condition absent from the first results.
-            $merged = $first;
-            foreach ($alternate as $id => $hit) {
-                if ($hit['score'] > ($merged[$id]['score'] ?? 0)) {
-                    $merged[$id] = $hit;
-                }
-            }
-            uasort($merged, fn ($a, $b) => $b['score'] <=> $a['score']);
-            // Multiple tariffs for the same product can displace the actual policy or technical passage.
-            // Keep competing rates for a price question and one catalogue example for other needs.
-            $best = reset($merged)['score'] ?? 0;
-            $catalogues = 0;
-            $choices[$q['id']] = [];
-            foreach ($merged as $hit) {
-                if ($hit['score'] < $best * 0.45 || count($choices[$q['id']]) === 3) {
-                    break;
-                }
-                if ($hit['source']['kind'] === 'public_catalog' && $q['scope'] !== 'retail' && ++$catalogues > 1) {
-                    continue;
-                }
-                $choices[$q['id']][] = $hit;
-            }
+            $choices[$q['id']] = $this->chosen($q, $ranked[$q['id']] ?? [], $topical[$q['id']] ?? []);
             $q['matches'] = [];
         }
         unset($q);
-        for ($place = 0; $place < 3; $place++) {
+        for ($place = 0; $place < 4; $place++) {
             foreach ($plan['questions'] as &$q) {
                 $hit = $choices[$q['id']][$place] ?? null;
                 if (! $hit) {
@@ -154,6 +160,85 @@ final class SalesQuestionSearch
         }
 
         return ['answers' => $answers, 'documents' => $docs, 'plan' => $plan];
+    }
+
+    /**
+     * The sources handed over for one question, best first, four at most. The customer's own words set the bar:
+     * their best match and what comes within reach of it, three at most. An alias pass (a topic's usual words)
+     * then adds its best match, two additions at most, and never removes or outranks a direct one: with "proof"
+     * among the sample words, the proofing answer's score cut every direct match of a question about paying for
+     * a sample pack (audit 2026-12-01). Last, a line with two topics keeps a match for the second.
+     *
+     * @param array<string, array<string, array>> $passes ranked hits by pass (`search`, `alias0`…), each by source id
+     * @param array<string, array> $topical the best hit for each of the line's own words
+     */
+    private function chosen(array $q, array $passes, array $topical): array
+    {
+        $chosen = [];
+        $catalogues = 0;
+        // Multiple tariffs for the same product can displace the actual policy or technical passage.
+        // Keep competing rates for a price question and one catalogue example for other needs.
+        $take = function (array $hit) use (&$chosen, &$catalogues, $q): bool {
+            $id = $hit['source']['id'];
+            if (isset($chosen[$id]) || ($hit['source']['kind'] === 'public_catalog' && $q['scope'] !== 'retail' && ++$catalogues > 1)) {
+                return false;
+            }
+            $chosen[$id] = $hit;
+
+            return true;
+        };
+        $direct = $passes['search'] ?? [];
+        $best = reset($direct)['score'] ?? 0;
+        foreach ($direct as $hit) {
+            if ($hit['score'] < $best * 0.45 || count($chosen) === 3) {
+                break;
+            }
+            $take($hit);
+        }
+        // A differently worded policy or passage can answer a condition absent from the first results.
+        // Where the customer's words already found an alias's best match, the alias has nothing to add.
+        $aliases = array_map('array_values', array_values(array_diff_key($passes, ['search' => true])));
+        $added = 0;
+        $gave = [];
+        foreach ([0, 1] as $rank) {
+            foreach ($aliases as $alias => $hits) {
+                $hit = $hits[$rank] ?? null;
+                if ($hit === null || $added === 2 || count($chosen) >= 4 || ($rank === 1 && (! isset($gave[$alias]) || $hit['score'] < $hits[0]['score'] * 0.45))) {
+                    continue;
+                }
+                if ($take($hit)) {
+                    $added++;
+                    $gave[$alias] = true;
+                }
+            }
+        }
+        // "Payment by invoice for the sample pack" holds two topics, and the sample answer's score cut the
+        // payment one. Words of the line that nothing chosen matches keep their best source when it is plainly
+        // about them: two of those words in it, or one rare word in its title or keywords.
+        $covered = [];
+        foreach (array_keys($chosen) as $id) {
+            $covered += $direct[$id]['terms'] ?? [];
+        }
+        for ($second = 0; $direct && $second < 2 && count($chosen) < 4; $second++) {
+            $pick = null;
+            $gain = 0;
+            foreach ($topical as $word => $hit) {
+                $new = array_diff_key($hit['terms'], $covered);
+                if (isset($covered[$word]) || isset($chosen[$hit['source']['id']]) || (count($new) < 2 && ! array_intersect_key($new, $hit['about']))) {
+                    continue;
+                }
+                if (array_sum($new) > $gain) {
+                    [$pick, $gain] = [$hit, array_sum($new)];
+                }
+            }
+            if ($pick === null) {
+                break;
+            }
+            $take($pick);
+            $covered += $pick['terms'];
+        }
+
+        return array_values($chosen);
     }
 
     private function priceScope(string $title, string $passage, string $default): string

@@ -9,6 +9,7 @@ use App\Services\Crm\CustomerCorrespondence;
 use App\Services\Crm\EmailPriceCheck;
 use App\Services\Crm\EmailQuestionPlan;
 use App\Services\Crm\EmailTermsGuard;
+use App\Services\Crm\LeadEmailEvidence;
 use App\Services\KnowledgeService;
 use App\Support\DocxText;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -242,6 +243,135 @@ class EmailAuditRegressionTest extends TestCase
             ->assertJsonPath('results.follow_up.body', 'Did the artwork come together? A rough file is enough for the proof.');
         $this->assertStringContainsString('never by itself a reason to wait', $requests[1]['instructions']);
         Mail::assertNothingSent();
+    }
+
+    public function test_roya_a_follow_up_that_is_due_is_asked_again_when_the_writer_waits_without_a_date(): void
+    {
+        $history = fn (int $lead, int $lastDaysAgo) => array_map(fn ($row) => DB::table('activities')->insert(['organization_id' => $this->org->id,
+            'inquiry_id' => $lead, 'brand_id' => $this->brandId, 'type' => 'email', 'direction' => $row[0], 'subject' => 'Steel cards',
+            'body' => $row[1], 'occurred_at' => now()->subDays($row[2])]), [['inbound', 'Please quote 50, 100 and 250 black steel cards.', 33],
+            ['outbound', 'Black steel is available brushed or matte. Send the layout and we prepare the proof.', 32],
+            ['outbound', 'A sample set shows both finishes, if that helps the choice.', $lastDaysAgo]]);
+        $due = $this->lead(['notes' => 'Black steel cards, three quantities.']);
+        $history($due, 5);
+        $requests = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests) {
+            $requests[] = ['instructions' => $request['instructions'], 'input' => json_decode($request['input'], true)];
+
+            return Http::response($this->provider(str_contains($request['instructions'], 'You answered wait')
+                ? ['decision' => 'draft', 'subject' => 'Re: Steel cards', 'body' => 'Would one custom sample settle the choice between brushed and matte?', 'review_notes' => [], 'email_language' => 'en']
+                : ['decision' => 'wait', 'reason' => 'No additional follow-up was requested.', 'subject' => '', 'body' => '', 'review_notes' => []]));
+        }]);
+        $path = $this->crmApi("leads/$due/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'follow_up', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        // The dates say a follow-up is due and a person asked for it: the wait is not taken at its word.
+        $this->getJson($path)->assertOk()->assertJsonPath('results.follow_up.decision', 'draft')
+            ->assertJsonPath('results.follow_up.body', 'Would one custom sample settle the choice between brushed and matte?');
+        $this->assertCount(2, $requests);
+        $this->assertSame(['number' => 2, 'due' => true], $requests[0]['input']['conversation']['state']['follow_up']);
+        $this->assertStringNotContainsString('You answered wait', $requests[0]['instructions']);
+
+        // A day after our last message the same answer stands: nothing is asked twice.
+        $early = $this->lead(['notes' => 'Black steel cards, three quantities.'], 'Grace Hopper');
+        $history($early, 1);
+        $requests = [];
+        $path = $this->crmApi("leads/$early/assistant?brand_id=all");
+        $this->postJson($path, ['mode' => 'follow_up', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertJsonPath('results.follow_up.decision', 'wait');
+        $this->assertCount(1, $requests);
+        $this->assertSame(['number' => 2, 'due' => false], $requests[0]['input']['conversation']['state']['follow_up']);
+        Mail::assertNothingSent();
+    }
+
+    public function test_every_unauthorised_sentence_about_payment_comes_out_whatever_the_writer_reported(): void
+    {
+        $lead = $this->lead(['notes' => 'When will the cards arrive?']);
+        $body = 'We guarantee delivery by Friday. Please hold the payment until we confirm the new invoice. We will refund the deposit you already paid. The proof follows tomorrow.';
+        $requests = 0;
+        Http::fake(['api.openai.com/v1/responses' => function () use (&$requests, $body) {
+            $requests++;
+
+            // The writer owns up to the delivery promise only; asked to correct, it returns the same text.
+            return Http::response($this->provider(['subject' => 'Your cards', 'body' => $body, 'review_notes' => [], 'email_language' => 'en',
+                'unsafe_statement' => 'We guarantee delivery by Friday.']));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $draft = $this->getJson($path)->assertOk()->json('results.reply');
+        $this->assertSame(2, $requests);
+        $this->assertSame('The proof follows tomorrow.', $draft['body']);
+        $this->assertContains(trans('crm_email.check_terms', [], 'en'), $draft['review_notes']);
+        Mail::assertNothingSent();
+    }
+
+    public function test_re_en_invest_a_long_draft_that_lists_many_open_points_gets_a_note_and_a_short_one_none(): void
+    {
+        $open = ['VAT and import charges', 'Carrier and transit', 'Carton sizes', 'Quotation validity', 'Payment stages'];
+        $long = implode(' ', array_fill(0, 45, 'The corrected proof follows with the points listed.'));
+        $bodies = [$long, 'The corrected proof follows on Thursday with the delivered total.'];
+        Http::fake(['api.openai.com/v1/responses' => function () use (&$bodies, $open) {
+            return Http::response($this->provider(['subject' => 'Your order', 'body' => array_shift($bodies), 'unanswered' => $open,
+                'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $note = trans('crm_email.check_open_points', [], 'en');
+        foreach ([true, false] as $index => $expected) {
+            $lead = $this->lead(['notes' => 'Please confirm the delivered quotation.'], 'Buyer '.$index);
+            $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+            $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+            $draft = $this->getJson($path)->assertOk()->json('results.reply');
+            $this->assertCount(5, $draft['unanswered']);
+            $this->assertSame($expected, in_array($note, $draft['review_notes'], true));
+        }
+    }
+
+    public function test_a_reseller_answer_tagged_with_volume_discount_stays_out_of_an_ordinary_buyers_draft(): void
+    {
+        // The live library's own rows (2026-12-02): the reseller answer carries "volume discount" among its keywords.
+        DB::table('knowledge_items')->insert(['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'is_active' => true,
+            'question' => 'What direct-order reseller discounts and minimums do you publish?', 'keywords' => json_encode(['reseller', 'wholesale', 'volume discount', 'MOQ']),
+            'answer' => 'Partners get 5% from order two and 10% when annual purchases exceed EUR 5,000.']);
+        $this->answer('How long does production take?', 'Through-cut and embossed production starts from 50 cards and takes 20 to 25 working days.');
+        $this->answer('Do you offer wholesale or bulk discounts?', 'Larger runs cost less per card: see the quantity steps in the price list.');
+        $knowledge = app(KnowledgeService::class);
+        $brand = Brand::findOrFail($this->brandId);
+        $found = fn (string $request, array $phrases) => array_column($knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($request, '', $phrases))['answers'], 'question');
+
+        $buyer = $found('What is the price for 50 cards with the through-cut, and the minimum?', ['through-cut minimum quantity 50 cards', 'bulk discount']);
+        $this->assertContains('How long does production take?', $buyer);
+        $this->assertContains('Do you offer wholesale or bulk discounts?', $buyer);
+        $this->assertNotContains('What direct-order reseller discounts and minimums do you publish?', $buyer);
+        // The buyer who asks as a reseller is told.
+        $this->assertContains('What direct-order reseller discounts and minimums do you publish?',
+            $found('We are a reseller. What discounts and minimums apply to direct orders?', ['reseller discounts and minimums']));
+    }
+
+    public function test_a_market_forms_euro_gives_way_to_the_customers_country_and_still_comes_before_the_house_currency(): void
+    {
+        // Our prices exist in three currencies and the organisation's own is USD (setUp).
+        $listed = ['brand_knowledge' => ['answers' => [['answer' => "100 cards — GBP 249.00 / EUR 292.00 / USD 337.00\nPrices exclude VAT."]], 'documents' => []]];
+        $settled = function (?string $country, string $name) use ($listed): array {
+            $lead = \App\Models\Inquiry::findOrFail($this->lead(['currency' => 'EUR', 'total_value' => 0, 'notes' => 'Market: Spain. 22 metal cards.'], $name));
+            DB::table('guests')->where('id', $lead->guest_id)->update(['country' => $country, 'email' => strtolower(str_replace(' ', '.', $name)).'@example.org', 'phone' => null]);
+            $lead->unsetRelation('guest');
+
+            return \App\Services\Crm\EmailPricing::settle(['pricing' => \App\Services\Crm\EmailPricing::evidence($lead, $lead->guest, $this->org, [], [], [])] + $listed);
+        };
+        // The lead's own currency reaches the writer only as a payment's: without one, the payment record names none.
+        $unpaid = \App\Models\Inquiry::findOrFail($this->lead(['currency' => 'EUR', 'notes' => 'Cards.'], 'Unpaid Buyer'));
+        $this->assertArrayNotHasKey('currency', LeadEmailEvidence::collect($unpaid, Brand::findOrFail($this->brandId), $this->org)['recorded_fulfillment']);
+        $paid = \App\Models\Inquiry::findOrFail($this->lead(['currency' => 'EUR', 'paid_amount' => 120, 'notes' => 'Cards.'], 'Paid Buyer'));
+        $this->assertSame('EUR', LeadEmailEvidence::collect($paid, Brand::findOrFail($this->brandId), $this->org)['recorded_fulfillment']['currency']);
+        // A lead from a market's own form carries EUR and nothing about the country: it is not priced in the house's dollars.
+        $form = $settled(null, 'Maria Lopez');
+        $this->assertSame(['EUR', 'recorded_on_lead'], [$form['currency'], $form['currency_basis']]);
+        $this->assertArrayNotHasKey('lead_default_currency', $form);
+        // The same EUR beside a customer known to be in the UK is the intake's default and gives way.
+        $uk = $settled('United Kingdom', 'Ryan Hill');
+        $this->assertSame(['GBP', 'customer_country'], [$uk['currency'], $uk['currency_basis']]);
     }
 
     public function test_the_customers_latest_unanswered_email_is_the_one_to_answer_whatever_the_sync_marked(): void

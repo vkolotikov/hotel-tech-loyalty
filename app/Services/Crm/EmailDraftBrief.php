@@ -16,6 +16,17 @@ final class EmailDraftBrief
     private const STYLE = ['email_instructions' => 'email_instructions', 'voice' => 'brand_voice',
         'guidelines' => 'sales_and_claims_guidance', 'next_step' => 'preferred_next_step', 'goal' => 'conversation_goal'];
 
+    /** The website chat's sales approach in words (ChatbotBehaviorConfig.sales_style). */
+    private const APPROACH = [
+        'consultative' => 'Ask one clarifying question before recommending, when the need is unclear.',
+        'aggressive' => 'Suggest a relevant offer or upgrade without being asked, where it fits what they need.',
+        'passive' => 'Suggest a product or service only when they ask.',
+        'educational' => 'Inform, and let them decide without pressure.',
+    ];
+
+    /** Our last message has to be this old before the customer's silence is a reason to write again. */
+    public const FOLLOW_UP_AFTER_DAYS = 3;
+
     /** The lead's own money fields: never a quotation, and read by the writer only through pricing. */
     private const MONEY = ['currency', 'recorded_rate', 'recorded_currency', 'internal_estimated_deal_value'];
 
@@ -36,7 +47,14 @@ final class EmailDraftBrief
                 $style[$name] = $business[$field];
             }
         }
-        $chat = array_filter(Arr::only($input['chatbot_guidance'] ?? [], ['tone', 'core_rules', 'custom_instructions', 'sales_style']), 'filled');
+        if (! empty($input['email_lessons'])) {
+            $style['lessons_from_corrections'] = array_values($input['email_lessons']);
+        }
+        $chat = array_filter(Arr::only($input['chatbot_guidance'] ?? [], ['tone', 'core_rules', 'custom_instructions']), 'filled');
+        // The chat's sales approach is handed over as what it means: the stored word for "Proactive" is "aggressive".
+        if ($approach = self::APPROACH[$input['chatbot_guidance']['sales_style'] ?? ''] ?? null) {
+            $chat['sales_approach'] = $approach;
+        }
         if ($chat) {
             $style['website_chat_assistant_setup'] = $chat;
         }
@@ -88,7 +106,7 @@ final class EmailDraftBrief
         if ($brief['conversation']['captured'] === []) {
             unset($brief['conversation']['captured']);
         }
-        $used = ['our_business', 'content_planner_fields', 'reviewed_profile_evidence', 'customer_sources', 'chatbot_guidance',
+        $used = ['our_business', 'content_planner_fields', 'reviewed_profile_evidence', 'customer_sources', 'chatbot_guidance', 'email_lessons',
             'brand_knowledge', 'project_evidence', 'pricing', 'lead', 'contact', 'customer_account', 'reviewed_customer_business',
             'unreviewed_discovery', 'reviewed_strategies', 'conversation'];
 
@@ -184,6 +202,10 @@ final class EmailDraftBrief
             'days_since_customer_last_wrote' => $days($last['customer']),
             'days_since_our_last_message' => $days($last['us']),
             'our_messages_since_customer_last_wrote' => $since,
+            // Whether a follow-up is due is arithmetic, so it is done here and handed over as a fact: left to the
+            // writer's reading of the dates, a follow-up a person asked for was refused five days after our last message.
+            'follow_up' => $owed === 'customer'
+                ? ['number' => max(1, $since), 'due' => $days($last['us']) >= self::FOLLOW_UP_AFTER_DAYS] : null,
             'we_have_written_to_this_customer' => $hasUs,
             'enquiry_received_days_ago' => $days($enquiry),
         ], fn ($value) => $value !== null);

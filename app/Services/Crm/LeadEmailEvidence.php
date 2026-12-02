@@ -131,7 +131,9 @@ final class LeadEmailEvidence
             'quote_stamp' => self::quoteStamp(self::currentQuote($state, $lead), $orgId),
             'intake' => $lead->only(['external_source', 'external_id', 'external_submitted_at']),
             'submitted_fields' => $fields, 'linked_reservations' => $bookings,
-            'recorded_fulfillment' => $lead->only(['fulfillment_stage', 'payment_status', 'paid_amount', 'currency']),
+            // The currency belongs to a payment that was made. Beside none it is the lead's own (often the intake's
+            // default) and is not handed on: the enquiry's currency has one place, pricing.
+            'recorded_fulfillment' => $lead->only(['fulfillment_stage', 'payment_status', 'paid_amount', ...((float) $lead->paid_amount != 0.0 ? ['currency'] : [])]),
             'lead_files_metadata_only' => $files, 'attachments_in_outgoing_email' => [],
             'lead_tasks' => $tasks, 'prior_won_projects_background_only' => $history,
             'multiple_projects' => $lead->guest_id && Inquiry::withoutGlobalScope(BrandScope::class)->where('organization_id', $orgId)

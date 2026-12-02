@@ -111,6 +111,32 @@
     "reply_missing": "Este borrador se basa en el historial del contacto potencial. No había ningún correo entrante registrado.",
     "edit_hint": "Revise el borrador antes de enviarlo. El CRM conserva la versión generada."
   },
+  "lessons": {
+    "remember": "Recordar para los próximos correos",
+    "remember_tip": "Su comentario se reformula como una regla general y cada borrador posterior se escribe con ella. Un precio, un descuento o un detalle de este cliente nunca se recuerda.",
+    "learned": "Recordado para los próximos correos:",
+    "undo": "Deshacer",
+    "all": "Todas las reglas",
+    "title": "Lo que ha aprendido el asistente de correo",
+    "description": "Reglas tomadas de sus comentarios sobre los borradores. Cada borrador de correo de esta marca se escribe con las que están en uso.",
+    "count": "{{used}} de {{limit}} en uso",
+    "empty": "Todavía nada. Comente un borrador, deje marcada la opción «Recordar para los próximos correos» y revíselo: la regla aparece aquí.",
+    "rule": "Regla",
+    "in_use": "En uso",
+    "add": "Añadir una regla usted mismo",
+    "add_placeholder": "Por ejemplo: empiece por el precio y mantenga la primera respuesta por debajo de 150 palabras.",
+    "from_comment": "De un comentario",
+    "by_hand": "Añadida a mano",
+    "errors": {
+      "short": "Una regla necesita algunas palabras.",
+      "long": "Una regla es una instrucción breve.",
+      "money": "Una regla dice cómo escribir. Un precio, un descuento o una moneda corresponde a un presupuesto o a las respuestas de conocimiento.",
+      "terms": "Una regla dice cómo escribir. Las condiciones de pago y cancelación corresponden al perfil de la empresa.",
+      "contact": "Una regla no lleva dirección, enlace ni número de teléfono.",
+      "full": "La lista está llena. Elimine una regla antes de añadir otra.",
+      "known": "Esta regla ya está en la lista."
+    }
+  },
   "quote": {
     "title": "Presupuesto aprobado para esta oportunidad",
     "reference": "Referencia del presupuesto",

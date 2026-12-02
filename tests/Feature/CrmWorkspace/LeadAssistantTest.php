@@ -277,7 +277,7 @@ class LeadAssistantTest extends TestCase
         $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
         $this->runLatest();
         $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.reply_to.subject', 'New print run')
-            ->assertJsonPath('results.reply.coverage.emails', 12)->assertJsonPath('results.reply.coverage.email_state', 'partial')
+            ->assertJsonPath('results.reply.coverage.emails', 16)->assertJsonPath('results.reply.coverage.email_state', 'partial')
             ->assertJsonPath('results.reply.coverage.writing_samples', 0)->assertJsonPath('results.reply.coverage.history_limited', true);
         Http::assertSent(fn (Request $req) => $req->url() === 'https://api.openai.com/v1/responses'
             && json_decode($req['input'], true)['conversation']['reply_target']['body'] === '');

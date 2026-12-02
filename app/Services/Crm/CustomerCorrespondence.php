@@ -63,6 +63,8 @@ final class CustomerCorrespondence
      * The customer's email to answer: their latest one we have not answered, else their latest. The mailbox
      * sync marks the last message of each thread, but it runs behind the mailbox, so a new message is not passed
      * over for an older marked one: the captured rows themselves say which came last and whether we answered.
+     * Only a message of ours answers: a row that names its direction and is not `to_customer` (a colleague of the
+     * customer replying to all, a forward) leaves their message unanswered, however late it came.
      *
      * @param array<array-key, array<string, mixed>> $rows captured emails, newest first where they carry no date
      */
@@ -79,7 +81,8 @@ final class CustomerCorrespondence
             $thread = CrmMail::threadSubject($row);
             $answered = false;
             foreach ($rows as $other => $candidate) {
-                if ($fromCustomer($candidate) || $thread === '' || CrmMail::threadSubject($candidate) !== $thread) {
+                if ($fromCustomer($candidate) || ($candidate['direction'] ?? 'to_customer') !== 'to_customer'
+                    || $thread === '' || CrmMail::threadSubject($candidate) !== $thread) {
                     continue;
                 }
                 [$ours, $asked] = [$time($candidate), $time($row)];

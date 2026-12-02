@@ -472,3 +472,49 @@ place a negotiated price and its currency are pinned.
 by invoice and after delivery; the sample prices staff quote by hand; a guide price for through-cut and other bespoke
 work; the NFC construction and whether every card is read-tested; VAT and import charges by destination; the dispatch
 location and carrier; how long a quotation holds, payment stages and defect terms; prices in AUD.
+
+## 2 December: the audit's fifteen fixes, and a writer that learns from a manager's comments
+
+Same branch (`claude/kind-fermat-s737hn`). The owner's two asks: "anything else what need to be done to improve email
+responses, what you can do and deploy", and "some option so system learn from our revised emails, when I do Comment
+for the AI and regenerate". Runbook: `docs/crm-workspace.md` "What the writer is taught" and "The second round of the
+audit"; rules: the last two bullets of CLAUDE.md's CRM section.
+
+**What the writer is taught.** Under the comment on a draft a manager sees "Remember this for future emails" (ticked
+unless switched off on that device). The call that writes the email restates the comment as one instruction for any
+customer, or nothing when the comment is about this deal; `Crm\EmailLessons` keeps it (`crm_email_lessons`, 40 a
+brand) and every later draft of the brand is handed it as `writing_style.lessons_from_corrections`. A text with an
+amount, a currency, a payment term or an address is refused, and no price or terms check reads a lesson. The draft
+that taught a rule shows it with Undo; the list is in Settings → Business profile (`admin/crm/email-lessons`: everyone
+reads, a manager changes). One migration, `2026_12_02_120000_create_crm_email_lessons` (a new table, nothing altered).
+
+**The fifteen items of `docs/crm-email-codex-brief.md`** are all changed. Items 1, 4, 5 (the guard) and 6 in the main
+checkout; items 2, 3 and 7 to 15 by a second agent in its own worktree, reviewed line by line and merged, with three
+corrections on top that the real data called for: a lead's EUR beside no value stays weak evidence (the Spanish and
+German site forms send it, and without it such a lead fell to the house's USD); a reseller answer is the resellers' by
+its title (the live one carries "volume discount" among its keywords and reached an ordinary buyer's draft); the
+payment record hands on a currency only beside a payment that was made.
+
+**Checked.** The whole PHP suite on SQLite (`scripts/test-php.sh`: 82 scopes, 8,147 passed, 31 skipped, 0 failed); the
+whole frontend suite (515 files, 7,696 passed), `npx tsc -b`, eslint on the changed files; PHPStan on every changed PHP
+file; on PostgreSQL 16 the new migration and the five email test files (60 passed). The search fix was also run
+offline against the 71 live answers: "payment by invoice for the sample pack" now finds the sample, prepayment and
+production-start answers, where it found the proofing answer alone. The screens were checked by render tests, not by
+eye: this container has no sign-in to the live SPA.
+
+**Deployed** on 2 December by the source-patch recipe from `origin/main` at `f6ecd11`: the source files of
+`git diff --name-status` (built folders left out and rebuilt), parity empty against the branch tip, the CRM, support,
+access, chatbot and AI suites and the frontend suite on the artifact, a fresh build. The live check looks in the CRM
+bundle for `Remember this for future emails`. Nothing to set in Laravel Cloud.
+
+**Left open**
+
+- The mail bridge (`contacts.hexa-tech.uk`, probably the `hexa-contacts` repository) stores every message eight hours
+  late. This session could not attach that repository. Until it is fixed, day counts in a draft's state run up to
+  eight hours short and a `CRM mail times are ahead of the clock` line appears in the log on each run.
+- A colleague of the customer on a public mail domain, replying to all, is still read as ours when no address of ours
+  is verified by the sync (`CrmMail::direction()`).
+- Learning is from a manager's comment only. The email a manager edits by hand and approves is still an example for
+  that customer alone; taking a rule from such an edit would go through `EmailLessons::learn()`.
+- The business facts the writer still lacks are listed at the end of `docs/crm-email-codex-brief.md`; they are answers
+  for the owner to give, then knowledge answers to add.

@@ -8,6 +8,8 @@ return [
     'check_specification' => 'Confirmer les caractéristiques ou le délai en suspens avant tout engagement.',
     'check_terms' => 'Une phrase sur le paiement ou les conditions convenues a été retirée : personne ne l’a autorisée. Ajoutez une consigne dans le commentaire si elle doit être dite.',
     'check_project_price' => 'Un prix a déjà été donné pour cette demande, et ce brouillon indique un autre montant. Vérifiez lequel s’applique.',
+    'check_open_points' => 'Ce brouillon est long et cite beaucoup de points en suspens. Gardez les deux ou trois qui décident de la commande ; le reste peut suivre avec l’épreuve ou le devis.',
+    'check_other_quote' => 'Un autre message de notre part à ce client indique un montant dans une autre devise (:figure). Vérifiez lequel s’applique avant d’envoyer ce prix.',
     'suppressed' => 'Cette adresse figure sur la liste d’exclusion des e-mails.',
     'opted_out' => 'Le contact a refusé les e-mails commerciaux.',
     'declined' => 'Cette opportunité est marquée comme refusée ou perdue.',

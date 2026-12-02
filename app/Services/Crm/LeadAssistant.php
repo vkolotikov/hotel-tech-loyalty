@@ -62,6 +62,10 @@ final class LeadAssistant
                     continue;
                 }
                 unset($results[$mode]['manager_guidance']);
+                // A lesson taken back since (removed or switched off on the settings page) is no longer reported.
+                if (isset($result['learned']['id']) && ! EmailLessons::standing($brand, (int) $result['learned']['id'])) {
+                    unset($results[$mode]['learned']);
+                }
                 if (isset($result['knowledge_trace'])) {
                     $results[$mode]['knowledge_trace'] = ['questions' => [], 'sources' => $result['knowledge_trace']['sources'] ?? []];
                 }
@@ -117,6 +121,8 @@ final class LeadAssistant
             $state->fill(['run' => [
                 'id' => $id, 'status' => 'queued', 'mode' => $input['mode'], 'language' => $input['language'],
                 'focus' => $input['focus'] ?? '', 'requested_by' => $userId, 'started_at' => now()->toISOString(), ...$revision,
+                // The comment is also to be remembered for later emails (EmailLessons); the writer checks who asked.
+                ...(! empty($input['learn']) && in_array($input['mode'], self::EMAIL_MODES, true) && trim($input['focus'] ?? '') !== '' ? ['learn' => true] : []),
             ]])->save();
 
             return $id;

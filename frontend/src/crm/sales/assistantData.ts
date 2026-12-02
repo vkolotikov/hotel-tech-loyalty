@@ -33,6 +33,8 @@ export type Coverage = {
   writing_samples?: number
   discovery_fields?: number
   style_fields?: number
+  /** How many remembered rules from a manager's comments the draft was written with (EmailLessons). */
+  lessons?: number
   /** The one currency settled for this enquiry before the draft was written, and what settled it. */
   currency?: string | null
   currency_basis?: string
@@ -53,6 +55,8 @@ export type Result = {
   reason?: string
   can_revise?: boolean
   new_correspondence?: boolean
+  /** The rule this draft's comment taught the writer for later emails, while it still stands. */
+  learned?: { id: number; text: string }
   intent?: string
   next_step?: string
   unanswered?: string[]

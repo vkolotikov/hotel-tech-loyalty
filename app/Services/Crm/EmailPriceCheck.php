@@ -11,15 +11,34 @@ final class EmailPriceCheck
 
     private const SYMBOLS = ['€' => 'EUR', '£' => 'GBP', '₹' => 'INR', '₽' => 'RUB', '₩' => 'KRW', '₴' => 'UAH', '₺' => 'TRY', '₫' => 'VND', 'US$' => 'USD', 'CA$' => 'CAD', 'C$' => 'CAD', 'AU$' => 'AUD', 'A$' => 'AUD', 'NZ$' => 'NZD', 'R$' => 'BRL'];
 
+    private const DOLLARS = ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'];
+
+    /** Codes that are no word in the languages we read, so people's lower-case "500 eur" still names a currency. */
+    private const NEVER_A_WORD = '/^(?:usd|eur|gbp|aud|nzd|chf|sek|nok|dkk|pln|czk|huf|isk|bgn|jpy|cny|krw|thb|inr|sgd|hkd|aed|ils|zar|uah|mxn|brl)$/i';
+
     public static function currencyCodes(): array
     {
         return explode(' ', self::CODES);
     }
 
-    /** The amounts a text states, each as "CODE value". A bare dollar or yen sign takes the given currency. */
-    public static function amountsIn(string $text, string $currency = ''): array
+    /**
+     * The amounts a text states, each as "CODE value". A bare dollar or yen sign takes the given currency.
+     * With $asWritten a code counts only as a code is written: "all 3 sizes", "the top 3 options" and "try 2
+     * versions" are English, not lek, pa'anga and lira. That is how a currency is settled; a draft's claims are
+     * still read the wide way, so "the price is all 100 per card" stays a figure nothing supports.
+     */
+    public static function amountsIn(string $text, string $currency = '', bool $asWritten = false): array
     {
-        return self::amounts($text, $currency);
+        return self::amounts($text, $currency, $asWritten);
+    }
+
+    /**
+     * What a bare dollar sign means in our own price list, answers and terms: the house's dollar, else the US
+     * dollar. Never the customer's: a Canadian customer does not turn a list in US dollars into Canadian ones.
+     */
+    public static function ownDollar(?string $house): string
+    {
+        return in_array($house, self::DOLLARS, true) ? $house : 'USD';
     }
 
     /** True when the text names an amount in another currency than the one settled for this enquiry. */
@@ -29,8 +48,10 @@ final class EmailPriceCheck
         if ($settled === '') {
             return false;
         }
+        // A payment the record holds was made in the currency it was made in: saying so is no second currency.
+        $paid = self::recordedPayment($context);
 
-        return array_filter(self::amounts($text, $settled), fn ($claim) => ! str_starts_with($claim, $settled.' ')) !== [];
+        return array_filter(self::amounts($text, $settled, true), fn ($claim) => ! str_starts_with($claim, $settled.' ') && $claim !== $paid) !== [];
     }
 
     public static function supported(string $text, array $context): bool
@@ -67,6 +88,9 @@ final class EmailPriceCheck
                 return false;
             }
         }
+        // What we already wrote to this customer may be said again, and a payment the record holds may be acknowledged.
+        $told = [...self::amounts(implode("\n", array_column($context['pricing']['quoted_by_us'] ?? [], 'said')), $currency),
+            ...array_filter([self::recordedPayment($context)])];
         $allowed = [];
         if ($currentQuote) {
             $taxIncluded = '/\b(tax included|including (?:tax|vat)|vat[- ]inclusive|ttc|impuestos incluidos|inklusive mwst|с ндс)\b/iu';
@@ -79,33 +103,44 @@ final class EmailPriceCheck
                 $allowed[] = $currency.' '.BigDecimal::of($quote[$field])->strippedOfTrailingZeros();
             }
         } elseif ($quote) {
-            // A fresh manager offer may supply its own figures after the recorded quote has expired.
-            $allowed = array_keys(array_filter($managerAmounts));
+            // A fresh manager offer may supply its own figures after the recorded quote has expired, and what we
+            // quoted this customer still stands: only the expired record's own figures are gone.
+            $allowed = [...array_keys(array_filter($managerAmounts)), ...$told];
         } else {
             if (! $claims && ! str_contains($text, '{{quote.')) {
                 return true;
             }
-            $sources = array_column($context['brand_knowledge']['answers'] ?? [], 'answer');
-            $sources[] = $context['project_evidence']['reviewed_brand_terms'] ?? '';
-            array_push($sources, ...array_column(self::currentDocuments($context), 'excerpt'));
+            $published = array_column($context['brand_knowledge']['answers'] ?? [], 'answer');
+            $published[] = $context['project_evidence']['reviewed_brand_terms'] ?? '';
+            array_push($published, ...array_column(self::currentDocuments($context), 'excerpt'));
             // Notes may quote a buyer's budget or an old offer. Only explicitly confirmed, current terms count.
+            $confirmed = [];
             foreach (preg_split('/\R|(?<=[.!?])\s+/u', $context['lead']['notes'] ?? '') ?: [] as $line) {
                 if (preg_match('/\b(approved|confirmed|agreed|authorised|authorized|validé|convenu|aprobado|acordado|bestätigt|vereinbart|согласован\p{L}*)\b/iu', $line)
                     && ! preg_match('/\b(not|unconfirmed|expired|previous|old|superseded|non|pas|caduc\p{L}*|expir\p{L}*|nicht|abgelaufen|не)\b/iu', $line)) {
-                    $sources[] = $line;
+                    $confirmed[] = $line;
                 }
             }
             // A value or rate recorded on the lead is the team's bookkeeping, never a quotation (audit 2026-12-01).
-            // What we already wrote to this customer may be said again.
-            $sources[] = implode("\n", array_column($context['pricing']['quoted_by_us'] ?? [], 'said'));
-            $payment = $context['project_evidence']['recorded_fulfillment'] ?? [];
-            if (! empty($payment['payment_status']) && isset($payment['paid_amount'], $payment['currency'])) {
-                $sources[] = $payment['currency'].' '.$payment['paid_amount'];
-            }
-            $allowed = [...self::amounts(implode("\n", $sources), $currency), ...array_keys(array_filter($managerAmounts))];
+            // A bare dollar sign in our own list is the house's dollar, whatever currency this customer is quoted in.
+            // (A yen or yuan sign is still read by the enquiry's currency, as before.)
+            $house = $context['pricing']['house_currency'] ?? null;
+            $allowed = [...self::amounts(implode("\n", $published), $house === null || in_array($currency, ['CNY', 'JPY'], true) ? $currency : self::ownDollar($house)),
+                ...self::amounts(implode("\n", $confirmed), $currency), ...$told, ...array_keys(array_filter($managerAmounts))];
         }
 
         return array_diff($claims, $allowed) === [];
+    }
+
+    /** The payment recorded on the lead, as a draft would state it ("EUR 500"), or null. */
+    private static function recordedPayment(array $context): ?string
+    {
+        $payment = $context['project_evidence']['recorded_fulfillment'] ?? [];
+        if (empty($payment['payment_status']) || ! isset($payment['paid_amount'], $payment['currency'])) {
+            return null;
+        }
+
+        return self::amounts($payment['currency'].' '.$payment['paid_amount'], '')[0] ?? null;
     }
 
     /**
@@ -191,7 +226,7 @@ final class EmailPriceCheck
         return $out;
     }
 
-    private static function amounts(string $text, string $currency): array
+    private static function amounts(string $text, string $currency, bool $asWritten = false): array
     {
         // "All 100 printed cards" is a quantity. Keep ALL 100, 100 ALL and "all 100 per card" as currency claims.
         $counted = 'cards|units|items|pieces|copies|profiles|pens|products|orders|seats|guests|rooms|nights|tickets|people|licen[cs]es';
@@ -205,6 +240,9 @@ final class EmailPriceCheck
         $out = [];
         foreach ($matches as $row) {
             $symbol = $row[1] ?: $row[4];
+            if ($asWritten && preg_match('/^[A-Za-z]{3}$/', $symbol) && $symbol !== strtoupper($symbol) && ! preg_match(self::NEVER_A_WORD, $symbol)) {
+                continue;
+            }
             $code = self::SYMBOLS[strtoupper($symbol)] ?? strtoupper($symbol);
             foreach ($aliases as $pattern => $iso) {
                 if (preg_match('~^(?:'.$pattern.')$~iu', $symbol)) {
@@ -212,7 +250,7 @@ final class EmailPriceCheck
                 }
             }
             if ($code === '$') {
-                $code = in_array($currency, ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'], true) ? $currency : '$';
+                $code = in_array($currency, self::DOLLARS, true) ? $currency : '$';
             } elseif ($code === '¥') {
                 $code = in_array($currency, ['CNY', 'JPY'], true) ? $currency : '¥';
             }
