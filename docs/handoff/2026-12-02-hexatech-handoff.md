@@ -88,8 +88,16 @@ plan through an owner it does know; billing's refusal sentence reaches the Billi
 
 ## What was changed in billing (`hotel-tech-saas`, branch pushed, **not on its `main`**)
 
-Commits `13a62ff` (source) and `b61a62c` (its built SPA) on `claude/ecstatic-albattani-khij7a`, made on `main` 41fec6a.
-Its suite on PostgreSQL 16: **55 passed, 3 skipped** (the three need `STRIPE_TEST_SECRET`); 24 before.
+Commits `13a62ff` (source), `b61a62c` (its built SPA) and `0780342` (the rate limits) on
+`claude/ecstatic-albattani-khij7a`, made on `main` 41fec6a. Its suite on PostgreSQL 16: **57 passed, 3 skipped** (the
+three need `STRIPE_TEST_SECRET`); 24 before.
+
+- **Every rate limit shared one counter per caller** (`throttle:N,1` with no name is keyed on host and address only),
+  and the caller of most of them is this application's server, for every customer at once. Its routine
+  `service-token` calls (one per admin screen) pushed the counter past 5 and 8 in any busy minute, and billing then
+  answered 429 to a sign-up's `register` — this application started the trial without a billing record, which could
+  never be paid for — and to an activation link's `reset-password`. Each limit now has its own counter. **This is the
+  most likely cause of sign-ups that "worked" and then could not pay**, and it is live until billing is deployed.
 
 - **Paying for another plan than the trial's** left the payment unrecorded: the webhook made a second subscription
   row, the partial unique index refused it, the handler answered 500 for ever. Now the Stripe subscription becomes the
@@ -149,6 +157,36 @@ here.
   `productSignup.test.ts`. `TeamInvitationTest` fails five ways on the code before the fix.
 - **Frontend**: `tsc -b` clean; lint passed (1,375 legacy, two fewer); `src/pages` 37 files / 592 tests.
 - The artifact's own sweep, the build, the browser run and the deploy are in "Deploy" below.
+
+## Deploy (2 December, 20:31 UTC)
+
+- Production **9a18160** by the source-patch recipe on `origin/main` **564982d** (nothing landed while the release
+  was built): source patch **2d80a44** — 40 files, 16 added, 24 changed, none deleted; parity: the artifact's source
+  equals the branch tip, file for file. Fresh build **9a18160**. **One migration**
+  (`2026_12_02_170000_widen_signup_columns`: two varchar columns widened on PostgreSQL, no row touched).
+- **On the artifact**: the scoped PHP sweep — **8,188 passed, 31 skipped, none failed** (82 runs); Larastan no errors;
+  `tsc -b` clean; lint passed (1,375 legacy, none new); **Vitest 517 files / 7,711 tests**; `npm run build`.
+- **Both applications run together** (this artifact's built SPA on 8000, billing's branch on 8100, PostgreSQL, the
+  real `database` queue, every email read from the log): **29 checks**. A sign-up with its emailed code, registered
+  at billing with the visitor's address; a second business of the same name; an invitation sent six times with one
+  code, and **the first email's link activating the account in a real browser** after five resends; a dead link's
+  sentence; a used invitation refused; the audit log naming who resent; `/account/team`; billing's 64-character link
+  reaching `auth/activate` (the first link, after a second was sent), the colleague a manager, the other link retired;
+  two reset emails with one code, and after the reset the old password refused by both applications. Screenshots at
+  1440 were looked at: the activation page, the dead-link message, the teammate's dashboard, the Team list. That run
+  is what found billing's shared rate-limit counter (above).
+- **Live by content** (20:35 UTC, four minutes after the push): `index-C0FgVaeF.js` holds `/v1/auth/activate`, the
+  dead-link sentence and "No code has been sent yet"; `POST api/v1/auth/trial` with only a 101-character business name
+  answers the new `hotel_name` rule (nothing else was sent, so nothing could be created); `/`, `/login`, `/register`,
+  `/account/team`, `/time`, `/crm`, `/loyalty` 200; `api/v1/admin/team` 200 with the day's invitation still open
+  until 4 December 11:09 UTC (its code unchanged: **the last email of that morning works as it is**); `hexa-academy`
+  200 with no `rp-` marker.
+- CI on 9a18160: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46964261274 — Larastan, both SPA jobs
+  and SQLite shards 1 and 2 green when this was written, shard 3 and PostgreSQL still running. **The dependency audit
+  fails as it did on the two commits before**: `minimatch` in the SPA's build tools (GHSA-cf2h-pxjq-68xw,
+  GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75; `npm audit --omit=dev` is clean). Not touched here.
+- The branch was brought up to main by a merge (`8776af1`): its source equals main's. The **next source-patch
+  baseline** is `git merge-base origin/main HEAD` = `9a18160`.
 
 ## Cloud container notes (new)
 
