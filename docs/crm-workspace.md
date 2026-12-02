@@ -464,8 +464,9 @@ WhatsApp text, visitor chat or recorded inbound activity, then the lead request.
 greeting, vocabulary and level of detail in their own messages. With little evidence, it uses a neutral business tone.
 
 **Sources used** shows the material available to that draft and flags limited or unavailable history. The FDS
-integration checks up to 100 captured email headers and selects up to 12 bodies, prioritising the incoming message,
-its thread and earlier customer wording. WhatsApp supplies up to 75 recent matched messages. Removed messages and
+integration checks up to 100 captured email headers and selects up to 16 bodies: the incoming message, then up to
+eight of our own messages in its thread (the quotation is among them), then the newest mail, the thread's start and
+earlier customer wording. WhatsApp supplies up to 75 recent matched messages. Removed messages and
 media without text or a caption are skipped. Other brands can use their own logged emails and linked chat.
 Earlier logged email is restricted to the same contact and brand. When a contact has several opportunities, a unique
 subject logged on this opportunity can link a captured email thread. Contact-only WhatsApp and unassigned visitor
@@ -550,9 +551,10 @@ and what now holds. The cases are tests: `tests/Feature/CrmWorkspace/EmailAuditR
 handed `lead.currency`, which fell back to the organisation's own currency when the lead recorded none: a UK enquiry was
 quoted in it, and an Australian customer we had quoted in AUD was asked about prices in it. The lead now names no money
 at all. `pricing.currency` is settled with its reason (`currency_basis`), most binding first: the approved quote, a
-manager's instruction, what we already quoted this customer, the customer's own words, the lead's record, the
-customer's country when our prices exist in its currency (the contact's country, else the address's country domain,
-else an unambiguous calling code), the only currency our prices are in, the organisation's currency when our prices
+manager's instruction, what we already quoted this customer (in the thread being answered before any other thread),
+the customer's own words, a currency somebody chose on the lead, the customer's country when our prices exist in its
+currency (the contact's country, else the address's country domain, else an unambiguous calling code), the lead's EUR
+when it may be the intake's default, the only currency our prices are in, the organisation's currency when our prices
 exist in it. Nothing settled means no amount in the draft and a note. `EmailPriceCheck` refuses an amount in another
 currency, and the correction names the currency. **Sources used** shows the currency and what settled it. The
 candidates that lost are not sent to the writer.
@@ -576,8 +578,8 @@ named as that. **Open questions** list only what the message being answered leav
 **No payment hold on the writer's own word** (`App\Services\Crm\EmailTermsGuard`): a sentence that holds a payment,
 promises a refund, cancels an order or waives a charge needs something behind it — a manager's instruction for this
 enquiry, the brand's answers or terms, what we already wrote, or the customer raising it. Otherwise it is sent back
-once by name and, if it returns, taken out with the rest of the email kept and a note for staff. It reads words in five
-languages and catches the plain cases.
+once by name and, if it returns, taken out with the rest of the email kept and a note for staff. It reads every draft
+and every sentence, whatever the writer reported about itself, in five languages, and catches the plain cases.
 
 **The checklist stays with staff.** The instruction to "say exactly what is missing and what settles it" (earlier the
 same day) put the technical gap list into the customer's email. One sentence now names the open points together; who
@@ -634,6 +636,45 @@ on a draft can be kept as a rule for every later email of the brand.
 - **Not learned from.** A staff member's comment, a comment without the tick, the email a manager edits by hand and
   approves (that stays an example for the same customer), and the full admin's proposal screen.
 - Cases: `tests/Feature/CrmWorkspace/EmailLessonsTest.php`; the screens' rules are `sales/lessonLogic.ts`.
+
+### The second round of the audit (2026-12-02)
+
+The live CRM was audited after the release above (five draft-only generations on real leads) and the release was
+reviewed by calling its code directly. The fifteen faults found are in `docs/crm-email-codex-brief.md`; all are
+changed here. Cases: `EmailAuditRegressionTest`, `EmailReviewFixesTest` (feature and unit).
+
+- **A follow-up that is due is written.** Whether one is due is arithmetic: `EmailDraftBrief::state()` hands
+  `conversation.state.follow_up` (`number`, and `due` once our last message is three days old and the customer owes
+  the next one). The follow-up task reads it. A `wait` while one is due is asked again once with one added line; a
+  second `wait` stands, because only the thread can hold a date the buyer named.
+- **Our quotation is read in a long thread.** `CrmMail::assistantHistory()` reads up to eight of our own messages in
+  the thread being answered before anything else is cut (16 bodies in all) and marks each row `same_thread`.
+  `EmailPricing` settles from what we quoted in that thread first. A figure of ours in another thread and another
+  currency (a saved builder order beside a hand-written quotation) comes back as `pricing.quoted_elsewhere`: never
+  handed to the writer, and a note for staff (`check_other_quote`) when the draft states a price.
+- **Whose message it is.** `CrmMail::direction()`: a reply to all from the customer's colleague is `other`, neither
+  our quotation nor our answer (told apart by a sender the sync verified as ours and by the customer's own company
+  domain; with neither to go on a message stays ours). `CustomerCorrespondence::toAnswer()` counts only a message of
+  ours as the answer. Still missed: a colleague on a public mail domain when no address of ours is verified.
+- **Money.** A code counts as written when a currency is settled ("all 3 sizes for €500" is not the lek; "500 eur"
+  still is the euro). A long quotation keeps its opening lines and its last priced ones, whole lines only. A bare `$`
+  in our own list is the house's dollar. A sentence naming the customer's budget or another supplier's price is not
+  our quotation. EUR on a lead beside no value, rate or payment may be the intake's default: it gives way to the
+  customer's country and still comes before the house currency (a lead from a market's own form carries it too).
+  What we quoted stands after a quote record expired; a recorded payment may be acknowledged in its own currency.
+  The payment record hands the writer a currency only beside a payment that was made.
+- **The terms guard** reads sentence by sentence on both sides, takes out wording that says the opposite ("the
+  deposit is non-refundable", "you do not pay until you have approved the proof", "Bericht erstatten"), reads a library
+  answer with its question, and knows Spanish. `EmailTermsGuard::sentences()` returns every offending sentence.
+- **The search.** The customer's own words set the bar: an alias adds at most a hit or two and never removes a direct
+  match; "proof" is no word for a sample; a line with two topics keeps a hit for each; a payment topic has its alias.
+  A buyer who names a programme is told about it. An answer is the resellers' by its title: one tagged "volume
+  discount" among its keywords stays out of an ordinary buyer's draft.
+- **Open points.** With more than three entries in `unanswered` the email names the two or three that decide the
+  purchase and says the rest come with the next document. A draft longer than the company's own length that still
+  lists them gets a note (`check_open_points`); code does not rewrite the email.
+- **Mail times.** The bridge stores each message eight hours later than it was sent (proof in the brief). That is
+  fixed in the bridge's own repository, not here; a message time later than now is logged once a run.
 
 ### Lead navigation and FDS Cards pricing
 

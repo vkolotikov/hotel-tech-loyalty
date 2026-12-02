@@ -1,5 +1,10 @@
 # CRM email assistant: fixes after the live audit of 1 December (evening)
 
+> **Status, 2 December:** all fifteen items below are changed and deployed; how each was settled is in
+> `docs/crm-workspace.md` "The second round of the audit". Still open: item 5 at its source (the mail bridge's own
+> repository), item 10's missed case (a colleague on a public mail domain when no address of ours is verified), and
+> the business facts at the end of this file. This file stays as the record of what was found and why.
+
 A brief for the next coding session (written for Codex, usable by any agent). It is self-contained: read
 `CLAUDE.md` ("CRM-workspace code rules", the two email bullets at its end) and `docs/crm-workspace.md`
 ("How an email is planned and written", "The live audit of 1 December") first, then work through the items below.

@@ -423,6 +423,13 @@ or add the next dated one, at the end of a session.
   reach the writer only as `writing_style.lessons_from_corrections`. Whether a follow-up is due is
   `conversation.state.follow_up` (arithmetic in `EmailDraftBrief::state()`), never the writer's reading of the dates;
   the terms guard reads every draft and every sentence, whatever the writer reported about itself.
+- The second round of the audit (2026-12-02, `docs/crm-workspace.md`; cases `EmailReviewFixesTest`): what we quoted in
+  the thread being answered settles the currency before any other thread (`same_thread` from
+  `CrmMail::assistantHistory()`, which reads our own messages in that thread first); a figure of ours elsewhere in
+  another currency is `pricing.quoted_elsewhere`, for a staff note and never for the writer. A message is ours, the
+  customer's or `other` by `CrmMail::direction()`, and only a message of ours answers theirs. EUR on a lead beside no
+  money is weak evidence (after the customer's country, before the house currency), never none. An answer is the
+  resellers' by its title, not by a keyword. In the search the customer's own words set the bar; an alias only adds.
 
 ## Time-Planner-workspace code rules
 
