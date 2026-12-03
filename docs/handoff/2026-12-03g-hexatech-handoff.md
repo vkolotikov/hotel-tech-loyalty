@@ -20,6 +20,8 @@ left open, the bugs it would turn up, and the follow-ups that file listed for a 
   name (#34). Each has a test that fails on the old code; two more faults of the same kinds were found beside them
   and fixed with them.
 - **Billing's example environment file names a session driver that works** (`hotel-tech-saas` `main` d0612e0).
+- **A test that left rows behind on PostgreSQL cleans up after itself** (`RewardCancellationConcurrencyTest`): on a
+  reused test database it made 16 Booking tests fail with no cause in sight.
 - **Two things were found that this session did not change**, each left as a task card for the owner: the public
   widgets' query values in their scripts (the widget is not to be changed without the owner's word), and three
   swallowed or unguarded failures noticed during the triage.
@@ -129,11 +131,85 @@ test schema.
 
 ## Tests
 
-(Draft: the sweep on the artifact was running when this draft was saved; its figures replace this line.)
+24 new tests: `LogoutTest` 2, `NoMembershipTest` 8, `QueryStringTest` 7, `TierNamesTest` 7.
 
-## The deploy
+| Run, on the deploy artifact (4ac353a's tree) | Result |
+|----------------------------------------------|--------|
+| SQLite, the scoped sweep (`scripts/test-php.sh`, 82 scopes) | **8,220 passed, 45 skipped, none failed** |
+| PostgreSQL 16, every scope, compared as CI does | **8,247 tests, 37 failed, all known; none new** |
+| Larastan (`vendor/bin/phpstan analyse`, the recorded baseline) | no errors |
 
-(Draft: not deployed yet when this draft was saved; the record replaces this line.)
+The PostgreSQL comparison is `scripts/pg-known-failures.py` over the run's JUnit reports
+(`JUNIT_DIR=<directory> scripts/test-pg.sh hexa_test`), against `tests/pgsql-known-failures.txt`.
+
+Both are the baselines of `2026-12-03b` plus the 24 (8,196 → 8,220; 8,223 → 8,247; 37 known failures as before).
+The comparison's one notice ("now passes") is `MemberImportEndpointsTest`'s preview test, the order-dependent one
+of `2026-12-03c`: it stays on the list.
+
+**What a reused PostgreSQL database does to this, and it cost half an hour here.** The first comparison showed 21
+failures that are not on the list. None was real:
+
+- 16 in `tests/Feature/Booking` (`AwardStayPointsTest`, `ReleaseOrphanPortalHoldsTest`,
+  `CapturePendingPaymentIntentsTest`): they assert that whole tables are empty (`audit_logs`, `points_transactions`),
+  and `hexa_test` was not. `tests/Feature/LoyaltyWorkspace/RewardCancellationConcurrencyTest` commits (it needs two
+  real connections) and on PostgreSQL leaves one member, four points lines and five audit rows behind **each time
+  it runs**; the database held six such members from the day's runs. On a database built fresh from every
+  migration: Booking **642 passed**, and the comparison is the clean one above. CI builds a fresh database and
+  runs Booking before LoyaltyWorkspace, so it never sees this.
+- 5 in `Content` (the three `…ProcessTest`s) and `Landing` (two image uploads): three sweeps were running in one
+  checkout at once and share its fake disks and lock files. Run alone, both scopes pass (apart from Landing's
+  known 18).
+
+The local `hexa_test` was replaced by the fresh database afterwards.
+
+**The leak is repaired (cf628dd), in the second deploy below.** The test deleted its organisation and trusted the cascading
+keys, but seven of the tables it writes have no key to the organisation (`users`, `loyalty_members`,
+`loyalty_tiers`, `points_transactions`, `point_expiry_buckets`, `domain_events`, `audit_logs`). It now takes those
+rows out itself, and ends by asking every table that carries an `organization_id` whether anything of its
+organisation is left — so a table written on the way in future fails this test, not somebody else's. Checked on a
+copy of the fresh database (`CREATE DATABASE … TEMPLATE hexa_test`): before, 7 tables differ after one run; after,
+two runs leave every table's count as it was, the three Booking files pass straight after it (24, 18, 61), and with
+one clean-up line taken out the new check fails.
+
+## The deploys
+
+Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
+
+### 1. The four fixes — `main` 6c6f209 → 4ac353a
+
+- **Artifact**: worktree from `origin/main` 6c6f209; the 21 files of the change list checked out from the branch
+  (16 under `app/`, 4 new test files, and the branch's copy of `2026-12-03f`). No migration, no frontend source, no
+  rebuilt SPA, nothing under `public/`. Parity: the artifact's tree was the branch's but for this file and
+  `CLAUDE.md`, which went out in the second deploy.
+- **Checks on the artifact**: the table under "Tests".
+- **Push**: `deploy/nightwatch-fixes` → `main` at **19:23:17 UTC**.
+- **CI on 4ac353a** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47184435615): **all eight
+  checks green** by 19:47:36 UTC — "Dependency audit", "Larastan (new findings only)", the three SQLite shards,
+  "SPA on Node 24", "SPA on Node 26" and "PHP 8.5 on PostgreSQL 18 (only known failures allowed)", whose line was
+  "8247 tests ran on PostgreSQL; 38 failed; 38 are known to fail there". 38 there and 37 here is the
+  order-dependent import test again: it failed on CI's run and passed on this machine's.
+- **Production through the rollout**: `/up` 200, `api/v1/modules` 200 and `/login` naming `index-C0FgVaeF.js` and
+  `index-MVhQs2gw.css` on **19 of 19 readings**, every half minute from 19:23:32 to 19:33:10 UTC. The SPA's file
+  names are the ones from before, as they should be: no frontend source changed.
+- **By content — and what could not be read.** All four fixes sit behind a sign-in, so no request a stranger can
+  make shows the new code: the usual content reading does not exist for this deploy. What stands for it: `main`
+  is 4ac353a, CI is green on that commit (its PostgreSQL job runs the new tests), production answered throughout,
+  and Nightwatch reopens any of the four issues by itself if its error is seen again. A ten-second check by a
+  person: sign in through billing, then sign out — before, that sign-out was the 500 of #41.
+
+### 2. The test repair and the documentation — on top of 4ac353a
+
+- **Artifact**: worktree from `origin/main` 4ac353a; three files from the branch —
+  `tests/Feature/LoyaltyWorkspace/RewardCancellationConcurrencyTest.php`, `CLAUDE.md` and this file. Nothing the
+  application runs. Parity: the artifact's tree is the branch's, file for file.
+- **Checks on the artifact**: PostgreSQL, `tests/Feature/LoyaltyWorkspace/` **765 passed** and, straight after it
+  on the same database, `tests/Feature/Booking/` **642 passed** — the order that used to fail on a reused
+  database. SQLite, `tests/Feature/LoyaltyWorkspace/`: 764 passed, 1 skipped (the concurrency test itself, which
+  needs PostgreSQL).
+- **Push, CI and production**: written into the branch's copy of this file after the push; `main` carries that
+  record from the next deploy.
+
+The worktree and its branches were removed afterwards; `main` was merged back into the branch.
 
 ## Nightwatch: how the issues were closed
 
@@ -143,6 +219,7 @@ test schema.
   for the stale three is exactly what is wanted: a fresh trace.
 - **Ignored (1)**: #28. Ignoring stops alerts for it; set it back to open in Nightwatch if it is ever wanted.
 - Each note is on the issue itself. Comments notify the issue's subscribers, so one note per issue, no more.
+- Read back after the last four were closed (19:48 UTC): the application's list of open issues is empty.
 - **Not looked at**: the application "Card builder" in the same Nightwatch account has 9 open issues. Its
   repository is not attached to this session.
 
@@ -186,6 +263,11 @@ Shown in the Claude app as "Suggested task"; each opens a session with its full 
   `DB_CONNECTION=pgsql DB_DATABASE=hexa_probe`, sleeps until a shared start time and calls the service; four at
   once, a few rounds, `sort | uniq -c` on what each printed.
 - After a worker restart the local PostgreSQL is down: `service postgresql start`.
+- **A clean test database in a second**: build one from every migration once, then
+  `CREATE DATABASE <name>_test TEMPLATE hexa_test` for each experiment (the name must contain "test" for
+  `scripts/test-pg.sh`). Comparing every table's row count before and after a run finds what a test leaves behind.
+- **One PostgreSQL sweep per checkout at a time.** Three at once share the fake disks and lock files under
+  `storage/` and fail each other's upload and process tests.
 
 ## Open
 

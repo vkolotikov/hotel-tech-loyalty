@@ -382,6 +382,9 @@ or add the next dated one, at the end of a session.
   `loyalty_members.qr_code_token`). `scripts/test-pg.sh <test database> [paths…]` runs the suites there (release 6);
   the few tests that still fail on PostgreSQL on purpose are listed in `docs/loyalty-workspace.md` — a new failure
   there is new. New test data gives production's NOT NULL columns and never a state the real schema refuses.
+  A test that commits (two real connections) takes every row out itself — the old tables have no cascading key to
+  the organisation — and ends with the leftover check of `RewardCancellationConcurrencyTest` (2026-12-03: rows it
+  left failed 16 Booking tests on a reused database; a clean one is `CREATE DATABASE … TEMPLATE` of a fresh build).
 
 ## Modules: workspaces sold on their own
 
