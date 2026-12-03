@@ -196,9 +196,12 @@ in this application on 3 December and `cross-spawn` in billing).
   equals the branch's. CI does not run on a documentation-only push and no test reads `docs/` or `CLAUDE.md`.
   Production polled every half minute from 15:25:02 to 15:34:40: 19 of 19 readings `/up` 200, `api/v1/modules`
   200, `/login` naming `index-C0FgVaeF.js` and `index-MVhQs2gw.css`.
-- **Second**, right after: the correction above, the two finished items struck from `2026-12-03e`'s Open list, and
-  the package rule's two new sentences in `CLAUDE.md`. Pushed after this line was written: `git log origin/main -3`
-  shows it, and the branch's copy of this file may carry its record.
+- **Second**, `main` b341be5 → 6c6f209 at 15:35:37 UTC: the correction above, the two finished items struck from
+  `2026-12-03e`'s Open list, and the package rule's two new sentences in `CLAUDE.md`. The same recipe and parity;
+  `main`'s copy of this file read back equal to the branch's. Polled from 15:35:47 to 15:45:26: 19 of 19 readings
+  as before. (This record was written after that push; `main` carries it from the next deploy.)
+- After both: billing `/up` 200; Nightwatch shows no open issue for billing and nothing newer than 26 November for
+  this application. The deploy worktree is removed and `main` is merged into the branch.
 
 ## Nightwatch
 
