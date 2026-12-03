@@ -111,10 +111,27 @@ PHP;
         } finally {
             file_put_contents($marker . '.release', 'release');
             foreach ($processes as $process) if ($process->isRunning()) $process->stop();
-            // The organisation's production foreign keys cascade only this test's committed fixtures.
+            // Everything here was committed, so it is taken out by hand. The organisation's cascading keys take the
+            // reward and its redemptions; the account, its membership, the tier, the points lines with their events
+            // and the audit rows have no key to the organisation and stayed behind on every run until 2026-12-03,
+            // where they failed the later tests that expect those tables empty on a reused database.
+            $lines = DB::table('points_transactions')->where('organization_id', $org->id)->pluck('id');
             DB::table('organizations')->where('id', $org->id)->delete();
+            DB::table('domain_events')->where('aggregate_type', PointsTransaction::class)->whereIn('aggregate_id', $lines)->delete();
+            DB::table('audit_logs')->where('organization_id', $org->id)->delete();
+            // The account takes its membership with it, and that its points lines and their expiry buckets.
+            DB::table('users')->where('organization_id', $org->id)->delete();
+            DB::table('loyalty_tiers')->where('organization_id', $org->id)->delete();
             app()->forgetInstance('current_organization_id');
             foreach ([$marker, $marker . '.held', $marker . '.release'] as $file) if (is_file($file)) unlink($file);
         }
+
+        // A row this fixture leaves is found by somebody else, in another suite, as a failure with no cause in sight:
+        // a new table written on the way is noticed here instead.
+        $left = [];
+        foreach (DB::select("select table_name from information_schema.columns where table_schema = current_schema() and column_name = 'organization_id'") as $table) {
+            if (DB::table($table->table_name)->where('organization_id', $org->id)->exists()) $left[] = $table->table_name;
+        }
+        $this->assertSame([], $left, 'The fixture commits its rows and must take every one of them out again.');
     }
 }
