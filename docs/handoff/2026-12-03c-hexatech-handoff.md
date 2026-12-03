@@ -20,7 +20,8 @@ bypass", medium, affected `<12.73.0 | >=13.0.0,<13.43.0`. Read it, upgrade, test
   13.30; the advisory's range is wider than the code. It was open, in a narrow form, until 29 October (13.4.0).
 - The release that fixes the audit also changes what `trustProxies(at: '*')` means, back to what it meant when the
   line was written. That one matters here (rate limits, audit addresses) and is checked below.
-- SQLite and Larastan are at their baselines; PostgreSQL is under "Checks".
+- SQLite and Larastan are at their baselines. PostgreSQL has no new failure: 38 failed, all listed — the morning's
+  37 and one listed test that depends on the database's row order, the same on 13.40.0 ("Checks").
 - **The `minimatch` finding is still there**, so the audit job now fails one step later ("SPA build tools have no
   high or critical advisories"). It is a lock-only fix in `frontend`; not done here, because it was not asked.
 
@@ -168,8 +169,15 @@ the meaning 13.45.0 restores; in those weeks every address recorded is the same 
 - `composer validate --no-check-publish --no-check-all`: valid. **`composer audit --locked`: no advisories.**
 - SQLite, the scoped sweep (`scripts/test-php.sh`, 82 runs): **8,196 passed, 45 skipped, none failed** — the
   baseline of this morning.
-- PostgreSQL (`scripts/test-pg.sh hexa_test`, 81 runs): **still running as this is committed** — the first 39 runs
-  (through `tests/Feature/Loyalty`, with Mail and Media) show only listed failures; the rest is the next commit's.
+- PostgreSQL 16 (`scripts/test-pg.sh hexa_test`, 81 runs): **8,223 tests, 8,176 passed, 9 skipped, 38 failed — every
+  one on `tests/pgsql-known-failures.txt`** (`scripts/pg-known-failures.py` answers 0: none new). That is all 38
+  lines of the list, **one more than this morning's 37**: `MemberImportEndpointsTest::test_preview_reports_what_a_
+  commit_would_do_and_keeps_a_pending_batch`, the one listed test whose answer depends on the database (it prints the
+  tiers of `LoyaltyTier::all()`, which has no order: "Gold, Platinum, Silver" here, "Silver, Gold, Platinum"
+  expected; CI's PostgreSQL 18 passed it on 0ea2df1). Run alone on a fresh copy of the database it fails the same way
+  on **13.40.0 and on 13.45.0**, so it is not the upgrade. The first 39 runs were on 0ea2df1 with the new lock, the
+  other 42 (from `LoyaltyWorkspace` on) on 2a308d3 with it.
+- CI's separate step, `tests/Feature/LeadIntakeApiTest.php` on its own empty `hexa_leadintake_test`: 6 of 6.
 - The two tests that send nulls and empty values through the admin forms, on PostgreSQL:
   `tests/Feature/Admin/EmptiedFormFieldsTest` 11 of 11, `tests/Feature/Admin/EmptyRequiredFieldsTest` 3 of 3.
 - Larastan (`vendor/bin/phpstan analyse --no-progress`): no errors.
