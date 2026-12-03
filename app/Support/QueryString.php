@@ -9,7 +9,7 @@ namespace App\Support;
  * `parse_str()` raises a warning for input it will not take — keys nested deeper than `max_input_nesting_level`
  * (`a[][][]…`, 65 pairs of brackets), or more variables than `max_input_vars` — and this application turns every
  * warning into an exception. So one crafted referrer was a 500 on the page that only wanted its `utm_source`
- * (Nightwatch #37, 2026-10-18). The nesting warning is raised only where `display_errors` is off, which is
+ * (Nightwatch #37, 2026-10-20). The nesting warning is raised only where `display_errors` is off, which is
  * production and never a developer's machine.
  *
  * What PHP refuses it also leaves out, so the answer is simply what could be read.

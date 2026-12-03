@@ -16,7 +16,7 @@ use Tests\TestCase;
  * a member whose row was never made. The member route group has no member-only middleware, so each endpoint meets
  * such an account itself.
  *
- * Nightwatch #22 (2026-08-04): `GET /v1/member/points/history` answered 500, "Call to a member function
+ * Nightwatch #22 (June to November 2026): `GET /v1/member/points/history` answered 500, "Call to a member function
  * pointsTransactions() on null". Its siblings did the same on `->id` of nothing, the profile save kept the account's
  * half before failing, and the rewards catalogue asked for the redemptions whose member id is null.
  *

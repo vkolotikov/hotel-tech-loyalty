@@ -12,7 +12,7 @@ use Tests\TestCase;
 /**
  * A query string written by a stranger never becomes an exception.
  *
- * Nightwatch #37 (2026-10-18): "parse_str(): Input variable nesting level exceeded 64" from a visitor's referrer.
+ * Nightwatch #37 (2026-10-20): "parse_str(): Input variable nesting level exceeded 64" from a visitor's referrer.
  * PHP raises that warning only where `display_errors` is off — production — and this application turns warnings into
  * exceptions, so the tests switch it off the way production has it and run inside the application (its error
  * handler is the thing being tested against).
