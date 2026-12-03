@@ -126,7 +126,9 @@ final class MemberDirectory
             'new_this_month' => LoyaltyMember::query()->where(fn ($w) => $w->where('joined_at', '>=', $monthStart)
                 ->orWhere(fn ($x) => $x->whereNull('joined_at')->where('created_at', '>=', $monthStart)))->count(),
             'average_points' => (int) round((float) ((clone $active)->avg('current_points') ?? 0)),
-            'tiers'          => (clone $active)->selectRaw('tier_id, COUNT(*) AS n')->groupBy('tier_id')->pluck('n', 'tier_id')
+            // In the order of the tiers' ids: a GROUP BY alone answers in whatever order the database's plan gives
+            // (PostgreSQL 18 answered two tiers the other way round on 3 December 2026, and CI failed on it).
+            'tiers'          => (clone $active)->selectRaw('tier_id, COUNT(*) AS n')->groupBy('tier_id')->orderBy('tier_id')->pluck('n', 'tier_id')
                 ->filter(fn ($n, $tier) => $tier !== null && $tier !== '')
                 ->mapWithKeys(fn ($n, $tier) => [(int) $tier => (int) $n])->all(),
         ] + $this->validityFigures($active);
