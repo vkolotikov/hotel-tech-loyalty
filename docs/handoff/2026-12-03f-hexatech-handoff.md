@@ -189,6 +189,17 @@ in this application on 3 December and `cross-spawn` in billing).
   the two Composer ones and both npm ones.
 - No write was sent to production.
 
+## This repository's own deploys (documentation only)
+
+- **First**, `main` 1d7eef3 → b341be5 at 15:24:47 UTC: `CLAUDE.md` (the pointer), `2026-12-03e` (its record of the
+  earlier documentation deploy) and this file's first version. By the source-patch recipe; the deploy commit's tree
+  equals the branch's. CI does not run on a documentation-only push and no test reads `docs/` or `CLAUDE.md`.
+  Production polled every half minute from 15:25:02 to 15:34:40: 19 of 19 readings `/up` 200, `api/v1/modules`
+  200, `/login` naming `index-C0FgVaeF.js` and `index-MVhQs2gw.css`.
+- **Second**, right after: the correction above, the two finished items struck from `2026-12-03e`'s Open list, and
+  the package rule's two new sentences in `CLAUDE.md`. Pushed after this line was written: `git log origin/main -3`
+  shows it, and the branch's copy of this file may carry its record.
+
 ## Nightwatch
 
 - Connected by the owner as the connector **"Laravel MCP"** (`https://nightwatch.laravel.com/mcp`); a session
