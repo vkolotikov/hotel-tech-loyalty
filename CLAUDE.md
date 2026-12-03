@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03c-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03d-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -46,6 +46,9 @@ or add the next dated one, at the end of a session.
   --minimal-changes` — without the last flag one framework advisory moved 54 packages, Symfony to a new minor among
   them — written by a Composer no older than the lock's own (`plugin-api-version` at its foot; an older one strips
   every `published-time`). Read the diff between the two tags, not only the release notes, before it ships.
+  For npm (2026-12-03, `minimatch`): `npm ci`, then `npm audit fix` on CI's Node (24), never `--force`; the diff is the
+  lock alone. Whether the change reaches what ships is shown by a control build — the same machine, both locks, compared
+  byte for byte — and when it does not, no rebuilt SPA is committed.
 - `trustProxies(at: '*')` in `bootstrap/app.php` means "the proxy that called us, and no further" (framework 13.4.0,
   and again from 13.45.0; 13.20–13.44 trusted every address, so a visitor could name their own). Never widen it to
   every address; a second proxy in front of Laravel Cloud's would be named by its own networks.
