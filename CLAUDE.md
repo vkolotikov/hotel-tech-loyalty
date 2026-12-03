@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03b-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03c-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -42,6 +42,13 @@ or add the next dated one, at the end of a session.
   checks still decide: a failing test, a parity difference or a failed content check stops the deploy.
 - Commit messages end with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>` (or the current
   model's name).
+- A package upgrade moves what it was asked to move (2026-12-03): `composer update <package> --with-dependencies
+  --minimal-changes` — without the last flag one framework advisory moved 54 packages, Symfony to a new minor among
+  them — written by a Composer no older than the lock's own (`plugin-api-version` at its foot; an older one strips
+  every `published-time`). Read the diff between the two tags, not only the release notes, before it ships.
+- `trustProxies(at: '*')` in `bootstrap/app.php` means "the proxy that called us, and no further" (framework 13.4.0,
+  and again from 13.45.0; 13.20–13.44 trusted every address, so a visitor could name their own). Never widen it to
+  every address; a second proxy in front of Laravel Cloud's would be named by its own networks.
 - `feature/landing-phase-3c` carries unshipped non-landing work (37 source files of email deliverability
   and staff-capability changes; see `docs/landing-page-builder.md` §8). Do not let it ride a landing
   deploy: build deploy file lists from landing paths, never from `git log origin/main..HEAD`.
