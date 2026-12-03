@@ -22,7 +22,7 @@ refusal by force. Fetch, and read what moved, every time.
 - CI on **1c431d4** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47108095743): **"Dependency
   audit" green, every step** — `composer.json` and `composer.lock` agree, PHP packages, SPA production packages,
   **SPA build tools** (red on cd47104), and root build tools (skipped behind it until now). The SPA on
-  Node 24 and on Node 26, the three SQLite shards and Larastan are green; PostgreSQL 18: see "CI's last job" below.
+  Node 24 and on Node 26, the three SQLite shards, Larastan and PostgreSQL 18 are green ("CI's last job" below).
 - Against cd47104 that commit changes four files, not two: `frontend/package-lock.json`, the new `2026-12-03d`,
   `CLAUDE.md` (the pointer and three lines on how an npm lock fix is made) and `2026-12-03b` (its after-deploy copy).
   No source, no migration, no built file.
@@ -34,8 +34,9 @@ refusal by force. Fetch, and read what moved, every time.
 
 ### CI's last job
 
-"PHP 8.5 on PostgreSQL 18 (only known failures allowed)" on 1c431d4 was still running at 12:51 UTC (started
-12:41; it took 16 minutes on cd47104). No PHP file differs between the two commits.
+"PHP 8.5 on PostgreSQL 18 (only known failures allowed)" on 1c431d4 finished **green at 12:58 UTC**, so **all eight
+jobs of that run are green** (on cd47104 seven were, and the audit job red). No PHP file differs between cd47104
+and 1c431d4. `main` was still 1c431d4 at 12:59.
 
 ## What this session checked on its own, and where it agrees with `2026-12-03d`
 
