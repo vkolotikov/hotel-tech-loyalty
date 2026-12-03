@@ -123,8 +123,23 @@ itself in any case — production serves `index-C0FgVaeF.js`, neither the tracke
   holds the commit, that CI's audit job is green on it (the job's purpose), and that production serves as before
   once Cloud has had its usual minutes. Whether Cloud's own build of it succeeded is shown only in the Laravel Cloud
   dashboard: GitHub records no deployment status for this repository.
-- The commit id, those checks and CI's answer are written into this file on the branch after the push; the copy
-  `main` holds is the one from before it.
+- Production **1c431d4**, pushed 12:41 UTC (`cd47104..1c431d4`).
+- **CI on 1c431d4** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47108095743): **all eight jobs
+  green.** The audit job had failed on `main` since 2 December, on this finding (`2026-12-02-hexatech-handoff.md`,
+  "seven of eight checks green"). It now passes each of its five
+  steps ("SPA build tools have no high or critical advisories" and, no longer skipped, "Root build tools…" among
+  them); the SPA on Node 24 and 26 (install from the new lock, lint, tests, build), the three SQLite shards, Larastan
+  and PostgreSQL 18 (only known failures) pass.
+- Production, read only, every half minute from 12:41 to 12:50 and again at 12:59: `/login` 200 naming the same
+  `index-C0FgVaeF.js` and `index-MVhQs2gw.css` as before the push (both load, 315,058 and 521,658 bytes), `/up` 200,
+  the workspace's members 200 with the tiers in the order of their ids — never an error through Cloud's build.
+  Then `/`, `/register`, `/crm`, `/loyalty`, `/time`, `/account/team`, `/activate` 200; the admin's members, tiers,
+  rooms, reservations and widget settings 200; `api/v1/modules` 200; `hexa-academy` 200 with no `rp-` marker. As
+  expected, nothing served changed. No write was sent to production.
+- The branch was brought up to main by a merge (`2c4bf25`); the trees are the same. **The next source patch's
+  baseline is `origin/main` 1c431d4**, the merge-base of the branch.
+- The copy of this file `main` holds ends before these lines (they were written after the push); the branch's is
+  the whole one.
 
 ## Cloud container notes (additions to those of `2026-12-03c` and `2026-12-02`)
 
