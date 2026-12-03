@@ -148,6 +148,11 @@ Each is one line to change; the tests name them.
   on `tests/pgsql-known-failures.txt`** (`scripts/pg-known-failures.py` answers 0: none new).
 - Larastan: no errors.
 
+A note for the next run on PostgreSQL: export only `DB_HOST`, `DB_PORT`, `DB_USERNAME` and `DB_PASSWORD` for
+`scripts/test-pg.sh`, as its header says. Exporting the whole `.env` (`set -a; . ./.env`) also exports `APP_ENV`,
+which phpunit.xml does not force back to `testing`, and `RewardCancellationConcurrencyTest` then fails its own guard
+("may only commit in an isolated test database") — a failure of the invocation, seen here once, not of the code.
+
 ## How the probe was made (to repeat it for a new line of the scan)
 
 - A copy of the test database (`createdb -T hexa_test hexa_probe`), one organisation with a default brand, one
@@ -210,9 +215,25 @@ the SPA on Node 24 and 26 green. Two jobs red:
 
 - By the same recipe on `origin/main` **0ea2df1**: `app/Services/Loyalty/MemberDirectory.php` and this file; parity
   with the branch tip over the whole tree. No migration, no frontend file.
-- What was run on the artifact, the commit id, the live check (the tiers of `figures.tiers` in the order of their
-  ids on `GET api/v1/admin/loyalty/members`) and CI's answer are written into this file on the branch after the
-  push; the copy `main` holds is the one from before it.
+- **On the artifact**: the scoped PHP sweep on SQLite — **8,196 passed, 45 skipped, none failed** (82 runs); on
+  PostgreSQL LoyaltyWorkspace 758, Loyalty, Unit/Loyalty 92, Admin 128, Models 16 and Member — nothing failed that
+  is not on `tests/pgsql-known-failures.txt`; Larastan no errors; and the test CI failed on, run under the
+  conditions that reproduced it (the hash aggregate, the tiers' sequence at 102796, 102800 and 102811): passed each
+  time.
+- Production **2a308d3**, pushed 10:31 UTC. **Live by content** at 10:35: `GET
+  api/v1/admin/loyalty/members?brand_id=all&per_page=1` answered `figures.tiers` as 719, 721, 722, 720 before the
+  push and through the build, and as **719, 720, 721, 722** from 10:35 on (the four tiers' counts still add up to
+  the active members). Read only, 200: `/`, `/login`, `/register`, `/crm`, `/loyalty`, `/time`, `/account/team`,
+  the workspace's members and start, the admin's members, tiers, rooms, reservations, widget and chatbot settings;
+  `hexa-academy` 200 with no `rp-` marker in the page or its kit stylesheet. No write was sent to production.
+- **CI on 2a308d3** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47086882615): **PostgreSQL 18
+  green** (only known failures), the three SQLite shards, Larastan and the SPA on Node 24 and 26 green. The
+  dependency audit is red on the `laravel/framework` advisory alone ("PHP packages have no known advisories"; the
+  later steps are skipped) — see "Open".
+- The branch was brought up to main by a merge (`c0f44a0`); the trees are the same. **The next source patch's
+  baseline is `origin/main` 2a308d3**, the merge-base of the branch.
+- The copy of this file `main` holds ends before these lines (they were written after the push); the branch's is
+  the whole one.
 
 ## Open
 
