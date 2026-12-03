@@ -918,7 +918,7 @@ class AnalyticsService
         // Try to parse — referrer might be raw URL OR a UTM-only fragment.
         $url = parse_url($referrer);
         $host = strtolower($url['host'] ?? '');
-        // QueryString, never a bare parse_str(): a referrer is a stranger's text (Nightwatch #37).
+        // Read through QueryString: a referrer is a stranger's text (Nightwatch #37).
         $params = \App\Support\QueryString::parse(is_array($url) ? ($url['query'] ?? '') : '');
 
         $utmSource  = strtolower(\App\Support\QueryString::text($params, 'utm_source'));

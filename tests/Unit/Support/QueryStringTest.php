@@ -7,6 +7,7 @@ use App\Services\BusinessOutcomeReport;
 use App\Services\Loyalty\Cards\CodeReader;
 use App\Support\QueryString;
 use ReflectionMethod;
+use Symfony\Component\Finder\Finder;
 use Tests\TestCase;
 
 /**
@@ -94,5 +95,18 @@ class QueryStringTest extends TestCase
         $values = CodeReader::urlValues('https://venue.example/card/LS-000123?' . self::tooDeep());
 
         $this->assertSame(['LS-000123'], $values);
+    }
+
+    public function test_the_application_parses_a_query_string_only_through_the_helper(): void
+    {
+        // A bare parse_str() passes every test on a developer's machine and fails in production alone.
+        $offenders = [];
+        foreach ((new Finder())->files()->in(app_path())->name('*.php') as $file) {
+            if (preg_match('/(?<![@\w>:])parse_str\s*\(/', $file->getContents()) && $file->getFilename() !== 'QueryString.php') {
+                $offenders[] = $file->getRelativePathname();
+            }
+        }
+
+        $this->assertSame([], $offenders);
     }
 }
