@@ -265,7 +265,9 @@ batch` now passes on PostgreSQL 18. It still fails here on PostgreSQL 16, so it 
 - **CI on cd47104** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47092965433): the three SQLite
   shards, Larastan and the SPA on Node 24 and 26 green. **Dependency audit: "PHP packages have no known advisories"
   passes**; the job is red at its next step but one, "SPA build tools have no high or critical advisories"
-  (`minimatch`, above). PostgreSQL 18: still running at 11:20 UTC; its answer is the next commit's.
+  (`minimatch`, above). **PostgreSQL 18 green**: "8223 tests ran on PostgreSQL; 38 failed; 38 are known to fail
+  there" — the line it gave for 2a308d3 before the upgrade, and the one found here on PostgreSQL 16 — and the
+  lead-intake suite passes on its own database.
 - The branch was brought up to main by a merge; the trees were the same. The copy of this file `main` holds is the
   one from before the push.
 
