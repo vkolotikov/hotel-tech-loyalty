@@ -16,6 +16,7 @@ bypass", medium, affected `<12.73.0 | >=13.0.0,<13.43.0`. Read it, upgrade, test
 
 - `composer.lock` moves **one package**: `laravel/framework` v13.40.0 → **v13.45.0** (the newest 13.x, 1 December).
   Nothing else in the lock changed. `composer audit --locked` is clean.
+- **Deployed**: `main` **cd47104**, pushed 11:08 UTC, live by content at 11:12. CI's own audit step passes on it.
 - **Production was not open to this bypass on 13.40.0.** The corrected code has been in the 13.x line since before
   13.30; the advisory's range is wider than the code. It was open, in a narrow form, until 29 October (13.4.0).
 - The release that fixes the audit also changes what `trustProxies(at: '*')` means, back to what it meant when the
@@ -243,8 +244,30 @@ batch` now passes on PostgreSQL 18. It still fails here on PostgreSQL 16, so it 
   are nobody's, so nothing can change) answers 422 with `ids.a`: "The selected ids.a is invalid." — 13.40.0's
   answer. On 13.45.0 the rewritten `distinct` answers "The ids.a field has a duplicate value." first, which is the
   content check after the push. `GET api/v1/modules?_=<n>` counts one rate-limit bucket down, 59, 58, 57.
-- The commit id, the live checks (the answer above, the rate-limit bucket, the audit log's next addresses) and CI's
-  answer are written into this file on the branch after the push; the copy `main` holds is the one from before it.
+- Production **cd47104**, pushed 11:08 UTC. **Live by content at 11:12:00**, under four minutes later: the same
+  request answers `ids.a`: "The ids.a field has a duplicate value." — 13.45.0's answer (asked every 30 seconds:
+  13.40.0's answer until 11:11:29, never a 5xx in between). Nothing could be changed by it. Read only, 200: `/up`,
+  `/`, `/login`, `/register`, `/crm`, `/loyalty`, `/time`, `/account/team`, `/activate`; with the session's
+  credential `admin/tiers`, `admin/members`, `admin/loyalty/members`, `admin/loyalty/start`, `admin/crm/bootstrap`,
+  `admin/time/bootstrap`, `admin/team`, `admin/audit-logs`, `admin/booking-rooms`, `admin/service-masters`,
+  `admin/inquiries`, `auth/modules`, `admin/dashboard/kpis`; `hexa-academy` 200 with no `rp-` marker. No write was
+  sent to production.
+- **The visitor's address after the deploy: still the visitor's own.** A guest's rate-limit bucket is keyed by the
+  address the application sees, and this container's requests leave from several addresses, one at a time. 45
+  times in a row: Cloudflare's own `https://app.hexa-tech.uk/cdn-cgi/trace` (the address the edge sees), then
+  `GET api/v1/modules?_=<n>` (`X-RateLimit-Remaining`). The address changed four times and **the counter started a
+  new bucket at each of the four**, went back to the old bucket's count when the old address came back, and
+  otherwise counted down by one (26 steps in a row on one address); its one other restart was a bucket's sixty
+  seconds running out. Six requests from another network in the same minute left this container's count
+  untouched, and a forged `X-Forwarded-For` changed nothing, as before the deploy. Had the application been seeing
+  a proxy's address, the count would not have followed this container's. The audit log has no row since
+  2 December 11:09 UTC (nobody has acted since the deploy); its next one is the last word (under "Open").
+- **CI on cd47104** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47092965433): the three SQLite
+  shards, Larastan and the SPA on Node 24 and 26 green. **Dependency audit: "PHP packages have no known advisories"
+  passes**; the job is red at its next step but one, "SPA build tools have no high or critical advisories"
+  (`minimatch`, above). PostgreSQL 18: still running at 11:20 UTC; its answer is the next commit's.
+- The branch was brought up to main by a merge; the trees were the same. The copy of this file `main` holds is the
+  one from before the push.
 
 ## Cloud container notes (additions to those of 2 December)
 
@@ -272,11 +295,19 @@ batch` now passes on PostgreSQL 18. It still fails here on PostgreSQL 16, so it 
   refs/tags/v13.45.0:refs/tags/v13.45.0`) and compared with `git diff <tag> <tag> -- src`; `laravel.com` and
   `cloud.laravel.com` are refused.
 - Production's rate-limit headers are only readable on an answer Cloudflare did not cache: `GET api/v1/modules?_=<n>`
-  (`Cf-Cache-Status: BYPASS`), not `apps/{app}/version` (cached five minutes).
+  (`Cf-Cache-Status: BYPASS`), not `apps/{app}/version` (cached five minutes). **A cloud session's requests leave
+  from a pool of addresses** (17 in 30 requests to an echo service; towards production one is kept for a while,
+  then changed), so a guest counter read from here restarts whenever the address does. Read
+  `https://app.hexa-tech.uk/cdn-cgi/trace` beside it to know which address a request had.
 
 ## Open
 
 - **`minimatch` in `frontend`'s lock** (above): one command, and the audit job is green.
+- **The audit log's next row**: the first staff action after 3 December 11:12 UTC should carry that person's own
+  public address (`GET admin/audit-logs?per_page=5`), not one of Cloudflare's and not a private one. The rate-limit
+  test above says it will; this is the direct reading.
+- `RewardCancellationConcurrencyTest` leaves 4 committed points lines (and its member) in the PostgreSQL test
+  database each time it runs. CI does not meet it; a second run on the same database does (under "Deploy").
 - Billing (`hotel-tech-saas`): the fixes of 2 December wait on `claude/ecstatic-albattani-khij7a` for the owner's
   go-ahead to deploy.
 - The three decisions of `2026-12-03b-hexatech-handoff.md`, if the owner wants one the other way.
