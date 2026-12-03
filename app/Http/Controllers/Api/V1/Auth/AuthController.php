@@ -583,7 +583,15 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        // Only a personal access token is a row to delete. A request signed in with billing's own
+        // token (SaasAuthMiddleware) carries none, and a cookie session carries Sanctum's transient
+        // one: neither has anything here to revoke, and signing out of them is not an error
+        // (Nightwatch #41, 2026-11-23: a 500 on every such sign-out).
+        $token = $request->user()?->currentAccessToken();
+        if ($token instanceof \Illuminate\Database\Eloquent\Model) {
+            $token->delete();
+        }
+
         return response()->json(['message' => 'Logged out successfully']);
     }
 

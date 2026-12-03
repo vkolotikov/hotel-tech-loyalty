@@ -10,7 +10,7 @@ use App\Models\LoyaltyMember;
 use App\Models\LoyaltyTier;
 use App\Models\TierBenefit;
 use App\Scopes\TenantScope;
-use Illuminate\Support\Facades\DB;
+use App\Support\AdvisoryLock;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Schema;
  *     + benefits by name. Admin can deactivate the unwanted ones
  *     from Settings → Loyalty afterwards.
  *
- * Atomic via DB::transaction.
+ * Atomic, and one at a time for an organisation: one transaction under the set-up's advisory lock.
  */
 class LoyaltyPresetService
 {
@@ -336,6 +336,12 @@ class LoyaltyPresetService
      *
      * @return array{tiers_set:int,tiers_added:int,benefits_added:int,rewards_added:int,members_on_tiers:int,replaced:bool,noop?:bool}
      */
+    /** The advisory lock every writer of an organisation's programme set-up takes (AdvisoryLock). */
+    public static function lockKey(int $organizationId): string
+    {
+        return "loyalty-setup:{$organizationId}";
+    }
+
     public function apply(string $key, int $organizationId): array
     {
         // An industry with no programme (none today — see
@@ -382,7 +388,11 @@ class LoyaltyPresetService
             'replaced'         => false,
         ];
 
-        DB::transaction(function () use ($preset, $key, $organizationId, &$summary) {
+        // One apply at a time for an organisation, under the lock HexaTech Loyalty's set-up takes (it calls this
+        // inside it; the lock is the transaction's and taking it again is free). Two presses of Apply used to run
+        // side by side: each deleted the old tiers, each inserted "Member", and the second met the unique index
+        // with a 500 (Nightwatch #34, 2026-09-21).
+        AdvisoryLock::transaction(self::lockKey($organizationId), function () use ($preset, $key, $organizationId, &$summary) {
             // Tier-wipe safety: count ANY member rows for the org, not
             // just members with `tier_id IS NOT NULL`. A real-estate org
             // that imported 5k client contacts before configuring tiers

@@ -108,7 +108,7 @@ class ProgramController extends Controller
         // No colour chosen: the column's own default, named here so every database stores the same.
         $data['color_hex'] ??= self::DEFAULT_TIER_COLOR;
 
-        $tier = LoyaltyTier::create($data);
+        $tier = \App\Services\Loyalty\Programme\TierNames::writing($data['name'], null, fn () => LoyaltyTier::create($data));
 
         AuditLog::record('tier_created', $tier, $data, [], $request->user(), "Tier '{$tier->name}' created");
         AnalyticsService::clearDashboardCache();
@@ -132,7 +132,7 @@ class ProgramController extends Controller
         ]));
 
         $old = $tier->only(array_keys($data));
-        $tier->update($data);
+        \App\Services\Loyalty\Programme\TierNames::writing($data['name'] ?? null, $tier->id, fn () => $tier->update($data));
         // Release 11: a renamed tier's name follows to its members' guest records.
         if (array_key_exists('name', $data) && $data['name'] !== ($old['name'] ?? null)) {
             app(TierHolders::class)->renamed($tier);
@@ -516,13 +516,8 @@ class ProgramController extends Controller
      */
     private static function freeName(?int $except): \Closure
     {
-        return function (string $attribute, mixed $value, \Closure $fail) use ($except) {
-            $taken = LoyaltyTier::query()->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $value))])
-                ->when($except !== null, fn ($q) => $q->whereKeyNot($except))->exists();
-            if ($taken) {
-                $fail('Another tier already has this name.');
-            }
-        };
+        // One rule with the full admin's Tiers page (TierNames).
+        return \App\Services\Loyalty\Programme\TierNames::free($except);
     }
 
     private function benefit(int $id): BenefitDefinition
