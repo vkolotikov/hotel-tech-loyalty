@@ -47,6 +47,63 @@ class LeadsAndDealsTest extends TestCase
         $this->putJson($url, ['currency' => 'XXX', 'total_value' => 78.5])->assertUnprocessable();
     }
 
+    public function test_emptying_a_field_the_table_requires_keeps_its_value_and_never_fails_the_save(): void
+    {
+        // Nightwatch, 26 November 2026: the lead form sent `inquiry_type: null` and the save answered 500 eleven times
+        // in two hours (a NOT NULL column). That column is optional since; these eight are still required, the rules
+        // accept null for every one of them, and the same request failed the same way.
+        $this->requiredLeadColumns();
+        $id = $this->lead(['priority' => 'High', 'num_rooms' => 3, 'num_adults' => 2, 'num_children' => 1,
+            'catering_required' => true, 'av_required' => true]);
+        $url = $this->adminApi('inquiries/'.$id);
+
+        foreach (['priority', 'status', 'num_rooms', 'num_adults', 'num_children', 'catering_required', 'av_required', 'next_task_completed'] as $field) {
+            $this->asStaffMember()->putJson($url, [$field => null])->assertOk();
+        }
+        // Emptied together with a real change, as the form sends it: the change is saved.
+        $this->putJson($url, ['priority' => null, 'num_rooms' => null, 'notes' => 'Called back'])->assertOk()->assertJsonPath('notes', 'Called back');
+
+        $row = DB::table('inquiries')->where('id', $id)->first();
+        $this->assertSame(['High', 'New', 3, 2, 1], [$row->priority, $row->status, (int) $row->num_rooms, (int) $row->num_adults, (int) $row->num_children]);
+        $this->assertTrue((bool) $row->catering_required && (bool) $row->av_required);
+        $this->assertFalse((bool) $row->next_task_completed);
+    }
+
+    public function test_a_new_lead_sent_with_empty_required_fields_gets_the_tables_own_defaults(): void
+    {
+        $this->requiredLeadColumns();
+        $guest = DB::table('inquiries')->where('id', $this->lead())->value('guest_id');
+
+        $id = $this->asStaffMember()->postJson($this->adminApi('inquiries'), ['guest_id' => $guest, 'priority' => null, 'status' => null,
+            'num_rooms' => null, 'num_adults' => null, 'num_children' => null, 'catering_required' => null, 'av_required' => null])
+            ->assertCreated()->json('id');
+
+        $row = DB::table('inquiries')->where('id', $id)->first();
+        $this->assertSame([1, 1, 0], [(int) $row->num_rooms, (int) $row->num_adults, (int) $row->num_children]);
+        $this->assertFalse((bool) $row->catering_required);
+        // The stage and the priority have their defaults in production's table; the tests' SQLite table has none.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            $this->assertSame(['New', 'Medium'], [$row->status, $row->priority]);
+        }
+    }
+
+    /** The columns production's table requires, on the tests' own schema too (SQLite then refuses a null as PostgreSQL does). */
+    private function requiredLeadColumns(): void
+    {
+        foreach ([
+            'num_rooms' => fn ($t) => $t->integer('num_rooms')->default(1),
+            'num_adults' => fn ($t) => $t->integer('num_adults')->default(1),
+            'num_children' => fn ($t) => $t->integer('num_children')->default(0),
+            'catering_required' => fn ($t) => $t->boolean('catering_required')->default(false),
+            'av_required' => fn ($t) => $t->boolean('av_required')->default(false),
+            'notes' => fn ($t) => $t->text('notes')->nullable(),
+        ] as $column => $add) {
+            if (!Schema::hasColumn('inquiries', $column)) {
+                Schema::table('inquiries', $add);
+            }
+        }
+    }
+
     public function test_open_value_handles_missing_rates_and_uses_the_venues_currency_for_unlabelled_venue_amounts(): void
     {
         config(['cache.shared' => 'array']);

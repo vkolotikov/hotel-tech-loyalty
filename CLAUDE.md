@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-02-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -61,6 +61,13 @@ or add the next dated one, at the end of a session.
 - An id a staff request names is validated with `OwnRows::rule('<table>')` (this organisation's rows; tiers and
   benefits add `->whereNull('deleted_at')`), never a bare `exists:<table>,id`, which takes another organisation's row;
   `tests/Feature/CrmWorkspace/OwnIdsTest.php` refuses a bare rule anywhere under `app/Http` (2026-11-08).
+
+- A rule that accepts null (`nullable`) for a column the table requires fails the whole save with a 500 on PostgreSQL
+  when a form empties the field (Nightwatch 2026-11-26: a lead's type; 2026-12-03: a lead's priority, a company's
+  payment terms, a planner task's status). Such a column is named in its model's `REQUIRED`
+  (`App\Traits\KeepsRequiredColumns`: empty keeps the row's value, a new row gets the table's default) — a list per
+  model on purpose, never every NOT NULL column, because for some a null must stay a loud error.
+  `scripts/required-columns-scan.py` lists the candidates; confirm one by sending the null on PostgreSQL.
 
 ## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
 

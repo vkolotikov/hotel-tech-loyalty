@@ -8,7 +8,10 @@ use App\Traits\BelongsToOrganization;
 
 class CorporateAccount extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the company's value. */
+    public const REQUIRED = ['payment_terms', 'status', 'annual_room_nights_actual', 'annual_revenue'];
 
     protected $fillable = [
         'organization_id', 'company_name', 'industry', 'tax_id', 'billing_address', 'billing_email',

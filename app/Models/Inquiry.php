@@ -17,7 +17,7 @@ use App\Traits\BelongsToOrganization;
  */
 class Inquiry extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
 
     /**
      * Override implicit route binding so admin routes resolve an
@@ -69,6 +69,13 @@ class Inquiry extends Model
     {
         return (int) $this->organization_id === CrmMail::ORGANIZATION && (int) $this->brand_id === CrmMail::BRAND;
     }
+
+    /**
+     * The columns the table requires that a form may send empty (KeepsRequiredColumns): whoever writes a lead — both
+     * admins, the AI tools, lead forms, the widget — a null for one of them keeps what the lead has.
+     */
+    public const REQUIRED = ['status', 'priority', 'num_rooms', 'num_adults', 'num_children',
+        'catering_required', 'av_required', 'next_task_completed', 'phone_calls_made', 'emails_sent'];
 
     protected static function booted(): void
     {
