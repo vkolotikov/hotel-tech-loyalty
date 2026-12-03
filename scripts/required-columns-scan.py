@@ -3,12 +3,19 @@ r"""List validation rules that accept null for a column PostgreSQL requires (can
 
     python3 scripts/required-columns-scan.py [database]        (default: hexa_test, built from every migration)
 
-For every model with a table it takes the table's NOT NULL columns and looks, in the controllers that mention the
-model, for a rule `'<column>' => 'nullable…'` or `['nullable', …]`. Such a request passes validation and then fails
-the save with SQLSTATE 23502 and a 500 — unless the controller or the model handles the null. On 3 December 2026 it
-listed 315 rules; a lead's, a company's and a planner task's were confirmed failing and fixed with
-App\Traits\KeepsRequiredColumns, contacts, CRM tasks and pipelines were confirmed fine, the rest is unverified.
-A hit is confirmed by sending `{"<column>": null}` to the endpoint on a PostgreSQL database (docs/handoff/2026-12-03).
+For every model with a table it takes the table's NOT NULL columns and looks, in the controllers and services that
+mention the model, for a rule `'<column>' => 'nullable…'`, `['nullable', …]` or `['sometimes', 'nullable', …]`. Such a
+request passes validation and then fails the save with SQLSTATE 23502 and a 500 — unless the controller or the model
+handles the null. A hit is confirmed by sending `{"<column>": null}` to the endpoint on a PostgreSQL database.
+
+On 3 December 2026 it listed 315 rules in the controllers. Every one was sent a null over HTTP that day: 135 answered
+500 and were fixed (a model's REQUIRED with App\Traits\KeepsRequiredColumns, or a rule that refuses the null with a
+422), the rest answered 200 or 422, or are filters and AI calls judged by reading — every rule with its answer is in
+docs/required-columns-probe-2026-12-03.md. What it still prints (306 with the services) is therefore the checked
+set: A NEW LINE IS A NEW CANDIDATE. `tests/Feature/Admin/EmptiedFormFieldsTest` replays the confirmed ones.
+
+What it cannot see: a rule in a file that never names the model (the member's own profile writes `$request->user()`),
+a rule built from a variable (`$text = ['sometimes', 'nullable', …]`), and a null a controller writes by itself.
 It matches columns by name across every model a file mentions, so some hits name the wrong table.
 """
 import re, subprocess, pathlib, sys
@@ -36,13 +43,13 @@ for f in (root / 'app/Models').glob('*.php'):
     if table in required:
         models[name] = table
 hits = []
-for f in list((root / 'app/Http/Controllers').rglob('*.php')):
+for f in [f for d in ('app/Http/Controllers', 'app/Http/Requests', 'app/Services') for f in (root / d).rglob('*.php')]:
     src = f.read_text(encoding='utf-8', errors='ignore')
     for name, table in models.items():
         if not re.search(r'\b' + name + r'::|\b' + name + r'\s+\$|use App\\Models\\' + name + r';', src):
             continue
         for column in required[table]:
-            for m in re.finditer(r"'" + re.escape(column) + r"'\s*=>\s*(\[\s*'nullable'|'(?:sometimes\|)?nullable)", src):
+            for m in re.finditer(r"'" + re.escape(column) + r"'\s*=>\s*(\[\s*(?:'sometimes'\s*,\s*)?'nullable'|'(?:sometimes\|)?nullable)", src):
                 line = src.count('\n', 0, m.start()) + 1
                 hits.append((str(f), line, name, table, column, required[table][column]))
 seen = set()

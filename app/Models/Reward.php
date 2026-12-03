@@ -21,7 +21,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Reward extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /**
+     * Required columns a form may send empty (KeepsRequiredColumns): what a reward applies to, sent empty, stays as it
+     * is (a new reward gets the table's "all"); the loyalty workspace reads an empty one as "all" before it saves.
+     */
+    public const REQUIRED = ['applies_to'];
 
     protected $fillable = [
         'organization_id', 'brand_id',

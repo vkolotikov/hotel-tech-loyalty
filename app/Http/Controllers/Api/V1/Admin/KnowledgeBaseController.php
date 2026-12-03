@@ -51,7 +51,7 @@ class KnowledgeBaseController extends Controller
             ->findOrFail($id);
 
         $validated = $request->validate([
-            'name'        => 'nullable|string|max:120',
+            'name'        => 'filled|string|max:120',
             'description' => 'nullable|string|max:1000',
             'priority'    => 'nullable|integer|min:0',
             'sort_order'  => 'nullable|integer|min:0',
@@ -123,8 +123,8 @@ class KnowledgeBaseController extends Controller
 
         $validated = $request->validate([
             'category_id' => ['nullable', OwnRows::rule('knowledge_categories')],
-            'question'    => 'nullable|string|max:500',
-            'answer'      => 'nullable|string|max:5000',
+            'question'    => 'filled|string|max:500',
+            'answer'      => 'filled|string|max:5000',
             'keywords'    => 'nullable|array',
             'keywords.*'  => 'string|max:50',
             'priority'    => 'nullable|integer|min:0',

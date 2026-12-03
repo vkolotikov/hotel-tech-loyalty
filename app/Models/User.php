@@ -14,7 +14,14 @@ use Laravel\Sanctum\HasApiTokens;
  */
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, \App\Traits\KeepsRequiredColumns;
+
+    /**
+     * Required columns a form may send empty (KeepsRequiredColumns): a member's language set back to "none" keeps the
+     * language the account has (a new account gets the table's). Nothing else: a null name, email or password must
+     * stay a loud error.
+     */
+    public const REQUIRED = ['language'];
 
     protected $fillable = [
         'name', 'email', 'password', 'phone', 'date_of_birth',

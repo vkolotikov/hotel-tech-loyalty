@@ -8,7 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class ChatbotModelConfig extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the model setting it has. */
+    public const REQUIRED = [
+        'provider', 'model_name', 'temperature', 'top_p', 'max_tokens', 'frequency_penalty', 'presence_penalty',
+        'reasoning_effort', 'verbosity',
+    ];
 
     protected $fillable = [
         'organization_id',

@@ -51,7 +51,7 @@ class ServiceCategoryController extends Controller
         $category = ServiceCategory::findOrFail($id);
 
         $data = $request->validate([
-            'name'        => 'nullable|string|max:200',
+            'name'        => 'filled|string|max:200',
             'description' => 'nullable|string|max:1000',
             'icon'        => 'nullable|string|max:50',
             'color'       => 'nullable|string|max:20',

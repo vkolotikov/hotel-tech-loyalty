@@ -46,7 +46,7 @@ class BookingRoomController extends Controller
             'max_guests'        => 'nullable|integer|min:1|max:50',
             'bedrooms'          => 'nullable|integer|min:0|max:20',
             'bed_type'          => 'nullable|string|max:50',
-            'base_price'        => 'nullable|numeric|min:0',
+            'base_price'        => 'filled|numeric|min:0',
             'inventory_count'   => 'nullable|integer|min:1|max:9999',
             'currency'          => 'nullable|string|max:10',
             'size'              => 'nullable|string|max:50',
@@ -97,13 +97,13 @@ class BookingRoomController extends Controller
         }
 
         $data = $request->validate([
-            'name'              => 'nullable|string|max:200',
+            'name'              => 'filled|string|max:200',
             'description'       => 'nullable|string|max:2000',
             'short_description' => 'nullable|string|max:500',
             'max_guests'        => 'nullable|integer|min:1|max:50',
             'bedrooms'          => 'nullable|integer|min:0|max:20',
             'bed_type'          => 'nullable|string|max:50',
-            'base_price'        => 'nullable|numeric|min:0',
+            'base_price'        => 'filled|numeric|min:0',
             'inventory_count'   => 'nullable|integer|min:1|max:9999',
             'currency'          => 'nullable|string|max:10',
             'size'              => 'nullable|string|max:50',

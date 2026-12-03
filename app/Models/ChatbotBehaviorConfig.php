@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class ChatbotBehaviorConfig extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the assistant's value. */
+    public const REQUIRED = ['assistant_name', 'sales_style', 'tone', 'reply_length', 'language', 'is_active'];
 
     protected $fillable = [
         'organization_id',

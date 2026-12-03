@@ -99,7 +99,7 @@ class ServiceMasterController extends Controller
         }
 
         $data = $request->validate([
-            'name'          => 'nullable|string|max:200',
+            'name'          => 'filled|string|max:200',
             'title'         => 'nullable|string|max:200',
             'bio'           => 'nullable|string|max:2000',
             'email'         => 'nullable|email|max:255',
