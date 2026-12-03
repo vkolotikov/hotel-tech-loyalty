@@ -162,9 +162,21 @@ Each is one line to change; the tests name them.
   needs a tier first; a bookable appointment needs a service staff member with the service and a week of hours.
 - No AI or speech endpoint was called (`api.openai.com` answers from this container: a probe there would spend).
 
-## Deploy
+## Deploy (3 December)
 
-DEPLOY_RECORD
+- By the source-patch recipe on `origin/main` **69ff5a9** (nothing landed while the release was built): **36 files, 3
+  added, 33 changed, none deleted**; parity: the artifact's tree equals the branch tip, file for file (the whole
+  tree, not only the listed paths). **No migration and no frontend file**, so no build of the SPA was committed
+  (Cloud builds it itself, from an unchanged source).
+- **On the artifact**: the scoped PHP sweep on SQLite — **8,196 passed, 45 skipped, none failed** (82 runs); on
+  PostgreSQL the touched suites (Models 16, Admin 128, CrmWorkspace 227, Knowledge 24, Chatbot 48, Reviews 10,
+  LoyaltyWorkspace 758 — none failed); Larastan no errors; the artifact's own application run on PostgreSQL and
+  probed again: 318 requests, none answered 5xx.
+- Production before the push, read only: `sites.hexa-tech.uk/hexa-academy` 200 with no `rp-` marker;
+  `POST api/v1/admin/booking-rooms` with only `{"base_price": null}` (no name, so nothing can be created) answered
+  422 naming `name` alone — the new rule names `base_price` too, which is the content check after the push.
+- The commit ids and the live checks are written into this file on the branch after the push; the copy `main`
+  holds is the one from before it.
 
 ## Open
 
