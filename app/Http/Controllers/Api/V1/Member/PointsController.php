@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api\V1\Member;
 
+use App\Http\Controllers\Api\V1\Member\Concerns\RequiresMembership;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PointsController extends Controller
 {
+    use RequiresMembership;
+
     public function balance(Request $request): JsonResponse
     {
         $member = $request->user()->loyaltyMember()->with('tier')->firstOrFail();
@@ -23,7 +26,7 @@ class PointsController extends Controller
 
     public function history(Request $request): JsonResponse
     {
-        $member = $request->user()->loyaltyMember;
+        $member = $this->membershipOf($request);
 
         $transactions = $member->pointsTransactions()
             ->orderByDesc('created_at')

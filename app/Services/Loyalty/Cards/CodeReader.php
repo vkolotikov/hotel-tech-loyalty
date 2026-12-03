@@ -260,8 +260,7 @@ final class CodeReader
 
         $values = [];
         foreach ([$parts['query'] ?? '', $parts['fragment'] ?? ''] as $pairs) {
-            parse_str((string) $pairs, $query);
-            $query = array_change_key_case($query, CASE_LOWER);
+            $query = array_change_key_case(\App\Support\QueryString::parse((string) $pairs), CASE_LOWER);
             foreach (self::URL_KEYS as $key) {
                 if (is_string($query[$key] ?? null) && trim($query[$key]) !== '') {
                     $values[] = trim($query[$key]);

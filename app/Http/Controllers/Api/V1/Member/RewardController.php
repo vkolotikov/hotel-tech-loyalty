@@ -44,7 +44,9 @@ class RewardController extends Controller
         // Attach per-row affordability + member's own consumed count so
         // the mobile UI can render "Redeem" / "Need 250 more pts" /
         // "Already claimed (1/1)" without a second round-trip.
-        $consumed = RewardRedemption::where('member_id', $member?->id)
+        // Only a member has redemptions to count. Without one the query is not run: `member_id = null` would read
+        // the rows whose member id is null, which are nobody's.
+        $consumed = $member === null ? collect() : RewardRedemption::where('member_id', $member->id)
             ->whereIn('status', [RewardRedemption::STATUS_PENDING, RewardRedemption::STATUS_FULFILLED])
             ->selectRaw('reward_id, COUNT(*) AS n')
             ->groupBy('reward_id')

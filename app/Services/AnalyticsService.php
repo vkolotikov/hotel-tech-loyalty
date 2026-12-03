@@ -918,11 +918,11 @@ class AnalyticsService
         // Try to parse — referrer might be raw URL OR a UTM-only fragment.
         $url = parse_url($referrer);
         $host = strtolower($url['host'] ?? '');
-        $query = $url['query'] ?? '';
-        parse_str($query, $params);
+        // QueryString, never a bare parse_str(): a referrer is a stranger's text (Nightwatch #37).
+        $params = \App\Support\QueryString::parse(is_array($url) ? ($url['query'] ?? '') : '');
 
-        $utmSource  = strtolower((string) ($params['utm_source']  ?? ''));
-        $utmMedium  = strtolower((string) ($params['utm_medium']  ?? ''));
+        $utmSource  = strtolower(\App\Support\QueryString::text($params, 'utm_source'));
+        $utmMedium  = strtolower(\App\Support\QueryString::text($params, 'utm_medium'));
         $gclid      = isset($params['gclid']);
         $fbclid     = isset($params['fbclid']);
         $ttclid     = isset($params['ttclid']);
