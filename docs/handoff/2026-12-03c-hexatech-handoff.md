@@ -21,7 +21,8 @@ bypass", medium, affected `<12.73.0 | >=13.0.0,<13.43.0`. Read it, upgrade, test
 - The release that fixes the audit also changes what `trustProxies(at: '*')` means, back to what it meant when the
   line was written. That one matters here (rate limits, audit addresses) and is checked below.
 - SQLite and Larastan are at their baselines. PostgreSQL has no new failure: 38 failed, all listed — the morning's
-  37 and one listed test that depends on the database's row order, the same on 13.40.0 ("Checks").
+  37 and one listed test that depends on the database's row order; CI's run on `main` before this upgrade has the
+  same 38 ("Checks").
 - **The `minimatch` finding is still there**, so the audit job now fails one step later ("SPA build tools have no
   high or critical advisories"). It is a lock-only fix in `frontend`; not done here, because it was not asked.
 
@@ -175,8 +176,9 @@ the meaning 13.45.0 restores; in those weeks every address recorded is the same 
   commit_would_do_and_keeps_a_pending_batch`, the one listed test whose answer depends on the database (it prints the
   tiers of `LoyaltyTier::all()`, which has no order: "Gold, Platinum, Silver" here, "Silver, Gold, Platinum"
   expected; CI's PostgreSQL 18 passed it on 0ea2df1). Run alone on a fresh copy of the database it fails the same way
-  on **13.40.0 and on 13.45.0**, so it is not the upgrade. The first 39 runs were on 0ea2df1 with the new lock, the
-  other 42 (from `LoyaltyWorkspace` on) on 2a308d3 with it.
+  on **13.40.0 and on 13.45.0**, so it is not the upgrade — and **CI's own run on `main` 2a308d3, still on 13.40.0,
+  answers the same line**: "8223 tests ran on PostgreSQL; 38 failed; 38 are known to fail there". The first 39 runs
+  were on 0ea2df1 with the new lock, the other 42 (from `LoyaltyWorkspace` on) on 2a308d3 with it.
 - CI's separate step, `tests/Feature/LeadIntakeApiTest.php` on its own empty `hexa_leadintake_test`: 6 of 6.
 - The two tests that send nulls and empty values through the admin forms, on PostgreSQL:
   `tests/Feature/Admin/EmptiedFormFieldsTest` 11 of 11, `tests/Feature/Admin/EmptyRequiredFieldsTest` 3 of 3.
@@ -218,7 +220,31 @@ batch` now passes on PostgreSQL 18. It still fails here on PostgreSQL 16, so it 
 
 ## Deploy (3 December)
 
-**Not deployed as of this commit.** The artifact is being tested; the record is the next commit's.
+- By the source-patch recipe on `origin/main` **2a308d3** (fetched again before the push): **three files, one added,
+  two changed, none deleted** — `composer.lock`, `CLAUDE.md`, this file; parity: the artifact's tree equals the
+  branch tip, file for file (the whole tree). **No application code, no migration and no frontend file**, so no build
+  of the SPA was committed; Cloud installs the framework from the lock.
+- **On the artifact** (`vendor` hard-linked from the tested tree; `php artisan --version` 13.45.0): `composer
+  validate` valid, **`composer audit --locked` clean**; the scoped PHP sweep on SQLite — **8,196 passed, 45 skipped,
+  none failed** (82 runs); Larastan no errors; on PostgreSQL the suites that validate most (Admin 128 with both
+  empty-field tests, AdminAccess 95, Auth 111, Booking 642, CrmWorkspace 227, LoyaltyWorkspace 758, Models 16,
+  Settings 151, Stripe 66 and 7 skipped — none failed; the member-import preview passed this time, on a database
+  with other rows in it, which is the order it depends on). `php artisan optimize` builds the config, event, route and
+  view caches (1,135 routes; 262 migrations ran, none pending); served from those caches on PostgreSQL: `/up`, `/`,
+  `/login`, `/register`, `/crm`, `/loyalty`, `/time`, `/account/team`, `/activate` 200, `api/v1/modules` 200, a wrong
+  password 422, a staff endpoint without a token 401, an unknown path 404, nothing in the log.
+- **One red run on the way, explained before the push**: Booking first ran on a database that had already run
+  `LoyaltyWorkspace`, and 16 `AwardStayPointsTest` cases failed ("4 is identical to 0"). They count every
+  organisation's points lines, and `RewardCancellationConcurrencyTest` commits its fixture and leaves 4 lines
+  behind (8 after two runs; the template holds none). On a fresh copy of the database: 642 of 642. CI runs Booking
+  before `LoyaltyWorkspace` on a new database, so it does not meet this.
+- Production before the push, read only (10:44 UTC): `sites.hexa-tech.uk/hexa-academy` 200 with no `rp-` marker;
+  `POST api/v1/admin/loyalty/program/boosts/confirm-times?brand_id=all` with `{"ids":{"":0,"a":0}}` (two ids that
+  are nobody's, so nothing can change) answers 422 with `ids.a`: "The selected ids.a is invalid." — 13.40.0's
+  answer. On 13.45.0 the rewritten `distinct` answers "The ids.a field has a duplicate value." first, which is the
+  content check after the push. `GET api/v1/modules?_=<n>` counts one rate-limit bucket down, 59, 58, 57.
+- The commit id, the live checks (the answer above, the rate-limit bucket, the audit log's next addresses) and CI's
+  answer are written into this file on the branch after the push; the copy `main` holds is the one from before it.
 
 ## Cloud container notes (additions to those of 2 December)
 
@@ -235,6 +261,11 @@ batch` now passes on PostgreSQL 18. It still fails here on PostgreSQL 16, so it 
   name that only contains "test"), and two runners must never share one database: the refund journal writes on a
   connection of its own, outside the test's transaction, and two `RefundEventsOnceTest` cases then fail on its
   unique index. Both happened here on `hexa_test_b` and `hexa_test_c`; those runs were thrown away and repeated.
+  And a database is good for **one** run: `LoyaltyWorkspace` leaves committed rows (above, under "Deploy"), so
+  `dropdb` and `createdb -T` again before running a suite a second time.
+- **Serving the application locally**: `.env.example` names `SESSION_DRIVER=database` and no migration creates
+  `sessions`, so every page answers 500 until the server is started with `SESSION_DRIVER=file` (the API answers
+  either way).
 - **The clone is shallow** (50 commits): the history of a file and an old `composer.lock` are read through
   `gh api repos/vkolotikov/hotel-tech-loyalty/commits?path=…` and `…/contents/composer.lock?ref=<commit>`.
 - Framework tags are fetched one by one (`git fetch --depth 1 https://github.com/laravel/framework.git
