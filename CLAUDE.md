@@ -46,6 +46,9 @@ or add the next dated one, at the end of a session.
   --minimal-changes` — without the last flag one framework advisory moved 54 packages, Symfony to a new minor among
   them — written by a Composer no older than the lock's own (`plugin-api-version` at its foot; an older one strips
   every `published-time`). Read the diff between the two tags, not only the release notes, before it ships.
+  A fix that requires a companion package names that one too, each with its version (billing 2026-12-03:
+  `symfony/http-kernel:8.1.12` needs `symfony/http-foundation:8.1.12`): unnamed, the advisory stays; named without
+  a version, it jumps a minor. CI's audit job stops at its first failing step: after fixing one, run every step.
   For npm (2026-12-03, `minimatch`): `npm ci`, then `npm audit fix` on CI's Node (24), never `--force`; the diff is the
   lock alone. Whether the change reaches what ships is shown by a control build — the same machine, both locks, compared
   byte for byte — and when it does not, no rebuilt SPA is committed.

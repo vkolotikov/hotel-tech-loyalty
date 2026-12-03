@@ -19,6 +19,10 @@ open on billing's `main`, and the connector whose steps it gave.
   pushed its branch, had green CI on it, and was waiting on its question to the owner when the owner asked here. This
   session did not write a second fix: it **checked that commit independently and deployed exactly it**, and told
   the other session so. Its pending question can be dismissed; pressing "Deploy now" there would push nothing new.
+- **One behaviour changes, for the better: whose address a request has.** A forged `X-Forwarded-For` that reached
+  billing was believed on 13.39.0 and is not on 13.45.0. Read on production before and after: one counter per
+  caller address both times, and the edge never passed a forged header on. This file's first version drew a wrong
+  side-conclusion from the same readings (rate limits "per container"); it is corrected below.
 - **Nightwatch is connected**: the connector is named "Laravel MCP" and its tools are loaded in this session. Billing
   has no open issue; this application has none seen since 26 November.
 
@@ -92,30 +96,77 @@ What says there is none:
   public address, never a Cloudflare or private one, under both meanings (`2026-12-03c`, "The visitor's address").
 - Both live sites answer through the same edge (`server: cloudflare`, the same injected script), so billing's chain
   is this application's chain.
-- Billing's own counters, read before and after with empty requests that validation refuses
-  (`POST /api/auth/service-lookup`, limit 60; `X-RateLimit-Remaining` of each answer):
+- Billing's own counters (`X-RateLimit-Remaining` on `POST /api/auth/service-lookup` with an empty body, which
+  validation refuses; limit 60), each read with the caller's address beside it — the edge's own `cdn-cgi/trace`
+  on the same connection:
 
-  | Series | Before (13.39.0, 15:16 UTC) | After (13.45.0, 15:20 UTC) |
+  | When | Addresses this network left by | What each address's counter did |
   |---|---|---|
-  | 16 plain | nine at 59, lowest 57 | eight at 59, lowest 55 |
-  | 16 with a forged `X-Forwarded-For` | first 56, six at 59, lowest 55 | first 56, seven at 59, lowest 56 |
-  | 8 plain again | two at 59, lowest 54 | two at 59, lowest 54 |
+  | Before, 13:53 UTC (the other session) | 12 in 14 readings | each began at 59; the one seen three times: 59 58 57 |
+  | After, 15:21 UTC (the other session) | 15 in 24 readings | each alone: 59 58 57; 58 57 56; 55 54 53 |
+  | After, 15:26 UTC (this session) | 10 in 16 readings | 59 58 57 56; three more 59 58; six seen once, at 59 |
 
-  Read: a forged header never opened a counter of its own (its first request continued a used one, both times), so
-  the edge does not hand a visitor's own header to the application — the old meaning was not exploitable through it.
-  And the spread is the same before and after: about twenty counters within a minute from this container, whose
-  requests leave from several addresses. Had billing begun to see one shared address, they would have collapsed into
-  a few.
+  One caller address, one counter, before and after: on 13.45.0 billing tells callers apart by their public
+  address as it did on 13.39.0. Had it begun to see one shared proxy address, every address would be counting down
+  the same counter.
+- A forged `X-Forwarded-For` on one connection (none, forged A, forged B, none, forged A) counts straight down one
+  counter: 56 55 54 53 52 before; after, five in a row on each of three connections (the other session's
+  readings). The edge does not hand a visitor's own header to the application, so the old meaning was not
+  exploitable through it as far as can be seen from here.
 
-What this cannot show: with one vantage point "my own counter" and "everyone's counter" look alike; the argument
-above rests on the spread, on the platform and on this application's audit log, not on billing's own rows, which
-this session cannot read. **If billing's audit log (`ipAddress`) ever shows one address for everybody, or sign-in
+What the two versions do with a header that does reach the application, measured by the other session with
+billing's own `bootstrap/app.php` under Cloud's setting (not re-run here; it agrees with the two versions'
+`TrustProxies` as read here):
+
+| `X-Forwarded-For` reaching the application | 13.39.0 | 13.45.0 |
+|---|---|---|
+| the visitor | the visitor | the visitor |
+| a forged entry, then the visitor | **the forged entry** | the visitor |
+| the visitor, then a second proxy | the visitor | **the second proxy** |
+
+Ten sign-ins, each with a new forged first entry: never limited on 13.39.0, limited after the eighth on 13.45.0.
+Seven unsigned sign-ups the same way: seven trials on 13.39.0, the trial guard after the fifth on 13.45.0. So the
+upgrade closes a hole the code has had at least since billing took 13.39.0 on 1 November (its lock's history),
+and that the edge was already covering. Sign-ups this application sends are untouched: billing takes their signed
+address.
+
+What this cannot show: billing's own rows (`ipAddress` in its audit log) cannot be read from here, and every reading
+came from one network's addresses. **If billing's audit log ever shows one address for everybody, or sign-in
 answers 429 to ordinary use, this is where to look**; the remedy would be to name the second proxy's networks in
 billing's `bootstrap/app.php`, never to widen the trust to every address.
 
-A side observation, not a change of today: the many counters also say billing's rate limits are counted per
-container (its cache is each container's own), as this application's default cache is. They limit less than their
-numbers say. Left as it is; it is not what was asked.
+**Corrected the same afternoon.** This file's first version (on `main` from 15:24 to the next deploy) read the
+counters without the address beside them, saw about twenty within a minute, and said billing counts its rate
+limits per container. That was wrong. This container leaves through a pool of addresses; each has its one
+counter, which goes down by one every time the address returns. Nothing says the counters are split between
+billing's containers, and nothing about them needs changing.
+
+## What the other session measured beyond this (not re-run here)
+
+The session that wrote the commit compared the old lock with the new one more widely than the suite does:
+
+- 121 requests served from the production caches on PostgreSQL (pages, router corners, the public API, a real
+  sign-up and sign-in, token-protected reads and writes, the forgot-password limit): 118 answers identical. The
+  three that differ: an address of 300 characters at `auth/token` is now 422 instead of 401, and one of 262 at
+  `invitations` gets a second sentence (the `email` rule's 254); a body sent as `Application/JSON` is now read
+  (`isJson()` ignores case from 13.45.0, seen in the tags here), so 422 "required" became 401.
+- Every email billing sends, nine messages through the array mailer: byte-identical on both versions.
+- Migrations from an empty PostgreSQL database: 21, the schema dump and the inserted rows identical.
+- Reach of the advisories in billing's own code: no wildcard validation rule, no use of Concurrency, no Symfony
+  URL generator or sub-request; `symfony/mailer`'s (TLS with a hostile server in the path) is the one with a real
+  path, the SMTP transport.
+
+Checked here afterwards, against the old lock in a scratch folder (`--dry-run`):
+
+| Command (each with `--with-dependencies --minimal-changes`) | Result |
+|---|---|
+| the four packages the audit names, `symfony/http-foundation` not named | 3 updates: `http-kernel` stays 8.1.11 |
+| `http-foundation` named without a version | 8.2.0, `http-kernel` 8.1.13, one package installed |
+| every package with its version (`laravel/framework:13.45.0`, the four Symfony ones `:8.1.12`) | the 5 updates |
+
+`http-kernel`'s fix requires `http-foundation` 8.1.12, which `--minimal-changes` will not move unasked. The rule in
+`CLAUDE.md` now says so, and that CI's audit job stops at its first failing step (the Composer step hid `minimatch`
+in this application on 3 December and `cross-spawn` in billing).
 
 ## The push and what production answered
 
@@ -160,18 +211,25 @@ numbers say. Left as it is; it is not what was asked.
 - **Which framework answers on billing's live site**: the long-address check above (403 on 13.39.0, 422 from
   13.45.0). It tells nothing once both sides are past 13.45.0; the next upgrade needs its own.
 - **Reading a rate-limit counter there**: `X-RateLimit-Remaining` on `POST /api/auth/service-lookup` with `{}`
-  (422, limit 60, a counter nobody else uses from this address). Expect many counters, not one countdown.
+  (422, limit 60), with the address beside it: `curl -D - <site>/cdn-cgi/trace --next -D - -o /dev/null -X POST
+  <site>/api/auth/service-lookup …` on one connection gives `ip=` and then the counter. This container leaves
+  through a pool of addresses; without the address the pool looks like many counters (the mistake corrected above).
+- **Composer for billing**: `composer` on PATH runs PHP 8.3, which billing's `php ^8.4` refuses:
+  `php8.5 "$(command -v composer)" …`. A dry run against an older lock: copy `composer.json` and that commit's
+  `composer.lock` into a scratch folder and add `--dry-run --no-scripts --no-plugins`.
 - **Another session on the same job**: `list_sessions` and the repository's branches show it. Check before writing
   a fix that a task card may already have started; deploy its commit rather than a second one, and tell it.
 
 ## Open
 
-- The other session's question ("Deploy billing") is still waiting in its conversation: dismiss it, or answer "Not
-  now"; `main` already carries its commit.
+- The other session's question ("Deploy billing") was never answered and may still be waiting in its conversation:
+  dismiss it; `main` already carries its commit, and that session has said so to the owner itself.
 - **For the owner, still open from before**: billing's seeder password in the repository's history (change both
   accounts' passwords if production was ever seeded from it); `LOYALTY_APP_URL` in billing's Cloud settings, now
   that the trial reminders really go out (`2026-12-03e`); the decisions listed in `2026-12-02-hexatech-handoff.md`
   and the three of `2026-12-03b`.
-- Billing's rate limits are counted per container (above): a shared cache would make them mean what they say.
+- Billing's `.env.example` says `SESSION_DRIVER=database`, but its only `sessions` table is the old NextAuth one
+  (`sessionToken`, no `payload`): the other session saw every web page answer 500 with that setting, on both
+  versions. Production answers 200, so Cloud's setting is another driver; the example file is what needs the fix.
 - Nightwatch's old open issues: a tidy-up on request.
 - The Stripe test-mode key stays on the cloud environment (`2026-12-03e`); remove it there if it is not wanted.
