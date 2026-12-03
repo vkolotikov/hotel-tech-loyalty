@@ -9,7 +9,20 @@ use Illuminate\Support\Str;
 
 class ChatWidgetConfig extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /**
+     * Required columns a form may send empty (KeepsRequiredColumns): a colour box cleared, a select set back to
+     * nothing, a switch sent as null keeps what the widget has; every one has its default in the table.
+     */
+    public const REQUIRED = [
+        'is_active', 'agent_status', 'widget_template', 'position', 'window_style',
+        'primary_color', 'header_text_color', 'user_bubble_text', 'bot_bubble_text', 'chat_bg_color',
+        'font_family', 'border_radius', 'header_style', 'show_branding', 'show_suggestions',
+        'icon_style', 'launcher_shape', 'launcher_icon', 'launcher_animation', 'launcher_size',
+        'lead_capture_enabled', 'lead_capture_delay', 'gdpr_consent_required', 'inbox_sound_enabled',
+        'rating_prompt_enabled',
+    ];
 
     protected $fillable = [
         'organization_id',

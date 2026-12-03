@@ -10,7 +10,11 @@ use App\Traits\BelongsToOrganization;
 
 class BenefitDefinition extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the benefit's value. */
+    public const REQUIRED = ['sort_order'];
+
     /**
      * Release 11 (owner 2026-10-26): a deleted benefit leaves the catalogue and every tier; the members' requests for
      * it keep its name (BenefitEntitlement::benefit() reads it withTrashed()). Deleted only by

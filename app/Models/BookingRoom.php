@@ -8,7 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class BookingRoom extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /**
+     * Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the room's value. The price
+     * (`base_price`) is NOT here on purpose: an empty price is refused by the form's rule, never read as "free".
+     */
+    public const REQUIRED = ['max_guests', 'bedrooms', 'inventory_count', 'sort_order', 'is_active'];
 
     protected $fillable = [
         'organization_id', 'brand_id', 'pms_id', 'name', 'slug', 'description', 'short_description',

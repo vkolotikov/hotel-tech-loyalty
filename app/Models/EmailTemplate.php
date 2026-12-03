@@ -9,7 +9,10 @@ use App\Traits\BelongsToOrganization;
 
 class EmailTemplate extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the template's value. */
+    public const REQUIRED = ['category'];
 
     protected $fillable = [
         'organization_id', 'brand_id', 'name', 'subject', 'html_body', 'merge_tags',

@@ -8,7 +8,13 @@ use App\Traits\BelongsToOrganization;
 
 class SpecialOffer extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /**
+     * Required columns a form may send empty (KeepsRequiredColumns): what an offer applies to, sent empty, stays as it
+     * is (a new offer gets the table's "all"); the loyalty workspace reads an empty one as "all" before it saves.
+     */
+    public const REQUIRED = ['applies_to'];
 
     /**
      * brand_id semantics: NULL = "applies to all brands in the org"

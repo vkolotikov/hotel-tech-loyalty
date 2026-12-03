@@ -48,15 +48,15 @@ class PopupRuleController extends Controller
         $rule = PopupRule::where('organization_id', $request->user()->organization_id)->findOrFail($id);
 
         $validated = $request->validate([
-            'name'            => 'nullable|string|max:120',
+            'name'            => 'filled|string|max:120',
             'is_active'       => 'nullable|boolean',
-            'trigger_type'    => 'nullable|in:page_load,time_delay,scroll_depth,exit_intent',
+            'trigger_type'    => 'filled|in:page_load,time_delay,scroll_depth,exit_intent',
             'trigger_value'   => 'nullable|string|max:60',
             'url_match_type'  => 'nullable|in:exact,contains,starts_with,regex',
             'url_match_value' => 'nullable|string|max:500',
             'visitor_type'    => 'nullable|in:all,new,returning',
             'language_targets' => 'nullable|array',
-            'message'         => 'nullable|string|max:2000',
+            'message'         => 'filled|string|max:2000',
             'quick_replies'   => 'nullable|array',
             'quick_replies.*' => 'string|max:100',
             'priority'        => 'nullable|integer|min:0',

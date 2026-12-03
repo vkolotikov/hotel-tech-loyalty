@@ -9,7 +9,13 @@ use App\Traits\BelongsToOrganization;
 
 class Reservation extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /**
+     * Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the reservation's value. The
+     * guest, the property and the dates are NOT here: an empty one is refused by the form's rule.
+     */
+    public const REQUIRED = ['num_rooms', 'num_adults', 'num_children', 'meal_plan', 'payment_status', 'status', 'task_completed'];
 
     protected $fillable = [
         'organization_id', 'brand_id', 'guest_id', 'inquiry_id', 'corporate_account_id', 'property_id',

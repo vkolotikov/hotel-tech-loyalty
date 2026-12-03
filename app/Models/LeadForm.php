@@ -15,7 +15,10 @@ use Illuminate\Support\Str;
  */
 class LeadForm extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the form's value. */
+    public const REQUIRED = ['default_source'];
 
     protected $fillable = [
         'organization_id', 'brand_id',
