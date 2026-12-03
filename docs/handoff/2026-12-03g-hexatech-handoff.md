@@ -162,8 +162,8 @@ failures that are not on the list. None was real:
 
 The local `hexa_test` was replaced by the fresh database afterwards.
 
-**The leak is repaired (cf628dd), in the second deploy below.** The test deleted its organisation and trusted the cascading
-keys, but seven of the tables it writes have no key to the organisation (`users`, `loyalty_members`,
+**The leak is repaired (cf628dd), in the second deploy below.** The test deleted its organisation and trusted the
+cascading keys, but seven of the tables it writes have no key to the organisation (`users`, `loyalty_members`,
 `loyalty_tiers`, `points_transactions`, `point_expiry_buckets`, `domain_events`, `audit_logs`). It now takes those
 rows out itself, and ends by asking every table that carries an `organization_id` whether anything of its
 organisation is left — so a table written on the way in future fails this test, not somebody else's. Checked on a
