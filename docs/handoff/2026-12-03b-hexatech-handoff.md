@@ -175,14 +175,54 @@ Each is one line to change; the tests name them.
 - Production before the push, read only: `sites.hexa-tech.uk/hexa-academy` 200 with no `rp-` marker;
   `POST api/v1/admin/booking-rooms` with only `{"base_price": null}` (no name, so nothing can be created) answered
   422 naming `name` alone — the new rule names `base_price` too, which is the content check after the push.
-- The commit ids and the live checks are written into this file on the branch after the push; the copy `main`
-  holds is the one from before it.
+- Production **0ea2df1**, pushed 09:43 UTC. **Live by content** at 09:46, three minutes later: the same request
+  (`POST api/v1/admin/booking-rooms` with only `{"base_price": null}`) answers 422 naming `name` **and**
+  `base_price` ("The base price field must have a value.") — the new rule; nothing could be created and the list of
+  rooms is still empty. Read only, 200: `/`, `/login`, `/register`, `/crm`, `/loyalty`, `/time`, `/account/team`;
+  the admin's lists of every model that got a list (`booking-rooms`, `widget-config`, `chatbot-config/behavior`,
+  `chatbot-config/model`, `tiers`, `members`, `reservations`, `knowledge/items`, `popup-rules`,
+  `service-categories`, `service-masters`, `properties`, `venues`, `benefits`, `rewards`, `offers`, `custom-fields`,
+  `lead-forms`, `email-templates`, `guests/tags`); `hexa-academy` 200 with no `rp-` marker. No write was sent to
+  production.
+- The branch was brought up to main by a merge (`e249a74`); the trees were the same.
+
+### CI on 0ea2df1, and the follow-up it needed
+
+https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47078817908 — the three SQLite shards, Larastan and
+the SPA on Node 24 and 26 green. Two jobs red:
+
+- **PostgreSQL 18: one new failure**, `LoyaltyWorkspace\MembersTest::test_the_list_holds_this_organisations_active_
+  members_newest_first_with_the_figures`. The members' figures count each tier's members with a `GROUP BY` and no
+  order, and the test compares the answer's order. The new tests of this job run before it and moved the ids the test
+  database hands out; with those ids PostgreSQL 18's hash aggregate answered the two tiers the other way round. It
+  passed here on PostgreSQL 16 (which sorted) and was reproduced by making it hash
+  (`PGOPTIONS='-c enable_sort=off -c enable_indexscan=off -c enable_bitmapscan=off'` with the tiers' ids CI had).
+  **Fixed in `MemberDirectory::figures`: `orderBy('tier_id')`** — the answer has a defined order (production
+  answered its four tiers as 719, 721, 722, 720 before). One line, shipped as a second source patch (below).
+- **Dependency audit: a new advisory, not the one the handoffs name.** `composer audit --locked` fails on
+  `laravel/framework` — "Laravel: Empty array key validation bypass", CVE-2026-142611,
+  https://github.com/advisories/GHSA-cq3g-fj94-c8p3, medium, affected `>=13.0.0,<13.43.0`, reported 3 December
+  00:16 UTC. `composer.lock` holds **v13.40.0**, so production is on an affected version. It already failed the
+  morning's run on 69ff5a9; the `minimatch` step comes later in the job and no longer runs. **Not touched here** (a
+  framework upgrade is its own job with its own sweep) — see "Open".
+
+### The follow-up deploy (the figures' order)
+
+- By the same recipe on `origin/main` **0ea2df1**: `app/Services/Loyalty/MemberDirectory.php` and this file; parity
+  with the branch tip over the whole tree. No migration, no frontend file.
+- What was run on the artifact, the commit id, the live check (the tiers of `figures.tiers` in the order of their
+  ids on `GET api/v1/admin/loyalty/members`) and CI's answer are written into this file on the branch after the
+  push; the copy `main` holds is the one from before it.
 
 ## Open
 
 - Billing (`hotel-tech-saas`): the fixes of 2 December wait on `claude/ecstatic-albattani-khij7a` for the owner's
   go-ahead to deploy (`2026-12-02-hexatech-handoff.md`, "What was changed in billing").
 - The three decisions above, if the owner wants one the other way.
-- CI's dependency audit on `main` (a `minimatch` advisory in the SPA's build tools), as on 2 December.
+- **`laravel/framework` 13.40.0 is under a new advisory** (an empty-array-key validation bypass, fixed in 13.43.0;
+  "CI on 0ea2df1" above). It fails CI's dependency audit on every commit until the framework is upgraded: upgrade,
+  the whole sweep on both databases, deploy. Offered to the owner as a task of its own on 3 December.
+- CI's dependency audit, the `minimatch` advisory in the SPA's build tools (2 December): its step no longer runs
+  while Composer's fails first; look again after the upgrade.
 - Nightwatch: still no connector in a cloud session (`2026-12-03-hexatech-handoff.md`, "Nightwatch"); the owner
   pastes an issue, or connects it at `https://claude.ai/customize/connectors`.
