@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03f-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03g-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -85,6 +85,10 @@ or add the next dated one, at the end of a session.
   `scripts/required-columns-scan.py` now prints the checked set (306): a new line is a new candidate, confirmed by
   sending the null on PostgreSQL and replayed in `tests/Feature/Admin/EmptiedFormFieldsTest`;
   `tests/Feature/Models/KeepsRequiredColumnsTest` holds every list against the migrated schema.
+- A query string somebody else wrote (a referrer, a landing address, a link on a card) is read with
+  `App\Support\QueryString` (`parse`, `text`), never a bare `parse_str()` nor a `(string)` cast of one of its values:
+  PHP warns about a deeply nested key only where `display_errors` is off — production — and every warning here is an
+  exception (Nightwatch #37, 2026-12-03). `tests/Unit/Support/QueryStringTest` refuses a bare call under `app/`.
 
 ## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
 
@@ -365,6 +369,12 @@ or add the next dated one, at the end of a session.
   answers a secret setting (`SettingRegistry::SECRET_KEYS`). A member endpoint never
   matches on a member id that may be null; a switched-off member's own spend and earn requests are refused
   (`MemberStatus::assertActive()`).
+- Nightwatch round (owner 2026-12-03, `docs/handoff/2026-12-03g-hexatech-handoff.md`): the member route group has no
+  member-only middleware, so an endpoint that needs a membership takes it from
+  `Member\Concerns\RequiresMembership::membershipOf()` — a 404 in a sentence, before anything is written — never
+  `$request->user()->loyaltyMember` read and then used. A tier's name is refused by `Loyalty\Programme\TierNames` in
+  both admins (the write through `TierNames::writing`), and every apply of a preset runs under the set-up's advisory
+  lock (`LoyaltyPresetService::lockKey()`): a new caller of `LoyaltyPresetService::apply` needs nothing more.
 - Testing against PostgreSQL (the SQLite schemas miss NOT NULL columns and indexes production has): build a database
   from every migration, then run a test file with `DB_CONNECTION=pgsql DB_DATABASE=<that database>` (and its host and
   credentials) in the environment — phpunit.xml's `<env>` entries are not forced, and the schema traits skip tables
