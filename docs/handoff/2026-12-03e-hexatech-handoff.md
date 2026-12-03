@@ -125,6 +125,19 @@ All of it is the list of 2 December; the parts someone will notice:
 - Both applications already report to Nightwatch (`laravel/nightwatch` is in both locks); nothing in either
   repository changes for the connector.
 
+## This repository's own deploy (documentation only)
+
+- By the source-patch recipe on `origin/main` **1c431d4**: three files, one added, two changed — this file, the
+  pointer in `CLAUDE.md`, and the whole copy of `2026-12-03d-hexatech-handoff.md` (its record after the push).
+  Parity: the artifact's tree equals the branch tip. No code, no migration, no built file; no test reads these
+  files, so none was run, and CI does not run for a push of documentation alone (`paths-ignore`).
+- Production **1d7eef3**, pushed 13:36:35 UTC (`1c431d4..1d7eef3`).
+- Production, read only, every half minute from 13:36 to 13:45, nineteen readings: `/login` names
+  `index-C0FgVaeF.js` and `index-MVhQs2gw.css` as before, `/up` 200, `api/v1/auth/me` 200 — never an error through
+  Cloud's build. No write was sent to production.
+- The branch was brought up to main by a merge; the trees are the same. **The next source patch's baseline is
+  `origin/main` 1d7eef3.** The copy of this file `main` holds ends before this section.
+
 ## Cloud container notes (additions)
 
 - **The environment "HexaTech"** now allows `saas.hotel-tech.ai` (billing's live address, for read-only checks) and
