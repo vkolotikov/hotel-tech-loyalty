@@ -156,13 +156,9 @@ All of it is the list of 2 December; the parts someone will notice:
 
 ## Open
 
-- **Billing's package advisories** (its "Dependency audit" job is red on `main`): `laravel/framework` 13.39.0
-  (CVE-2026-142611, medium, fixed in 13.43.0; CVE-2026-128083, low, fixed in 13.40.0), `symfony/http-kernel` 8.1.11,
-  `symfony/mailer` 8.1.10 and `symfony/routing` (five advisories, fixed in 8.1.12). The same job this application
-  had this morning (`2026-12-03c`): `composer update <package> --with-dependencies --minimal-changes`, the diff
-  between the tags read, and the note on `trustProxies` checked against billing's `bootstrap/app.php` (it sets
-  none today). Not done here: it was not asked, and it is its own deploy.
-- **Nightwatch**: the owner's steps above; then a new session can read the issues.
+- **Billing's package advisories**: done the same day — billing's `main` 5112687, its audit job green; the record
+  is `2026-12-03f-hexatech-handoff.md`.
+- **Nightwatch**: connected by the owner the same day (`2026-12-03f`, "Nightwatch").
 - **For the owner, from 2 December and still open**: billing's seeder held one literal password for two accounts
   (gone from the file, still in the repository's history) — if production was ever seeded from it, change both
   passwords. And the decisions listed there (role mapping, the last-owner guard, token revocation, members' welcome
