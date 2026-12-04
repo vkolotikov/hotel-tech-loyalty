@@ -11,6 +11,7 @@ import { LOYALTY_SURFACES, accentTokens } from '../workspace/theme/accent'
 import { Button } from '../workspace/ui/Button'
 import { Notice } from '../workspace/ui/Notice'
 import { PageBoundary } from '../workspace/ui/PageBoundary'
+import { usePageFocus } from '../workspace/lib/pageFocus'
 import { useLoyalty } from './LoyaltyProvider'
 import { LoyaltyFind } from './find/LoyaltyFind'
 import { findActions, runOf } from './find/findItems'
@@ -39,13 +40,9 @@ export function LoyaltyShell({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null)
   const findButton = useRef<HTMLButtonElement>(null)
   const findPhone = useRef<HTMLButtonElement>(null)
-  const arrived = useRef(false)
 
   // The link that led to a page is gone with the page it was on: the keyboard starts again from the page, not the top.
-  useEffect(() => {
-    if (!arrived.current) { arrived.current = true; return }
-    if (document.activeElement === document.body) main.current?.focus()
-  }, [pathname])
+  usePageFocus(main, pathname)
 
   // While the bootstrap loads, the frame wears the accent and mark this device last saw (lib/look.ts).
   const look = useLook()

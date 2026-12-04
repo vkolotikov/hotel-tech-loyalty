@@ -27,6 +27,7 @@ import { PageBoundary } from '../workspace/ui/PageBoundary'
 import { ContentShortcuts } from './ui/ContentShortcuts'
 import { BrandCrumb } from './shell/BrandCrumb'
 import { FrameFooter, PhoneMenu } from '../workspace/shell/FrameFooter'
+import { usePageFocus } from '../workspace/lib/pageFocus'
 import { pageKeyOf } from './shell/shellMath'
 
 /**
@@ -58,13 +59,9 @@ function ContentFrame({ children }: { children: ReactNode }) {
   const findButton = useRef<HTMLButtonElement>(null)
   // Find's place on a phone: the row above the page (the header has no room for it there).
   const findPhone = useRef<HTMLButtonElement>(null)
-  const arrived = useRef(false)
 
   // The link that led to a page is gone with the page it was on: the keyboard starts again from the page, not the top.
-  useEffect(() => {
-    if (!arrived.current) { arrived.current = true; return }
-    if (document.activeElement === document.body) main.current?.focus()
-  }, [pathname])
+  usePageFocus(main, pathname)
 
   // While the bootstrap loads, the frame wears the accent and mark this device last saw (lib/look.ts).
   const look = useLook()

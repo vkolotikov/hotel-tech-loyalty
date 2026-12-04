@@ -18,6 +18,7 @@ import { loadBrand, rememberBrand, useLook } from './lib/look'
 import { onShortcuts } from './lib/shortcuts'
 import { useAppointmentsOnly } from './lib/useAppointmentsOnly'
 import { useModuleLinks } from '../workspace/lib/useModuleLinks'
+import { usePageFocus } from '../workspace/lib/pageFocus'
 import { useVocab } from './lib/vocab'
 import { ChecklistBanner } from './setup/Checklist'
 import { AppointmentsShortcuts } from './ui/AppointmentsShortcuts'
@@ -46,14 +47,10 @@ export function AppointmentsShell({ children }: { children: ReactNode }) {
   const wide = useMedia('(min-width: 1024px)')
   const main = useRef<HTMLElement>(null)
   const findButton = useRef<HTMLButtonElement>(null)
-  const arrived = useRef(false)
 
   // The link that led to a page is gone with the page it was on. Without
   // this the keyboard would start again from the top of the document.
-  useEffect(() => {
-    if (!arrived.current) { arrived.current = true; return }
-    if (document.activeElement === document.body) main.current?.focus()
-  }, [pathname])
+  usePageFocus(main, pathname)
 
   // Hooks stay above the early return below so their order never changes.
   const look = useLook()
