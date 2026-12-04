@@ -159,13 +159,26 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   value's. The other is the edge's own: Cloudflare inserts its script before `</body>`, and before the fix it
   did not on this link — the unescaped value hid `</body>` from its rewriter exactly as it hid `</script>` from
   the browser. A plain page had that insert all along.
-- **CI on b98331f** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47301229791): seven of the eight
-  checks green by 08:57:09 UTC ("Dependency audit", "Larastan (new findings only)", the three SQLite shards,
-  "SPA on Node 24", "SPA on Node 26"); the PostgreSQL job was still running as this was committed.
+- **CI on b98331f** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47301229791): **all eight
+  checks green** by 09:08:37 UTC — "Dependency audit", "Larastan (new findings only)", the three SQLite shards,
+  "SPA on Node 24", "SPA on Node 26" and "PHP 8.5 on PostgreSQL 18 (only known failures allowed)", whose line
+  was "8256 tests ran on PostgreSQL; 38 failed; 38 are known to fail there": yesterday's 8,247 plus the nine,
+  and its `tests/Feature/Security` line says 20 passed.
 
 Production before the deploy, read at 08:42 UTC in Chromium through the session's proxy: both
 `https://app.hexa-tech.uk/booking-widget?prefill_name=…` and `…/services-widget?source=…` with `<!--<script>`
 answered 200, wrote the value as `"<!--<script>"` and **did not run their script**; without the value both ran.
+
+The worktree and its branch were removed afterwards; `main` was merged back into the branch.
+
+### 2. The documentation — on top of b98331f
+
+- **Artifact**: a worktree from `origin/main` b98331f; three files from the branch — this file, `CLAUDE.md` (the
+  newest handoff's name and the one rule about `@json`) and `2026-12-03g-hexatech-handoff.md` (the lines its
+  session wrote on its own branch after its second deploy, which `main` was to carry from the next one). Nothing
+  the application runs and nothing a test reads. Parity: the artifact's tree is the branch's, file for file.
+- **Push, CI and production**: this section was written before that push. Its record is in the closing message
+  of the session and in the branch's copy of this file; `main` carries it from the next deploy.
 
 ## Left for the owner
 
