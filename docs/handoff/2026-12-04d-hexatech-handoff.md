@@ -147,8 +147,23 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   `CLAUDE.md` (the rule under "Admin API rules", rewritten; the newest handoff's name) and the two handoffs
   (`2026-12-04c` with the lines its own deploy left on the branch, and this file). No migration. Parity: the
   artifact's tree is the branch's, file for file.
-- The record of the push and of production through the rollout is written into the branch's copy of this file
-  afterwards; `main` carries it from the next deploy.
+- **Before the push**: the account's sessions listed (none working on this), the newest `claude/*` branches read
+  (this one only since 13:23 UTC), `main` fetched once more: still 0a921a8.
+- **Push**: `deploy/record-ids` → `main` 0a921a8 → 3691d95 at **15:06:32 UTC**.
+- **CI** on 3691d95: all eight jobs green at 15:26 UTC (the dependency audit, Larastan, the three SQLite shards,
+  PostgreSQL 18 with only known failures, the SPA on Node 24 and 26).
+- **Production through the rollout**: 20 of 20 readings, every half minute from 15:06:48 to 15:17:06 UTC: `/up`
+  200, `api/v1/modules` 200, `/login` 200 naming the same two SPA files (`index-C0FgVaeF.js`,
+  `index-MVhQs2gw.css`). The email pixel with a word for its id answered 500 six times, then 404 from 15:10:03 on.
+- **By content, after it** (15:17 UTC): `brands/abc`, `inquiries/undefined/activities`, a twenty-digit brand id and
+  the public review form with `undefined` each answer 404 "Invalid record ID."; a real brand's id answers 200 as
+  before; the contact route guarded in the morning still answers 404. The stay widget's page carries the new
+  escape, and a list for the name reaches its script as `""`.
+- **Readings with the admin token**: eight, all reads (two before the push: `brands/abc`, 500, and
+  `guests/1.5/activities`, 404; six after: the three bad ids above, the brand list, one brand, and the contact
+  route). The 500s these readings caused before the rollout became Nightwatch #44 and #45, both closed with a
+  comment saying whose they were.
+- (These lines were written after the push; `main` carries them from the next deploy.)
 
 ## Found and not changed
 
@@ -157,6 +172,10 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
 - `2026-12-04b`'s last item stands: the feedback endpoint takes a corrected answer of 10,000 characters and the
   knowledge base's form 5,000.
 - The services widget reads a list for its preset values as it did (it survives one).
+- Nightwatch #43 (4 December, 10:05 to 10:12 UTC, three occurrences, one person): the content planner's picture
+  for a post failed three times. The job ran 30 seconds each time and the code allows the provider 90, so it was
+  the provider's own refusal or error, not a time limit here; its words are in the failed row of
+  `content_planner_ai_generations` (`error_message`), which a session cannot read. Left open.
 
 ## Cloud container notes (additions)
 
@@ -170,13 +189,31 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   script's end). The second is what was done here, and it is said so above.
 - Three heavy jobs at once (two sweeps and another repository's suite) take about three times as long as one.
 
+## After the deploy: the owner's answers (4 December, 15:30 UTC)
+
+"I deployed Card builder, check it, do all remaining steps", with three answers:
+
+- **Card builder is deployed and checked.** What was read is in that repository's
+  `docs/package-advisories-2026-12-04.md` ("After the owner's deploy"); its Nightwatch list is empty.
+- **The admin API token for `app.hexa-tech.uk` stays on the cloud environment** ("leave it in claudie"): the owner
+  wants sessions to keep reading production with it. It is not an open item any more. It reads and it can write:
+  a session uses it for reads, says in its handoff how many and of what, and writes nothing with it unless the
+  owner asks for that write.
+- **The Stripe test-mode key stays on the cloud environment** as well, "for future improvements". Test mode only,
+  as before (`2026-12-03e`).
+- **Billing's seeder password**: the owner asked for a guide and got it in the session's message: change the
+  password of both seeded accounts in the billing application itself (Profile, "Change Password"). Until the
+  owner says it is done, it stays open below.
+
+These lines, and the deploy's record above, went to `main` by a second push of this file alone (documentation
+only: no CI by the workflow's own rule; production read through its rollout, and the reading reported in the
+session's message, not here).
+
 ## Open
 
-- **For the owner, Card builder**: deploy its `master` in Laravel Cloud when convenient; what to look at afterwards
-  is in that repository's `docs/package-advisories-2026-12-04.md`.
-- The admin API token on the cloud environment (`2026-12-04b`, "Open") is still there. This session used it for
-  reads of single addresses with a malformed id, before and after the deploy (counted in the deploy's record),
-  keeping the status code and the one-line answer. Nothing was written with it. Revoke it in Settings →
-  Integrations → API tokens if it is no longer wanted.
-- Everything `2026-12-03g` lists under "Open" for the owner is unchanged (billing's seeder password in history,
-  the decisions of `2026-12-02` and `2026-12-03b`, the Stripe test-mode key on the environment, `LOYALTY_APP_URL`).
+- **For the owner**: change the passwords of the two accounts billing's seeder once created (the guide is in the
+  session's closing message of 4 December). Nothing in a repository changes for it.
+- Nightwatch #43 (above, "Found and not changed") is open: the reason is in a row a session cannot read. A task
+  card is queued to make the next such failure say its reason where Nightwatch shows it.
+- Still the owner's, unchanged: the decisions of `2026-12-02` and `2026-12-03b`, and `LOYALTY_APP_URL` in
+  billing's Cloud settings (`2026-12-03g`, "Open").
