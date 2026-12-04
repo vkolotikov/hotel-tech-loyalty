@@ -139,6 +139,8 @@ because several PHP tests read `frontend/src` and the built shell.
 - **For the owner**: the pending teammate of 2 December — press Resend once (`2026-12-02`, item 3), if not done.
 - The two task cards of `2026-12-04g` are done by this piece and withdrawn.
 - The websites' free-trial section (calls to action, the packages, the email form that uses §3) is the other
-  repository's: `vkolotikov/hexa-tech-websites`, `shared/trial/README.md`. Websites are published from the
-  owner's machine, not from a cloud session.
+  repository's: `vkolotikov/hexa-tech-websites`, branch `claude/trial-module-2026-12-04`, file
+  `shared/trial/README.md`. Built and checked there on the tools' pages of two sites in six languages and pushed;
+  **not published**: websites are published from the owner's machine, not from a cloud session, after the steps
+  that README lists ("Before it is published").
 - Whatever `2026-12-04e` to `2026-12-04g` list beside these is unchanged.
