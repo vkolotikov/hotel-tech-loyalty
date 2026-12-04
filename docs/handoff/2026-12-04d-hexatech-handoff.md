@@ -150,8 +150,8 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
 - **Before the push**: the account's sessions listed (none working on this), the newest `claude/*` branches read
   (this one only since 13:23 UTC), `main` fetched once more: still 0a921a8.
 - **Push**: `deploy/record-ids` → `main` 0a921a8 → 3691d95 at **15:06:32 UTC**.
-- **CI** on 3691d95: seven of eight jobs green when this was written (the dependency audit, Larastan, the three
-  SQLite shards, the SPA on Node 24 and 26); the PostgreSQL 18 job was still running.
+- **CI** on 3691d95: all eight jobs green at 15:26 UTC (the dependency audit, Larastan, the three SQLite shards,
+  PostgreSQL 18 with only known failures, the SPA on Node 24 and 26).
 - **Production through the rollout**: 20 of 20 readings, every half minute from 15:06:48 to 15:17:06 UTC: `/up`
   200, `api/v1/modules` 200, `/login` 200 naming the same two SPA files (`index-C0FgVaeF.js`,
   `index-MVhQs2gw.css`). The email pixel with a word for its id answered 500 six times, then 404 from 15:10:03 on.
