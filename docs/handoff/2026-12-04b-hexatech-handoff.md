@@ -4,7 +4,7 @@ The second file of the day. `2026-12-04-hexatech-handoff.md` is another session'
 task card of `2026-12-03g`: the public widgets' query values); this is the second card. The two sessions worked
 side by side from `main` 70248d7, each on its own branch — this one `claude/nifty-dirac-gu3s52` — and touched no
 file in common but `CLAUDE.md`. The other's two deploys reached `main` while this one's sweeps ran, so this change
-went out on top of them (under "The deploy"). Set-up, baselines and the cloud container's notes are in
+went out on top of them (under "The deploys"). Set-up, baselines and the cloud container's notes are in
 `2026-12-03c` to `2026-12-04` and `2026-12-02`; what this piece adds is under "Cloud container notes".
 
 ## The owner's request
@@ -240,9 +240,54 @@ again on it — the table above — rather than pushing a tree nobody had tested
 file, and the second run says they do not meet anywhere else either. Each pair ran one after the other on one
 checkout, PostgreSQL on a fresh copy of the template.
 
-## The deploy
+## The deploys
 
-**Not deployed yet when this was first committed**: the two sweeps above decide. `main` is 70248d7.
+Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
+
+### 1. The three fixes — `main` 081e919 → 4b9a3ca
+
+- **Artifact**: a worktree from `origin/main` 081e919 with the ten files of the change list checked out from the
+  branch: four under `app/`, `bootstrap/app.php`, `routes/api.php`, one new test file and three changed ones. No
+  migration, no frontend source, no rebuilt SPA, nothing under `public/` or `resources/`. Parity: the ten files are
+  the branch's, byte for byte, and the artifact's tree is the branch's but for `CLAUDE.md` and this file, which go
+  out in the second deploy. (The first artifact, from 70248d7, was thrown away when `main` moved: under "Tests".)
+- **Checks on the artifact**: the table under "Tests". `main` was read again straight before the push and was
+  still 081e919.
+- **Push**: `deploy/three-quiet-faults` → `main` at **09:43:16 UTC**.
+- **Production through the rollout**: `/up` 200, `api/v1/modules` 200 and `/login` 200 naming `index-C0FgVaeF.js`
+  and `index-MVhQs2gw.css` on **12 of 12 readings**, every half minute from 09:43:20 to 09:49:19 UTC. The SPA's
+  file names are the ones from before, as they should be: no frontend source changed.
+- **By content.** The same twelve readings each asked, signed in, for `GET api/v1/admin/guests/1.5/activities`
+  and kept the status code alone: **200 on the first six** (to 09:46:04; and 200 at 08:41:15 and 09:12:06, before
+  the deploy) and **404 on the last six** (from 09:46:36, three minutes and twenty seconds after the push). One
+  more at 09:49:31 kept the body: `{"message":"Invalid record ID."}`, the guard's own sentence. No reading was an
+  error, and none went back to 200 once the first 404 had come.
+  That reading shows the third fix. The other two cannot be read from outside without doing what they are about
+  — a signed delivery from Meta, a manager's correction that writes — so for them stands what stood for
+  yesterday's deploy: `main` is 4b9a3ca, they are in the same release as the one that was read, and CI's
+  PostgreSQL job runs their tests on that commit.
+  The signed-in readings used the admin API token saved on the cloud environment on 1 December (under "Open").
+  Before the deploy the request read contact 1's activity list, of which nothing was kept; after it, nothing is
+  looked up at all.
+- **CI on 4b9a3ca** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47309154023): **all eight
+  checks green** by 10:02:44 UTC — "Dependency audit", "Larastan (new findings only)", the three SQLite shards,
+  "SPA on Node 24", "SPA on Node 26" and "PHP 8.5 on PostgreSQL 18 (only known failures allowed)", whose line was
+  "8267 tests ran on PostgreSQL; 38 failed; 38 are known to fail there" — the same figures as this machine's run.
+- **Read again at 13:13 UTC**, after a pause of three hours (the account's usage limit stopped the session at
+  about 10:03 and lifted at 13:10): `main` still 4b9a3ca, `/up` 200, `guests/1.5/activities` 404, and
+  `GET api/v1/admin/guests/undefined/inquiries` — the address a page builds from a value that is not there yet —
+  404 with the guard's sentence.
+
+### 2. The documentation — on top of 4b9a3ca
+
+- **Artifact**: a worktree from `origin/main` 4b9a3ca; three files from the branch — this file, `CLAUDE.md` (the
+  newest handoff's name, two rules under "Admin API rules" after this morning's one about `@json`, and two
+  sentences on the CRM workspace's rule about the AI) and `2026-12-04-hexatech-handoff.md` as the other session
+  left it on its branch `claude/nifty-ritchie-jviu4v` (60eb3e1: the record of its own documentation deploy, twelve
+  lines, which `main` was to carry from the next one — as that deploy carried `2026-12-03g`'s). Nothing the
+  application runs and nothing a test reads. Parity: the artifact's tree is the branch's, file for file.
+- **Push, CI and production**: this section was written before that push. Its record is in the closing message
+  of the session and in the branch's copy of this file; `main` carries it from the next deploy.
 
 ## Found and not changed
 
@@ -291,6 +336,8 @@ checkout, PostgreSQL on a fresh copy of the template.
 - **For the owner**: the 208 routes above; the two findings `2026-12-04` lists under "Left for the owner" (the
   first task card itself shipped this morning); and what that file and `2026-12-03g` still carry as open. The
   second task card of `2026-12-03g` is this file and is closed.
-- The admin API token saved on the cloud environment for `app.hexa-tech.uk` on 1 December ("it can be revoked …
-  when the audit is closed") is still there and still works. It was used here for two requests, both reading only
-  a status code (under "The deploy"). Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
+- The admin API token the owner saved on the cloud environment for `app.hexa-tech.uk` on 1 December ("It can be
+  revoked on that page when the audit is closed", `2026-12-01`) is still there and still works. This session used
+  it for fifteen requests to one address, `GET api/v1/admin/guests/1.5/activities` — two before the deploy, twelve
+  through the rollout, one after — keeping the status code and, once, the one-line refusal (under "The deploys").
+  Nothing was written with it. Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
