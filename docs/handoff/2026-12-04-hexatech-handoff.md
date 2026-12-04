@@ -93,7 +93,29 @@ connection is under "Cloud container notes".
 
 Both were 25P02, closed yesterday as stale with no trace left. This fault cannot have raised either through the
 webhook, which catches everything. They are the same *class* — a statement refused inside a transaction, caught,
-and the transaction used again. A read of the other places that catch a refused statement was still running when this was first committed; its result is added below when it is in.
+and the transaction used again. So the other places of that shape were read: every
+`catch (UniqueConstraintViolationException | QueryException)` under `app/`, 33 besides the dispatcher's two, each
+with the statement that can fail, what runs after the catch, and its callers. **None has the fault.** They fall
+into four kinds:
+
+- the failing statement already in a savepoint of its own (5: stamps, an event's sign-up and check-in, NFC cards,
+  a brand's slug);
+- the catch outside the transaction that held the statement, so the re-read comes after the rollback (12, among
+  them `TierNames::writing` of yesterday, the lead intake, both service confirms);
+- a catch that only throws again (3);
+- no transaction open at all (13: the Stripe and Smoobu webhooks' event rows, the widget's visitor, the stay
+  confirm's idempotency key, which is written after the confirm's transaction closed).
+
+So where #3 and #36 came from is still not known, and this reading does not rule the shape out everywhere: a
+`catch (\Throwable)` that swallows a failed write inside an open transaction is the same fault under another name,
+and those were not read (679 of them in 229 files under `app/`). Three of the survey's answers were checked again by hand
+(the widget's visitor, the idempotency key, the one below).
+
+One place has the shape without the race: `Organization::resolved_industry` catches a failed *read* of
+`crm_settings`, logs a warning and answers null, and it is read inside the landing onboarding's transaction
+(`LandingOnboardingService`, the organisation's industry). Nothing ordinary makes that read fail; if it ever did
+(a cancelled statement), the saves after it would fail with 25P02 and the log would hold the warning before the
+error. Not changed.
 
 ## 2. A correction on a long question, silently not taught
 
