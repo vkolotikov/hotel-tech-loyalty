@@ -17,9 +17,9 @@ application (`vkolotikov/card-builder`).
 - **The widgets and the three failures are fixed by the two card sessions, and theirs is what is live.** This
   session wrote both fixes as well, found the other sessions only when its own deploy met a `main` that had moved,
   and stood its copies down. Nothing the application runs went to `main` from here. See "Three sessions, two cards".
-- **Card builder: the nine issues read, two faults fixed, its suite green.** Both fixes are on that repository's
-  `master` and **are not deployed**: its deploy is the owner's press in Laravel Cloud. The record is in that
-  repository, which is private; this one is public. See "Card builder".
+- **Card builder: the nine issues read, two faults fixed, its suite green, deployed.** The owner deployed its
+  `master` in Laravel Cloud on 4 December; its Nightwatch list is closed. The record is in that repository, which
+  is private; this one is public. See "Card builder".
 - **For the next session**: before starting a job that a task card describes, look for a session already doing it
   (the rule is under "Three sessions, two cards" and in `CLAUDE.md`, "Git and deploy").
 - **This deploy is documentation only**: this file and four additions to `CLAUDE.md`. See "The deploy".
@@ -82,10 +82,10 @@ instructions. What this session did there:
   Two faults were behind the other three; both are fixed on its `master` with tests (bde3f88, f9bee55).
 - Ran its checks on `master`: the PHP suite on SQLite and on PostgreSQL, the front-end tests, both builds and the
   browser smoke test pass.
-- **Neither fix is deployed.** A push to `master` does not release that application; its release is a manual
-  deployment in Laravel Cloud, the owner's. Production was read (read-only) and still gave the old answers at 13:12
-  UTC. The open issues (#9, #8, #3, and #10, which is this session's own readings) carry a comment each and stay
-  open until production has `master`.
+- **Both fixes are deployed.** A push to `master` does not release that application; its release is a manual
+  deployment in Laravel Cloud, which the owner made on 4 December. This session then read production (read-only),
+  found the new answers, and resolved the last four issues with a comment each. (Added after this file's own
+  deploy; `main` carries these lines from the next one.)
 
 **The record is in that repository: `docs/nightwatch-2026-12-04.md`** — what the faults were, what was measured, the
 checks, what its deploy brings, how to see that it is out, and what else is left there for the owner (one task card
@@ -136,9 +136,8 @@ own repository. `main` never held it.
 
 ## Open
 
-- **For the owner, Card builder**: deploy its `master` in Laravel Cloud; then its four open Nightwatch issues can be
-  resolved (or say the word to a session: it reads production and closes them). One task card is queued for that
-  repository; what it is for is in `docs/nightwatch-2026-12-04.md` there.
+- **For the owner, Card builder**: one task card is queued for that repository; what it is for is in
+  `docs/nightwatch-2026-12-04.md` there. Start it in one place only.
 - What the two card sessions left for the owner is in their own files: `2026-12-04` ("Left for the owner") and
   `2026-12-04b` ("Found and not changed", "Open").
 - Everything `2026-12-03g` lists under "Open" for the owner is unchanged, except its two task cards (done, above)
