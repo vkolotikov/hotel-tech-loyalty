@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\Staff;
 use App\Services\Billing\SaasBilling;
+use App\Services\Billing\TrialCard;
 use App\Services\PlanLimitGuard;
 use App\Support\AdminAccess\AccessMap;
 use App\Support\PlanModules;
@@ -120,14 +121,40 @@ class PlanModulesController extends Controller
         return $this->move($request, $org, $current, $target, 'removed', $module);
     }
 
-    /** POST /v1/auth/modules/activate {interval?} — pay for the current module plan, monthly or yearly, or start it again. */
+    /**
+     * POST /v1/auth/modules/activate {interval?, packages?} — pay for the module plan, monthly or yearly, or start it
+     * again.
+     *
+     * `packages` (module => package, owner 2026-12-04) names the package to pay for, for any product the plan holds:
+     * every trial is of Standard, and the package is chosen when paying. Before, the payment was always for the plan
+     * as it stood, and a package could only be changed while the plan was running — so once a trial had ended, Lite
+     * and Pro could not be had until Standard was paid for. The client names products and packages, never an amount;
+     * the plan itself changes when the payment arrives (billing's webhook), not here.
+     */
     public function activate(Request $request): JsonResponse
     {
-        $interval = $request->validate(['interval' => 'nullable|string|in:MONTHLY,YEARLY'])['interval'] ?? 'MONTHLY';
+        $validated = $request->validate([
+            'interval'   => 'nullable|string|in:MONTHLY,YEARLY',
+            'packages'   => 'nullable|array',
+            'packages.*' => 'string|in:' . implode(',', PlanModules::TIERS),
+        ]);
+        $interval = $validated['interval'] ?? 'MONTHLY';
         $org = $this->org($request);
         if (!$org || $org->planModules() === null) {
             return $this->refuse('not_on_modules', 'Your plan is managed in the full admin\'s Billing page.');
         }
+        $current = $org->planTiers();
+        $target = $current;
+        foreach ($validated['packages'] ?? [] as $module => $package) {
+            if (!isset($current[$module])) {
+                return $this->refuse('not_held', 'Your plan does not include this product. Add it first.');
+            }
+            if (!PlanModules::hasTier((string) $module, $package)) {
+                return $this->refuse('no_such_package', 'This product is not sold in that package.');
+            }
+            $target[$module] = $package;
+        }
+        $target = PlanModules::selection($target);
         if (!config('services.saas.api_url')) {
             return $this->refuse('billing_not_configured', 'Billing is not configured here.', 400);
         }
@@ -141,35 +168,51 @@ class PlanModulesController extends Controller
         if ($plans === null || $subscriptions === null) {
             return $this->unreachable();
         }
-        $slug = PlanModules::planSlug($org->planTiers());
+        $slug = PlanModules::planSlug($target);
         $plan = $plans[$slug] ?? null;
         if (!$plan || empty($plan[$interval === 'YEARLY' ? 'yearlyPriceId' : 'monthlyPriceId'])) {
             return $this->refuse('not_available', $interval === 'YEARLY'
                 ? 'Your plan cannot be paid yearly online yet. Choose monthly, or contact HexaTech.'
                 : 'Your plan cannot be paid for online yet. Contact HexaTech.');
         }
+        // Another package than the one held: what the organisation already has must fit it (as a package change checks).
+        if ($target !== PlanModules::selection($current)
+            && ($refusal = $this->limitRefusal($org, $this->planFeatures($plan) ?: PlanModules::features($target)))) {
+            return $refusal;
+        }
+        $active = $this->activeSubscription($subscriptions);
+        // A card saved during the trial: Stripe already has this subscription, and billing refuses a second one (it
+        // would be a second charge). The page shows Card and invoices then; this answers a request made anyway.
+        if ($active && !empty($active['stripeSubscriptionId'])) {
+            return $this->refuse('card_on_file', 'Your card is already saved for this plan. Open Card and invoices to change it, or use Change package to move to another package.');
+        }
+        // Where Stripe sends the customer afterwards: this page, whichever of billing's two endpoints makes the session.
+        $back = [
+            'successUrl' => "{$returnTo}/account/products?success=1",
+            'cancelUrl'  => "{$returnTo}/account/products?canceled=1",
+        ];
 
         try {
-            $response = $this->activeSubscription($subscriptions)
+            $response = $active
                 // The trial or plan becomes paid: billing makes the Checkout session for this plan's own price.
                 ? Http::withToken($token)->timeout(15)->post($this->api('/billing/activate'), [
-                    'interval'   => $interval,
-                    'planSlug'   => $slug,
-                    'successUrl' => "{$returnTo}/account/products?success=1",
-                    'cancelUrl'  => "{$returnTo}/account/products?canceled=1",
-                ])
-                // Ended: as the full admin's Billing does, a new subscription to the same plan (billing decides its terms).
+                    'interval' => $interval,
+                    'planSlug' => $slug,
+                ] + $back)
+                // Ended: a new subscription to the plan chosen. Billing gives one free trial (its release of
+                // 2026-12-02), so this is a Checkout session too — and without the two addresses Stripe sent the
+                // customer to the billing application's own page instead of back here.
                 : Http::withToken($token)->timeout(15)->post($this->api('/billing/subscribe'), [
                     'planId'   => $plan['id'],
                     'interval' => $interval,
-                ]);
+                ] + $back);
         } catch (\Throwable $e) {
             report($e);
 
             return $this->unreachable();
         }
         if (!$response->successful()) {
-            return $this->refuse('billing_refused', (string) ($response->json('error') ?? 'Billing could not start the payment.'), 502);
+            return $this->refuse('billing_refused', self::billingSentence($response->json(), 'Billing could not start the payment.'), 502);
         }
         if ($url = $response->json('checkoutUrl')) {
             return response()->json(['checkoutUrl' => $url]);
@@ -178,6 +221,21 @@ class PlanModulesController extends Controller
         $this->forgetCachedStatus($org);
 
         return response()->json(['started' => true] + $this->state($request, $org->fresh()));
+    }
+
+    /**
+     * What billing said when it refused, as a sentence: its `message` when its `error` is a code (`already_subscribed`),
+     * its `error` when that is a sentence itself. The code alone used to be shown to the customer.
+     */
+    private static function billingSentence(mixed $body, string $fallback): string
+    {
+        $error = is_array($body) && is_string($body['error'] ?? null) ? trim($body['error']) : '';
+        $message = is_array($body) && is_string($body['message'] ?? null) ? trim($body['message']) : '';
+        if ($message !== '') {
+            return $message;
+        }
+
+        return $error !== '' && !preg_match('/^[a-z0-9_]+$/', $error) ? $error : $fallback;
     }
 
     /** POST /v1/auth/modules/portal — Stripe's customer portal, back to Plan & products. */
@@ -363,6 +421,14 @@ class PlanModulesController extends Controller
         if ($status === 'TRIALING' && $org->trial_end && $org->trial_end->isPast()) {
             $status = 'EXPIRED';
         }
+        // A trial whose card is already saved (paid for through Checkout before the trial's end) still reads TRIALING
+        // here and in billing; only billing's own subscription row says Stripe has it. Asked only where the page
+        // would otherwise offer to pay: an owner or a manager, on modules, in a trial. Null: not known.
+        $cardOnFile = $held !== null && $status === 'TRIALING' && $canManage ? $this->cardOnFile($request) : null;
+        if ($cardOnFile !== null) {
+            // What the sign-in answer reads, so a workspace stops offering the packages to a customer who has paid.
+            TrialCard::note($org, $cardOnFile);
+        }
 
         $products = [];
         foreach (PlanModules::all() as $module) {
@@ -370,6 +436,19 @@ class PlanModulesController extends Controller
             if ($held !== null) {
                 $row['package'] = $current[$module] ?? null;
                 $row['can_remove'] = $row['held'] && count($current) > 1;
+                // The product's packages on their own, cheapest first: each one's price and what it grants, so the
+                // page can show what Lite, Standard and Pro are before one is chosen (owner 2026-12-04).
+                $row['tiers'] = [];
+                foreach (PlanModules::tiers($module) as $package) {
+                    $own = $plans[PlanModules::planSlug([$module => $package])] ?? null;
+                    $row['tiers'][] = [
+                        'package'        => $package,
+                        'monthly_amount' => $own['monthly_amount'] ?? null,
+                        'yearly_amount'  => $own['yearly_amount'] ?? null,
+                        'currency'       => $own['currency'] ?? PlanModules::FALLBACK_CURRENCY,
+                        'features'       => $own['features'] ?? [],
+                    ];
+                }
                 $row['options'] = [];
                 foreach (PlanModules::tiers($module) as $package) {
                     if ($row['held'] && $package === $current[$module]) {
@@ -407,12 +486,67 @@ class PlanModulesController extends Controller
                 'plan_slug'  => $org->plan_slug,
                 'trial_end'  => $org->trial_end?->toIso8601String(),
                 'period_end' => $org->period_end?->toIso8601String(),
+                'card_on_file' => $cardOnFile,
             ],
             'products'     => $products,
+            // Every choice of packages for the products held, with the plan it makes and that plan's price: what
+            // paying for the plan (activate) can name. One product: three; two: nine.
+            'choices'      => $held === null ? [] : array_map(function (array $selection) use ($plans) {
+                $slug = PlanModules::planSlug($selection);
+                $row = $plans[$slug] ?? null;
+
+                return [
+                    'packages'       => (object) $selection,
+                    'plan_slug'      => $slug,
+                    'available'      => (bool) ($row['available'] ?? false),
+                    'monthly_amount' => $row['monthly_amount'] ?? null,
+                    'yearly_amount'  => $row['yearly_amount'] ?? null,
+                    'currency'       => $row['currency'] ?? PlanModules::FALLBACK_CURRENCY,
+                ];
+            }, self::packageChoices($current)),
             'can_manage'   => $canManage,
             'billing_available' => (bool) config('services.saas.api_url'),
             'yearly_discount_percent' => PlanModules::YEARLY_DISCOUNT_PERCENT,
         ];
+    }
+
+    /** Whether Stripe already holds this organisation's running subscription (a card was saved); null when billing cannot say. */
+    private function cardOnFile(Request $request): ?bool
+    {
+        if (!config('services.saas.api_url')) {
+            return null;
+        }
+        try {
+            $token = $this->billing->getSaasToken($request);
+            $subscriptions = $token ? $this->billingSubscriptions($token) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $active = $subscriptions === null ? null : $this->activeSubscription($subscriptions);
+
+        return $active === null ? null : !empty($active['stripeSubscriptionId']);
+    }
+
+    /**
+     * Every choice of packages for the modules held, in the modules' order, cheapest packages first.
+     *
+     * @param  array<string, string>  $held  module => the package held
+     * @return list<array<string, string>>
+     */
+    private static function packageChoices(array $held): array
+    {
+        $choices = [[]];
+        foreach (array_keys($held) as $module) {
+            $next = [];
+            foreach ($choices as $choice) {
+                foreach (PlanModules::tiers($module) as $package) {
+                    $next[] = $choice + [$module => $package];
+                }
+            }
+            $choices = $next;
+        }
+
+        return array_values(array_filter(array_map(fn (array $c) => PlanModules::selection($c), $choices)));
     }
 
     /**

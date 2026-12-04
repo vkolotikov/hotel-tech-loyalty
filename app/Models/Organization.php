@@ -425,13 +425,16 @@ class Organization extends Model
      * says whether the venue has an active service — the full admin shows
      * its way into the workspace only where something can be booked — and
      * `only`: the organisation is on modules (no full admin). The other
-     * workspaces carry `only: true` on modules and no `only` otherwise.
+     * workspaces carry `only: true` on modules and no `only` otherwise. On
+     * modules, in a free trial nobody has paid for yet, each carries
+     * `trial_end` (openTrialEnd).
      *
-     * @return array<string, array{landing: bool, has_services?: bool, only?: bool}>|null
+     * @return array<string, array{landing: bool, has_services?: bool, only?: bool, trial_end?: string}>|null
      */
     public function workspacesPayload(): ?array
     {
         $onModules = $this->planModules() !== null;
+        $trialEnd = $onModules ? $this->openTrialEnd() : null;
         $out = [];
         foreach (array_keys(self::WORKSPACE_DEFAULTS) as $name) {
             $workspace = $this->workspace($name);
@@ -448,9 +451,26 @@ class Organization extends Model
             } elseif ($onModules) {
                 $out[$name]['only'] = true;
             }
+            if ($trialEnd !== null) {
+                $out[$name]['trial_end'] = $trialEnd;
+            }
         }
 
         return $out ?: null;
+    }
+
+    /**
+     * The end of a module customer's free trial while it runs and nothing is paid for yet (owner 2026-12-04): each
+     * workspace says it at its top, with the way to the packages. Null once the trial is over, once a card is saved
+     * (\App\Services\Billing\TrialCard) and for every other state — the local copy only, billing is not asked.
+     */
+    public function openTrialEnd(): ?string
+    {
+        if ($this->subscription_status !== 'TRIALING' || !$this->trial_end || $this->trial_end->isPast()) {
+            return null;
+        }
+
+        return \App\Services\Billing\TrialCard::saved($this) ? null : $this->trial_end->toIso8601String();
     }
 
     // ─── Modules: workspaces bought on their own ───────────────

@@ -49,6 +49,25 @@ export function moduleHome(user: LandingUser | null | undefined): string | null 
   return `/${held.find(name => user?.workspaces?.[name]?.landing === true) ?? held[0]}`
 }
 
+/** The full admin's Billing page. Billing's emails ("Choose a plan", "Manage billing") link to it for every customer. */
+const BILLING_PAGE = /^\/billing(\/|\?|$)/
+
+/**
+ * Where a full-admin address sends staff of an organisation on modules (null for everyone the full admin serves):
+ * Billing is their Plan & products — the page where they pay — and everything else their workspace. Before
+ * 2026-12-04 the trial reminder's "Choose a plan" landed a tool's customer on the workspace's first screen.
+ */
+export function moduleRedirect(user: LandingUser | null | undefined, pathname: string): string | null {
+  const home = moduleHome(user)
+  if (!home) return null
+  return BILLING_PAGE.test(pathname) ? '/account/products' : home
+}
+
+/** The sign-in a signed-out visit to a full-admin address goes to: Billing is come back to (an email's link), the rest is not. */
+export function fullAdminLogin(pathname: string): string {
+  return BILLING_PAGE.test(pathname) ? '/login?redirect=%2Fbilling' : '/login'
+}
+
 /**
  * Whether the full admin shows its way into a workspace (the menu item, the
  * hub tile, the buttons on its pages): staff of an organisation that has
@@ -99,7 +118,7 @@ export function landingPath(user: LandingUser | null | undefined, fallback: stri
   if (user?.user_type === 'member') return '/portal'
   if (user?.loyalty_scan_only) return '/loyalty/partner'
   const held = planModules(user)
-  if (held) return held.some(name => pageOf(name).test(fallback)) || ACCOUNT_PAGE.test(fallback) ? fallback : moduleHome(user)!
+  if (held) return held.some(name => pageOf(name).test(fallback)) || ACCOUNT_PAGE.test(fallback) ? fallback : moduleRedirect(user, fallback)!
   if (fallback === '/' && user?.workspaces?.appointments?.landing === true) return '/appointments'
   if (fallback === '/' && user?.workspaces?.content?.landing === true) return '/content'
   if (fallback === '/' && user?.workspaces?.loyalty?.landing === true) return '/loyalty'

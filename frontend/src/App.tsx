@@ -12,6 +12,7 @@ import { useTheme } from './hooks/useTheme'
 import { useSubscription } from './hooks/useSubscription'
 import { gateDecision } from './lib/gateDecision'
 import { fullAdminRedirect } from './appointments/lib/landing'
+import { fullAdminLogin } from './workspace/lib/landing'
 
 // Eager: Login (entry point) + Dashboard (most visited) + Setup (first-run)
 import { Login } from './pages/Login'
@@ -166,8 +167,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   // already-initialised org. Set by the "Re-run setup wizard" button
   // in Settings → Menu. Cleared from the URL after onComplete().
   const forceRerun = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('rerun_setup')
-  // The Appointments plan has no full admin: its staff go to the workspace before anything here asks the server.
-  const toWorkspace = fullAdminRedirect(user)
+  // An organisation on modules has no full admin: its staff go to their workspace (from Billing, to Plan & products)
+  // before anything here asks the server.
+  const { pathname } = useLocation()
+  const toWorkspace = fullAdminRedirect(user, pathname)
 
   useEffect(() => {
     if (!token || user?.user_type !== 'staff' || toWorkspace) {
@@ -180,7 +183,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       .catch(() => setSetupDone(true)) // fail open
   }, [token, user, forceRerun, toWorkspace])
 
-  if (!token) return <Navigate to="/login" replace />
+  if (!token) return <Navigate to={fullAdminLogin(pathname)} replace />
   // A member who reaches an admin URL belongs in the portal, not on a
   // page whose every API call will 403.
   if (user?.user_type === 'member') return <Navigate to="/portal" replace />
