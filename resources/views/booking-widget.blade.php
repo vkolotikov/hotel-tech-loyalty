@@ -418,9 +418,14 @@ var CURRENCY = 'EUR';
 // the page's bytes are what they were.
 // tests/Feature/Security/WidgetQueryValueScriptTest.php
 $jsQueryFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+// A list (?prefill_name[]=x) is not a name: it reads as not given. The script
+// below calls .trim() on the name, and on a list that stopped it.
 $prefillName  = request('prefill_name', '');
 $prefillEmail = request('prefill_email', '');
 $prefillPhone = request('prefill_phone', '');
+$prefillName  = is_array($prefillName) ? '' : $prefillName;
+$prefillEmail = is_array($prefillEmail) ? '' : $prefillEmail;
+$prefillPhone = is_array($prefillPhone) ? '' : $prefillPhone;
 $sourceTag    = request('source', '');
 @endphp
 var PREFILL_NAME  = @json($prefillName, $jsQueryFlags);
@@ -2056,7 +2061,9 @@ function onInput(id, fn) {
   el.addEventListener('input', function() { fn(el.value); });
   if (el.tagName === 'SELECT') el.addEventListener('change', function() { fn(el.value); });
 }
-function esc(s) { if (s === null || s === undefined) return ''; var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+// For text and for a quoted attribute alike: innerHTML leaves both kinds of quote as they are, and a value
+// written into value="…" (a prefilled name, a promo code) must not be able to end the attribute.
+function esc(s) { if (s === null || s === undefined) return ''; var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function nights() {
   if (!state.checkIn || !state.checkOut) return 1;
   return Math.max(1, Math.round((new Date(state.checkOut) - new Date(state.checkIn)) / 86400000));
