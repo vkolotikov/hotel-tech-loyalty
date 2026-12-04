@@ -197,7 +197,7 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   and Nightwatch reopens any of the four issues by itself if its error is seen again. A ten-second check by a
   person: sign in through billing, then sign out — before, that sign-out was the 500 of #41.
 
-### 2. The test repair and the documentation — on top of 4ac353a
+### 2. The test repair and the documentation — `main` 4ac353a → 70248d7
 
 - **Artifact**: worktree from `origin/main` 4ac353a; three files from the branch —
   `tests/Feature/LoyaltyWorkspace/RewardCancellationConcurrencyTest.php`, `CLAUDE.md` and this file. Nothing the
@@ -206,8 +206,14 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   on the same database, `tests/Feature/Booking/` **642 passed** — the order that used to fail on a reused
   database. SQLite, `tests/Feature/LoyaltyWorkspace/`: 764 passed, 1 skipped (the concurrency test itself, which
   needs PostgreSQL).
-- **Push, CI and production**: written into the branch's copy of this file after the push; `main` carries that
-  record from the next deploy.
+- **Push**: `deploy/nightwatch-docs` → `main` at **19:49:27 UTC**. Read back by content: `main`'s copy of each of
+  the three files is the branch's, and the two trees are equal.
+- **CI on 70248d7** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47189226119): **all eight
+  checks green** by 20:13:49 UTC; the PostgreSQL job, which runs the repaired test with its new check, answered
+  "8247 tests ran on PostgreSQL; 38 failed; 38 are known to fail there".
+- **Production through the rollout**: 19 of 19 readings from 19:49:37 to 19:59:12 UTC, `/up` 200,
+  `api/v1/modules` 200, `/login` naming the same two files; `/up` 200 again at 20:14.
+- (These three lines were written after that push; `main` carries them from the next deploy.)
 
 The worktree and its branches were removed afterwards; `main` was merged back into the branch.
 
