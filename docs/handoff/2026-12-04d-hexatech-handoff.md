@@ -20,7 +20,7 @@ shown what the three sessions of the morning had left open.
   the owner's word above; nothing about a booking changes. See §2.
 - **The contact page's own id check** follows the same rule (`7.5` no longer reads contact 7). See §1.
 - **Card builder**: its package advisories were cleared in its own repository. Its record is there, as before.
-- One deploy, <<DEPLOY>>. See "The deploy".
+- One deploy. See "The deploy".
 
 ## 1. A record's id in the address
 
@@ -127,13 +127,28 @@ and no test named "widget" in `BookingEngineConfirmTest` was edited.
 
 On the deploy artifact (`main` 0a921a8 plus the change list), PHP 8.5.13:
 
-<<SWEEPS>>
+- **SQLite**, 83 scopes: **8,248 passed, 46 skipped, none failed**.
+- **PostgreSQL 16**, a database built from every migration: **8,276 tests, 38 failed, all 38 on the known list**
+  (`tests/pgsql-known-failures.txt`, compared by `scripts/pg-known-failures.py`).
+- **Larastan**: no errors.
+- Three files changed after those two sweeps had started (two return types Larastan asked for in `IdParameters`,
+  the contact page's check, and one more case in the test). The scopes they touch were run again on the final
+  files, on both databases: Routing, Crm, CrmWorkspace, Security, AdminAccess (625 tests on each; SQLite also
+  Documentation and `tests/Unit/Support`), none failed; and Larastan again.
+- No frontend source changed: no `tsc`, Vitest or build, and no built SPA in the deploy.
 
 ## The deploy
 
 By the source-patch recipe (`docs/landing-page-builder.md` §6).
 
-<<DEPLOYRECORD>>
+- **Artifact**: a worktree from `origin/main` 0a921a8 with the change list checked out from the branch: seven
+  files of the application (`bootstrap/app.php`, `ValidateRecordIds`, `ValidateCrmRecordId`, `RecordId`,
+  `RouteIds/IdParameters`, `RouteIds/Slot`, `GuestController`), the stay widget's view, the two test files,
+  `CLAUDE.md` (the rule under "Admin API rules", rewritten; the newest handoff's name) and the two handoffs
+  (`2026-12-04c` with the lines its own deploy left on the branch, and this file). No migration. Parity: the
+  artifact's tree is the branch's, file for file.
+- The record of the push and of production through the rollout is written into the branch's copy of this file
+  afterwards; `main` carries it from the next deploy.
 
 ## Found and not changed
 
@@ -160,6 +175,7 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
 - **For the owner, Card builder**: deploy its `master` in Laravel Cloud when convenient; what to look at afterwards
   is in that repository's `docs/package-advisories-2026-12-04.md`.
 - The admin API token on the cloud environment (`2026-12-04b`, "Open") is still there. This session used it for
-  <<TOKENUSE>>. Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
+  reads of single addresses with a malformed id, before and after the deploy (counted in the deploy's record),
+  keeping the status code and the one-line answer. Nothing was written with it. Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
 - Everything `2026-12-03g` lists under "Open" for the owner is unchanged (billing's seeder password in history,
   the decisions of `2026-12-02` and `2026-12-03b`, the Stripe test-mode key on the environment, `LOYALTY_APP_URL`).
