@@ -201,9 +201,9 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   owner asks for that write.
 - **The Stripe test-mode key stays on the cloud environment** as well, "for future improvements". Test mode only,
   as before (`2026-12-03e`).
-- **Billing's seeder password**: the owner asked for a guide and got it in the session's message: change the
-  password of both seeded accounts in the billing application itself (Profile, "Change Password"). Until the
-  owner says it is done, it stays open below.
+- **Billing's seeder password: closed.** The owner asked for a guide, got it in the session's message, and said
+  the same day that it is done. It is not an open item any more: a later handoff does not carry it, and a
+  session that reads of it in an older handoff (`2026-12-03e` to `2026-12-04`) reads history.
 
 These lines, and the deploy's record above, went to `main` by a second push of this file alone (documentation
 only: no CI by the workflow's own rule; production read through its rollout, and the reading reported in the
@@ -211,9 +211,9 @@ session's message, not here).
 
 ## Open
 
-- **For the owner**: change the passwords of the two accounts billing's seeder once created (the guide is in the
-  session's closing message of 4 December). Nothing in a repository changes for it.
-- Nightwatch #43 (above, "Found and not changed") is open: the reason is in a row a session cannot read. A task
-  card is queued to make the next such failure say its reason where Nightwatch shows it.
+- Nightwatch #43 (above, "Found and not changed"): the owner started the task card as its own session, "Make a
+  failed content-planner picture say why" (4 December, 15:54 UTC), and asked this session for the same job
+  minutes later. One job, one session: that session has it and ships it, this one wrote nothing for it and told
+  it so. Its handoff is the record.
 - Still the owner's, unchanged: the decisions of `2026-12-02` and `2026-12-03b`, and `LOYALTY_APP_URL` in
   billing's Cloud settings (`2026-12-03g`, "Open").
