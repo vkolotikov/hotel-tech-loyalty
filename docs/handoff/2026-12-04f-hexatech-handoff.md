@@ -163,13 +163,22 @@ still reads "The AI could not finish this. Please try again."
 
 ## Sweeps
 
-On the deploy artifact, PHP 8.5.13:
+On the deploy artifact (`origin/main` **34a2a9a** with this change list), PHP 8.5.13:
 
-SWEEPS_PLACEHOLDER
+- SQLite (`scripts/test-php.sh`): 83 scopes, **8,323 passed**, 46 skipped, 0 failed.
+- PostgreSQL (`scripts/test-pg.sh hexa_test`, a fresh copy of the template): 8,351 ran, 38 failed, **all 38 on
+  `tests/pgsql-known-failures.txt`** (`scripts/pg-known-failures.py`). The Content suites there: 525 and 153 passed.
+- Larastan: no errors. No baseline entry added: the one finding the change made (a property never assigned) was
+  answered by `withClient()`.
+- Frontend: `tsc -b` clean; Vitest 518 files, **7,715 tests**; lint passes (1,375 legacy diagnostics, as before);
+  a fresh build.
+
+`main` moved twice while this was built (a documentation commit, then the other session's deploy). The sweeps
+above are of the last base: the earlier ones (8,294 on SQLite) were of an artifact that was never pushed.
 
 ## The deploy
 
-DEPLOY_PLACEHOLDER
+Recorded after the push, at the end of this file.
 
 ## Found and not changed
 
@@ -204,9 +213,16 @@ DEPLOY_PLACEHOLDER
 - Two sessions deployed this afternoon. `git fetch origin main` showed a documentation commit of the other one
   between this branch's start and its deploy; a change list built from `git diff origin/main HEAD` before merging
   `main` in would have put that file's older text back. Merge `main` into the branch first, then build the list.
+  Its deploy then landed during this one's sweeps: the worktree was made again on the new `main`, the build with
+  it, and every sweep run again. The two sessions told each other which files each touched.
+- `git worktree remove --force` stops at a directory the tests wrote into (`storage`) and leaves half a worktree;
+  a command chained after it then runs somewhere it should not. Remove what is left by hand
+  (`rm -rf <the worktree>`, `git worktree prune`), one step at a time.
+- A sweep and a build do not share a worktree at one moment: `AdminShellIsNotStaticallyServableTest` reads the
+  built shell. Build after both sweeps have passed `tests/Feature/Landing`.
 
 ## Open
 
-- Nightwatch #43: OPEN_PLACEHOLDER
+- Nightwatch #43: see "After the push", at the end of this file.
 - Still the owner's, unchanged: `LOYALTY_APP_URL` in billing's Cloud settings (`2026-12-03g`, "Open"), and
   whatever `2026-12-04e` lists.
