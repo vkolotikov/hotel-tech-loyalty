@@ -5,14 +5,14 @@ import { ArrowLeft, Check, CreditCard, LayoutList, Plus, Repeat } from 'lucide-r
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
-import { moduleHome } from '../workspace/lib/landing'
+import { moduleHome, openTrialEnd } from '../workspace/lib/landing'
 import { formatMonthly, PACKAGE_NAMES, type PackageKey } from './productSignup'
 import { packageCards, packageWords, type Period } from './productPackages'
 import { PackageCards } from './PackageCards'
 import { SubscribePanel } from './AccountSubscribe'
 import {
   awaitsPayment, canChangePackage, canRemove, firstPick, optionCards, orderedProducts, PAYMENT_READINGS, PRODUCT_HOME, planAction, planName,
-  planStatus, productAction, productName, subscribeStartsOpen, wantsSubscribe, type ModuleKey, type ModulesState, type ProductRow,
+  planStatus, productAction, productName, subscribeStartsOpen, trialNoticeIsStale, wantsSubscribe, type ModuleKey, type ModulesState, type ProductRow,
 } from './accountProducts'
 
 type Panel = { kind: 'add' | 'change' | 'remove'; module: ModuleKey } | null
@@ -89,6 +89,16 @@ export function AccountProducts() {
     }
     void read(0)
   }, [returnedFrom, setParams, token, queryClient])
+
+  // The plan as read now is paid for (or its card saved) while this device's sign-in answer still carries the trial's
+  // end: read that answer again, once, so the workspaces stop saying the trial is still to be paid for.
+  const stale = trialNoticeIsStale(query.data, openTrialEnd(user))
+  useEffect(() => {
+    if (!stale) return
+    void api.get('/v1/auth/me').then(r => r.data).catch(() => null).then(me => {
+      if (me && mounted.current) useAuthStore.setState(s => ({ user: s.user ? { ...s.user, ...me, id: s.user.id } : s.user }))
+    })
+  }, [stale])
 
   if (!token) return <Navigate to={`/login?redirect=${encodeURIComponent('/account/products')}`} replace />
   if (user?.user_type !== 'staff') return <Navigate to="/portal" replace />

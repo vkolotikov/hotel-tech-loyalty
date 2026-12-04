@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../stores/authStore'
-import { openTrialEnd, planModules, type WorkspaceName } from './landing'
+import { openTrialEnd, planModules, SUBSCRIBE_PAGE, type WorkspaceName } from './landing'
 
 /** The workspaces' names as products (brand names: not translated). */
 const PRODUCT_NAMES: Record<WorkspaceName, string> = {
@@ -46,4 +46,24 @@ export function useModuleLinks(current: WorkspaceName): { onModules: boolean; li
  */
 export function useTrialEnd(): string | null {
   return useAuthStore(s => openTrialEnd(s.user))
+}
+
+/** What a frame says about an open trial: until when, the words of the way to the packages, and where that leads. */
+export interface TrialNotice { until: string; packages: string; label: string; to: string }
+
+/**
+ * The trial notice every workspace's frame draws, in its own look (the shared frame's top bar; Loyalty's own frame):
+ * "Free trial until 11 Dec" and "See packages", leading to Plan & products with the packages open. Null when there is
+ * nothing to say.
+ */
+export function useTrialNotice(): TrialNotice | null {
+  const { t, i18n } = useTranslation()
+  const end = useTrialEnd()
+  return useMemo(() => {
+    if (end === null) return null
+    const date = new Date(end).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })
+    const until = t('workspace.shell.trial_until', { date, defaultValue: 'Free trial until {{date}}' })
+    const packages = t('workspace.shell.trial_packages', 'See packages')
+    return { until, packages, label: `${until}. ${packages}`, to: SUBSCRIBE_PAGE }
+  }, [end, t, i18n.language])
 }

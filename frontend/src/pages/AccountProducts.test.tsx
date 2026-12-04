@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '../i18n'
 import { AccountProducts } from './AccountProducts.tsx'
 import {
-  awaitsPayment, canPayFor, choiceAmount, choiceFor, optionCards, PAYMENT_READINGS, planAction, subscribeStartsOpen, wantsSubscribe, yearlyChoices,
+  awaitsPayment, canPayFor, choiceAmount, choiceFor, optionCards, PAYMENT_READINGS, planAction, subscribeStartsOpen, trialNoticeIsStale, wantsSubscribe, yearlyChoices,
   type ModulesState, type PlanChoice,
 } from './accountProducts'
 import type { TierRow } from './productPackages'
@@ -228,6 +228,20 @@ describe('Plan & products: the rules of paying (2026-12-04)', () => {
     expect(PAYMENT_READINGS[0]).toBe(0)
     expect(PAYMENT_READINGS.length).toBeLessThanOrEqual(6)
     expect(PAYMENT_READINGS.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(40000)
+  })
+
+  it('reads the sign-in answer again when a workspace would still say "free trial" about a plan that is paid for', () => {
+    const end = '2026-12-11T10:00:00+00:00'
+    // A trial nobody has paid for: the notice is right, nothing to read.
+    expect(trialNoticeIsStale(loyaltyOnly, end)).toBe(false)
+    // Its card is saved, it is paid, or it is over: the notice this device keeps is out of date.
+    expect(trialNoticeIsStale(cardSaved, end)).toBe(true)
+    expect(trialNoticeIsStale({ ...loyaltyOnly, subscription: { ...loyaltyOnly.subscription, status: 'ACTIVE' } }, end)).toBe(true)
+    expect(trialNoticeIsStale(ended, end)).toBe(true)
+    // No notice on this device, the plan not read yet, or a full customer: nothing to do.
+    expect(trialNoticeIsStale(cardSaved, null)).toBe(false)
+    expect(trialNoticeIsStale(undefined, end)).toBe(false)
+    expect(trialNoticeIsStale({ ...cardSaved, on_modules: false }, end)).toBe(false)
   })
 
   it('shows a package change by what the plan\'s price changes by, the server\'s difference, with the package\'s own lines', () => {

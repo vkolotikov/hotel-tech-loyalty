@@ -136,6 +136,16 @@ export function awaitsPayment(state: ModulesState): boolean {
   return action === 'activate' || action === 'restart'
 }
 
+/**
+ * The workspaces still say "free trial until …" (the sign-in answer this device keeps) while the plan read just now is
+ * no longer a trial waiting for a card: paid, its card saved, or over. The sign-in answer is then read again, so the
+ * notice goes without signing in again (a payment finished on Stripe's page in a tab that was closed there).
+ */
+export function trialNoticeIsStale(state: ModulesState | undefined, noticeEnd: string | null): boolean {
+  if (!state || noticeEnd === null || !state.on_modules) return false
+  return planStatus(state) !== 'trial' || state.subscription.card_on_file === true
+}
+
 /** The pauses between those readings, in milliseconds: at once, then a little longer each time, for about half a minute. */
 export const PAYMENT_READINGS: readonly number[] = [0, 2000, 4000, 8000, 15000]
 
