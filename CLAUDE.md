@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04f-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04g-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -461,6 +461,19 @@ or add the next dated one, at the end of a session.
   the subscription check): Plan & products (`auth/modules`) and Team (the full admin's `admin/team`), both AccessMap
   product `account`. A package change never leaves an organisation holding more members or active staff than the new
   package allows (`over_limit`).
+- From trial to subscription (owner 2026-12-04, "easy, logical to get trial and make a subscription … make packages
+  visible"; `docs/plan-modules.md` "From trial to subscription"): the packages are one component wherever they are
+  shown (`pages/PackageCards.tsx`, rules in `pages/productPackages.ts`), and a card's price is the server's — the
+  catalogue's row, or a product's `tiers` of `GET /v1/auth/modules`; a plan's total is its `choices` row. Paying names
+  packages and a period (`modules/activate {interval, packages}`), never an amount, and a trial whose card is saved
+  is not paid for twice (`card_on_file`: `PlanModulesController::cardOnFile()`, kept by `Billing\TrialCard`). What a
+  workspace says about an open trial is the sign-in answer's `workspaces.<name>.trial_end`
+  (`Organization::openTrialEnd()`), drawn only through `useTrialNotice()`: by the shared frame and by Loyalty's own
+  (`loyalty/overview/OverviewShell`). A workspace with a frame of its own draws it too — check each of the five in a
+  browser, not the shared frame alone — and says about a plan that is not active where it is started again (Plan &
+  products), never "no access" nor "contact HexaTech". `/billing` of an organisation on modules is Plan & products;
+  `/tools` lists the five from the catalogue alone. A word used on `/account/*` or a public page comes from
+  `common.json`: the workspaces' bundle is not loaded outside a workspace.
 
 ## CRM-workspace code rules
 

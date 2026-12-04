@@ -140,9 +140,11 @@ and `crm_pro-time`. Only that spelling is a module plan.
 
 | Address | What it is |
 |---|---|
-| `/appointments/register`, `/loyalty/register`, `/content/register`, `/crm/register`, `/time/register` | Sign-up for that product, one centred card in two steps (2026-11-03): email and password, then name, business name, type of business (tiles, asked only when the address names no industry) and phone with its country code; then the email code. Every trial is of the product's Standard package, monthly; the customer chooses the package in Plan & products. When billing does not sell it yet, the page says so and starts no trial. |
+| `/tools` | **All five tools on one page** (2026-12-04), public: what each is, "From €49 a month" (the catalogue's cheapest package), Start free trial (its sign-up page), See packages (the three packages in place, monthly or yearly) and Sign in. A tool the catalogue does not sell says so and offers no trial. Linked from every product's sign-up page and from the full suite's ("Only need one tool?"). |
+| `/appointments/register`, `/loyalty/register`, `/content/register`, `/crm/register`, `/time/register` | Sign-up for that product, one centred card in two steps (2026-11-03): email and password, then name, business name, type of business (tiles, asked only when the address names no industry) and phone with its country code; then the email code. Every trial is of the product's Standard package, monthly; the customer chooses the package in Plan & products. When billing does not sell it yet, the page says so and starts no trial. Since 2026-12-04 the page names the product under the logo, says "Then from €49 a month" under the card and shows the three packages on **See packages** (`?packages=1` opens them from the first paint). |
 | `/appointments/login`, `/loyalty/login`, `/content/login`, `/crm/login`, `/time/login` (and `…/forgot-password`, `…/reset-password`) | The same accounts as `/login`. A signed-out visit to `/appointments…`, `/loyalty…`, `/content…`, `/crm…` or `/time…` comes here. |
-| `/account/products` | **Plan & products**: the plan and its packages, status, monthly and yearly price. Owners and managers can pay monthly or yearly (trial, or an ended plan), open Card and invoices (paid), add a product in a package, change a product's package, or remove a product from a plan of two. Staff can read it. It sits outside every workspace and outside the subscription check, so a plan that ended can be started again. |
+| `/account/products` | **Plan & products**: the plan and its packages, status, monthly and yearly price. Owners and managers choose a package and pay monthly or yearly ("Choose package and subscribe": a trial, or an ended plan, for which the choice is always open), open Card and invoices (paid, or a trial whose card is saved), add a product in a package, change a product's package, or remove a product from a plan of two. Staff can read it, packages included ("See packages"). `?subscribe=1` opens the choice at once (the workspaces' trial notice). It sits outside every workspace and outside the subscription check, so a plan that ended can be started again. |
+| `/billing` (an organisation on modules) | Goes to Plan & products, also after signing in (2026-12-04): billing's own emails ("Choose a plan", "Manage billing") link there, and a tool customer has no full admin's Billing. |
 | `/account/team` | **Team**: invite a colleague as manager or staff, change the role, switch someone off or on, send an invitation again. It uses the full admin's team endpoints (`admin/team`, product `account`), so the package's team limit applies. |
 
 The umbrella `/register` and the full admin's Billing page still list only the full plans and the Appointments plan
@@ -153,11 +155,11 @@ The umbrella `/register` and the full admin's Billing page still list only the f
 | Route | Who | What |
 |---|---|---|
 | `GET /v1/modules` | public | Every module plan (each product in each package and every pair: 105 since 2026-11-09) with its packages, monthly and yearly amounts, currency, trial, features and `available`. Billing's rows are used where it lists them, and the built-in prices otherwise. `available: false` means billing was read and does not sell that plan. |
-| `GET /v1/auth/modules` | staff (`auth/modules`, product `account`) | The organisation's modules and packages, plan, subscription status, and for each product the packages it could move to or be added in, with prices. |
+| `GET /v1/auth/modules` | staff (`auth/modules`, product `account`) | The organisation's modules and packages, plan, subscription status, and for each product the packages it could move to or be added in, with prices. Since 2026-12-04 also each product's three packages on their own (`tiers`: price, year's price, what the package grants), every choice of packages for what the plan holds with the plan it makes and that plan's prices (`choices`), and for an owner or manager in a trial whether a card is already saved (`subscription.card_on_file`; null when billing cannot be asked). |
 | `POST /v1/auth/modules/add {module, package}` | owner, manager | Adds a product in a package (Standard when none is named). |
 | `POST /v1/auth/modules/package {module, package}` | owner, manager | Moves a product to another package. |
 | `POST /v1/auth/modules/remove {module}` | owner, manager | Takes a product off a plan that holds two. Its data stays; adding it again brings it back. |
-| `POST /v1/auth/modules/activate {interval}` | owner, manager | Pays for the current plan, `MONTHLY` or `YEARLY`, through Stripe Checkout, back to `/account/products?success=1`. An ended plan starts a new subscription to the same plan, as the full admin's Billing does. |
+| `POST /v1/auth/modules/activate {interval, packages?}` | owner, manager | Pays for the plan, `MONTHLY` or `YEARLY`, through Stripe Checkout, back to `/account/products?success=1` (or `?canceled=1`) for a trial and for an ended plan alike. `packages` (`{module: lite|standard|pro}`, each module the plan holds; 2026-12-04) pays in that choice; without it, the plan as it is. Refused: `not_held`, `no_such_package`, `not_available` (billing does not sell that plan), `over_limit` (more members or team than the package allows), `card_on_file` (a trial whose card is saved: nothing is left to pay for). An ended plan starts a new subscription, as the full admin's Billing does. Billing's own refusal is answered in its sentence (`billing_refused`), never as a code. |
 | `POST /v1/auth/modules/portal` | owner, manager | Stripe's customer portal (card, invoices, cancelling). |
 | `POST /v1/auth/modules/refresh` | owner, manager | Reads billing again after Stripe sends the customer back. |
 
@@ -172,6 +174,38 @@ The umbrella `/register` and the full admin's Billing page still list only the f
 | Ended plan | Refused with `subscription_inactive`. The customer uses "Start again" first. |
 | Billing does not sell the plan (e.g. `appointments-loyalty`) | Refused with `not_available`, and the page says "Contact HexaTech". |
 | No billing application configured (local development only) | The organisation's own row changes. |
+
+## From trial to subscription (2026-12-04)
+
+The owner's request: "an option to use trial, then buy only this tool … easy, logical to get trial and make a
+subscription"; prices stay as billing has them. The path, for each of the five tools:
+
+1. **Find the tool.** `/tools`, or the product's own address. "See packages" shows Lite, Standard and Pro with what
+   each includes, before anything is asked.
+2. **Start the trial.** The product's sign-up page: 7 days of Standard, no card. The page says what it costs after.
+3. **Work in it.** Every workspace says in its frame "Free trial until 11 Dec · See packages" while nobody has paid.
+   The notice leads to `/account/products?subscribe=1`.
+4. **Subscribe.** Plan & products with the packages open: pick a package, monthly or yearly, "Continue to payment".
+   Stripe's page takes the card; during the trial it is charged when the trial ends, not before. Back on Plan &
+   products the page reads billing a few times ("Confirming your payment…") until the payment shows, because
+   Stripe tells billing a moment after it sends the customer back.
+5. **After.** The plan line says the card is saved, the action is Card and invoices, and the workspaces' notice is
+   gone.
+
+**A trial that ended.** The workspace cannot open and says so in a sentence with a button to Plan & products; there
+the choice of packages is open and cannot be closed, and paying starts the plan again in the package picked (until
+2026-12-04 only Standard could be had, and the customer was returned to billing's own page).
+
+How the pieces hold together:
+
+| Piece | Where | Note |
+|---|---|---|
+| The package cards | `frontend/src/pages/PackageCards.tsx`, rules in `pages/productPackages.ts` | One component for the sign-up pages and `/tools` (dark) and Plan & products (light). Every price and line is the server's: the catalogue's rows, or `tiers`. |
+| The choice and its total | `pages/AccountSubscribe.tsx`, rules in `pages/accountProducts.ts` | A card's price is the product's own (`tiers`); the total is the plan's (`choices`). The page sends packages and the period, never an amount. |
+| Whether a card is saved | `PlanModulesController::cardOnFile()`, `App\Services\Billing\TrialCard` | Read from billing's active subscription when an owner or manager opens Plan & products, and kept in `SharedCache` until the trial is over, so the sign-in answer knows without asking billing. |
+| The trial's end in the sign-in answer | `Organization::openTrialEnd()`, `workspacesPayload()` | `workspaces.<name>.trial_end`, only on modules, only while the trial is ahead and no card is known to be saved. |
+| The notice | `workspace/lib/useModuleLinks.ts` `useTrialNotice()` | Drawn by the shared frame's top bar and phone menu (`WorkspaceShell`: Appointments, Content, CRM, Time Planner) and by Loyalty's own frame (`loyalty/overview/OverviewShell`: a pill before the search, a line in the phone's account menu). A new frame draws it from the same hook. |
+| A notice that outlived its trial | `accountProducts.trialNoticeIsStale()` | Plan & products reads the sign-in answer again when the plan it just read is paid for and the device still carries a trial's end. |
 
 **Signing up for a module.** Billing's register answers an unknown plan with a Growth trial. The sign-up therefore
 first checks that billing lists the plan. If billing is read and does not list it, the sign-up is refused
@@ -329,6 +363,12 @@ sells.
   starting a plan again.
 - **Links into the full admin** from inside a workspace (for example campaign results) send a customer on modules back
   to its workspace.
+- **The trial notice of somebody who is not an owner or manager** stays until the trial's end date even after a card
+  is saved, unless they sign in again or an owner has opened Plan & products since (that is when the card is read).
+  It says "Free trial until …", which is still true; it stops saying anything once the date has passed.
+- **A plan of two products** shows each product's own package prices on the cards and the plan's price as the total;
+  the catalogue prices every pair at the sum of its two, so the two agree. If billing ever discounts a pair, the total
+  is right and the cards are the products' prices alone.
 - **The Appointments plan's staff** can pay for and restart their plan themselves on Plan & products, and manage their
   team on Team. Before 2026-11-02, HexaTech did this for them.
 
@@ -345,10 +385,15 @@ sells.
   without the module, the operator's mark, the commands.
 - `tests/Feature/Auth/PlanModulesControllerTest.php`: the catalogue (105 plans), Appointments' sign-up, Plan & products, adding in a package,
   changing package, removing, the limit guard, yearly payment, paid and unpriced plans, module sign-up, `/v1/plans`
-  filtering.
+  filtering. Since 2026-12-04: `tiers` and `choices`, paying in a chosen package (also for an ended plan), the
+  return addresses, a saved card (`card_on_file`, the second payment refused, billing not asked), billing's refusal
+  as a sentence, and `workspaces.<name>.trial_end` in the sign-in answer until a card is saved.
 - `tests/Feature/LoyaltyWorkspace/SmsConnectionTest.php`: the Twilio account from the workspace; the token is never
   answered or audited.
 - Frontend: `workspace/lib/landing.test.ts`, `lib/api.refusals.test.ts`, `pages/productSignup.test.ts`,
   `pages/AccountProducts.test.tsx`, `pages/AccountTeam.test.tsx` and `pages/Login.product.test.tsx`.
+  Since 2026-12-04 also `pages/productPackages.test.ts`, `pages/PackageCards.test.tsx`, `pages/Tools.test.tsx`,
+  `workspace/trialNotice.test.tsx` and `loyalty/overview/trialNotice.test.tsx` (the notice in each frame, and what
+  Loyalty says about a plan that is not active).
 - Billing: `tests/Feature/ModulePlansTest.php` in `hotel-tech-saas` (PostgreSQL). It covers the 105 plans (with the
   2026-11-04, 2026-11-07 and 2026-11-09 patches), the features, `stripe:sync --module-plans` and the change-plan guard.
