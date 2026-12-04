@@ -330,6 +330,13 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   asked; its log shows no call.
 - A dispatcher call never needs the organisation bound: forget `current_organization_id` in a test, as the webhook
   has none.
+- **`main` can move under a sweep** when sessions work side by side. Fetch it again straight before the push; when
+  it has moved, build the artifact again on the new `main` and run the checks again (33 minutes here for both
+  sweeps) — the push of the old artifact would be refused anyway, and a rebase by hand ships a tree nobody tested.
+  Two handoffs of one day take letters in the order they reach `main` (`2026-12-04`, `2026-12-04b`, …).
+- A session can be stopped for hours by the account's usage limit (here from about 10:03 to 13:10 UTC, between
+  the first deploy and the second). Background readings already written to a file survive it; read `main` and
+  production again before going on.
 
 ## Open
 
@@ -338,6 +345,14 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   second task card of `2026-12-03g` is this file and is closed.
 - The admin API token the owner saved on the cloud environment for `app.hexa-tech.uk` on 1 December ("It can be
   revoked on that page when the audit is closed", `2026-12-01`) is still there and still works. This session used
-  it for fifteen requests to one address, `GET api/v1/admin/guests/1.5/activities` — two before the deploy, twelve
-  through the rollout, one after — keeping the status code and, once, the one-line refusal (under "The deploys").
-  Nothing was written with it. Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
+  it for seventeen requests: sixteen for `GET api/v1/admin/guests/1.5/activities` — two before the deploy, twelve
+  through the rollout, two after — and one for `GET api/v1/admin/guests/undefined/inquiries` after it, keeping the
+  status code and, twice, the one-line refusal (under "The deploys"). Nothing was written with it. Revoke it in
+  Settings → Integrations → API tokens if it is no longer wanted.
+- **Three sessions had this card.** Besides this one and the widget's, the session that wrote `2026-12-03g`
+  (`claude/confident-pascal-r22bor`) says the owner gave it the three faults too, and its branch holds its own
+  version of the fixes (e6ec788, ba16cf9, 59e0d52). It found this branch at 09:19 UTC, wrote that it would not
+  push its version, and waits with a documentation push of its own (`2026-12-04c`) until this one's is on `main`.
+  Its Messenger fix takes an advisory lock per sender besides the savepoints, and came by itself to the same
+  answer for a message delivered twice (NULL). Nothing of it is on `main`; if its lock is wanted as well, that is
+  a change for its own test with real processes.
