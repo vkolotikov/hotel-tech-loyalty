@@ -171,14 +171,23 @@ answered 200, wrote the value as `"<!--<script>"` and **did not run their script
 
 The worktree and its branch were removed afterwards; `main` was merged back into the branch.
 
-### 2. The documentation — on top of b98331f
+### 2. The documentation — `main` b98331f → 081e919
 
 - **Artifact**: a worktree from `origin/main` b98331f; three files from the branch — this file, `CLAUDE.md` (the
   newest handoff's name and the one rule about `@json`) and `2026-12-03g-hexatech-handoff.md` (the lines its
   session wrote on its own branch after its second deploy, which `main` was to carry from the next one). Nothing
   the application runs and nothing a test reads. Parity: the artifact's tree is the branch's, file for file.
-- **Push, CI and production**: this section was written before that push. Its record is in the closing message
-  of the session and in the branch's copy of this file; `main` carries it from the next deploy.
+- **Push**: `deploy/widget-query-values-docs` → `main` at **09:09:30 UTC**. Read back by content: `main`'s copy
+  of this file is the branch's (the same blob), and the two trees are equal.
+- **CI**: none, by the workflow's own rule: `.github/workflows/ci.yml` leaves out a push that touches only
+  `docs/**` and `*.md`, and this one touched nothing else. (Yesterday's documentation push ran CI because a test
+  file rode with it.)
+- **Production through the rollout**: 20 of 20 readings from 09:10 to 09:20:24 UTC, `/up` 200,
+  `api/v1/modules` 200 and the stay widget's page with the new spelling each time. In Chromium at 09:20:27 UTC
+  both widget pages with the crafted value ran their script again.
+- (These three lines were written after that push; `main` carries them from the next deploy.)
+
+The worktree and its branch were removed afterwards; the branch and `main` hold the same tree but for those lines.
 
 ## Left for the owner
 
