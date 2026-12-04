@@ -404,12 +404,31 @@ var CURRENCY = 'EUR';
 
 /* --- Prefill from query params (used when widget is loaded inside the
        member mobile app's WebView so the guest doesn't retype contact info) */
-var PREFILL_NAME  = @json(request('prefill_name', ''));
-var PREFILL_EMAIL = @json(request('prefill_email', ''));
-var PREFILL_PHONE = @json(request('prefill_phone', ''));
+@php
+// A query value goes into a variable first, and the directive below is handed
+// the VARIABLE with its flags named. Writing request('prefill_name', '')
+// straight into the directive looks the same and is not: Blade splits the
+// directive's argument at commas, so the '' default landed where the flags
+// go, the flags became 512 and Blade's own HEX escaping was lost. A link with
+// "<!--<script>" in one of these values then left this whole script unrun.
+// The flags are Blade's defaults plus JSON_PARTIAL_OUTPUT_ON_ERROR, which is
+// what that accidental 512 was: bytes that are not UTF-8 are written as null,
+// not as nothing (a syntax error). Only the spelling of the literal changes,
+// never its value. This block starts at the margin and prints nothing, so
+// the page's bytes are what they were.
+// tests/Feature/Security/WidgetQueryValueScriptTest.php
+$jsQueryFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+$prefillName  = request('prefill_name', '');
+$prefillEmail = request('prefill_email', '');
+$prefillPhone = request('prefill_phone', '');
+$sourceTag    = request('source', '');
+@endphp
+var PREFILL_NAME  = @json($prefillName, $jsQueryFlags);
+var PREFILL_EMAIL = @json($prefillEmail, $jsQueryFlags);
+var PREFILL_PHONE = @json($prefillPhone, $jsQueryFlags);
 var PREFILL_FIRST = (PREFILL_NAME || '').trim().split(/\s+/)[0] || '';
 var PREFILL_LAST  = (PREFILL_NAME || '').trim().split(/\s+/).slice(1).join(' ');
-var SOURCE_TAG    = @json(request('source', ''));
+var SOURCE_TAG    = @json($sourceTag, $jsQueryFlags);
 
 /* Industry Platform Plan Phase 9 — industry-aware UI vocabulary.
    The /book/{token} route resolves the org's industry and passes a

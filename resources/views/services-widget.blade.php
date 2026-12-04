@@ -335,24 +335,46 @@ img{max-width:100%;display:block}
   'use strict'
 
   // ─── Config (from Blade) ──────────────────────────────────────────
+@php
+// A query value goes into a variable first, and the directive in CFG is handed
+// the VARIABLE with its flags named. Writing request('category', '') straight
+// into the directive looks the same and is not: Blade splits the directive's
+// argument at commas, so the '' default landed where the flags go, the flags
+// became 512 and Blade's own HEX escaping was lost. A link with
+// "<!--<script>" in one of these values then left this whole script unrun.
+// The flags are Blade's defaults plus JSON_PARTIAL_OUTPUT_ON_ERROR, which is
+// what that accidental 512 was: bytes that are not UTF-8 are written as null,
+// not as nothing (a syntax error). Only the spelling of the literal changes,
+// never its value. This block starts at the margin and prints nothing, so
+// the page's bytes are what they were (ServicesWidgetDepositPageTest compares
+// them). tests/Feature/Security/WidgetQueryValueScriptTest.php
+$jsQueryFlags   = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+$presetCategory = request('category', '');
+$presetService  = request('service', '');
+$presetMaster   = request('master', '');
+$prefillName    = request('prefill_name', '');
+$prefillEmail   = request('prefill_email', '');
+$prefillPhone   = request('prefill_phone', '');
+$sourceTag      = request('source', 'widget');
+@endphp
   var CFG = {
     orgToken: @json($orgId),
     apiBase: @json($apiBase),
     lang: @json($lang),
     initialColor: @json($color ? \App\Support\CssColor::safe($color) : ''),
-    presetCategory: @json(request('category', '')),
-    presetService: @json(request('service', '')),
+    presetCategory: @json($presetCategory, $jsQueryFlags),
+    presetService: @json($presetService, $jsQueryFlags),
     // Template fidelity phase 6.2 — a landing page's "Book with <name>"
     // link lands here with the practitioner already chosen. Numeric id of
     // a master in this org's config; anything else is ignored below.
-    presetMaster: @json(request('master', '')),
+    presetMaster: @json($presetMaster, $jsQueryFlags),
     // Prefill from query params — used when the widget is loaded inside
     // the member mobile app's WebView, so the guest doesn't have to retype
     // their name/email/phone. All three are optional.
-    prefillName:  @json(request('prefill_name',  '')),
-    prefillEmail: @json(request('prefill_email', '')),
-    prefillPhone: @json(request('prefill_phone', '')),
-    source:       @json(request('source', 'widget')),
+    prefillName:  @json($prefillName, $jsQueryFlags),
+    prefillEmail: @json($prefillEmail, $jsQueryFlags),
+    prefillPhone: @json($prefillPhone, $jsQueryFlags),
+    source:       @json($sourceTag, $jsQueryFlags),
   }
 
   /* Industry Platform Plan Phase 9.x — per-industry vocabulary for the
