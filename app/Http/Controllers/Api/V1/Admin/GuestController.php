@@ -175,12 +175,34 @@ class GuestController extends Controller
         return response()->json($guest->fresh(), 201);
     }
 
+    /**
+     * The id a route handed over, as a number a contact could have — or null.
+     *
+     * These routes take the id as written in the address. Typed `int`, anything else there was a TypeError before
+     * the method began: `guests/abc/inquiries`, `guests/undefined/delete-impact` (a screen that asked before it had
+     * its contact) and an id too long for an integer all answered 500 (2026-12-03). Up to 18 digits always fits; a
+     * 19-digit id is no contact of anybody's. `PUT guests/{guest}` has its own guard (ValidateCrmRecordId).
+     */
+    private static function contactId(mixed $id): ?int
+    {
+        if (is_int($id)) {
+            return $id > 0 ? $id : null;
+        }
+
+        return is_string($id) && preg_match('/\A[0-9]{1,18}\z/', $id) && (int) $id > 0 ? (int) $id : null;
+    }
+
+    private static function invalidId(): JsonResponse
+    {
+        return response()->json(['message' => 'Invalid guest ID.'], 404);
+    }
+
     public function show(mixed $id): JsonResponse
     {
-        if (!is_numeric($id)) {
-            return response()->json(['message' => 'Invalid guest ID.'], 404);
+        $id = self::contactId($id);
+        if ($id === null) {
+            return self::invalidId();
         }
-        $id = (int) $id;
 
         $guest = Guest::find($id);
 
@@ -215,24 +237,39 @@ class GuestController extends Controller
         return response()->json($guest);
     }
 
-    public function inquiries(int $id): JsonResponse
+    public function inquiries(mixed $id): JsonResponse
     {
+        $id = self::contactId($id);
+        if ($id === null) {
+            return self::invalidId();
+        }
+
         $guest = Guest::find($id);
         if (!$guest) return response()->json(['data' => []]);
         $rows = $guest->inquiries()->with('property:id,name,code')->latest()->limit(50)->get();
         return response()->json(['data' => $rows]);
     }
 
-    public function reservations(int $id): JsonResponse
+    public function reservations(mixed $id): JsonResponse
     {
+        $id = self::contactId($id);
+        if ($id === null) {
+            return self::invalidId();
+        }
+
         $guest = Guest::find($id);
         if (!$guest) return response()->json(['data' => []]);
         $rows = $guest->reservations()->with('property:id,name,code')->latest('check_in')->limit(50)->get();
         return response()->json(['data' => $rows]);
     }
 
-    public function activities(int $id): JsonResponse
+    public function activities(mixed $id): JsonResponse
     {
+        $id = self::contactId($id);
+        if ($id === null) {
+            return self::invalidId();
+        }
+
         $guest = Guest::find($id);
         if (!$guest) return response()->json(['data' => []]);
         $rows = $guest->activities()->latest()->limit(100)->get();
@@ -361,8 +398,13 @@ class GuestController extends Controller
         'dietary_preferences', 'special_needs', 'lead_source', 'owner_name', 'notes',
     ];
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(mixed $id): JsonResponse
     {
+        $id = self::contactId($id);
+        if ($id === null) {
+            return self::invalidId();
+        }
+
         $guest = Guest::find($id);
         if (!$guest) {
             $exists = Guest::withoutGlobalScopes()->where('id', $id)->exists();
@@ -390,8 +432,13 @@ class GuestController extends Controller
      * (`venue_bookings.guest_id` has no delete rule). The counts keep their keys; `removes`, `kept` and `blocked` say
      * the rest.
      */
-    public function deleteImpact(int $id): JsonResponse
+    public function deleteImpact(mixed $id): JsonResponse
     {
+        $id = self::contactId($id);
+        if ($id === null) {
+            return self::invalidId();
+        }
+
         $guest = Guest::find($id);
         if (!$guest) {
             $exists = Guest::withoutGlobalScopes()->where('id', $id)->exists();

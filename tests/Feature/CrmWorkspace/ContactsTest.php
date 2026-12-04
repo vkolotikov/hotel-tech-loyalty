@@ -144,6 +144,43 @@ class ContactsTest extends TestCase
         $this->asStaffMember()->getJson($this->adminApi("guests/{$guest}/delete-impact"))->assertOk()->assertJsonPath('blocked', true)->assertJsonPath('venue_bookings', 1);
     }
 
+    public function test_an_address_with_no_contacts_id_in_it_is_a_404_never_a_500(): void
+    {
+        // These routes take the id as it is written in the address. Typed `int`, a word there, a decimal or a number
+        // too long for an integer was a TypeError before the method began — a 500 (2026-12-03).
+        $guest = $this->guest(['member_id' => null]);
+        $routes = [
+            ['GET', 'guests/%s'], ['GET', 'guests/%s/delete-impact'], ['GET', 'guests/%s/inquiries'],
+            ['GET', 'guests/%s/reservations'], ['GET', 'guests/%s/activities'], ['DELETE', 'guests/%s'],
+        ];
+        $queries = 0;
+        DB::listen(function ($query) use (&$queries) {
+            $queries += (int) str_contains($query->sql, '"guests"');
+        });
+
+        foreach ($routes as [$method, $path]) {
+            foreach (['abc', 'undefined', 'null', '1.5', '1e3', '-1', '0', '9223372036854775808', '99999999999999999999', $guest . 'x'] as $id) {
+                $this->asStaffMember()->json($method, $this->adminApi(sprintf($path, rawurlencode($id))))
+                    ->assertNotFound()
+                    ->assertExactJson(['message' => 'Invalid guest ID.']);
+            }
+        }
+        $this->assertSame(0, $queries, 'An id that is no number is refused before any contact is looked for.');
+        $this->assertTrue(DB::table('guests')->where('id', $guest)->exists(), 'and nothing was deleted');
+
+        // A real id is read as before, with or without leading zeros, and an unknown one keeps each route's answer.
+        foreach ([(string) $guest, '00' . $guest] as $id) {
+            $this->asStaffMember()->getJson($this->adminApi("guests/{$id}"))->assertOk()->assertJsonPath('id', $guest);
+            $this->asStaffMember()->getJson($this->adminApi("guests/{$id}/delete-impact"))->assertOk()->assertJsonPath('blocked', false);
+            foreach (['inquiries', 'reservations', 'activities'] as $list) {
+                $this->asStaffMember()->getJson($this->adminApi("guests/{$id}/{$list}"))->assertOk()->assertJsonPath('data', []);
+            }
+        }
+        $this->asStaffMember()->getJson($this->adminApi('guests/999999999999999999/inquiries'))->assertOk()->assertExactJson(['data' => []]);
+        $this->asStaffMember()->getJson($this->adminApi('guests/999999999999999999/delete-impact'))->assertNotFound()->assertJsonPath('message', 'Guest not found.');
+        $this->asStaffMember()->deleteJson($this->adminApi('guests/999999999999999999'))->assertNotFound()->assertJsonPath('message', 'Guest not found.');
+    }
+
     public function test_merge_refusals_carry_codes(): void
     {
         // The service's refusal names its rule (no database needed to reach it: two different members).
