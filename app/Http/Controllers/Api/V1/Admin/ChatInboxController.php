@@ -295,7 +295,12 @@ class ChatInboxController extends Controller
                     ->orderByDesc('created_at')
                     ->value('content');
 
-                if ($question) {
+                // The visitor may have written up to 2,000 characters and the knowledge base keeps 500 of a
+                // question: taught with the whole message, PostgreSQL refused the item and the correction was
+                // dropped with only a line in the log (2026-12-03). The answer is taught whole.
+                $question = KnowledgeItem::questionFrom((string) $question);
+
+                if ($question !== '') {
                     $category = KnowledgeCategory::firstOrCreate(
                         ['organization_id' => $orgId, 'name' => 'AI Corrections'],
                         ['description' => 'Auto-curated answers from agent feedback', 'priority' => 10, 'sort_order' => 0, 'is_active' => true]
