@@ -4,7 +4,7 @@
     "erased": "Eliminado: nombre y datos de contacto borrados; se conservan el número y el historial de puntos.",
     "edit": "Editar datos",
     "card": "Tarjeta",
-    "welcome_sent": "El email de bienvenida va camino de {{email}}, con un código nuevo para crear una contraseña.",
+    "welcome_sent": "El email de bienvenida va camino de {{email}}, con el código para crear una contraseña.",
     "not_given": "Sin indicar",
     "language": "Idioma",
     "nationality": "Nacionalidad",

@@ -7207,7 +7207,7 @@ parameters:
 			path: app/Services/Loyalty/Members/MemberEnrolment.php
 
 		-
-			message: '#^Parameter \#1 \$user of method App\\Services\\Loyalty\\Members\\MemberEnrolment\:\:newCode\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			message: '#^Parameter \#1 \$user of method App\\Services\\Loyalty\\Members\\MemberEnrolment\:\:codeFor\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Services/Loyalty/Members/MemberEnrolment.php

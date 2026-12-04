@@ -47,7 +47,8 @@ class PlatformConcurrencyTest extends TestCase
     private function owner(): User
     {
         $user = User::create(['name' => 'Race owner', 'email' => bin2hex(random_bytes(8)).'@example.test', 'password' => 'Original123!', 'user_type' => 'staff', 'organization_id' => $this->org->id]);
-        Staff::create(['user_id' => $user->id, 'role' => 'super_admin', 'is_active' => true]);
+        // Owners who have signed in: the last-owner guard counts no other kind (2026-12-04).
+        Staff::create(['user_id' => $user->id, 'role' => 'super_admin', 'is_active' => true, 'last_login_at' => now()]);
         $this->users[] = $user;
         return $user;
     }

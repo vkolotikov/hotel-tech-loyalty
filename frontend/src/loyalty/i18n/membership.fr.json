@@ -4,7 +4,7 @@
     "erased": "Supprimé : nom et coordonnées effacés ; le numéro et l’historique des points restent.",
     "edit": "Modifier les informations",
     "card": "Carte",
-    "welcome_sent": "L’e-mail de bienvenue part vers {{email}}, avec un nouveau code pour définir un mot de passe.",
+    "welcome_sent": "L’e-mail de bienvenue part vers {{email}}, avec le code pour définir un mot de passe.",
     "not_given": "Non renseigné",
     "language": "Langue",
     "nationality": "Nationalité",

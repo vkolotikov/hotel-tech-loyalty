@@ -70,7 +70,11 @@ class OwnerInvariantTest extends TestCase
         DB::table('staff')->where('user_id', $this->staff->id)->update(['role' => 'super_admin']);
         $id = DB::table('staff')->where('user_id', $this->staff->id)->value('id');
         $this->actingAs($this->staff, 'sanctum')->putJson('/api/v1/admin/team/'.$id, ['role' => 'manager'])->assertUnprocessable();
-        $this->staffUser($this->org, ['role' => 'super_admin']);
+        // An owner who was only invited is nobody to leave the organisation to (owner 2026-12-04)…
+        $invited = $this->staffUser($this->org, ['role' => 'super_admin']);
+        $this->putJson('/api/v1/admin/team/'.$id, ['role' => 'manager'])->assertUnprocessable();
+        // …one who has signed in is.
+        DB::table('staff')->where('user_id', $invited->id)->update(['last_login_at' => now()]);
         $this->putJson('/api/v1/admin/team/'.$id, ['role' => 'manager'])->assertOk();
         $this->assertDatabaseHas('staff', ['id' => $id, 'role' => 'manager']);
     }

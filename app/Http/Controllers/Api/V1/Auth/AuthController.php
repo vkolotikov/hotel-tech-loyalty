@@ -401,15 +401,8 @@ class AuthController extends Controller
         $name    = $saasData['user']['name'] ?? $email;
         $phone   = $saasData['user']['phone'] ?? null;
         $saasOrg = $saasData['organization'] ?? null;
-        $saasRole = strtoupper((string) ($saasOrg['role'] ?? 'STAFF'));
-
-        // Mirror SaasAuthMiddleware role-mapping so the user lands with
-        // the same admin rights regardless of which door they came in.
-        $localRole = match ($saasRole) {
-            'OWNER' => 'super_admin',
-            'ADMIN' => 'manager',
-            default => 'receptionist',
-        };
+        // One rule for every door somebody billing knows comes in by (BillingRole, 2026-12-04).
+        $localRole = \App\Services\Auth\BillingRole::local($saasOrg['role'] ?? null);
 
         // Find-or-create the local org linked to SaaS.
         $org = null;
@@ -492,10 +485,7 @@ class AuthController extends Controller
                         'organization_id' => $org->id,
                         'user_id'         => $user->id,
                         'role'            => $localRole,
-                        'can_award_points'   => in_array($localRole, ['super_admin', 'manager', 'receptionist'], true),
-                        'can_redeem_points'  => in_array($localRole, ['super_admin', 'manager'], true),
-                        'can_manage_offers'  => in_array($localRole, ['super_admin', 'manager'], true),
-                        'can_view_analytics' => in_array($localRole, ['super_admin', 'manager'], true),
+                        ...\App\Services\Auth\BillingRole::rights($localRole),
                     ]);
                 } catch (\Throwable $e) {
                     \Log::warning('Staff seed failed during SaaS-fallback login', [
@@ -2628,21 +2618,15 @@ class AuthController extends Controller
 
             $staff = Staff::withoutGlobalScopes()->where('user_id', $localUser->id)->where('organization_id', $org->id)->first();
             if (!$staff) {
-                $role = match (strtoupper((string) ($saasOrg['role'] ?? 'STAFF'))) {
-                    'OWNER', 'SUPER_ADMIN' => 'super_admin', 'ADMIN', 'MANAGER' => 'manager', default => 'receptionist',
-                };
-                // What a role may do is the sign-in's own rule (provisionLocalUserFromSaas): everyone awards points;
+                // The role and what it may do are one rule for every door (BillingRole): everyone awards points;
                 // redeeming, offers and analytics are a manager's. This path gave all four to every role (2026-12-02).
-                $manages = in_array($role, ['super_admin', 'manager'], true);
+                $role = \App\Services\Auth\BillingRole::local($saasOrg['role'] ?? null);
                 $staff = Staff::withoutGlobalScopes()->create([
                     'user_id'            => $localUser->id,
                     'organization_id'    => $org->id,
                     'role'               => $role,
                     'hotel_name'         => $org->name,
-                    'can_award_points'   => true,
-                    'can_redeem_points'  => $manages,
-                    'can_manage_offers'  => $manages,
-                    'can_view_analytics' => $manages,
+                    ...\App\Services\Auth\BillingRole::rights($role),
                 ]);
             }
                 // The person is signed in by this answer: the Team page reads "never signed in" as an open invitation.

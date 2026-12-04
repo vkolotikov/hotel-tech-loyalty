@@ -144,7 +144,7 @@ final class MemberEnrolment
                 $this->loyalty->awardPoints($member, $welcomeBonus, 'Welcome bonus — registered by staff', 'bonus', $by);
             }
 
-            return [$member, $inviteFlow ? $this->newCode($user) : null];
+            return [$member, $inviteFlow ? $this->codeFor($user) : null];
         });
 
         $emailSent = false;
@@ -189,11 +189,15 @@ final class MemberEnrolment
     }
 
     /**
-     * The welcome email again, with a fresh 48-hour code in place of any open one. The email goes out synchronously.
+     * The welcome email again, with the member's code: the one an earlier email carries while it is live, given its
+     * 48 hours back, and a new one only once none is (owner 2026-12-04, as a teammate's invitation since
+     * 2 December). Each resend used to make a new code and remove the one before, so every email but the last held
+     * a dead link. A resend is staff's own action, so it also lifts the wrong-code lock on the address. The email
+     * goes out synchronously.
      *
      * @return string the address it went to
      * @throws LoyaltyRefused `no_email` (422) when the member has no email on file
-     * @throws WelcomeNotSent when the mail server did not take it (the new code is kept)
+     * @throws WelcomeNotSent when the mail server did not take it (the code is kept)
      */
     public function resendWelcome(LoyaltyMember $member): string
     {
@@ -202,7 +206,13 @@ final class MemberEnrolment
             throw new LoyaltyRefused('no_email', 'Member has no email on file', 422);
         }
 
-        $code = $this->newCode($member->user);
+        $code = $this->codeFor($member->user);
+        try {
+            \App\Services\Auth\AccountRecovery::forgive($member->user->email, 'claim');
+        } catch (\Throwable $e) {
+            // The shared cache out of reach must not cost the member their email.
+            report($e);
+        }
 
         try {
             $this->mail($member, $code);
@@ -230,10 +240,10 @@ final class MemberEnrolment
         return $raw;
     }
 
-    /** A fresh six-digit code for the address, every unused one before it removed. */
-    private function newCode(\App\Models\User $user): string
+    /** The account's six-digit code: its live one with the full time back, a new one when none is live. */
+    private function codeFor(\App\Models\User $user): string
     {
-        return EmailVerificationCode::issueFor($user, 'claim', now()->addHours(self::CODE_HOURS))->code;
+        return EmailVerificationCode::invitationFor($user, now()->addHours(self::CODE_HOURS))->code;
     }
 
     private function mail(LoyaltyMember $member, string $code): void
