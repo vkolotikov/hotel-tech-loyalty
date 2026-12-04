@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04b-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -93,6 +93,17 @@ or add the next dated one, at the end of a session.
   `@json($value, $flags)`. Blade splits the argument at commas, so `@json(request('x', ''))` silently loses the HEX
   escaping (2026-12-04: a link with `<!--<script>` left the public widgets' script unrun) and an inline array no
   longer compiles (Nightwatch #17, #18). `tests/Feature/Security/WidgetQueryValueScriptTest` refuses one in any view.
+- An insert that may lose a race to another request (a unique index decides) runs in its own `DB::transaction` — a
+  savepoint — before the winner's row is read again (`TierNames::writing`, `MessengerDispatcher::insertOrWinner`,
+  2026-12-04): on PostgreSQL a refused statement aborts the transaction around it and the re-read fails with
+  SQLSTATE 25P02. SQLite never aborts, so only PostgreSQL shows it; stage the race with real processes
+  (`docs/handoff/2026-12-04b-hexatech-handoff.md`). Answer every unique index the insert can meet, not only the one
+  somebody caught, and pass on a violation the re-read does not explain.
+- An id in the address that reaches a controller typed `int`, or a model binding, is a 500 for `undefined` (a
+  TypeError; from a binding, 22P02 on PostgreSQL only) and `7.5` acts on record 7, unless the route carries
+  `ValidateCrmRecordId:<parameter>`: 404 before anything is looked up, run before route bindings
+  (`bootstrap/app.php`). The contact routes and the lead update carry it and `CrmUpdateRouteIdTest` lists them. Not
+  `whereNumber` there: it answers 405 where another verb shares the address, and a twenty-digit id is still a 500.
 
 ## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
 
@@ -432,7 +443,10 @@ or add the next dated one, at the end of a session.
   bootstrap's `staff.can` (`CrmAccess`), which only mirrors those rules.
 - The AI never sends anything: a drafted reply (`ReplyDrafter`) goes into the box for a person; its spend is recorded
   (`crm_draft`), the month's allowance stops it before the provider is asked, and a provider failure is said in our
-  words. Teaching the assistant writes only through the inbox's feedback endpoint (`apply_to_training`).
+  words. Teaching the assistant writes only through the inbox's feedback endpoint (`apply_to_training`); a knowledge
+  item's question is at most `KnowledgeItem::QUESTION_LENGTH` (the column's, and the knowledge base's forms'): a
+  writer that takes one from a longer text cuts it. A channel's `handleIncoming` answers NULL for a duplicate
+  delivery, never the other delivery's row — the webhook has the assistant answer whatever it is handed.
 - Chat and task times are instants, shown in the venue's zone (`boot.venue.timezone`); a lead's `next_task_due` is a
   calendar day (`dayLabel`), never `new Date('YYYY-MM-DD')`. Today's figures use the full admin's definitions
   (`CrmToday`'s docblock); the workspace never computes a figure of its own.
