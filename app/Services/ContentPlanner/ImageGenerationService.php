@@ -22,11 +22,27 @@ use OpenAI\Contracts\ClientContract;
  */
 class ImageGenerationService
 {
+    /**
+     * A client handed over by hand (withClient). Never a constructor argument: the container fills an optional
+     * argument whose class is bound, and `ClientContract` is — with the shared client and its 30 seconds
+     * (`openai.request_timeout`), so the client built here, its longer limit and its usage transport were never used
+     * (Nightwatch #43, 2026-12-04).
+     */
+    private ?ClientContract $client = null;
+
+    /** @param \Psr\Http\Client\ClientInterface|null $http a test's transport; nothing binds this interface, and ImageClientTest fails if something does */
     public function __construct(
         protected ContentVisualBriefService $visualBriefService,
-        private ?ClientContract $client = null,
         private ?\Psr\Http\Client\ClientInterface $http = null,
     ) {
+    }
+
+    /** Uses this client in place of the one built here for each attempt (a test's stand-in for the provider). */
+    public function withClient(ClientContract $client): static
+    {
+        $this->client = $client;
+
+        return $this;
     }
 
     /**
@@ -55,19 +71,23 @@ class ImageGenerationService
         $prompt = $this->buildImagePrompt($post, $brief, $profile, $instructions);
         $size = $this->sizeForModel($this->model(), $brief->aspect_ratio);
 
+        $started = hrtime(true);
         try {
             [$bytes, $modelUsed, $cost, $usage] = $this->createImage($this->model(), $prompt, $size, $brief->aspect_ratio, (int)$profile->organization_id);
         } catch (\App\Services\Content\ContentRefused $e) {
             throw $e;
         } catch (\Throwable $e) {
+            $failure = ImageFailure::of($e, $prompt, (hrtime(true) - $started) / 1_000_000_000);
             $this->logGeneration($post, null, 'error', $e->getMessage());
-            app(ContentPostWrites::class)->apply($post, function (ContentPlannerPost $current) {
+            // Said before the post is written: that write may itself be refused (a newer edit, a cancelled run).
+            $this->tell($failure, $e);
+            app(ContentPostWrites::class)->apply($post, function (ContentPlannerPost $current) use ($failure) {
                 $current->visualBrief()->firstOrFail()->update([
                     'image_status' => 'failed',
-                    'image_error' => 'ai_failed',
+                    'image_error' => $failure->staffCode(),
                 ]);
             });
-            throw new \RuntimeException($this->friendlyError($e->getMessage()), previous: $e);
+            throw $failure->refusal();
         }
 
         // The paid picture counts even if its commit loses a race or storage fails.
@@ -145,7 +165,7 @@ class ImageGenerationService
         if ($first && !empty($first->b64_json)) {
             $decoded = base64_decode($first->b64_json, true);
             if ($decoded === false) {
-                throw new \RuntimeException('OpenAI returned an image that could not be decoded.');
+                throw new \UnexpectedValueException('OpenAI returned an image that could not be decoded.');
             }
             return [$decoded, $cost, $usage];
         }
@@ -155,7 +175,7 @@ class ImageGenerationService
             return [(string) (new GuzzleClient(['timeout'=>$timeout,'connect_timeout'=>min(5,$timeout)]))->get($first->url)->getBody(), $cost, $usage];
         }
 
-        throw new \RuntimeException('OpenAI returned no image data.');
+        throw new \UnexpectedValueException('OpenAI returned no image data.');
     }
 
     /**
@@ -257,15 +277,22 @@ class ImageGenerationService
         return $code !== null || $this->isAccessError($error->getMessage());
     }
 
-    private function friendlyError(string $message): string
+    /**
+     * Where a failed picture is said. A description the provider's own rules refused is the person's to change and
+     * no incident: one line of information. Every other kind is reported, in a sentence that names the kind, the
+     * provider's exception, status, type and code (an error report shows that sentence and little else), with one
+     * log line beside it that adds the time it took and the provider's words, shortened and cleaned.
+     */
+    private function tell(ImageFailure $failure, \Throwable $e): void
     {
-        if ($this->isAccessError($message)) {
-            return 'Image generation failed: the image model may require a verified organisation.';
+        $line = $failure->line($this->model());
+        if (! $failure->reportable()) {
+            Log::info($line, ['content_image' => $failure->context()]);
+
+            return;
         }
-        if (str_contains(strtolower($message), 'billing') || str_contains(strtolower($message), 'quota')) {
-            return 'Image generation failed: the provider reported a billing or quota issue.';
-        }
-        return 'Image generation failed. Please try again.';
+        Log::warning($line, ['content_image' => $failure->context()]);
+        report(new ImageGenerationFailed($failure, $e));
     }
 
     /**

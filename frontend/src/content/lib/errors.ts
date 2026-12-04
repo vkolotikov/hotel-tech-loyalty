@@ -53,6 +53,12 @@ export const ERRORS = {
     ai_model_unpriced: 'Ask an administrator to check the AI setup before trying again.',
     ai_budget_used_up: "This month's AI budget is used up. Writing by hand still works.",
     ai_failed: 'The AI could not finish this. Please try again.',
+    // A picture the provider did not make, by kind (the server's ImageFailure::STAFF): each says what the person can do.
+    image_refused: 'The image provider refused this description. Change the guidance or make a new visual brief, then try again.',
+    image_timeout: 'The image took too long to make. Please try again.',
+    image_busy: 'The image provider is busy. Please try again in a minute.',
+    image_provider: 'The image provider had a problem. Please try again in a few minutes.',
+    image_setup: 'Images cannot be made right now. Ask an administrator to check the AI setup.',
     not_found: 'This post no longer exists.',
     unknown: 'The AI could not finish this. Please try again.',
   },
@@ -258,4 +264,15 @@ export function errorKey(family: ErrorFamily, code: string): [string, string] {
   const words: Record<string, string> = ERRORS[family]
   const known = Object.prototype.hasOwnProperty.call(words, code) ? code : 'unknown'
   return [`content.${family}.error.${known}`, words[known]]
+}
+
+/**
+ * Refusals that the same request, sent again, would only meet again: the set-up is an administrator's to check, and a
+ * description the image provider refused has to be changed first. Their sentence says so; "Try again" is not offered.
+ */
+const SAME_AGAIN = ['ai_model_unpriced', 'image_setup', 'image_refused']
+
+/** Whether "Try again" (the same request once more) is worth offering after this refusal. */
+export function worthRetrying(code: string | null | undefined): boolean {
+  return !SAME_AGAIN.includes(code ?? '')
 }

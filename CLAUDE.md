@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04d-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04e-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -116,6 +116,18 @@ or add the next dated one, at the end of a session.
   `tests/Feature/Routing/RecordIdsInAddressTest`. Not `whereNumber` for this: it answers 405 where another verb
   shares the address, and twenty digits still pass. `ValidateCrmRecordId` stays on the contact routes and the lead
   update (`CrmUpdateRouteIdTest` lists them); it is the same check, named route by route.
+- A class the container makes takes no optional constructor argument of a class the container has bound (2026-12-04,
+  Nightwatch #43): the container fills it. `ImageGenerationService` had `?ClientContract $client = null` as a test's way
+  in, got the OpenAI package's shared client with its 30 seconds, and never built its own (90 seconds on the queue): a
+  picture that took longer failed. A test's stand-in goes in by a method (`withClient()`) or by an interface nothing
+  binds, and a test makes the service through the container and reads what it was handed (`ImageFailureReportTest`).
+- A provider's failure that is reported says its kind in the report's own sentence — the exception's class, the HTTP
+  status, the provider's type and code — because an error report shows the outer exception and one log line, never the
+  `previous` (#43 read "Image generation failed. Please try again." three times). No provider sentence in it (it
+  changes with every request and would split one fault into many issues): that goes, shortened and cleaned of keys,
+  addresses and what the person wrote, into one log line beside it. What the person did and can change (a description
+  the provider's rules refuse) is answered in a sentence and not reported. For a picture all of it is
+  `ContentPlanner\ImageFailure` (`docs/content-workspace.md`, "A picture that was not made says why").
 
 ## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
 

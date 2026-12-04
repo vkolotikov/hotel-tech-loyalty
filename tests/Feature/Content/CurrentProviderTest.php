@@ -77,7 +77,7 @@ class CurrentProviderTest extends TestCase
                     return new Response(200, ['Content-Type' => 'application/json'], json_encode(['created' => 1, 'data' => [['b64_json' => base64_encode('local png fixture')]], 'usage' => ['total_tokens' => 6000, 'input_tokens' => 3000, 'output_tokens' => 3000, 'input_tokens_details' => ['text_tokens' => 1000, 'image_tokens' => 2000]]]));
                 }
             };
-            $brief = (new ImageGenerationService(app(ContentVisualBriefService::class), null, $transport))->generateForPost($post);
+            $brief = (new ImageGenerationService(app(ContentVisualBriefService::class), $transport))->generateForPost($post);
             $this->assertSame($expected, $brief->image_model);
             $this->assertSame(1, $transport->calls);
             $row = DB::table('ai_usage_logs')->latest('id')->first();
@@ -138,7 +138,7 @@ class CurrentProviderTest extends TestCase
             };
             $post = $this->makePost();
             ContentPlannerVisualBrief::create(['post_id' => $post->id, 'scene' => 'Garden']);
-            $service = new ImageGenerationService(app(ContentVisualBriefService::class), null, $transport);
+            $service = new ImageGenerationService(app(ContentVisualBriefService::class), $transport);
             $brief = $service->generateForPost($post);
             $this->assertSame('ready', $brief->image_status);
             $row = DB::table('ai_usage_logs')->latest('id')->first();

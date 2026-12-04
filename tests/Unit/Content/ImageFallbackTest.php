@@ -3,6 +3,7 @@
 namespace Tests\Unit\Content;
 
 use App\Services\Content\ContentRefused;
+use App\Services\ContentPlanner\ImageFailure;
 use App\Services\ContentPlanner\ImageGenerationService;
 use App\Services\ContentVisualBriefService;
 use GuzzleHttp\Psr7\Response;
@@ -12,7 +13,6 @@ use OpenAI\Contracts\ClientContract;
 use OpenAI\Contracts\Resources\ImagesContract;
 use OpenAI\Exceptions\ErrorException;
 use ReflectionMethod;
-use ReflectionProperty;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -36,7 +36,7 @@ class ImageFallbackTest extends TestCase
         $client = Mockery::mock(ClientContract::class);
         $client->shouldReceive('images')->andReturn($images);
         $service = new ImageGenerationService(Mockery::mock(ContentVisualBriefService::class));
-        (new ReflectionProperty($service, 'client'))->setValue($service, $client);
+        $service->withClient($client);
 
         return $service;
     }
@@ -73,12 +73,15 @@ class ImageFallbackTest extends TestCase
 
     public function test_the_access_error_text_names_no_retired_model(): void
     {
-        $service = $this->service(Mockery::mock(ImagesContract::class));
-        $text = (new ReflectionMethod($service, 'friendlyError'))->invoke($service, 'Your organization must be verified to use the model gpt-image-1. PRIVATE_SENTINEL');
+        // What the person is answered is ours alone; the provider's words are for the log (ImageFailureTest).
+        $failure = ImageFailure::of(new ErrorException(['message' => 'Your organization must be verified to use the model gpt-image-1. PRIVATE_SENTINEL'], new Response(403)));
+        $refusal = $failure->refusal();
 
-        $this->assertStringNotContainsString('dall-e', $text);
-        $this->assertStringContainsString('verified organisation', $text);
-        $this->assertStringNotContainsString('PRIVATE_SENTINEL', $text);
+        $this->assertSame(['access', 'image_setup'], [$failure->kind, $refusal->errorCode]);
+        foreach ([$refusal->getMessage(), $failure->summary()] as $text) {
+            $this->assertStringNotContainsString('dall-e', $text);
+            $this->assertStringNotContainsString('PRIVATE_SENTINEL', $text);
+        }
     }
 
     public function test_an_ambiguous_transport_failure_never_starts_a_paid_fallback(): void
