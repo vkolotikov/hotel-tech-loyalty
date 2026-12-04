@@ -392,20 +392,6 @@ body.calendar-open{overflow:hidden}
   </div>
 </div>
 
-@php
-// What the link says, read into variables BEFORE it is handed to @json. Blade's @json splits its argument at every
-// comma to find the encoding options, so a request('x', '') handed to it compiled to json_encode(request('x', ''), 512):
-// the default escaping of < > & ' " was gone, and a link carrying "<!--<script>" in one of these values put the
-// browser's parser into a state where this page's own script never ran (owner's word 2026-12-04). The flags are the
-// directive's own defaults plus the one those lines always had by accident and must keep: a value that is not valid
-// UTF-8 is written as null, never as nothing, which would be a syntax error for the whole script.
-// (This block starts its line and says its piece in PHP comments, so the page gains no byte.)
-$queryJson    = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
-$prefillName  = request('prefill_name', '');
-$prefillEmail = request('prefill_email', '');
-$prefillPhone = request('prefill_phone', '');
-$sourceTag    = request('source', '');
-@endphp
 <script>
 ;(function(){
 'use strict';
@@ -418,12 +404,31 @@ var CURRENCY = 'EUR';
 
 /* --- Prefill from query params (used when widget is loaded inside the
        member mobile app's WebView so the guest doesn't retype contact info) */
-var PREFILL_NAME  = @json($prefillName, $queryJson);
-var PREFILL_EMAIL = @json($prefillEmail, $queryJson);
-var PREFILL_PHONE = @json($prefillPhone, $queryJson);
+@php
+// A query value goes into a variable first, and the directive below is handed
+// the VARIABLE with its flags named. Writing request('prefill_name', '')
+// straight into the directive looks the same and is not: Blade splits the
+// directive's argument at commas, so the '' default landed where the flags
+// go, the flags became 512 and Blade's own HEX escaping was lost. A link with
+// "<!--<script>" in one of these values then left this whole script unrun.
+// The flags are Blade's defaults plus JSON_PARTIAL_OUTPUT_ON_ERROR, which is
+// what that accidental 512 was: bytes that are not UTF-8 are written as null,
+// not as nothing (a syntax error). Only the spelling of the literal changes,
+// never its value. This block starts at the margin and prints nothing, so
+// the page's bytes are what they were.
+// tests/Feature/Security/WidgetQueryValueScriptTest.php
+$jsQueryFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+$prefillName  = request('prefill_name', '');
+$prefillEmail = request('prefill_email', '');
+$prefillPhone = request('prefill_phone', '');
+$sourceTag    = request('source', '');
+@endphp
+var PREFILL_NAME  = @json($prefillName, $jsQueryFlags);
+var PREFILL_EMAIL = @json($prefillEmail, $jsQueryFlags);
+var PREFILL_PHONE = @json($prefillPhone, $jsQueryFlags);
 var PREFILL_FIRST = (PREFILL_NAME || '').trim().split(/\s+/)[0] || '';
 var PREFILL_LAST  = (PREFILL_NAME || '').trim().split(/\s+/).slice(1).join(' ');
-var SOURCE_TAG    = @json($sourceTag, $queryJson);
+var SOURCE_TAG    = @json($sourceTag, $jsQueryFlags);
 
 /* Industry Platform Plan Phase 9 — industry-aware UI vocabulary.
    The /book/{token} route resolves the org's industry and passes a
