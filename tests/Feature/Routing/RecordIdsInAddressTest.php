@@ -281,7 +281,14 @@ class RecordIdsInAddressTest extends TestCase
         $this->asManager()->deleteJson($this->adminApi("guests/tags/{$tag}.5"))->assertNotFound()->assertExactJson(self::REFUSAL);
         $this->assertTrue(DB::table('guest_tags')->where('id', $tag)->exists());
 
+        // The contact page reads its id itself (an untyped argument), in its own words; the same rule.
+        $contact = DB::table('guests')->insertGetId(['organization_id' => $this->org->id, 'full_name' => 'Ada Lovelace', 'created_at' => now(), 'updated_at' => now()]);
+        foreach (["{$contact}.5", "{$contact}e0", 'abc', '99999999999999999999'] as $id) {
+            $this->asManager()->getJson($this->adminApi("guests/{$id}"))->assertNotFound()->assertExactJson(['message' => 'Invalid guest ID.']);
+        }
+
         // The record's real id is answered as before.
+        $this->asManager()->getJson($this->adminApi("guests/{$contact}"))->assertOk()->assertJsonPath('id', $contact);
         $this->asManager()->deleteJson($this->adminApi("guests/tags/{$tag}"))->assertOk();
         $this->assertFalse(DB::table('guest_tags')->where('id', $tag)->exists());
     }

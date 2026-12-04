@@ -177,7 +177,8 @@ class GuestController extends Controller
 
     public function show(mixed $id): JsonResponse
     {
-        if (!is_numeric($id)) {
+        // Not is_numeric(): "7.5" read contact 7 and "1e3" contact 1000.
+        if (! \App\Support\RecordId::fits($id)) {
             return response()->json(['message' => 'Invalid guest ID.'], 404);
         }
         $id = (int) $id;
