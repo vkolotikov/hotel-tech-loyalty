@@ -176,9 +176,27 @@ On the deploy artifact (`origin/main` **34a2a9a** with this change list), PHP 8.
 `main` moved twice while this was built (a documentation commit, then the other session's deploy). The sweeps
 above are of the last base: the earlier ones (8,294 on SQLite) were of an artifact that was never pushed.
 
-## The deploy
+## The deploy (4 December, 17:11 UTC)
 
-Recorded after the push, at the end of this file.
+- Production **86a7299** by the source-patch recipe on `origin/main` **64ef34a**: source patch **417d5d2** — 22
+  files, 6 added, 16 changed, none deleted; parity: the artifact's source equals the branch tip, file for file.
+  Fresh build **86a7299** (563 files). No migration.
+- The artifact was built and swept on `34a2a9a`. `git fetch origin main` straight before the push showed one more
+  commit, the other session's record of its own deploy (`64ef34a`: `docs/handoff/2026-12-04e…`, one file, read
+  before anything else). The two deploy commits were put on top of it; source and build are unchanged by that.
+- Before it, the account's sessions and the newest `claude/*` branches were listed: one other session, finishing
+  its own deploy's record, nothing else at work on this job.
+- **Live by content** (17:14:47 UTC, three minutes after the push): `/login` names `index-CNZjB2M-.js` (the bundle
+  before, `index-CebXtg_v.js`, answers 404); the Content workspace's chunk holds "The image provider refused this
+  description" with the other four sentences and the German one; `/up`, `/login`, `/content`, `/loyalty`, `/crm`,
+  `/time`, `/account/team`, `api/v1/modules` 200. Read through the rollout: `/up` 200 at every reading.
+- **What could not be read**: the server change itself. It shows only when somebody asks for a picture, and a
+  session writes nothing in production. The bundle Cloud built from the same commit is the evidence that 86a7299
+  is what runs.
+- No read with the admin API token; everything was public.
+- CI on 86a7299: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47384300649 — all eight jobs green (17:36 UTC).
+- The branch was brought up to `main` by a merge: its source equals main's. The next source-patch baseline is
+  `86a7299`.
 
 ## Found and not changed
 
@@ -226,3 +244,11 @@ Recorded after the push, at the end of this file.
 - Nightwatch #43: see "After the push", at the end of this file.
 - Still the owner's, unchanged: `LOYALTY_APP_URL` in billing's Cloud settings (`2026-12-03g`, "Open"), and
   whatever `2026-12-04e` lists.
+
+## After the push
+
+- **Nightwatch #43 is resolved** (17:16 UTC), with a comment saying the cause (the 30 seconds, as read from the
+  job's timeline) and what changed. Nightwatch opens it again by itself if the old sentence recurs; a failure of
+  the new kind is a new issue with its kind in the title. No other issue is open on the application.
+- For whoever reads the next one: `Image generation failed: timeout (…)` with `seconds=90` in its log line is the
+  one that matters (see "Found and not changed").
