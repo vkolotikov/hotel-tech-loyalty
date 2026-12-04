@@ -189,13 +189,27 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   script's end). The second is what was done here, and it is said so above.
 - Three heavy jobs at once (two sweeps and another repository's suite) take about three times as long as one.
 
+## After the deploy: the owner's answers (4 December, 15:30 UTC)
+
+"I deployed Card builder, check it, do all remaining steps", with three answers:
+
+- **Card builder is deployed and checked.** What was read is in that repository's
+  `docs/package-advisories-2026-12-04.md` ("After the owner's deploy"); its Nightwatch list is empty.
+- **The admin API token for `app.hexa-tech.uk` stays on the cloud environment** ("leave it in claudie"): the owner
+  wants sessions to keep reading production with it. It is not an open item any more. It reads and it can write:
+  a session uses it for reads, says in its handoff how many and of what, and writes nothing with it unless the
+  owner asks for that write.
+- **The Stripe test-mode key stays on the cloud environment** as well, "for future improvements". Test mode only,
+  as before (`2026-12-03e`).
+- **Billing's seeder password**: the owner asked for a guide and got it in the session's message: change the
+  password of both seeded accounts in the billing application itself (Profile, "Change Password"). Until the
+  owner says it is done, it stays open below.
+
 ## Open
 
-- **For the owner, Card builder**: deploy its `master` in Laravel Cloud when convenient; what to look at afterwards
-  is in that repository's `docs/package-advisories-2026-12-04.md`.
-- The admin API token on the cloud environment (`2026-12-04b`, "Open") is still there. This session used it for
-  reads of single addresses with a malformed id, before and after the deploy (counted in the deploy's record),
-  keeping the status code and the one-line answer. Nothing was written with it. Revoke it in Settings →
-  Integrations → API tokens if it is no longer wanted.
-- Everything `2026-12-03g` lists under "Open" for the owner is unchanged (billing's seeder password in history,
-  the decisions of `2026-12-02` and `2026-12-03b`, the Stripe test-mode key on the environment, `LOYALTY_APP_URL`).
+- **For the owner**: change the passwords of the two accounts billing's seeder once created (the guide is in the
+  session's closing message of 4 December). Nothing in a repository changes for it.
+- Nightwatch #43 (above, "Found and not changed") is open: the reason is in a row a session cannot read. A task
+  card is queued to make the next such failure say its reason where Nightwatch shows it.
+- Still the owner's, unchanged: the decisions of `2026-12-02` and `2026-12-03b`, and `LOYALTY_APP_URL` in
+  billing's Cloud settings (`2026-12-03g`, "Open").
