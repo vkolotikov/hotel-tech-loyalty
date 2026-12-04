@@ -205,6 +205,10 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   password of both seeded accounts in the billing application itself (Profile, "Change Password"). Until the
   owner says it is done, it stays open below.
 
+These lines, and the deploy's record above, went to `main` by a second push of this file alone (documentation
+only: no CI by the workflow's own rule; production read through its rollout, and the reading reported in the
+session's message, not here).
+
 ## Open
 
 - **For the owner**: change the passwords of the two accounts billing's seeder once created (the guide is in the
