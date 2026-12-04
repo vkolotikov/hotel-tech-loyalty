@@ -176,6 +176,7 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   is in that repository's `docs/package-advisories-2026-12-04.md`.
 - The admin API token on the cloud environment (`2026-12-04b`, "Open") is still there. This session used it for
   reads of single addresses with a malformed id, before and after the deploy (counted in the deploy's record),
-  keeping the status code and the one-line answer. Nothing was written with it. Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
+  keeping the status code and the one-line answer. Nothing was written with it. Revoke it in Settings →
+  Integrations → API tokens if it is no longer wanted.
 - Everything `2026-12-03g` lists under "Open" for the owner is unchanged (billing's seeder password in history,
   the decisions of `2026-12-02` and `2026-12-03b`, the Stripe test-mode key on the environment, `LOYALTY_APP_URL`).
