@@ -219,18 +219,26 @@ before the id is looked at. Two fail on the old code on both databases.
 
 11 new tests (5 + 2 + 4) and one changed on purpose.
 
-| Run, on the deploy artifact | Result |
+| Run, on the deploy artifact (`main` 081e919 + the ten files) | Result |
 |-----------------------------|--------|
-| SQLite, the scoped sweep (`scripts/test-php.sh`, 82 scopes) | **8,230 passed, 46 skipped, none failed** (08:36–08:47 UTC) |
-| PostgreSQL 16, every scope, compared as CI does | **8,258 tests, 38 failed, all 38 known; none new** (08:47–09:09 UTC) |
+| SQLite, the scoped sweep (`scripts/test-php.sh`, 82 scopes) | **8,239 passed, 46 skipped, none failed** (09:11–09:21 UTC) |
+| PostgreSQL 16, every scope, compared as CI does | **8,267 tests, 38 failed, all 38 known; none new** (09:21–09:42 UTC) |
 | Larastan (`vendor/bin/phpstan analyse`, the recorded baseline) | no errors |
 | `php artisan route:cache` | caches; the guard keeps its place before the bindings |
 
-Baselines from `2026-12-03g`: SQLite 8,220 passed and 45 skipped; PostgreSQL 8,247 tests, 37 failed, all known.
-The arithmetic: ten of the eleven new tests run on SQLite and the eleventh (the column's length, read from the
-migrated schema) is skipped there, so 8,230 and 46; all eleven run on PostgreSQL, so 8,258. 38 failed rather than
-37 is the order-dependent import test of `2026-12-03g`, which failed on this run as it does on CI's; it is on the
-list. Both sweeps ran one after the other on the deploy artifact, PostgreSQL on a fresh copy of the template.
+Baselines: `2026-12-03g` left SQLite at 8,220 passed and 45 skipped and PostgreSQL at 8,247 tests; this morning's
+other deploy added nine tests (8,229; 8,256 on CI's PostgreSQL). The arithmetic from there: ten of the eleven new
+tests run on SQLite and the eleventh (the column's length, read from the migrated schema) is skipped there, so
+8,239 and 46; all eleven run on PostgreSQL, so 8,267. The 38 that fail are the 38 of
+`tests/pgsql-known-failures.txt`, the order-dependent import test of `2026-12-03g` among them (it failed here on
+both runs, as it does on CI).
+
+**The sweeps were run twice, because `main` moved under the first.** The first pair ran on an artifact cut from
+70248d7 (SQLite 8,230 passed, none failed; PostgreSQL 8,258 tests, the same 38). When it ended, `main` was 081e919:
+the other session's two deploys had landed meanwhile. The artifact was built again on 081e919 and both sweeps run
+again on it — the table above — rather than pushing a tree nobody had tested as a whole. The two changes share no
+file, and the second run says they do not meet anywhere else either. Each pair ran one after the other on one
+checkout, PostgreSQL on a fresh copy of the template.
 
 ## The deploy
 
