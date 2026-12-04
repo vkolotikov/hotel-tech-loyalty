@@ -1035,16 +1035,27 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
             Route::get('inquiries/{inquiry}/whatsapp-history', [\App\Http\Controllers\Api\V1\Admin\CrmWhatsAppController::class, 'inquiry'])->whereNumber('inquiry')->middleware('throttle:60,1,crm-whatsapp');
             Route::match(['get', 'put', 'post'], 'guests/{guest}/business-profile', [\App\Http\Controllers\Api\V1\Admin\BusinessProfileController::class, 'guest'])->whereNumber('guest')->middleware('throttle:30,1,crm-business-profile');
             Route::match(['get', 'put', 'post'], 'inquiries/{inquiry}/business-profile', [\App\Http\Controllers\Api\V1\Admin\BusinessProfileController::class, 'inquiry'])->whereNumber('inquiry')->middleware('throttle:30,1,crm-business-profile');
-            Route::get('guests/{id}/delete-impact',       [GuestController::class, 'deleteImpact']);
+            // A contact's id in the address is checked before anything is looked up (ValidateCrmRecordId: 404
+            // "Invalid record ID."). "undefined" was a TypeError in the controllers typed `int` and, on
+            // PostgreSQL, a failed lookup in the two that resolve a model; "7.5" acted on contact 7
+            // (2026-12-04). `show` answers a bad id itself.
+            Route::get('guests/{id}/delete-impact',       [GuestController::class, 'deleteImpact'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':id');
             Route::get('guests/{guest}',                  [GuestController::class, 'show']);
             Route::put('guests/{guest}',                  [GuestController::class, 'update'])
                 ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
-            Route::delete('guests/{guest}',               [GuestController::class, 'destroy']);
-            Route::get('guests/{guest}/inquiries',        [GuestController::class, 'inquiries']);
-            Route::get('guests/{guest}/reservations',     [GuestController::class, 'reservations']);
-            Route::get('guests/{guest}/activities',       [GuestController::class, 'activities']);
-            Route::post('guests/{guest}/activities',      [GuestController::class, 'addActivity']);
-            Route::post('guests/{guest}/tags',            [GuestController::class, 'syncTags']);
+            Route::delete('guests/{guest}',               [GuestController::class, 'destroy'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
+            Route::get('guests/{guest}/inquiries',        [GuestController::class, 'inquiries'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
+            Route::get('guests/{guest}/reservations',     [GuestController::class, 'reservations'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
+            Route::get('guests/{guest}/activities',       [GuestController::class, 'activities'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
+            Route::post('guests/{guest}/activities',      [GuestController::class, 'addActivity'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
+            Route::post('guests/{guest}/tags',            [GuestController::class, 'syncTags'])
+                ->middleware(\App\Http\Middleware\ValidateCrmRecordId::class.':guest');
 
             // ─── CRM: Inquiries (Sales Pipeline) ─────────────────────────────
             Route::get('inquiries/today',                 [InquiryController::class, 'today']);

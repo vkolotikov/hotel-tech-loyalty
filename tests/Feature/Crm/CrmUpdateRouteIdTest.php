@@ -85,18 +85,41 @@ class CrmUpdateRouteIdTest extends TestCase
         }
     }
 
-    public function test_the_guard_is_scoped_to_the_two_update_routes(): void
+    /**
+     * Which routes carry the guard is a decision, so it is written down. It began as the two updates (2026-09-09).
+     * The other contact routes that take an id joined on 2026-12-04: five typed `int` answered 500 for "undefined",
+     * and two that resolve a model answered 500 on PostgreSQL (tests/Feature/CrmWorkspace/ContactsTest.php).
+     * `GET guests/{guest}` answers a bad id itself.
+     */
+    public function test_the_guard_is_on_the_contact_routes_that_take_an_id_and_on_the_lead_update(): void
     {
         $guarded = [];
         foreach (Route::getRoutes() as $route) {
-            if (collect($route->gatherMiddleware())->contains(fn ($middleware) => str_starts_with($middleware, ValidateCrmRecordId::class))) {
-                $guarded[] = [$route->uri(), $route->methods()];
+            $guard = collect($route->gatherMiddleware())->first(fn ($middleware) => str_starts_with($middleware, ValidateCrmRecordId::class));
+            if ($guard !== null) {
+                $guarded[] = [$route->uri(), $route->methods(), explode(':', $guard, 2)[1]];
             }
         }
 
         $this->assertSame([
-            ['api/v1/admin/guests/{guest}', ['PUT']],
-            ['api/v1/admin/inquiries/{inquiry}', ['PUT']],
+            ['api/v1/admin/guests/{id}/delete-impact', ['GET', 'HEAD'], 'id'],
+            ['api/v1/admin/guests/{guest}', ['PUT'], 'guest'],
+            ['api/v1/admin/guests/{guest}', ['DELETE'], 'guest'],
+            ['api/v1/admin/guests/{guest}/inquiries', ['GET', 'HEAD'], 'guest'],
+            ['api/v1/admin/guests/{guest}/reservations', ['GET', 'HEAD'], 'guest'],
+            ['api/v1/admin/guests/{guest}/activities', ['GET', 'HEAD'], 'guest'],
+            ['api/v1/admin/guests/{guest}/activities', ['POST'], 'guest'],
+            ['api/v1/admin/guests/{guest}/tags', ['POST'], 'guest'],
+            ['api/v1/admin/inquiries/{inquiry}', ['PUT'], 'inquiry'],
         ], $guarded);
+
+        // Each names a parameter its route has: a guard on a name the address lacks would refuse every request.
+        foreach (Route::getRoutes() as $route) {
+            foreach ($route->gatherMiddleware() as $middleware) {
+                if (str_starts_with($middleware, ValidateCrmRecordId::class)) {
+                    $this->assertContains(explode(':', $middleware, 2)[1], $route->parameterNames(), $route->uri());
+                }
+            }
+        }
     }
 }
