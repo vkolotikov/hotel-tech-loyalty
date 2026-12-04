@@ -130,19 +130,49 @@ class MemberAdminEndpointsTest extends TestCase
 
     // ─── resend-welcome ───────────────────────────────────────────────────
 
-    public function test_resend_replaces_the_open_code_and_sends_again(): void
+    /**
+     * Owner 2026-12-04: a resend keeps the member's code, as a teammate's invitation has since 2 December. It used to
+     * replace it, so the link in every welcome email but the last was dead.
+     */
+    public function test_resend_keeps_the_open_code_gives_it_two_days_again_and_sends_again(): void
     {
         $email = $this->grace->user->email;
         EmailVerificationCode::create(['email' => $email, 'user_id' => $this->grace->user_id, 'purpose' => 'claim', 'code' => '111111', 'expires_at' => now()->addHour()]);
 
         $this->asManager()->postJson($this->admin("members/{$this->grace->id}/resend-welcome"))
             ->assertOk()->assertExactJson(['message' => 'Welcome email sent to ' . $email]);
+        $this->asManager()->postJson($this->admin("members/{$this->grace->id}/resend-welcome"))->assertOk();
 
         $codes = EmailVerificationCode::where('email', $email)->get();
         $this->assertCount(1, $codes);
+        $this->assertSame('111111', $codes->first()->code, 'the link in the first email still works');
+        $this->assertTrue($codes->first()->expires_at->equalTo(now()->addHours(48)));
+        Mail::assertSent(WelcomeMemberMail::class, 2);
+        Mail::assertSent(WelcomeMemberMail::class, fn (WelcomeMemberMail $mail) => $mail->hasTo($email) && $mail->code === '111111');
+    }
+
+    public function test_resend_makes_a_new_code_once_the_old_one_has_run_out(): void
+    {
+        $email = $this->grace->user->email;
+        EmailVerificationCode::create(['email' => $email, 'user_id' => $this->grace->user_id, 'purpose' => 'claim', 'code' => '111111', 'expires_at' => now()->subMinute()]);
+
+        $this->asManager()->postJson($this->admin("members/{$this->grace->id}/resend-welcome"))->assertOk();
+
+        $codes = EmailVerificationCode::where('email', $email)->whereNull('verified_at')->get();
+        $this->assertCount(1, $codes);
         $this->assertNotSame('111111', $codes->first()->code);
         $this->assertTrue($codes->first()->expires_at->equalTo(now()->addHours(48)));
-        Mail::assertSent(WelcomeMemberMail::class, fn (WelcomeMemberMail $mail) => $mail->hasTo($email));
+    }
+
+    public function test_a_resend_lifts_the_wrong_code_lock_on_the_members_address(): void
+    {
+        $email = $this->grace->user->email;
+        $key = 'recovery-failures:claim:' . sha1($email);
+        \App\Support\SharedCache::store()->put($key, \App\Services\Auth\AccountRecovery::FAILURES, now()->addHour());
+
+        $this->asManager()->postJson($this->admin("members/{$this->grace->id}/resend-welcome"))->assertOk();
+
+        $this->assertNull(\App\Support\SharedCache::store()->get($key));
     }
 
     public function test_resend_says_why_it_could_not(): void
