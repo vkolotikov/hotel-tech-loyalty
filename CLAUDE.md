@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04b-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -93,7 +93,7 @@ or add the next dated one, at the end of a session.
   savepoint — before the winner's row is read again (`TierNames::writing`, `MessengerDispatcher::insertOrWinner`,
   2026-12-04): on PostgreSQL a refused statement aborts the transaction around it and the re-read fails with
   SQLSTATE 25P02. SQLite never aborts, so only PostgreSQL shows it; stage the race with real processes
-  (`docs/handoff/2026-12-04-hexatech-handoff.md`). Answer every unique index the insert can meet, not only the one
+  (`docs/handoff/2026-12-04b-hexatech-handoff.md`). Answer every unique index the insert can meet, not only the one
   somebody caught, and pass on a violation the re-read does not explain.
 - An id in the address that reaches a controller typed `int`, or a model binding, is a 500 for `undefined` (a
   TypeError; from a binding, 22P02 on PostgreSQL only) and `7.5` acts on record 7, unless the route carries

@@ -1,8 +1,11 @@
 # HexaTech handoff — 4 December 2026 (three quiet faults from the Nightwatch triage)
 
-On top of `2026-12-03g-hexatech-handoff.md` (Nightwatch: 33 old issues closed, four fixed). A new session and a new
-branch, `claude/nifty-dirac-gu3s52`, cut from `main` 70248d7. Set-up, baselines and the cloud container's notes are
-in `2026-12-03c` to `2026-12-03g` and `2026-12-02`; what this piece adds is under "Cloud container notes".
+The second file of the day. `2026-12-04-hexatech-handoff.md` is another session's of the same morning (the first
+task card of `2026-12-03g`: the public widgets' query values); this is the second card. The two sessions worked
+side by side from `main` 70248d7, each on its own branch — this one `claude/nifty-dirac-gu3s52` — and touched no
+file in common but `CLAUDE.md`. The other's two deploys reached `main` while this one's sweeps ran, so this change
+went out on top of them (under "The deploy"). Set-up, baselines and the cloud container's notes are in
+`2026-12-03c` to `2026-12-04` and `2026-12-02`; what this piece adds is under "Cloud container notes".
 
 ## The owner's request
 
@@ -218,12 +221,16 @@ before the id is looked at. Two fail on the old code on both databases.
 
 | Run, on the deploy artifact | Result |
 |-----------------------------|--------|
-| SQLite, the scoped sweep (`scripts/test-php.sh`, 82 scopes) | still running when this was first committed (38 of 82 scopes, none failed) |
-| PostgreSQL 16, every scope, compared as CI does | not started yet when this was first committed |
+| SQLite, the scoped sweep (`scripts/test-php.sh`, 82 scopes) | **8,230 passed, 46 skipped, none failed** (08:36–08:47 UTC) |
+| PostgreSQL 16, every scope, compared as CI does | **8,258 tests, 38 failed, all 38 known; none new** (08:47–09:09 UTC) |
 | Larastan (`vendor/bin/phpstan analyse`, the recorded baseline) | no errors |
 | `php artisan route:cache` | caches; the guard keeps its place before the bindings |
 
 Baselines from `2026-12-03g`: SQLite 8,220 passed and 45 skipped; PostgreSQL 8,247 tests, 37 failed, all known.
+The arithmetic: ten of the eleven new tests run on SQLite and the eleventh (the column's length, read from the
+migrated schema) is skipped there, so 8,230 and 46; all eleven run on PostgreSQL, so 8,258. 38 failed rather than
+37 is the order-dependent import test of `2026-12-03g`, which failed on this run as it does on CI's; it is on the
+list. Both sweeps ran one after the other on the deploy artifact, PostgreSQL on a fresh copy of the template.
 
 ## The deploy
 
@@ -273,8 +280,9 @@ Baselines from `2026-12-03g`: SQLite 8,220 passed and 45 skipped; PostgreSQL 8,2
 
 ## Open
 
-- **For the owner**: the 208 routes above; the first task card of `2026-12-03g` (query values in the public
-  widgets' scripts), still waiting for the owner's word; and what `2026-12-03g` lists under "Open".
+- **For the owner**: the 208 routes above; the two findings `2026-12-04` lists under "Left for the owner" (the
+  first task card itself shipped this morning); and what that file and `2026-12-03g` still carry as open. The
+  second task card of `2026-12-03g` is this file and is closed.
 - The admin API token saved on the cloud environment for `app.hexa-tech.uk` on 1 December ("it can be revoked …
   when the audit is closed") is still there and still works. It was used here for two requests, both reading only
   a status code (under "The deploy"). Revoke it in Settings → Integrations → API tokens if it is no longer wanted.
