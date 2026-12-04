@@ -129,16 +129,26 @@ Runs on the change:
 | SQLite, `tests/Feature/Widget/` (the byte-for-byte fixture among them) | 75 passed |
 | SQLite, `tests/Feature/Booking/` | 636 passed, 6 skipped |
 | PostgreSQL 16, the same three | 20, 75 and 642 passed |
-| SQLite, the scoped sweep on the deploy artifact (`scripts/test-php.sh`, 82 scopes) | running as this draft was committed; the result is written here before the push to `main` |
+| SQLite, the scoped sweep on the deploy artifact (`scripts/test-php.sh`, 82 scopes) | **8,229 passed, 45 skipped, none failed** |
+
+The sweep is yesterday's baseline plus the nine (8,220 → 8,229; the same 45 skipped). The artifact's tree is the
+tree the three scoped runs above were made on. PostgreSQL's full comparison was left to CI's own job on the push.
 
 No existing test was edited. `BookingEngineConfirmTest`'s tests named "widget" pass as they were.
 
 ## The deploys
 
-**Not deployed yet as this draft was committed.** The artifact is built by the source-patch recipe
-(`docs/landing-page-builder.md` §6): a worktree from `origin/main` 70248d7 with the three files of the change
-(the two views and the new test) checked out from the branch, its tree equal to the branch's commit 9fa9d60.
-The push to `main` waits for the sweep above; its record replaces this paragraph.
+By the source-patch recipe (`docs/landing-page-builder.md` §6).
+
+### 1. The fix — `main` 70248d7 → b98331f
+
+- **Artifact**: a worktree from `origin/main` 70248d7 with the three files of the change (the two views and the
+  new test) checked out from the branch. No migration, no frontend source, no rebuilt SPA, nothing under `app/`
+  or `public/`. Parity: the artifact's tree is the tree of the branch's commit 9fa9d60, file for file.
+- **Checks on the artifact**: the table under "Tests".
+- **Push**: `deploy/widget-query-values` → `main` at **08:51:40 UTC**.
+- **CI and production after the push**: being watched as this draft was committed (CI run
+  https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47301229791); their record replaces this line.
 
 Production before the deploy, read at 08:42 UTC in Chromium through the session's proxy: both
 `https://app.hexa-tech.uk/booking-widget?prefill_name=…` and `…/services-widget?source=…` with `<!--<script>`
