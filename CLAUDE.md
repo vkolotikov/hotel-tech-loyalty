@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-03g-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -89,6 +89,10 @@ or add the next dated one, at the end of a session.
   `App\Support\QueryString` (`parse`, `text`), never a bare `parse_str()` nor a `(string)` cast of one of its values:
   PHP warns about a deeply nested key only where `display_errors` is off — production — and every warning here is an
   exception (Nightwatch #37, 2026-12-03). `tests/Unit/Support/QueryStringTest` refuses a bare call under `app/`.
+- A value handed to Blade's `@json` has no comma inside it: take it into a variable first, then `@json($value)` or
+  `@json($value, $flags)`. Blade splits the argument at commas, so `@json(request('x', ''))` silently loses the HEX
+  escaping (2026-12-04: a link with `<!--<script>` left the public widgets' script unrun) and an inline array no
+  longer compiles (Nightwatch #17, #18). `tests/Feature/Security/WidgetQueryValueScriptTest` refuses one in any view.
 
 ## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
 
