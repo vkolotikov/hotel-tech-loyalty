@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04b-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04c-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -42,6 +42,11 @@ or add the next dated one, at the end of a session.
   checks still decide: a failing test, a parity difference or a failed content check stops the deploy.
 - Commit messages end with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>` (or the current
   model's name).
+- One job, one session (2026-12-04: two task cards were started as sessions while a third session was asked for the
+  same two jobs, and three wrote the same fixes). Before starting a job a task card describes, and again before a
+  deploy, list the account's sessions and the repository's newest `claude/*` branches. The session already on the
+  job ships it; the other says so (a message between sessions) and stops. `git fetch origin main` straight before
+  the push is the last guard: a `main` that moved means read what came in before anything else.
 - A package upgrade moves what it was asked to move (2026-12-03): `composer update <package> --with-dependencies
   --minimal-changes` — without the last flag one framework advisory moved 54 packages, Symfony to a new minor among
   them — written by a Composer no older than the lock's own (`plugin-api-version` at its foot; an older one strips
@@ -93,6 +98,8 @@ or add the next dated one, at the end of a session.
   `@json($value, $flags)`. Blade splits the argument at commas, so `@json(request('x', ''))` silently loses the HEX
   escaping (2026-12-04: a link with `<!--<script>` left the public widgets' script unrun) and an inline array no
   longer compiles (Nightwatch #17, #18). `tests/Feature/Security/WidgetQueryValueScriptTest` refuses one in any view.
+  Flags given by hand for a value a visitor wrote keep `JSON_PARTIAL_OUTPUT_ON_ERROR`: without it bytes that are not
+  UTF-8 write nothing, and the page's script does not parse.
 - An insert that may lose a race to another request (a unique index decides) runs in its own `DB::transaction` — a
   savepoint — before the winner's row is read again (`TierNames::writing`, `MessengerDispatcher::insertOrWinner`,
   2026-12-04): on PostgreSQL a refused statement aborts the transaction around it and the re-read fails with
@@ -767,3 +774,8 @@ or add the next dated one, at the end of a session.
 ## Secrets
 
 Never echo credential values. `.env` is local; production settings live in Laravel Cloud.
+
+This repository is public (2026-12-04). A handoff, a commit message or a comment here says what was done to this
+application. A fault somebody could use while production does not have the fix, and anything about the state of
+another application's production (the billing application, Card builder), goes into a private place — that
+application's own repository, the Nightwatch issue, the session's closing message — and is only pointed at from here.
