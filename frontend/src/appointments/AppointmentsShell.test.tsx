@@ -358,10 +358,13 @@ describe('AppointmentsShell on the Appointments plan', () => {
     expect(html).toContain('page body')
   })
 
-  it('says HexaTech puts a lapsed subscription right, with no button to the full admin', () => {
+  it('says where a plan that is not active is started again, with no button to the full admin', () => {
     auth.user = planUser
     const html = render({ data: undefined, isError: true, error: refused('subscription_required') })
-    expect(html).toContain('Contact HexaTech to restore it.')
+    // Until 2026-12-04 this said "Contact HexaTech to restore it" above the button to Plan & products.
+    expect(html).toContain('Start it again in Plan &amp; products.')
+    expect(html).not.toContain('Contact HexaTech')
+    expect(html).toContain('href="/account/products"')
     expect(html).not.toContain('Billing')
     expect(html).not.toContain('Open the full admin')
     expect(html).not.toContain('href="/"')

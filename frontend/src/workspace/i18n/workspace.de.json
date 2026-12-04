@@ -40,7 +40,9 @@
     },
     "more_areas": "Weitere Bereiche",
     "plan": "Tarif & Produkte",
-    "team": "Team"
+    "team": "Team",
+    "trial_until": "Kostenloser Test bis {{date}}",
+    "trial_packages": "Pakete ansehen"
   },
   "pulse": {
     "label": "Jetzt vor Ort",

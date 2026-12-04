@@ -48,6 +48,16 @@
 [data-loyalty] .l-ov-crumb { display: flex; align-items: center; gap: 12px; color: var(--l-ov-secondary); min-width: 0; font-size: 14px; }
 [data-loyalty] .l-ov-crumb span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-loyalty] .l-ov-search { margin-left: auto; border: 1px solid var(--l-ov-border); background: var(--l-ov-side); border-radius: 8px; min-height: 40px; padding: 8px 12px; color: var(--l-ov-muted); display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 264px; }
+/* The free trial's end and the way to the packages (owner 2026-12-04): a quiet pill before the search; in the phone's
+   account menu the same line, full width. */
+[data-loyalty] .l-ov-trial { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--l-ov-border); border-radius: 999px; background: var(--l-ov-side); color: var(--l-ov-secondary); font-size: 13px; line-height: 20px; white-space: nowrap; min-width: 0; }
+[data-loyalty] .l-ov-trial b { color: var(--l-ov-cyan); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+[data-loyalty] .l-ov-trial-bar { margin-left: auto; }
+[data-loyalty] .l-ov-trial-bar + .l-ov-search { margin-left: 0; }
+[data-loyalty] .l-ov-trial-menu { flex-wrap: wrap; row-gap: 2px; border-radius: 12px; }
+/* A plan that is not active: the page is a flex column, so the way to Plan & products keeps its own width. */
+[data-loyalty] .l-ov-lapsed-button { align-self: flex-start; display: inline-flex; align-items: center; }
+[data-loyalty] [data-lapsed] > p { max-width: 640px; color: var(--l-ov-secondary); }
 [data-loyalty] .l-ov-page { padding: 32px; display: flex; flex-direction: column; gap: 20px; }
 [data-loyalty] .l-ov-page-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 [data-loyalty] .l-ov-page-heading p { margin-top: 4px; }
@@ -169,6 +179,7 @@
   [data-loyalty] .l-ov-nav-item:hover { background: var(--l-ov-raised); }
 }
 @media (max-width: 1199px) {
+  [data-loyalty] .l-ov-trial-bar b { display: none; }
   [data-loyalty] .l-ov-page { padding: 24px; }
   [data-loyalty] .l-ov-daily { grid-template-columns: 1fr; }
   [data-loyalty] .l-ov-member-card,[data-loyalty] .l-ov-diagonal { display: none; }

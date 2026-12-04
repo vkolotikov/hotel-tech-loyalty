@@ -6,7 +6,7 @@ import { Fragment } from 'react'
 import { groupOf } from '../options/groups'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid, Users, Inbox, Crown, Sparkles, Gift, CalendarDays, Mail, BarChart3, CreditCard, ScanLine, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LayoutGrid, Users, Inbox, Crown, Sparkles, Gift, CalendarDays, Mail, BarChart3, CreditCard, ScanLine, PanelLeftClose, PanelLeftOpen, Clock } from 'lucide-react'
 import { FrameFooter, PhoneMenu } from '../../workspace/shell/FrameFooter'
 import { markShell } from '../../workspace/lib/shellMark'
 import { accentStyle, accentTokens, LOYALTY_SURFACES } from '../../workspace/theme/accent'
@@ -20,7 +20,7 @@ import { useLook } from '../lib/look'
 import { failureOf } from '../lib/api'
 import { onShortcuts } from '../lib/shortcuts'
 import { FULL_ADMIN } from '../lib/links'
-import { useModuleLinks } from '../../workspace/lib/useModuleLinks'
+import { useModuleLinks, useTrialNotice } from '../../workspace/lib/useModuleLinks'
 import { LoyaltyShortcuts } from '../ui/LoyaltyShortcuts'
 import { overviewAssets as assets } from './assets'
 import { OverviewButton, OverviewDialog, OverviewRecovery, OverviewSkeleton } from './OverviewUI'
@@ -78,6 +78,10 @@ export function OverviewShell({ children }: { children: ReactNode }) {
   const context = useLoyalty()
   // On modules (owner 2026-11-02): no full admin; the other workspaces bought and Plan & products instead.
   const modules = useModuleLinks('loyalty')
+  // In a free trial nobody has paid for yet (owner 2026-12-04): the top bar says until when, with the way to the packages;
+  // on a phone the same line opens the account menu.
+  const trial = useTrialNotice()
+  const trialLink = (place: 'bar' | 'menu') => trial && <Link to={trial.to} data-trial-notice={place} aria-label={trial.label} className={`l-ov-trial l-ov-trial-${place}`} onClick={() => setMenu(false)}><Clock size={14} aria-hidden /><span>{trial.until}</span><b>{trial.packages}</b></Link>
   const { data: boot } = context
   const look = useLook()
   const navigate = useNavigate()
@@ -89,6 +93,8 @@ export function OverviewShell({ children }: { children: ReactNode }) {
   const code = failureOf(context.error).code
   const denied = [401, 402, 403].includes(failureOf(context.error).status)
   const ready = Boolean(boot) && !denied
+  // On modules, the subscription check refused: the trial ended or the plan lapsed. The customer starts it again.
+  const lapsed = code === 'subscription_required' && modules.onModules
   const can = ready ? boot?.staff.can : undefined
   const slim = look.rail === 'slim'
   useLayoutEffect(() => markShell(document.documentElement, 'loyalty'), [])
@@ -123,15 +129,17 @@ export function OverviewShell({ children }: { children: ReactNode }) {
       <div className="l-ov-sidebar-foot"><Link className="l-ov-button" to="/loyalty/scan">{say('scan')}</Link><FrameFooter {...foot} /></div>
     </aside>
     <div className="l-ov-main-frame">
-      {<MobileHeader name={boot?.organization.name ?? say('workspace')} person={boot?.staff.name ?? ''} onAccount={() => setMenu(true)} />}<header className="l-ov-topbar"><OverviewButton className="l-ov-menu-button" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label={say('menu')}>☰</OverviewButton><strong className="l-ov-mobile-brand">hexa</strong><div className="l-ov-crumb">{ready && <><span>{boot?.organization.name}</span><span>/</span></>}<span aria-current="page">{sectionName}</span></div><button ref={searchRef} className="l-ov-search" onClick={() => setFind(true)} disabled={!ready} aria-label={say('search')} aria-haspopup="dialog"><img src={assets.search} alt="" /><span>{say('search')}</span></button></header>
+      {<MobileHeader name={boot?.organization.name ?? say('workspace')} person={boot?.staff.name ?? ''} onAccount={() => setMenu(true)} />}<header className="l-ov-topbar"><OverviewButton className="l-ov-menu-button" onClick={() => setMenu(true)} aria-haspopup="dialog" aria-label={say('menu')}>☰</OverviewButton><strong className="l-ov-mobile-brand">hexa</strong><div className="l-ov-crumb">{ready && <><span>{boot?.organization.name}</span><span>/</span></>}<span aria-current="page">{sectionName}</span></div>{trialLink('bar')}<button ref={searchRef} className="l-ov-search" onClick={() => setFind(true)} disabled={!ready} aria-label={say('search')} aria-haspopup="dialog"><img src={assets.search} alt="" /><span>{say('search')}</span></button></header>
       <main ref={main} tabIndex={-1} className="l-ov-main">
         {!ready && context.isLoading && <div className="l-ov-page"><OverviewSkeleton rows={6} /></div>}
-        {!ready && context.isError && <div className="l-ov-page"><h1>{say('unavailableOverview')}</h1><OverviewRecovery forbidden={denied} onRetry={context.refetch} busy={context.isLoading} />{modules.onModules ? <Link className="l-ov-link" to="/account/products">{t('workspace.shell.plan', 'Plan & products')}</Link> : <Link className="l-ov-link" to={FULL_ADMIN}>{t('loyalty.shell.open_full_admin', 'Open the full admin')}</Link>}{code === 'subscription_required' && modules.onModules && <p>{t('loyalty.shell.lapsed', 'Your HexaTech plan is not active. Start it again in Plan & products; your members and their points are unchanged.')}</p>}{code === 'workspace_disabled' && <p>{t('loyalty.shell.switched_off', 'HexaTech Loyalty has been switched off for your organisation. Your members and their points are unchanged.')}</p>}</div>}
+        {/* A plan that is not active (a trial that ended) is not "no access": it says so, with the way to start it again. */}
+        {!ready && context.isError && lapsed && <div className="l-ov-page" data-lapsed=""><h1>{t('loyalty.shell.lapsed_title', 'Your plan is not active')}</h1><p>{t('loyalty.shell.lapsed', 'Your HexaTech plan is not active. Start it again in Plan & products; your members and their points are unchanged.')}</p><Link className="l-ov-button l-ov-primary l-ov-lapsed-button" to="/account/products">{t('workspace.shell.plan', 'Plan & products')}</Link></div>}
+        {!ready && context.isError && !lapsed && <div className="l-ov-page"><h1>{say('unavailableOverview')}</h1><OverviewRecovery forbidden={denied} onRetry={context.refetch} busy={context.isLoading} />{modules.onModules ? <Link className="l-ov-link" to="/account/products">{t('workspace.shell.plan', 'Plan & products')}</Link> : <Link className="l-ov-link" to={FULL_ADMIN}>{t('loyalty.shell.open_full_admin', 'Open the full admin')}</Link>}{code === 'workspace_disabled' && <p>{t('loyalty.shell.switched_off', 'HexaTech Loyalty has been switched off for your organisation. Your members and their points are unchanged.')}</p>}</div>}
         {ready && <PageBoundary message={say('unavailableOverview')} reload={say('retry')}><div className={utility ? 'l-utility-content' : undefined} key={`${boot?.organization.id}:${boot?.staff.id}`}>{children}</div></PageBoundary>}
       </main>
     </div>
     {ready && <MobileNav />}
-    {menu && <OverviewDialog kind="menu" title={say('menu')} onClose={() => setMenu(false)}><div className="l-ov-workspace"><strong>{boot?.organization.name}</strong><small>{say('workspace')}</small></div>{links}<Link to="/loyalty/scan" className="l-ov-button" onClick={() => setMenu(false)}>{say('scan')}</Link><PhoneMenu {...foot} /></OverviewDialog>}
+    {menu && <OverviewDialog kind="menu" title={say('menu')} onClose={() => setMenu(false)}>{trialLink('menu')}<div className="l-ov-workspace"><strong>{boot?.organization.name}</strong><small>{say('workspace')}</small></div>{links}<Link to="/loyalty/scan" className="l-ov-button" onClick={() => setMenu(false)}>{say('scan')}</Link><PhoneMenu {...foot} /></OverviewDialog>}
     {ready && <><LoyaltyFind open={find} onClose={() => setFind(false)} onRun={run} actions={findList} fallbackFocus={[searchRef, main]} /><LoyaltyShortcuts open={help} onClose={() => setHelp(false)} modKey="Ctrl" fallbackFocus={[searchRef, main]} /></>}
   </div></OverviewLookContext.Provider>
 }

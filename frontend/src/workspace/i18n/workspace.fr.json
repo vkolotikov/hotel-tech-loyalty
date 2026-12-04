@@ -40,7 +40,9 @@
     },
     "more_areas": "Autres rubriques",
     "plan": "Offre et produits",
-    "team": "Équipe"
+    "team": "Équipe",
+    "trial_until": "Essai gratuit jusqu’au {{date}}",
+    "trial_packages": "Voir les formules"
   },
   "pulse": {
     "label": "En ce moment sur place",

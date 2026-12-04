@@ -17,6 +17,8 @@ import { sessionBoundTask } from '../lib/sessionBoundTask'
 import { IndustryTiles } from './IndustryTiles'
 import { accountStepProblem, authPath, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
 import { countryName, DIAL_CODES, flagOf, fullPhone, guessCountry } from '../lib/dialCodes'
+import { packageWords, wantsPackages } from './productPackages'
+import { ProductPackages } from './PackageCards'
 
 /**
  * Industry Platform Plan Phase 2 — registration captures industry at
@@ -831,8 +833,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
         <div className="relative z-10 w-full max-w-[440px] flex justify-end">
           <InlineLangPicker i18n={i18n} />
         </div>
-        <div className="relative z-10 mt-2 mb-6 flex justify-center">
+        <div className="relative z-10 mt-2 mb-3 flex justify-center">
           <BrandMark onClick={() => navigate(authPath(product, 'login'))} compact brand={productWords.brand} monogram={productWords.monogram} />
+        </div>
+        {/* Which tool this trial is for: the logo is the suite's picture and named the product only to a screen reader. */}
+        <div data-trial-product={product} className="relative z-10 mb-5 text-center">
+          <p className="text-lg font-semibold leading-tight text-white">{productWords.brand}</p>
+          <p className="mt-0.5 text-sm text-slate-400">{productWords.badge}</p>
         </div>
 
         <main className="relative z-10 w-full max-w-[440px] rounded-2xl border border-white/8 bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-8 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)]">
@@ -936,7 +943,12 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
             </>
           )}
         </main>
+        {!productUnavailable && (
+          <ProductPackages product={product} brand={productWords.brand} plans={modulePlans} trialDays={trialDays} startOpen={wantsPackages(location.search)} />
+        )}
         <p className="relative z-10 mt-6 text-center text-xs text-slate-500">
+          <button onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300">{packageWords(t).allTools}</button>
+          <span aria-hidden="true"> · </span>
           {shared.fullSuite}{' '}
           <button onClick={() => { navigate('/register'); setError('') }} className="text-blue-400 hover:text-blue-300">{shared.seePlans}</button>
         </p>
@@ -1379,6 +1391,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 <button onClick={() => { navigate(authPath(product, 'login')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.register.sign_in', 'Sign in')}</button>
               </p>
             </>
+          )}
+          {/* The full suite's sign-up names the tools sold on their own (owner 2026-12-04), at the business-type step too. */}
+          {view === 'trial' && !product && (
+            <p data-one-tool="" className="mt-3 text-center text-sm text-slate-400">
+              {packageWords(t).oneTool}{' '}
+              <button type="button" onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{packageWords(t).allTools}</button>
+            </p>
           )}
 
           {/* ── Forgot password ─────────────────────────────── */}

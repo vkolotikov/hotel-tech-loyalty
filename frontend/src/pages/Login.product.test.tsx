@@ -77,6 +77,32 @@ describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02
     expect(html).toContain('Language:')
   })
 
+  it('says which tool the trial is for and keeps its packages one press away (owner 2026-12-04)', () => {
+    const html = render('/content/register', 'content')
+    // The logo is the suite's picture: the product is named in words under it, with what it is.
+    expect(html).toMatch(/data-trial-product="content"[^>]*><p[^>]*>HexaTech Content<\/p><p[^>]*>AI social media planner<\/p>/)
+    expect(html).toMatch(/aria-expanded="false"[^>]*>See packages/)
+    expect(html).not.toContain('data-packages')
+    // The way to the other tools, beside the way to the full suite.
+    expect(html).toContain('All HexaTech tools')
+    expect(html).toContain('Looking for the full HexaTech suite?')
+  })
+
+  it('opens the packages from the first paint for ?packages=1', () => {
+    const html = render('/loyalty/register?packages=1', 'loyalty')
+    expect(html).toMatch(/aria-expanded="true"[^>]*>Hide packages/)
+    expect(html).toContain('data-packages="loyalty"')
+    expect(html).toContain('Your 7-day trial runs on Standard.')
+    // The sign-up itself is unchanged: still step 1 of the same card.
+    expect(html).toContain('data-trial-step="1"')
+  })
+
+  it('tells the full suite\'s sign-up about the tools sold on their own, and no product\'s sign-in', () => {
+    expect(render('/register')).toMatch(/data-one-tool=""[^>]*>Only need one tool\?[\s\S]*?All HexaTech tools/)
+    expect(render('/login')).not.toContain('data-one-tool')
+    expect(render('/loyalty/login', 'loyalty')).not.toContain('data-one-tool')
+  })
+
   it('shows the same two-step card on HexaTech Loyalty\'s register page', () => {
     const html = render('/loyalty/register', 'loyalty')
     expect(html).toContain('Start your 7-day free trial')

@@ -1,4 +1,4 @@
-import { moduleHome, showsWorkspaceLink, type LandingUser } from '../../workspace/lib/landing'
+import { moduleHome, moduleRedirect, showsWorkspaceLink, type LandingUser } from '../../workspace/lib/landing'
 
 // The generic half lives in the shared core; its old importers keep importing it from here.
 export { landingPath, loginPath, loginPathAfterExpiry, safeRedirect } from '../../workspace/lib/landing'
@@ -24,9 +24,12 @@ export function isAppointmentsOnly(user: LandingUser | null | undefined): boolea
   return user?.user_type !== 'member' && user?.workspaces?.appointments?.only === true
 }
 
-/** Where the full admin sends a user it does not serve (any organisation on modules): its workspace; null for everyone it does. */
-export function fullAdminRedirect(user: LandingUser | null | undefined): string | null {
-  return moduleHome(user)
+/**
+ * Where the full admin sends a user it does not serve (any organisation on modules): its workspace, or from the
+ * Billing address its Plan & products (`pathname`, 2026-12-04); null for everyone it does serve.
+ */
+export function fullAdminRedirect(user: LandingUser | null | undefined, pathname?: string): string | null {
+  return pathname === undefined ? moduleHome(user) : moduleRedirect(user, pathname)
 }
 
 /** The same user, known from now on to be appointments-only: a session that signed in before the plan changed and whose sign-in answer could not be read again. */

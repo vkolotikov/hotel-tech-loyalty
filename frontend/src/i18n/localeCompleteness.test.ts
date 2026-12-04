@@ -52,6 +52,11 @@ const SCAN_TARGETS = [
   path.join(SRC_DIR, 'pages/productSignup.ts'),
   path.join(SRC_DIR, 'pages/AccountProducts.tsx'),
   path.join(SRC_DIR, 'pages/AccountTeam.tsx'),
+  // The tools' packages, shown before one is chosen, and the list of all five tools (2026-12-04).
+  path.join(SRC_DIR, 'pages/productPackages.ts'),
+  path.join(SRC_DIR, 'pages/PackageCards.tsx'),
+  path.join(SRC_DIR, 'pages/AccountSubscribe.tsx'),
+  path.join(SRC_DIR, 'pages/Tools.tsx'),
   // The full admin's task drawer, redesigned on 2026-11-09 (its words had been in English in every language).
   path.join(SRC_DIR, 'components/TaskDrawer.tsx'),
   // The full admin's dashboard and menu, rebuilt on 2026-11-09.

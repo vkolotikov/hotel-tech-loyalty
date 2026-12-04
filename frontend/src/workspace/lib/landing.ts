@@ -11,12 +11,13 @@ export type WorkspaceName = 'appointments' | 'content' | 'loyalty' | 'crm' | 'ti
 export interface LandingUser {
   user_type?: string
   loyalty_scan_only?: boolean
+  // `trial_end`: on modules, the end of a free trial nobody has paid for yet (Organization::openTrialEnd, 2026-12-04).
   workspaces?: {
-    appointments?: { landing?: boolean; has_services?: boolean; only?: boolean }
-    content?: { landing?: boolean; only?: boolean }
-    loyalty?: { landing?: boolean; only?: boolean }
-    crm?: { landing?: boolean; only?: boolean }
-    time?: { landing?: boolean; only?: boolean }
+    appointments?: { landing?: boolean; has_services?: boolean; only?: boolean; trial_end?: string }
+    content?: { landing?: boolean; only?: boolean; trial_end?: string }
+    loyalty?: { landing?: boolean; only?: boolean; trial_end?: string }
+    crm?: { landing?: boolean; only?: boolean; trial_end?: string }
+    time?: { landing?: boolean; only?: boolean; trial_end?: string }
   }
 }
 
@@ -47,6 +48,40 @@ export function moduleHome(user: LandingUser | null | undefined): string | null 
   const held = planModules(user)
   if (!held) return null
   return `/${held.find(name => user?.workspaces?.[name]?.landing === true) ?? held[0]}`
+}
+
+/**
+ * The end of the free trial of an organisation on modules while it is still ahead and nothing is paid for: what every
+ * workspace says at its top, with the way to the packages (owner 2026-12-04). The server leaves it out once a card is
+ * saved; the clock here leaves it out once it has passed (the sign-in answer is kept for days). Null for everyone else.
+ */
+export function openTrialEnd(user: LandingUser | null | undefined, now: Date = new Date()): string | null {
+  const end = (planModules(user) ?? []).map(name => user?.workspaces?.[name]?.trial_end).find(Boolean)
+  if (!end) return null
+  const at = new Date(end).getTime()
+  return Number.isNaN(at) || at <= now.getTime() ? null : end
+}
+
+/** Where the trial notice leads: Plan & products with the packages open. */
+export const SUBSCRIBE_PAGE = '/account/products?subscribe=1'
+
+/** The full admin's Billing page. Billing's emails ("Choose a plan", "Manage billing") link to it for every customer. */
+const BILLING_PAGE = /^\/billing(\/|\?|$)/
+
+/**
+ * Where a full-admin address sends staff of an organisation on modules (null for everyone the full admin serves):
+ * Billing is their Plan & products — the page where they pay — and everything else their workspace. Before
+ * 2026-12-04 the trial reminder's "Choose a plan" landed a tool's customer on the workspace's first screen.
+ */
+export function moduleRedirect(user: LandingUser | null | undefined, pathname: string): string | null {
+  const home = moduleHome(user)
+  if (!home) return null
+  return BILLING_PAGE.test(pathname) ? '/account/products' : home
+}
+
+/** The sign-in a signed-out visit to a full-admin address goes to: Billing is come back to (an email's link), the rest is not. */
+export function fullAdminLogin(pathname: string): string {
+  return BILLING_PAGE.test(pathname) ? '/login?redirect=%2Fbilling' : '/login'
 }
 
 /**
@@ -99,7 +134,7 @@ export function landingPath(user: LandingUser | null | undefined, fallback: stri
   if (user?.user_type === 'member') return '/portal'
   if (user?.loyalty_scan_only) return '/loyalty/partner'
   const held = planModules(user)
-  if (held) return held.some(name => pageOf(name).test(fallback)) || ACCOUNT_PAGE.test(fallback) ? fallback : moduleHome(user)!
+  if (held) return held.some(name => pageOf(name).test(fallback)) || ACCOUNT_PAGE.test(fallback) ? fallback : moduleRedirect(user, fallback)!
   if (fallback === '/' && user?.workspaces?.appointments?.landing === true) return '/appointments'
   if (fallback === '/' && user?.workspaces?.content?.landing === true) return '/content'
   if (fallback === '/' && user?.workspaces?.loyalty?.landing === true) return '/loyalty'

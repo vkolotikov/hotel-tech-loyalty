@@ -90,7 +90,7 @@ export function AccountTeam() {
         {notice && <p role="status" className="rounded-lg border border-green-600/30 bg-green-600/10 px-4 py-3 text-sm text-green-800">{notice}</p>}
         {error && (
           <p role="alert" className="rounded-lg border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm text-red-800">
-            {error} {limited && <Link to="/account/products" className="font-medium underline">{t('workspace.shell.plan', 'Plan & products')}</Link>}
+            {error} {limited && <Link to="/account/products" className="font-medium underline">{t('account.products.title', 'Plan & products')}</Link>}
           </p>
         )}
 

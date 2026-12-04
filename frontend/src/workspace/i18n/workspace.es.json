@@ -40,7 +40,9 @@
     },
     "more_areas": "Más secciones",
     "plan": "Plan y productos",
-    "team": "Equipo"
+    "team": "Equipo",
+    "trial_until": "Prueba gratuita hasta el {{date}}",
+    "trial_packages": "Ver paquetes"
   },
   "pulse": {
     "label": "Ahora en el establecimiento",

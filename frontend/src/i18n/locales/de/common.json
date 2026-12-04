@@ -434,6 +434,25 @@
         "register_title": "Starten Sie Ihre Testphase von HexaTech Time Planner",
         "trial_banner": "Ihre Testphase umfasst alles in HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Anmelden"
+      },
+      "packages": {
+        "see": "Pakete ansehen",
+        "hide": "Pakete ausblenden",
+        "title": "{{product}}: Pakete und Preise",
+        "from": "Ab {{price}} pro Monat",
+        "then_from": "Danach ab {{price}} pro Monat.",
+        "trial_mark": "Ihr Test",
+        "trial_note": "Ihr {{days}}-Tage-Test läuft im Paket Standard. Lite, Standard oder Pro wählen Sie beim Abschluss; vorher wird nichts berechnet.",
+        "monthly": "Monatlich",
+        "yearly": "Jährlich",
+        "not_included": "Nicht enthalten",
+        "start_trial": "Kostenlos testen",
+        "sign_in": "Anmelden",
+        "all_tools": "Alle HexaTech-Tools",
+        "one_tool": "Sie brauchen nur ein Tool?",
+        "tools_title": "HexaTech-Tools",
+        "tools_heading": "Wählen Sie das Tool, das Sie brauchen",
+        "tools_sub": "Jedes funktioniert für sich. Testen Sie kostenlos und buchen Sie danach nur dieses Tool. Ein weiteres können Sie jederzeit hinzufügen."
       }
     }
   },
@@ -3819,7 +3838,8 @@
         "trial": "Kostenloser Test bis {{date}}",
         "active": "Aktiv",
         "overdue": "Zahlung überfällig: Aktualisieren Sie Ihre Karte, um den Zugang zu behalten",
-        "ended": "Beendet: Starten Sie Ihren Tarif neu, um Ihren Arbeitsbereich zu nutzen"
+        "ended": "Beendet: Starten Sie Ihren Tarif neu, um Ihren Arbeitsbereich zu nutzen",
+        "trial_card": "Kostenloser Test bis {{date}}. Ihre Karte ist gespeichert: Die erste Zahlung erfolgt dann."
       },
       "blurb": {
         "appointments": "Kalender, Online-Buchung und Kundenakten",
@@ -3850,7 +3870,21 @@
       "confirm_remove_button": "{{product}} entfernen",
       "more_a_month": "+{{price}} im Monat",
       "less_a_month": "−{{price}} im Monat",
-      "over_limit_booking": "Dieses Paket erlaubt {{limit}} buchbare Teammitglieder, und Sie haben {{count}} aktive. Wählen Sie ein größeres Paket oder schalten Sie zuerst einige im Setup aus."
+      "over_limit_booking": "Dieses Paket erlaubt {{limit}} buchbare Teammitglieder, und Sie haben {{count}} aktive. Wählen Sie ein größeres Paket oder schalten Sie zuerst einige im Setup aus.",
+      "subscribe": {
+        "open": "Paket wählen und abonnieren",
+        "title": "Wählen Sie Ihr Paket",
+        "title_view": "Pakete und Preise",
+        "current": "Aktuell",
+        "legend": "{{product}}: Paket wählen",
+        "not_online": "Diese Auswahl kann noch nicht online gekauft werden. Wählen Sie eine andere oder kontaktieren Sie HexaTech.",
+        "total_yearly": "{{plan}}: {{price}} im Jahr ({{save}})",
+        "total_monthly": "{{plan}}: {{price}} pro Monat",
+        "note_trial": "Ihre Karte wird erst belastet, wenn Ihr kostenloser Test am {{date}} endet. Sie können jederzeit kündigen.",
+        "note_ended": "Sie zahlen auf der sicheren Seite von Stripe. Ihr Arbeitsbereich öffnet sich wieder, sobald die Zahlung eingegangen ist.",
+        "pay": "Weiter zur Zahlung"
+      },
+      "confirming": "Ihre Zahlung wird bestätigt…"
     },
     "team": {
       "manage_partner": "Partnerzugang verwalten",
