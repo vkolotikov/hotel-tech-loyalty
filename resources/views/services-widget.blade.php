@@ -330,6 +330,24 @@ img{max-width:100%;display:block}
 
 </div>
 
+@php
+// What the link says, read into variables BEFORE it is handed to @json. Blade's @json splits its argument at every
+// comma to find the encoding options, so a request('x', '') handed to it compiled to json_encode(request('x', ''), 512):
+// the default escaping of < > & ' " was gone, and a link carrying "<!--<script>" in one of these values put the
+// browser's parser into a state where this page's own script never ran (owner's word 2026-12-04). The flags are the
+// directive's own defaults plus the one those lines always had by accident and must keep: a value that is not valid
+// UTF-8 is written as null, never as nothing, which would be a syntax error for the whole script.
+// (This block starts its line and says its piece in PHP comments, so the page gains no byte: the fixture of
+// ServicesWidgetDepositPageTest holds it to that.)
+$queryJson      = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+$presetCategory = request('category', '');
+$presetService  = request('service', '');
+$presetMaster   = request('master', '');
+$prefillName    = request('prefill_name', '');
+$prefillEmail   = request('prefill_email', '');
+$prefillPhone   = request('prefill_phone', '');
+$sourceTag      = request('source', 'widget');
+@endphp
 <script>
 (function () {
   'use strict'
@@ -340,19 +358,19 @@ img{max-width:100%;display:block}
     apiBase: @json($apiBase),
     lang: @json($lang),
     initialColor: @json($color ? \App\Support\CssColor::safe($color) : ''),
-    presetCategory: @json(request('category', '')),
-    presetService: @json(request('service', '')),
+    presetCategory: @json($presetCategory, $queryJson),
+    presetService: @json($presetService, $queryJson),
     // Template fidelity phase 6.2 — a landing page's "Book with <name>"
     // link lands here with the practitioner already chosen. Numeric id of
     // a master in this org's config; anything else is ignored below.
-    presetMaster: @json(request('master', '')),
+    presetMaster: @json($presetMaster, $queryJson),
     // Prefill from query params — used when the widget is loaded inside
     // the member mobile app's WebView, so the guest doesn't have to retype
     // their name/email/phone. All three are optional.
-    prefillName:  @json(request('prefill_name',  '')),
-    prefillEmail: @json(request('prefill_email', '')),
-    prefillPhone: @json(request('prefill_phone', '')),
-    source:       @json(request('source', 'widget')),
+    prefillName:  @json($prefillName, $queryJson),
+    prefillEmail: @json($prefillEmail, $queryJson),
+    prefillPhone: @json($prefillPhone, $queryJson),
+    source:       @json($sourceTag, $queryJson),
   }
 
   /* Industry Platform Plan Phase 9.x — per-industry vocabulary for the

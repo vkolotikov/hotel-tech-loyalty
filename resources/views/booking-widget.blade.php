@@ -392,6 +392,20 @@ body.calendar-open{overflow:hidden}
   </div>
 </div>
 
+@php
+// What the link says, read into variables BEFORE it is handed to @json. Blade's @json splits its argument at every
+// comma to find the encoding options, so a request('x', '') handed to it compiled to json_encode(request('x', ''), 512):
+// the default escaping of < > & ' " was gone, and a link carrying "<!--<script>" in one of these values put the
+// browser's parser into a state where this page's own script never ran (owner's word 2026-12-04). The flags are the
+// directive's own defaults plus the one those lines always had by accident and must keep: a value that is not valid
+// UTF-8 is written as null, never as nothing, which would be a syntax error for the whole script.
+// (This block starts its line and says its piece in PHP comments, so the page gains no byte.)
+$queryJson    = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_PARTIAL_OUTPUT_ON_ERROR;
+$prefillName  = request('prefill_name', '');
+$prefillEmail = request('prefill_email', '');
+$prefillPhone = request('prefill_phone', '');
+$sourceTag    = request('source', '');
+@endphp
 <script>
 ;(function(){
 'use strict';
@@ -404,12 +418,12 @@ var CURRENCY = 'EUR';
 
 /* --- Prefill from query params (used when widget is loaded inside the
        member mobile app's WebView so the guest doesn't retype contact info) */
-var PREFILL_NAME  = @json(request('prefill_name', ''));
-var PREFILL_EMAIL = @json(request('prefill_email', ''));
-var PREFILL_PHONE = @json(request('prefill_phone', ''));
+var PREFILL_NAME  = @json($prefillName, $queryJson);
+var PREFILL_EMAIL = @json($prefillEmail, $queryJson);
+var PREFILL_PHONE = @json($prefillPhone, $queryJson);
 var PREFILL_FIRST = (PREFILL_NAME || '').trim().split(/\s+/)[0] || '';
 var PREFILL_LAST  = (PREFILL_NAME || '').trim().split(/\s+/).slice(1).join(' ');
-var SOURCE_TAG    = @json(request('source', ''));
+var SOURCE_TAG    = @json($sourceTag, $queryJson);
 
 /* Industry Platform Plan Phase 9 — industry-aware UI vocabulary.
    The /book/{token} route resolves the org's industry and passes a
