@@ -304,7 +304,9 @@ class ChatInboxController extends Controller
                     KnowledgeItem::create([
                         'organization_id' => $orgId,
                         'category_id'     => $category->id,
-                        'question'        => $question,
+                        // Filed under the start of what was asked. A question longer than the column was
+                        // refused by PostgreSQL, caught below, and the correction taught nothing (2026-12-04).
+                        'question'        => mb_substr((string) $question, 0, KnowledgeItem::QUESTION_LENGTH),
                         'answer'          => $validated['corrected_answer'],
                         'keywords'        => [],
                         'priority'        => 10,
