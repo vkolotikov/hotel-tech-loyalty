@@ -30,7 +30,7 @@ class ImageGenerationService
      */
     private ?ClientContract $client = null;
 
-    /** @param \Psr\Http\Client\ClientInterface|null $http a test's transport; nothing binds this interface, and ImageClientTest fails if something does */
+    /** @param \Psr\Http\Client\ClientInterface|null $http a test's transport; nothing binds this interface, and ImageFailureReportTest fails if something does */
     public function __construct(
         protected ContentVisualBriefService $visualBriefService,
         private ?\Psr\Http\Client\ClientInterface $http = null,
