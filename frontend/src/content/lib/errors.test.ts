@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import en from '../i18n/content.en.json'
-import { ERRORS, errorKey } from './errors'
+import { ERRORS, errorKey, worthRetrying } from './errors'
 
 describe('refusal words', () => {
   it('every family has an "unknown", and the English bundle says exactly the fallbacks', () => {
@@ -69,5 +69,24 @@ describe('refusal words after the 5A-2 review', () => {
     expect(errorKey('schedule', 'changed_elsewhere')[0]).toBe('content.schedule.error.changed_elsewhere')
     expect(errorKey('move', 'invalid')).toEqual(['content.move.error.unknown', 'The post could not be moved. Please try again.'])
     expect(errorKey('save', 'version_exists')[1]).toBe('Another version in this group is already for that platform.')
+  })
+})
+
+// Nightwatch #43 (2026-12-04): a picture the provider did not make says which kind of failure it was.
+describe('a failed picture', () => {
+  it('words each kind with what the person can do, and never as the general line', () => {
+    const general = ERRORS.ai.unknown
+    for (const code of ['image_refused', 'image_timeout', 'image_busy', 'image_provider', 'image_setup']) {
+      const [key, text] = errorKey('ai', code)
+      expect(key).toBe(`content.ai.error.${code}`)
+      expect(text).not.toBe(general)
+    }
+    expect(errorKey('ai', 'image_refused')[1]).toContain('Change the guidance')
+    expect(errorKey('ai', 'image_setup')[1]).toContain('Ask an administrator')
+  })
+
+  it('offers "Try again" only where the same request could end differently', () => {
+    expect(['ai_failed', 'image_timeout', 'image_busy', 'image_provider', null, undefined].map(worthRetrying)).toEqual(Array(6).fill(true))
+    expect(['ai_model_unpriced', 'image_setup', 'image_refused'].map(worthRetrying)).toEqual([false, false, false])
   })
 })

@@ -345,7 +345,7 @@ class AsyncWorkTest extends TestCase
         $client = \Mockery::mock(ClientContract::class);
         $client->shouldReceive('images')->andReturn($images);
         $service = app(ImageGenerationService::class);
-        (new \ReflectionProperty($service, 'client'))->setValue($service, $client);
+        $service->withClient($client);
         try {
             $service->generateForPost($post);
             $this->fail('fallback exceeded cap');

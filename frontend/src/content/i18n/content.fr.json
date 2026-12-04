@@ -258,6 +258,11 @@
       "ai_model_unpriced": "Demandez à un administrateur de vérifier la configuration de l’IA avant de réessayer.",
       "ai_budget_used_up": "Le budget IA du mois est épuisé. Vous pouvez toujours écrire vous-même.",
       "ai_failed": "L'IA n'a pas pu terminer. Veuillez réessayer.",
+      "image_refused": "Le service d'images a refusé cette description. Modifiez les consignes ou créez un nouveau brief visuel, puis réessayez.",
+      "image_timeout": "La création de l'image a pris trop de temps. Veuillez réessayer.",
+      "image_busy": "Le service d'images est très sollicité. Veuillez réessayer dans une minute.",
+      "image_provider": "Le service d'images a rencontré un problème. Veuillez réessayer dans quelques minutes.",
+      "image_setup": "Les images ne peuvent pas être créées pour le moment. Demandez à un administrateur de vérifier la configuration de l'IA.",
       "not_found": "Cette publication n'existe plus.",
       "unknown": "L'IA n'a pas pu terminer. Veuillez réessayer."
     }

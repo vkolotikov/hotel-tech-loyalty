@@ -258,6 +258,11 @@
       "ai_model_unpriced": "Ask an administrator to check the AI setup before trying again.",
       "ai_budget_used_up": "This month's AI budget is used up. Writing by hand still works.",
       "ai_failed": "The AI could not finish this. Please try again.",
+      "image_refused": "The image provider refused this description. Change the guidance or make a new visual brief, then try again.",
+      "image_timeout": "The image took too long to make. Please try again.",
+      "image_busy": "The image provider is busy. Please try again in a minute.",
+      "image_provider": "The image provider had a problem. Please try again in a few minutes.",
+      "image_setup": "Images cannot be made right now. Ask an administrator to check the AI setup.",
       "not_found": "This post no longer exists.",
       "unknown": "The AI could not finish this. Please try again."
     }
