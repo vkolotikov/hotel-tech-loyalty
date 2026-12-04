@@ -15,7 +15,7 @@ import { landingPath, safeRedirect } from '../appointments/lib/landing'
 import { AccessOffNotice } from '../components/AccessOffNotice'
 import { sessionBoundTask } from '../lib/sessionBoundTask'
 import { IndustryTiles } from './IndustryTiles'
-import { accountStepProblem, authPath, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
+import { accountStepProblem, authPath, emailFromFragment, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
 import { countryName, DIAL_CODES, flagOf, fullPhone, guessCountry } from '../lib/dialCodes'
 import { packageWords, wantsPackages } from './productPackages'
 import { ProductPackages } from './PackageCards'
@@ -309,7 +309,10 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const initialHasToken = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('token')
   const [view, setView] = useState<View>(pathToView(location.pathname))
   const [ssoLoading, setSsoLoading] = useState(initialHasToken)
-  const [email, setEmail] = useState('')
+  // A landing page's trial form hands the address over in the fragment (emailFromFragment says why not the query).
+  const [email, setEmail] = useState(() => (typeof window !== 'undefined' && pathToView(location.pathname) === 'trial' ? emailFromFragment(window.location.hash) : ''))
+  // Kept from the first draw: the field that takes the focus must not jump while the person types.
+  const [cameWithEmail] = useState(email !== '')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -351,6 +354,10 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const [resetDone, setResetDone] = useState(false)
 
   const navigate = useNavigate()
+  // The address is in the field now: it leaves the address bar and this history entry with the rest of the fragment.
+  useEffect(() => {
+    if (cameWithEmail && location.hash) navigate(location.pathname + location.search, { replace: true })
+  }, [cameWithEmail, location.hash, location.pathname, location.search, navigate])
   const [searchParams] = useSearchParams()
   const { setAuth } = useAuthStore()
   const { t, i18n } = useTranslation()
@@ -860,14 +867,14 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
               <form onSubmit={toBusinessStep} noValidate className="space-y-4">
                 <div>
                   <label htmlFor="trial-email" className={label}>{t('auth.login.email', 'Email')}</label>
-                  <input id="trial-email" name="email" type="email" autoComplete="email" inputMode="email" autoFocus
+                  <input id="trial-email" name="email" type="email" autoComplete="email" inputMode="email" autoFocus={!cameWithEmail}
                     value={email} onChange={e => setEmail(e.target.value.trim().toLowerCase())}
                     placeholder={t('auth.common.email_placeholder', 'you@company.com')} className={field} />
                 </div>
                 <div>
                   <label htmlFor="trial-password" className={label}>{t('auth.login.password', 'Password')}</label>
                   <div className="relative">
-                    <input id="trial-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                    <input id="trial-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoFocus={cameWithEmail}
                       value={password} onChange={e => setPassword(e.target.value)} minLength={8}
                       placeholder={t('auth.common.password_placeholder', 'At least 8 characters')} className={field + ' pr-10'} />
                     <button type="button" onClick={() => setShowPassword(s => !s)}

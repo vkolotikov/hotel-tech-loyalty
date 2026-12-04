@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '../i18n'
-import { authPath, formatMonthly, industryOrder, packageLines, packageSlug, packagesFor, priceFor, productCopy, productHome, signupCodeIsOnItsWay, SIGNUP_PRODUCTS, viewFromPath, type ModulePlan } from './productSignup'
+import { authPath, formatMonthly, industryOrder, packageLines, packageSlug, packagesFor, priceFor, productCopy, productHome, signupCodeIsOnItsWay, SIGNUP_PRODUCTS, viewFromPath, type ModulePlan, emailFromFragment } from './productSignup'
 import { PICKER_INDUSTRIES } from '../lib/industryCopy'
 import { stepIndex } from './radioKeys'
 import {
@@ -258,5 +258,24 @@ describe('a sign-up code asked for again too soon', () => {
     expect(signupCodeIsOnItsWay({ error: 'Please wait before requesting another code.', code_sent: true })).toBe(true)
     expect(signupCodeIsOnItsWay({ error: 'Please wait before requesting another code.' })).toBe(true)
     expect(signupCodeIsOnItsWay(undefined)).toBe(true)
+  })
+})
+
+/**
+ * A landing page's trial form (owner 2026-12-04) sends the visitor on with the address they typed, in the fragment:
+ * it never reaches the server's logs, analytics or a referrer, as a query string would.
+ */
+describe('an email handed over by a landing page', () => {
+  it('reads one address from the fragment, lower-cased as the field keeps it', () => {
+    expect(emailFromFragment('#email=anna%40studio.example')).toBe('anna@studio.example')
+    expect(emailFromFragment('#email=Anna.Owner%2Bcrm%40Studio.Example')).toBe('anna.owner+crm@studio.example')
+    expect(emailFromFragment('#utm=x&email=anna%40studio.example')).toBe('anna@studio.example')
+  })
+
+  it('drops whatever is not one plausible address', () => {
+    for (const hash of ['', '#', '#email=', '#email=anna', '#email=anna%40studio', '#email=a%20b%40studio.example', '#email=%3Cscript%3E%40x.example', '#email=%22a%22%40studio.example', '#other=anna%40studio.example']) {
+      expect(emailFromFragment(hash)).toBe('')
+    }
+    expect(emailFromFragment('#email=' + 'a'.repeat(250) + '%40studio.example')).toBe('')
   })
 })
