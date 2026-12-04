@@ -371,12 +371,8 @@ class TeamController extends Controller
 
         // Don't allow demoting the last super_admin in the org.
         if ($staff->role === 'super_admin' && isset($validated['role']) && $validated['role'] !== 'super_admin') {
-            $remaining = Staff::where('role', 'super_admin')
-                ->where('is_active', true)
-                ->where('id', '!=', $staff->id)
-                ->count();
-            if ($remaining === 0) {
-                return response()->json(['error' => 'Cannot demote the only active super-admin.'], 422);
+            if ($this->otherOwners($staff, $request) === 0) {
+                return response()->json(['error' => 'Cannot demote the only active super-admin.' . $this->invitedOwnersNote($staff)], 422);
             }
         }
 
@@ -424,7 +420,8 @@ class TeamController extends Controller
 
     /**
      * PATCH /v1/admin/team/{id}/deactivate
-     * Soft-deactivate. Same can't-deactivate-last-super-admin guard.
+     * Soft-deactivate. Same can't-deactivate-last-super-admin guard; the
+     * teammate is signed out everywhere (endSessions).
      */
     public function deactivate(Request $request, int $id): JsonResponse
     {
@@ -446,12 +443,8 @@ class TeamController extends Controller
         }
 
         if ($staff->role === 'super_admin') {
-            $remaining = Staff::where('role', 'super_admin')
-                ->where('is_active', true)
-                ->where('id', '!=', $staff->id)
-                ->count();
-            if ($remaining === 0) {
-                return response()->json(['error' => 'Cannot deactivate the only active super-admin.'], 422);
+            if ($this->otherOwners($staff, $request) === 0) {
+                return response()->json(['error' => 'Cannot deactivate the only active super-admin.' . $this->invitedOwnersNote($staff)], 422);
             }
         }
 
@@ -462,6 +455,7 @@ class TeamController extends Controller
             'can_redeem_points','can_manage_offers','can_view_analytics']);
 
         $staff->update(['is_active' => false]);
+        $ended = $this->endSessions($staff);
 
         AuditLog::create([
             'organization_id' => app('current_organization_id'),
@@ -471,7 +465,7 @@ class TeamController extends Controller
             'subject_id'      => $staff->id,
             'description'     => "Deactivated team member (was {$staff->role})",
             'old_values'      => $before,
-            'new_values'      => ['is_active' => false],
+            'new_values'      => ['is_active' => false, ...$ended],
             'ip_address'      => $request->ip(),
         ]);
 
@@ -589,6 +583,62 @@ class TeamController extends Controller
     private static function unsent(string $email): string
     {
         return "The invitation for {$email} is saved, but the email could not be sent. Press Resend to try again.";
+    }
+
+    /**
+     * The owners left to run the organisation once this one no longer is one: active super-admins who have signed
+     * in (owner 2026-12-04). A super-admin who was invited and never accepted used to count, so the only owner who
+     * could sign in was demoted or switched off with nobody able to take their place. Whoever is asking counts as
+     * signed in — they are, whatever their row's stamp says.
+     */
+    private function otherOwners(Staff $staff, Request $request): int
+    {
+        $me = $request->user()?->id;
+
+        return $this->ownersBeside($staff)
+            ->where(fn ($q) => $q->whereNotNull('last_login_at')->when($me, fn ($or) => $or->orWhere('user_id', $me)))
+            ->count();
+    }
+
+    /** What the refusal adds when a super-admin exists who has only been invited: why they do not count. */
+    private function invitedOwnersNote(Staff $staff): string
+    {
+        return $this->ownersBeside($staff)->whereNull('last_login_at')->exists()
+            ? ' Another super-admin has been invited but has not signed in yet.'
+            : '';
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Builder<Staff> */
+    private function ownersBeside(Staff $staff): \Illuminate\Database\Eloquent\Builder
+    {
+        return Staff::where('role', 'super_admin')->where('is_active', true)->where('id', '!=', $staff->id);
+    }
+
+    /**
+     * A switched-off teammate is signed out everywhere and their open invitation stops working (owner 2026-12-04).
+     *
+     * Their tokens used to stay: every admin route refused them, but `auth/me` and `auth/subscription` still
+     * answered, and a phone with the staff app stayed signed in. An invitation not yet accepted would have signed
+     * them in after the switch-off (the claim answers with a token); Resend makes a new one once they are back.
+     * A session that comes from billing is billing's to end: remove the person there too.
+     *
+     * The account's other staff rows are asked first: an old account that is active in another organisation keeps
+     * its tokens. Runs inside the caller's transaction, so a switch-off that fails ends nothing.
+     *
+     * @return array{tokens_removed: int, invitations_ended: int}
+     */
+    private function endSessions(Staff $staff): array
+    {
+        $user = User::withoutGlobalScopes()->find($staff->user_id);
+        if (!$user || Staff::withoutGlobalScopes()->where('user_id', $user->id)->where('is_active', true)->exists()) {
+            return ['tokens_removed' => 0, 'invitations_ended' => 0];
+        }
+
+        return [
+            'tokens_removed'    => (int) $user->tokens()->delete(),
+            'invitations_ended' => (int) EmailVerificationCode::where('user_id', $user->id)->where('purpose', 'claim')
+                ->whereNull('verified_at')->delete(),
+        ];
     }
 
     private function isCurrentUserSuperAdmin(Request $request): bool

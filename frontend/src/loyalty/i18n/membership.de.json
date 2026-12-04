@@ -4,7 +4,7 @@
     "erased": "Gelöscht: Name und Kontaktdaten sind entfernt; Nummer und Punkteverlauf bleiben.",
     "edit": "Daten bearbeiten",
     "card": "Karte",
-    "welcome_sent": "Die Willkommens-E-Mail ist unterwegs an {{email}}, mit einem neuen Code zum Festlegen eines Passworts.",
+    "welcome_sent": "Die Willkommens-E-Mail ist unterwegs an {{email}}, mit dem Code zum Festlegen eines Passworts.",
     "not_given": "Nicht angegeben",
     "language": "Sprache",
     "nationality": "Staatsangehörigkeit",

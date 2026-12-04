@@ -31,7 +31,8 @@ class EmailVerificationCode extends Model
     }
 
     /**
-     * A teammate's invitation keeps ONE code for as long as it lasts (2026-12-02).
+     * A teammate's invitation keeps ONE code for as long as it lasts (2026-12-02), and so does a member's welcome
+     * (MemberEnrolment, 2026-12-04).
      *
      * Each resend used to issue a new code and delete the one before, so the link in every email but the last was
      * dead: a teammate who opened an earlier email (they arrive late and out of order) was told the code was invalid

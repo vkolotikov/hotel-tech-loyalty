@@ -128,6 +128,44 @@ class PaymentGraceTest extends TestCase
         $this->assertSame('ACTIVE', Organization::findOrFail($this->org->id)->subscription_status);
     }
 
+    /**
+     * Owner 2026-12-04: the breaker is each organisation's own. It was one key for the whole container, so one
+     * organisation's call that timed out made the Billing page of every other say "could not connect" for a minute.
+     */
+    public function test_billing_timing_out_for_one_organisation_does_not_stop_anothers(): void
+    {
+        config(['services.saas.api_url' => self::BILLING]);
+        $slowOrg = Organization::create(['name' => 'Slow Org', 'slug' => 'slow-org-' . uniqid(), 'saas_org_id' => 'org_billing_slow']);
+        $slowOwner = $this->staffUser($slowOrg, ['role' => 'super_admin']);
+        // Counted here: a call that fails to connect is not among the requests Http::fake records.
+        $asked = ['org_billing_slow' => 0, 'org_billing_grace' => 0];
+        Http::fake([self::BILLING . '/auth/service-token' => function (OutgoingRequest $r) use (&$asked) {
+            $asked[$r['orgId']]++;
+            if ($r['orgId'] === 'org_billing_slow') {
+                throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out');
+            }
+
+            return Http::response(['token' => 'mine.jwt']);
+        }]);
+        $asking = function (\App\Models\User $user): ?string {
+            $request = Request::create('/api/v1/auth/subscription');
+            $request->setUserResolver(fn () => $user);
+
+            return app(SaasBilling::class)->getSaasToken($request);
+        };
+
+        $this->assertNull($asking($slowOwner));
+        $this->assertSame('mine.jwt', $asking($this->manager), 'another organisation is still answered');
+        $this->assertSame(['org_billing_slow' => 1, 'org_billing_grace' => 1], $asked);
+
+        // The organisation that timed out is still spared a second wait for the minute.
+        $this->assertNull($asking($slowOwner));
+        $this->assertSame(1, $asked['org_billing_slow']);
+        $this->travel(61)->seconds();
+        $this->assertNull($asking($slowOwner));
+        $this->assertSame(2, $asked['org_billing_slow']);
+    }
+
     public function test_an_owner_billing_knows_is_asked_for_directly(): void
     {
         config(['services.saas.api_url' => self::BILLING]);

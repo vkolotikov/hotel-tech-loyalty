@@ -180,18 +180,24 @@ class SaasBilling
         $jwtSecret = config('services.saas.jwt_secret', '');
         if (!$jwtSecret) return null;
 
-        // Fail-fast circuit breaker. Two cache keys:
-        //   saas_token_unhealthy — set for 60s after a confirmed failure.
+        // Fail-fast circuit breaker. Two cache keys, each one organisation's own (owner 2026-12-04):
+        //   saas_token_unhealthy:<org> — set for 60s after a confirmed failure.
         //     Returns null immediately so polling admin tabs don't repeat
         //     the curl call across the next minute.
-        //   saas_token_inflight — set for 3s when we START the call. Catches
+        //   saas_token_inflight:<org> — set for 3s when we START the call. Catches
         //     the concurrent-request race: two admin polls within the same
         //     2s window otherwise both make the call (both miss the breaker
         //     because the first hasn't tripped it yet). With this key, the
         //     second sees an in-flight call and returns null without burning
         //     a second curl. 3s is the timeout (2s) + a small grace.
+        // They were one pair for the whole container: while one organisation's call was on its way, or for a
+        // minute after it failed, the Billing page of every other organisation on that container said "could
+        // not connect". With billing down, each organisation now waits for one call a minute instead of the
+        // container for one — the polling tabs behind it are still stopped.
         $cache = \Illuminate\Support\Facades\Cache::store();
-        if ($cache->has('saas_token_unhealthy') || $cache->has('saas_token_inflight')) {
+        $unhealthy = 'saas_token_unhealthy:' . $org->id;
+        $inflight = 'saas_token_inflight:' . $org->id;
+        if ($cache->has($unhealthy) || $cache->has($inflight)) {
             return null;
         }
 
@@ -199,7 +205,7 @@ class SaasBilling
         $signature = hash_hmac('sha256', $payload, $jwtSecret);
 
         // Mark in-flight before the curl call so concurrent requests bail.
-        $cache->put('saas_token_inflight', 1, 3);
+        $cache->put($inflight, 1, 3);
 
         try {
             // Tightened from 5s to 2s. The endpoint is a single signed POST
@@ -213,7 +219,7 @@ class SaasBilling
                     'orgId' => $org->saas_org_id,
                 ]);
 
-            $cache->forget('saas_token_inflight');
+            $cache->forget($inflight);
 
             if ($response->successful()) {
                 return $response->json('token');
@@ -239,13 +245,13 @@ class SaasBilling
             // a 401/403 — that's our problem (bad signature / disabled org),
             // not theirs, and we don't want to mask it. Only trip on 5xx.
             if ($response->serverError()) {
-                $cache->put('saas_token_unhealthy', 1, 60);
+                $cache->put($unhealthy, 1, 60);
             }
         } catch (\Throwable $e) {
             // Connection-level failure (timeout, DNS, refused). Trip the
             // breaker so the next 60s of admin requests skip the call.
-            $cache->forget('saas_token_inflight');
-            $cache->put('saas_token_unhealthy', 1, 60);
+            $cache->forget($inflight);
+            $cache->put($unhealthy, 1, 60);
             // Log once per breaker window instead of every failed request.
             // The previous behaviour (report() on every call) produced
             // duplicate Nightwatch entries for the same outage.

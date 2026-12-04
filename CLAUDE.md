@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04d-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04e-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -143,6 +143,17 @@ or add the next dated one, at the end of a session.
 - The billing application (`vkolotikov/hotel-tech-saas`, deploys from its `main`) answers `subscription_status`, a
   PAST_DUE plan, `reason` codes and `auth/service-set-password` since its release of the same day; this application
   must keep working against a billing that does not (every one of those is optional here).
+- What a role in billing means here is `App\Services\Auth\BillingRole`, for every door (a session from billing,
+  sign-in with a password billing confirmed, the activation link): OWNER is `super_admin`, ADMIN and MANAGER are
+  `manager`, anything else `receptionist`, with one set of rights. It is set when somebody arrives; after that the
+  Team page decides (owner 2026-12-04). A session from billing writes a missing staff row and raises billing's OWNER
+  back to `super_admin`, nothing else: never reconcile a role from billing on a request again.
+- Team (owner 2026-12-04): the last-owner guard counts active super-admins who have signed in (`last_login_at`) and
+  whoever is asking, never one who was only invited. Switching a teammate off signs them out
+  (`TeamController::endSessions`: their tokens and open invitation, in the same transaction); a new way to switch
+  somebody off or remove them calls it too. A session that comes from billing is billing's to end. A member's welcome
+  keeps one code as a teammate's invitation does (`MemberEnrolment::codeFor`), and a resend lifts the wrong-code lock.
+  The billing-token breaker's two keys are each organisation's own (`SaasBilling::getSaasToken`).
 
 ## Full admin menu and dashboards (2026-11-09, `docs/dashboards.md`)
 

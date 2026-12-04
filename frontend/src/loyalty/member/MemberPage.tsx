@@ -151,7 +151,7 @@ function Member({ detail, locale }: { detail: MemberDetail; locale: string }) {
   return (
     <div className={`l-ov-page l-rd-page l-rd-profile-page ${phone ? 'l-mw-page l-mw-member' : 'l-mb-profile'}`} style={memberPaintStyle(look.resolved)}>
       {phone ? <>
-        {welcome.isSuccess && <Notice tone="success">{t('loyalty.membership.page.welcome_sent', 'The welcome email is on its way to {{email}}, with a new code to set a password.', { email: welcome.data.sent_to })}</Notice>}
+        {welcome.isSuccess && <Notice tone="success">{t('loyalty.membership.page.welcome_sent', 'The welcome email is on its way to {{email}}, with the code to set a password.', { email: welcome.data.sent_to })}</Notice>}
         {welcomeFailure && <Notice tone="danger">{t(...refusalKey('loyalty.membership', MEMBERSHIP_ERRORS, 'welcome', welcomeFailure), { minutes: waitMinutes(welcomeFailure.extra.retry_after) })}</Notice>}
         {view ? <button className="l-mw-back" onClick={() => mobileView(null)}>← {mobile('back')}</button> : <Link className="l-mw-back" to="/loyalty">← {mobile('back')}</Link>}
         <MobileTitle>{view === 'details' ? mobile('memberDetails') : view === 'benefits' ? t('loyalty.overview.rewardsNav', 'Rewards & benefits') : view === 'history' ? mobile('memberHistory') : member.name || member.email || `#${member.id}`}</MobileTitle>
@@ -179,7 +179,7 @@ function Member({ detail, locale }: { detail: MemberDetail; locale: string }) {
       </header>
 
       {welcome.isSuccess && (
-        <div className="max-w-2xl"><Notice tone="success">{t('loyalty.membership.page.welcome_sent', 'The welcome email is on its way to {{email}}, with a new code to set a password.', { email: welcome.data.sent_to })}</Notice></div>
+        <div className="max-w-2xl"><Notice tone="success">{t('loyalty.membership.page.welcome_sent', 'The welcome email is on its way to {{email}}, with the code to set a password.', { email: welcome.data.sent_to })}</Notice></div>
       )}
       {welcomeFailure && (
         <div className="max-w-2xl"><Notice tone="danger">{t(...refusalKey('loyalty.membership', MEMBERSHIP_ERRORS, 'welcome', welcomeFailure), { minutes: waitMinutes(welcomeFailure.extra.retry_after) })}</Notice></div>
