@@ -147,8 +147,23 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   `CLAUDE.md` (the rule under "Admin API rules", rewritten; the newest handoff's name) and the two handoffs
   (`2026-12-04c` with the lines its own deploy left on the branch, and this file). No migration. Parity: the
   artifact's tree is the branch's, file for file.
-- The record of the push and of production through the rollout is written into the branch's copy of this file
-  afterwards; `main` carries it from the next deploy.
+- **Before the push**: the account's sessions listed (none working on this), the newest `claude/*` branches read
+  (this one only since 13:23 UTC), `main` fetched once more: still 0a921a8.
+- **Push**: `deploy/record-ids` → `main` 0a921a8 → 3691d95 at **15:06:32 UTC**.
+- **CI** on 3691d95: seven of eight jobs green when this was written (the dependency audit, Larastan, the three
+  SQLite shards, the SPA on Node 24 and 26); the PostgreSQL 18 job was still running.
+- **Production through the rollout**: 20 of 20 readings, every half minute from 15:06:48 to 15:17:06 UTC: `/up`
+  200, `api/v1/modules` 200, `/login` 200 naming the same two SPA files (`index-C0FgVaeF.js`,
+  `index-MVhQs2gw.css`). The email pixel with a word for its id answered 500 six times, then 404 from 15:10:03 on.
+- **By content, after it** (15:17 UTC): `brands/abc`, `inquiries/undefined/activities`, a twenty-digit brand id and
+  the public review form with `undefined` each answer 404 "Invalid record ID."; a real brand's id answers 200 as
+  before; the contact route guarded in the morning still answers 404. The stay widget's page carries the new
+  escape, and a list for the name reaches its script as `""`.
+- **Readings with the admin token**: eight, all reads (two before the push: `brands/abc`, 500, and
+  `guests/1.5/activities`, 404; six after: the three bad ids above, the brand list, one brand, and the contact
+  route). The 500s these readings caused before the rollout became Nightwatch #44 and #45, both closed with a
+  comment saying whose they were.
+- (These lines were written after the push; `main` carries them from the next deploy.)
 
 ## Found and not changed
 
@@ -157,6 +172,10 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
 - `2026-12-04b`'s last item stands: the feedback endpoint takes a corrected answer of 10,000 characters and the
   knowledge base's form 5,000.
 - The services widget reads a list for its preset values as it did (it survives one).
+- Nightwatch #43 (4 December, 10:05 to 10:12 UTC, three occurrences, one person): the content planner's picture
+  for a post failed three times. The job ran 30 seconds each time and the code allows the provider 90, so it was
+  the provider's own refusal or error, not a time limit here; its words are in the failed row of
+  `content_planner_ai_generations` (`error_message`), which a session cannot read. Left open.
 
 ## Cloud container notes (additions)
 
