@@ -6,6 +6,7 @@ use App\Models\ChatChannelAccount;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Visitor;
+use App\Support\AdvisoryLock;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -78,21 +79,22 @@ class MessengerDispatcher implements ChannelDispatcher
         // Also scope by channel_account_id so two Pages reusing the same
         // Meta mid namespace never collide.
         $mid = (string) ($payload['message']['mid'] ?? $payload['postback']['mid'] ?? '');
-        if ($mid !== '') {
-            $existing = ChatMessage::query()
-                ->withoutGlobalScopes()
-                ->where('channel_account_id', $account->id)
-                ->where('channel_message_id', $mid)
-                ->first();
-            if ($existing !== null) {
-                return null; // duplicate webhook — silently drop
-            }
+        if ($mid !== '' && $this->known($account, $mid)) {
+            return null; // duplicate webhook — silently drop
         }
 
-        // Conversation upsert. Lock to avoid the race when Meta fires two
-        // webhooks back-to-back for the same PSID and we'd otherwise create
-        // two conversation rows.
-        return DB::transaction(function () use ($account, $payload, $psid, $mid) {
+        // One sender's messages are taken one at a time. Two FIRST messages from one person used to race: the row
+        // lock below finds no conversation to lock, so both deliveries went on to create the visitor and the
+        // conversation, and on PostgreSQL the loser's message was lost (the unique index refused its insert, which
+        // aborts the transaction, and the re-read in the catch then failed with SQLSTATE 25P02; the webhook
+        // controller logs that and answers 200, so Meta never sent it again). Under this lock the second delivery
+        // waits for the first to commit and then finds its visitor and its conversation (2026-12-04).
+        return AdvisoryLock::transaction(self::lockKey($account, $psid), function () use ($account, $payload, $psid, $mid) {
+            // The same check as above, now certain: a second delivery of this mid waited here for the first.
+            if ($mid !== '' && $this->known($account, $mid)) {
+                return null;
+            }
+
             $conversation = ChatConversation::query()
                 ->withoutGlobalScopes()
                 ->where('channel_account_id', $account->id)
@@ -145,7 +147,9 @@ class MessengerDispatcher implements ChannelDispatcher
             }
 
             try {
-                $message = ChatMessage::create([
+                // In a savepoint: a statement PostgreSQL refuses aborts its transaction, and only a savepoint
+                // leaves the one around it usable for what comes after the catch.
+                $message = DB::transaction(fn () => ChatMessage::create([
                     'organization_id'    => $account->organization_id,
                     'conversation_id'    => $conversation->id,
                     'sender_type'        => 'visitor',
@@ -172,18 +176,15 @@ class MessengerDispatcher implements ChannelDispatcher
                     'created_at'         => isset($payload['timestamp'])
                         ? now()->createFromTimestampMs((int) $payload['timestamp'])
                         : now(),
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                // Unique-index violation = duplicate that slipped past the
-                // pre-check (two webhooks arriving simultaneously). Re-fetch
-                // the winner's row so the caller still gets a ChatMessage
-                // back (mirrors the resolveVisitor() pattern in this file).
-                $winner = ChatMessage::query()
-                    ->withoutGlobalScopes()
-                    ->where('channel_account_id', $account->id)
-                    ->where('channel_message_id', $mid)
-                    ->first();
-                return $winner; // null if even the re-fetch misses (shouldn't happen)
+                ]));
+            } catch (UniqueConstraintViolationException $e) {
+                // A message with this mid was written by something that does not take the sender's lock. It is
+                // the duplicate, so it is dropped like every other duplicate: answering the first row here
+                // would have the caller reply to one message twice. Any other violation is not ours to hide.
+                if ($mid !== '' && $this->known($account, $mid)) {
+                    return null;
+                }
+                throw $e;
             }
 
             // Bump conversation counters in the same transaction so the
@@ -259,6 +260,28 @@ class MessengerDispatcher implements ChannelDispatcher
 
     // ─── Helpers ─────────────────────────────────────────────────────
 
+    /** The advisory lock one sender's messages on one Page are taken under. */
+    public static function lockKey(ChatChannelAccount $account, string $psid): string
+    {
+        return "messenger:{$account->id}:{$psid}";
+    }
+
+    /**
+     * Whether this Page already holds a message with Meta's id.
+     *
+     * withoutGlobalScopes() is load-bearing: ChatMessage uses BelongsToOrganization and the webhook runs without
+     * a bound organisation, so TenantScope would turn the query into WHERE 1=0 and every duplicate would pass.
+     * Scoped by channel_account_id so two Pages reusing one mid never collide.
+     */
+    private function known(ChatChannelAccount $account, string $mid): bool
+    {
+        return ChatMessage::query()
+            ->withoutGlobalScopes()
+            ->where('channel_account_id', $account->id)
+            ->where('channel_message_id', $mid)
+            ->exists();
+    }
+
     /**
      * Resolve or create the Visitor row for a Messenger PSID, scoped to
      * the account's org. Idempotent (uses Visitor's UNIQUE (org_id,
@@ -287,7 +310,9 @@ class MessengerDispatcher implements ChannelDispatcher
         }
 
         try {
-            return Visitor::create([
+            // In a savepoint, so that the re-read in the catch runs in a transaction PostgreSQL still accepts
+            // statements in (handleIncoming() calls this inside its own).
+            return DB::transaction(fn () => Visitor::create([
                 'organization_id'    => $account->organization_id,
                 'brand_id'           => $account->brand_id,
                 'visitor_key'        => $visitorKey,
@@ -298,10 +323,10 @@ class MessengerDispatcher implements ChannelDispatcher
                 'page_views_count'   => 0,
                 'messages_count'     => 0,
                 'is_lead'            => false,
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
-            // Two simultaneous webhook deliveries raced past the pre-check;
-            // the loser re-fetches the row the winner just created.
+            // The row appeared between the look and the insert (a writer outside the sender's lock, such as the
+            // backfill command): the loser re-fetches the row the winner just created.
             return Visitor::query()->withoutGlobalScopes()
                 ->where('organization_id', $account->organization_id)
                 ->where('visitor_key', $visitorKey)
