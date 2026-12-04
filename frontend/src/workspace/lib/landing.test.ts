@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fullAdminLogin, landingPath, loginPath, loginPathAfterExpiry, moduleHome, moduleRedirect, planModules, showsWorkspaceLink } from './landing'
+import { fullAdminLogin, landingPath, loginPath, loginPathAfterExpiry, moduleHome, moduleRedirect, openTrialEnd, planModules, showsWorkspaceLink, SUBSCRIBE_PAGE } from './landing'
 
 const staff = (workspaces: Record<string, unknown> = {}) => ({ user_type: 'staff', workspaces })
 
@@ -138,5 +138,34 @@ describe('the Billing address for an organisation on modules (2026-12-04)', () =
     expect(landingPath(crmOnly, '/leads')).toBe('/crm')
     // A full customer's Billing is the full admin's own page, as before.
     expect(landingPath(staff({ crm: { landing: false } }), '/billing')).toBe('/billing')
+  })
+})
+
+describe('the free trial of an organisation on modules, said in every workspace (2026-12-04)', () => {
+  const now = new Date('2026-12-04T12:00:00Z')
+  const trial = (end: string) => staff({ loyalty: { landing: true, only: true, trial_end: end } })
+
+  it('is the trial\'s end while it is still ahead', () => {
+    expect(openTrialEnd(trial('2026-12-09T06:00:00+00:00'), now)).toBe('2026-12-09T06:00:00+00:00')
+    // Any workspace of the plan carries it; the first that does is read.
+    expect(openTrialEnd(staff({ content: { landing: false, only: true }, loyalty: { landing: true, only: true, trial_end: '2026-12-09T06:00:00+00:00' } }), now)).toBe('2026-12-09T06:00:00+00:00')
+  })
+
+  it('is nothing once the end has passed (the sign-in answer is kept for days), or when the server named none', () => {
+    expect(openTrialEnd(trial('2026-12-04T11:59:00+00:00'), now)).toBeNull()
+    expect(openTrialEnd(trial('2026-12-04T12:00:00+00:00'), now)).toBeNull()
+    expect(openTrialEnd(trial('not a date'), now)).toBeNull()
+    expect(openTrialEnd(staff({ loyalty: { landing: true, only: true } }), now)).toBeNull()
+  })
+
+  it('is nothing for a full customer, a member or nobody', () => {
+    expect(openTrialEnd(staff({ loyalty: { landing: false, trial_end: '2026-12-09T06:00:00+00:00' } }), now)).toBeNull()
+    expect(openTrialEnd({ user_type: 'member', workspaces: { loyalty: { only: true, trial_end: '2026-12-09T06:00:00+00:00' } } }, now)).toBeNull()
+    expect(openTrialEnd(null, now)).toBeNull()
+  })
+
+  it('leads to Plan & products with the packages open, a page an organisation on modules may reach', () => {
+    expect(SUBSCRIBE_PAGE).toBe('/account/products?subscribe=1')
+    expect(landingPath(trial('2026-12-09T06:00:00+00:00'), SUBSCRIBE_PAGE)).toBe(SUBSCRIBE_PAGE)
   })
 })

@@ -1,4 +1,5 @@
-import type { PackageKey } from './productSignup'
+import { formatMonthly, type PackageKey } from './productSignup'
+import type { PackageCardModel, Period, TierRow } from './productPackages'
 
 /**
  * Plan & products (/account/products, owner 2026-11-02): what the page decides, kept pure so it is tested without a
@@ -27,6 +28,18 @@ export interface ProductRow {
   can_remove?: boolean
   /** For a product held: its other packages; for one not held: each package it can be added in. */
   options?: PackageOption[]
+  /** The product's packages on their own, cheapest first: each one's price and what it grants (2026-12-04). */
+  tiers?: TierRow[]
+}
+
+/** One choice of packages for the products held, with the plan it makes and that plan's price. */
+export interface PlanChoice {
+  packages: Partial<Record<ModuleKey, PackageKey>>
+  plan_slug: string
+  available: boolean
+  monthly_amount: number | null
+  yearly_amount: number | null
+  currency: string
 }
 
 export interface ModulesState {
@@ -36,8 +49,14 @@ export interface ModulesState {
   packages: Partial<Record<ModuleKey, PackageKey>>
   landing: ModuleKey | null
   plan: { slug: string; monthly_amount: number | null; yearly_amount: number | null; currency: string; features?: Record<string, string> } | null
-  subscription: { status: string | null; active: boolean; plan_slug: string | null; trial_end: string | null; period_end: string | null }
+  subscription: {
+    status: string | null; active: boolean; plan_slug: string | null; trial_end: string | null; period_end: string | null
+    /** In a trial: whether Stripe already has the subscription (a card was saved). Null or absent: not known. */
+    card_on_file?: boolean | null
+  }
   products: ProductRow[]
+  /** Every choice of packages paying for the plan can name (2026-12-04); absent from an older server. */
+  choices?: PlanChoice[]
   can_manage: boolean
   billing_available: boolean
   yearly_discount_percent: number
@@ -54,14 +73,71 @@ export function planStatus(state: Pick<ModulesState, 'subscription'>): PlanStatu
   return 'ended'
 }
 
-/** The plan's main action for an owner or manager: pay for the trial, manage the card, or start it again. */
+/**
+ * The plan's main action for an owner or manager: pay for the trial, manage the card, or start it again. A trial
+ * whose card is already saved has nothing left to pay for: its card and invoices, like a paid plan (before
+ * 2026-12-04 it was offered "Pay" again, and billing refused the second payment).
+ */
 export function planAction(state: ModulesState): 'activate' | 'portal' | 'restart' | null {
   if (!state.on_modules || !state.can_manage || !state.billing_available) return null
   const status = planStatus(state)
-  if (status === 'trial') return 'activate'
+  if (status === 'trial') return state.subscription.card_on_file === true ? 'portal' : 'activate'
   if (status === 'ended') return 'restart'
   return 'portal'
 }
+
+/** `?subscribe=1`: the address a workspace's trial notice and billing's emails lead to opens the packages at once. */
+export function wantsSubscribe(search: string): boolean {
+  return new URLSearchParams(search).get('subscribe') === '1'
+}
+
+/**
+ * Whether the packages with their prices are open when the page is first drawn: always for a plan that ended (there
+ * is nothing else to do), and wherever the address asks. Otherwise a button opens them.
+ */
+export function subscribeStartsOpen(state: ModulesState, asked: boolean): boolean {
+  if (!state.on_modules) return false
+  return asked || planAction(state) === 'restart'
+}
+
+/** The products held, in the server's order: the ones a package is chosen for when paying. */
+export function heldProducts(state: Pick<ModulesState, 'products'>): ProductRow[] {
+  return state.products.filter(row => row.held)
+}
+
+/** The choice of packages that equals the picks, product for product. Null when the server named none (or an older server). */
+export function choiceFor(state: Pick<ModulesState, 'choices' | 'products'>, picks: Partial<Record<ModuleKey, PackageKey>>): PlanChoice | null {
+  const held = heldProducts(state).map(row => row.key)
+  return (state.choices ?? []).find(choice => held.every(key => choice.packages[key] === picks[key]) && Object.keys(choice.packages).length === held.length) ?? null
+}
+
+/** What a choice costs for a period, in the smallest unit; null when it has no price for it. */
+export function choiceAmount(choice: PlanChoice | null, period: Period): number | null {
+  if (!choice) return null
+  return period === 'YEARLY' ? choice.yearly_amount : choice.monthly_amount
+}
+
+/** Whether a choice can be paid for online in a period: billing sells it and has a price for that period. */
+export function canPayFor(choice: PlanChoice | null, period: Period): boolean {
+  return choice !== null && choice.available && choiceAmount(choice, period) != null
+}
+
+/** Yearly is offered when at least one choice has a year's price; a choice without one says so when picked. */
+export function yearlyChoices(state: Pick<ModulesState, 'choices'>): boolean {
+  return (state.choices ?? []).some(choice => choice.available && choice.yearly_amount != null)
+}
+
+/**
+ * Back from Stripe with "paid", and the page still offers to pay: the webhook has not reached billing yet (or billing
+ * has not reached here). Read again, a few times, before the customer concludes the payment was lost.
+ */
+export function awaitsPayment(state: ModulesState): boolean {
+  const action = planAction(state)
+  return action === 'activate' || action === 'restart'
+}
+
+/** The pauses between those readings, in milliseconds: at once, then a little longer each time, for about half a minute. */
+export const PAYMENT_READINGS: readonly number[] = [0, 2000, 4000, 8000, 15000]
 
 /** Paying (activate, restart) asks monthly or yearly; yearly only where the plan has a yearly price. */
 export function payIntervals(state: Pick<ModulesState, 'plan'>): ('MONTHLY' | 'YEARLY')[] {
@@ -84,6 +160,24 @@ export function canChangePackage(row: ProductRow, state: Pick<ModulesState, 'can
 /** Whether an owner or manager may take a held product off the plan (the server says which may go). */
 export function canRemove(row: ProductRow, state: Pick<ModulesState, 'can_manage' | 'subscription'>): boolean {
   return row.held && row.can_remove === true && state.can_manage && state.subscription.active
+}
+
+/**
+ * The cards of a product's Add and Change package panels: each package it could move to, with what the whole plan's
+ * monthly price changes by in large type ("+€64", "−€36": the server's difference, never the package's own price,
+ * which is not what the customer pays more) and the package's lines from the product's own cards.
+ */
+export function optionCards(options: PackageOption[], tierCards: PackageCardModel[], locale: string): PackageCardModel[] {
+  return options.map(option => {
+    const diff = option.extra_monthly_amount
+    const amount = diff == null ? null : formatMonthly(Math.abs(diff), option.currency, locale)
+    return {
+      key: option.package,
+      price: amount == null || diff == null ? null : `${diff < 0 ? '−' : '+'}${amount}`,
+      note: null,
+      lines: tierCards.find(card => card.key === option.package)?.lines ?? [],
+    }
+  })
 }
 
 /** The option to pick first in a list: Standard when it can be had, else the first that can. */

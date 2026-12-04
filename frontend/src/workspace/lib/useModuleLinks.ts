@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '../../stores/authStore'
-import { planModules, type WorkspaceName } from './landing'
+import { openTrialEnd, planModules, type WorkspaceName } from './landing'
 
 /** The workspaces' names as products (brand names: not translated). */
 const PRODUCT_NAMES: Record<WorkspaceName, string> = {
@@ -38,4 +38,12 @@ export function useModuleLinks(current: WorkspaceName): { onModules: boolean; li
     const modules = key === '' ? null : (key.split(',') as WorkspaceName[])
     return { onModules: modules !== null, links: moduleLinksFor(modules, current, planLabel, teamLabel) }
   }, [key, current, planLabel, teamLabel])
+}
+
+/**
+ * For a workspace's frame (owner 2026-12-04): the end of the organisation's free trial while nobody has paid for it,
+ * from the sign-in answer the store keeps; null for everyone else. A string, so nothing re-renders while it stands.
+ */
+export function useTrialEnd(): string | null {
+  return useAuthStore(s => openTrialEnd(s.user))
 }

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Check, CreditCard, Plus, Repeat } from 'lucide-react'
+import { ArrowLeft, Check, CreditCard, LayoutList, Plus, Repeat } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import { moduleHome } from '../workspace/lib/landing'
 import { formatMonthly, PACKAGE_NAMES, type PackageKey } from './productSignup'
+import { packageCards, packageWords, type Period } from './productPackages'
+import { PackageCards } from './PackageCards'
+import { SubscribePanel } from './AccountSubscribe'
 import {
-  canChangePackage, canRemove, firstPick, orderedProducts, payIntervals, PRODUCT_HOME, planAction, planName, planStatus,
-  productAction, productName, type ModuleKey, type ModulesState, type PackageOption, type ProductRow,
+  awaitsPayment, canChangePackage, canRemove, firstPick, optionCards, orderedProducts, PAYMENT_READINGS, PRODUCT_HOME, planAction, planName,
+  planStatus, productAction, productName, subscribeStartsOpen, wantsSubscribe, type ModuleKey, type ModulesState, type ProductRow,
 } from './accountProducts'
 
 type Panel = { kind: 'add' | 'change' | 'remove'; module: ModuleKey } | null
@@ -20,6 +23,10 @@ type Panel = { kind: 'add' | 'change' | 'remove'; module: ModuleKey } | null
  * package or takes one off, and pays monthly or yearly (15 % less a month) or manages its card — the workspaces have
  * no full admin's Billing. Outside every workspace and outside the subscription check, so a plan that ended can still
  * be started again. Every figure is the server's.
+ *
+ * Since 2026-12-04 the packages are shown before one is chosen (what Lite, Standard and Pro cost and include), a
+ * trial is paid for in the package picked there — also after it ended, when only Standard could be had — and
+ * `?subscribe=1` (a workspace's trial notice, billing's "Choose a plan") opens that choice at once.
  */
 export function AccountProducts() {
   const { t, i18n } = useTranslation()
@@ -35,6 +42,13 @@ export function AccountProducts() {
   const [returnedFrom] = useState<'paid' | 'canceled' | null>(() => params.get('success') === '1' ? 'paid' : params.get('canceled') === '1' ? 'canceled' : null)
   const [returnShown, setReturnShown] = useState(true)
   const returned = useRef(false)
+  // The packages with the way to pay: opened by its button, by ?subscribe=1, and always for a plan that ended.
+  const [asked] = useState(() => wantsSubscribe(params.toString()))
+  const [subscribe, setSubscribe] = useState<boolean | null>(null)
+  // Back from Stripe with "paid" while billing has not heard of the payment yet: read again before offering to pay.
+  const [confirming, setConfirming] = useState(returnedFrom === 'paid')
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   const query = useQuery({
     queryKey: ['account-products'],
@@ -51,14 +65,29 @@ export function AccountProducts() {
     time: t('account.products.blurb.time', 'AI day planner for the team: plans, reviews, voice capture'),
   }
 
-  // Back from Stripe: read billing again once (the address loses its ?success=1).
+  // Back from Stripe: read billing again (the address loses its ?success=1). Stripe tells billing of the payment a
+  // moment after it sends the customer back, so one reading used to show "Pay" to somebody who had just paid: read
+  // a few times (PAYMENT_READINGS) until the plan no longer asks for a payment, then bring the sign-in answer up to
+  // date, so the workspaces stop saying the trial is still to be paid for.
   useEffect(() => {
     if (returned.current || !token || returnedFrom === null) return
     returned.current = true
     setParams({}, { replace: true })
-    if (returnedFrom === 'paid') {
-      api.post<ModulesState>('/v1/auth/modules/refresh').then(r => queryClient.setQueryData(['account-products'], r.data)).catch(() => {})
+    if (returnedFrom !== 'paid') return
+    const read = async (attempt: number) => {
+      const data = await api.post<ModulesState>('/v1/auth/modules/refresh').then(r => r.data).catch(() => null)
+      if (!mounted.current) return
+      if (data) queryClient.setQueryData(['account-products'], data)
+      const next = attempt + 1
+      if ((!data || awaitsPayment(data)) && next < PAYMENT_READINGS.length) {
+        window.setTimeout(() => { if (mounted.current) void read(next) }, PAYMENT_READINGS[next])
+        return
+      }
+      setConfirming(false)
+      const me = await api.get('/v1/auth/me').then(r => r.data).catch(() => null)
+      if (me) useAuthStore.setState(s => ({ user: s.user ? { ...s.user, ...me, id: s.user.id } : s.user }))
     }
+    void read(0)
   }, [returnedFrom, setParams, token, queryClient])
 
   if (!token) return <Navigate to={`/login?redirect=${encodeURIComponent('/account/products')}`} replace />
@@ -117,10 +146,11 @@ export function AccountProducts() {
     }
   }
 
-  const pay = async (action: 'activate' | 'portal' | 'restart', interval?: 'MONTHLY' | 'YEARLY') => {
-    begin(`${action}:${interval ?? ''}`)
+  // Paying names the period and the packages picked; the server prices them (never an amount from here).
+  const pay = async (action: 'activate' | 'portal' | 'restart', interval?: Period, packages?: Partial<Record<ModuleKey, PackageKey>>) => {
+    begin(action === 'portal' ? 'portal:' : 'subscribe')
     try {
-      const { data } = await api.post(action === 'portal' ? '/v1/auth/modules/portal' : '/v1/auth/modules/activate', action === 'portal' ? {} : { interval })
+      const { data } = await api.post(action === 'portal' ? '/v1/auth/modules/portal' : '/v1/auth/modules/activate', action === 'portal' ? {} : { interval, packages })
       const url = data?.checkoutUrl ?? data?.portalUrl
       if (url) { window.location.assign(url); return }
       if (data?.modules) queryClient.setQueryData(['account-products'], data)
@@ -134,8 +164,11 @@ export function AccountProducts() {
 
   const status = state ? planStatus(state) : null
   const action = state ? planAction(state) : null
+  const trialDate = state?.subscription.trial_end ? new Date(state.subscription.trial_end).toLocaleDateString(i18n.language) : '—'
   const statusLine = !state || !status ? '' : status === 'trial'
-    ? t('account.products.status.trial', { date: state.subscription.trial_end ? new Date(state.subscription.trial_end).toLocaleDateString(i18n.language) : '—', defaultValue: 'Free trial until {{date}}' })
+    ? state.subscription.card_on_file === true
+      ? t('account.products.status.trial_card', { date: trialDate, defaultValue: 'Free trial until {{date}}. Your card is saved: the first payment is taken then.' })
+      : t('account.products.status.trial', { date: trialDate, defaultValue: 'Free trial until {{date}}' })
     : status === 'active' ? t('account.products.status.active', 'Active')
     : status === 'overdue' ? t('account.products.status.overdue', 'Payment overdue: update your card to keep access')
     : t('account.products.status.ended', 'Ended: start your plan again to use your workspace')
@@ -143,13 +176,11 @@ export function AccountProducts() {
   const BUTTON = 'inline-flex min-h-10 items-center gap-2 rounded-lg bg-hx-0e1a24 px-4 text-sm font-medium text-hx-f4f6f8 disabled:opacity-60'
   const QUIET = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-hx-0e1a24/20 px-3 text-sm font-medium disabled:opacity-60'
 
-  const optionLine = (option: PackageOption, row: ProductRow) => {
-    const diff = option.extra_monthly_amount
-    const diffText = diff == null ? '' : diff >= 0
-      ? t('account.products.more_a_month', { price: money(diff, option.currency), defaultValue: '+{{price}} a month' })
-      : t('account.products.less_a_month', { price: money(-diff, option.currency), defaultValue: '−{{price}} a month' })
-    return `${productName(row.key, names, option.package, PACKAGE_NAMES)}${diffText ? ` · ${diffText}` : ''}`
-  }
+  const words = packageWords(t)
+  const canPay = action === 'activate' || action === 'restart'
+  // While the payment just made is being confirmed, nothing offers to pay again.
+  const waiting = confirming && state != null && awaitsPayment(state)
+  const subscribeOpen = !waiting && (subscribe ?? (state ? subscribeStartsOpen(state, asked) : false))
 
   return (
     <main className="min-h-screen bg-hx-eaeef2 text-hx-1b2a34">
@@ -197,22 +228,27 @@ export function AccountProducts() {
                   </div>
                 )}
               </div>
-              {(action === 'activate' || action === 'restart') && (
+              {waiting && <p role="status" data-confirming="" className="mt-4 text-sm text-hx-54626e">{t('account.products.confirming', 'Confirming your payment…')}</p>}
+              {!waiting && (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {payIntervals(state).map(interval => (
-                    <button key={interval} type="button" onClick={() => pay(action, interval)} disabled={busy !== null} data-pay={interval} className={interval === 'YEARLY' ? BUTTON : QUIET}>
-                      <CreditCard size={16} aria-hidden="true" />
-                      {busy === `${action}:${interval}` ? t('account.products.working', 'One moment…') : interval === 'YEARLY'
-                        ? t('account.products.pay_yearly', { price: money(state.plan?.yearly_amount, state.plan?.currency), save, defaultValue: 'Pay yearly: {{price}} ({{save}})' })
-                        : t('account.products.pay_monthly', { price: money(state.plan?.monthly_amount, state.plan?.currency), defaultValue: 'Pay monthly: {{price}}' })}
+                  {action === 'portal' && (
+                    <button type="button" onClick={() => pay('portal')} disabled={busy !== null} className={BUTTON}>
+                      <CreditCard size={16} aria-hidden="true" />{busy === 'portal:' ? t('account.products.working', 'One moment…') : t('account.products.portal', 'Card and invoices')}
                     </button>
-                  ))}
+                  )}
+                  {/* The packages, with the way to pay for whoever may: one press away, and open already for a plan that ended. */}
+                  {!subscribeOpen && (
+                    <button type="button" data-subscribe-open="" aria-expanded={false} onClick={() => { setSubscribe(true); setError('') }} disabled={busy !== null} className={canPay ? BUTTON : QUIET}>
+                      {canPay ? <CreditCard size={16} aria-hidden="true" /> : <LayoutList size={16} aria-hidden="true" />}
+                      {canPay ? t('account.products.subscribe.open', 'Choose package and subscribe') : words.see}
+                    </button>
+                  )}
                 </div>
               )}
-              {action === 'portal' && (
-                <button type="button" onClick={() => pay('portal')} disabled={busy !== null} className={`mt-4 ${BUTTON}`}>
-                  <CreditCard size={16} aria-hidden="true" />{busy === 'portal:' ? t('account.products.working', 'One moment…') : t('account.products.portal', 'Card and invoices')}
-                </button>
+              {subscribeOpen && (
+                <SubscribePanel state={state} names={names} canPay={canPay} busy={busy !== null} working={busy === 'subscribe'}
+                  onPay={(interval, packages) => { if (action === 'activate' || action === 'restart') void pay(action, interval, packages) }}
+                  onClose={action === 'restart' ? undefined : () => setSubscribe(false)} />
               )}
               {!state.can_manage && <p className="mt-3 text-xs text-hx-54626e">{t('account.products.managers_only', 'Only an owner or a manager can change the plan.')}</p>}
             </section>
@@ -258,17 +294,18 @@ export function AccountProducts() {
 
                     {isOpen && panel && (panel.kind === 'add' || panel.kind === 'change') && (
                       <div className="mt-4 rounded-lg border border-hx-0e1a24/15 bg-hx-eaeef2 p-4" data-panel={panel.kind}>
-                        <fieldset>
-                          <legend className="text-sm font-medium">{panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?')}</legend>
-                          <div className="mt-2 space-y-2">
-                            {options.map(option => (
-                              <label key={option.package} className={`flex items-start gap-2 rounded-md p-2 text-sm ${option.available ? 'cursor-pointer' : 'opacity-50'}`}>
-                                <input type="radio" name={`package-${row.key}`} value={option.package} checked={pick === option.package} disabled={!option.available} onChange={() => setPick(option.package)} className="mt-1" />
-                                <span>{optionLine(option, row)}{!option.available && ` · ${t('account.products.not_online', 'not online yet')}`}</span>
-                              </label>
-                            ))}
-                          </div>
-                        </fieldset>
+                        {/* Each package with what it includes and what the plan's price changes by (the server's difference). */}
+                        <p className="mb-2 text-sm font-medium">{panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?')}</p>
+                        <PackageCards tone="light" perMonth={words.perMonth} notIncluded={words.notIncluded}
+                          cards={optionCards(options, packageCards(row.key, row.tiers ?? [], 'MONTHLY', t, i18n.language, words.billedYearly), i18n.language)}
+                          choose={{
+                            name: `package-${row.key}`,
+                            legend: panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?'),
+                            value: pick,
+                            onChange: setPick,
+                            unavailable: Object.fromEntries(options.filter(o => !o.available).map(o => [o.package, t('account.products.not_online', 'not online yet')])),
+                            disabled: busy !== null,
+                          }} />
                         {pick && (() => {
                           const chosen = options.find(o => o.package === pick)
                           const next = { ...state.packages, [row.key]: pick }

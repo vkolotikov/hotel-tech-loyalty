@@ -434,6 +434,25 @@
         "register_title": "Start your HexaTech Time Planner trial",
         "trial_banner": "Your trial includes everything in HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Sign in"
+      },
+      "packages": {
+        "see": "See packages",
+        "hide": "Hide packages",
+        "title": "{{product}}: packages and prices",
+        "from": "From {{price}} a month",
+        "then_from": "Then from {{price}} a month.",
+        "trial_mark": "Your trial",
+        "trial_note": "Your {{days}}-day trial runs on Standard. You choose Lite, Standard or Pro when you subscribe; nothing is charged before.",
+        "monthly": "Monthly",
+        "yearly": "Yearly",
+        "not_included": "Not included",
+        "start_trial": "Start free trial",
+        "sign_in": "Sign in",
+        "all_tools": "All HexaTech tools",
+        "one_tool": "Only need one tool?",
+        "tools_title": "HexaTech tools",
+        "tools_heading": "Pick the tool you need",
+        "tools_sub": "Each one works on its own. Start a free trial, then subscribe to that tool alone. You can add another at any time."
       }
     }
   },
@@ -3863,7 +3882,8 @@
         "trial": "Free trial until {{date}}",
         "active": "Active",
         "overdue": "Payment overdue: update your card to keep access",
-        "ended": "Ended: start your plan again to use your workspace"
+        "ended": "Ended: start your plan again to use your workspace",
+        "trial_card": "Free trial until {{date}}. Your card is saved: the first payment is taken then."
       },
       "blurb": {
         "appointments": "Calendar, online booking and client records",
@@ -3894,7 +3914,21 @@
       "confirm_remove_button": "Remove {{product}}",
       "more_a_month": "+{{price}} a month",
       "less_a_month": "−{{price}} a month",
-      "over_limit_booking": "This package allows {{limit}} team members who can be booked and you have {{count}} active. Choose a larger package, or switch some off in Setup first."
+      "over_limit_booking": "This package allows {{limit}} team members who can be booked and you have {{count}} active. Choose a larger package, or switch some off in Setup first.",
+      "subscribe": {
+        "open": "Choose package and subscribe",
+        "title": "Choose your package",
+        "title_view": "Packages and prices",
+        "current": "Current",
+        "legend": "{{product}}: choose a package",
+        "not_online": "This choice cannot be bought online yet. Choose another, or contact HexaTech.",
+        "total_yearly": "{{plan}}: {{price}} a year ({{save}})",
+        "total_monthly": "{{plan}}: {{price}} a month",
+        "note_trial": "Your card is charged when your free trial ends on {{date}}, not before. You can cancel at any time.",
+        "note_ended": "You pay on Stripe’s secure page. Your workspace opens again as soon as the payment is through.",
+        "pay": "Continue to payment"
+      },
+      "confirming": "Confirming your payment…"
     },
     "team": {
       "manage_partner": "Manage partner access",

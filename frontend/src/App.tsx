@@ -72,6 +72,7 @@ const ReviewDetail = lazy(() => import('./pages/ReviewDetail').then(m => ({ defa
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })))
 const AccountConnections = lazy(() => import('./pages/AccountConnections').then(m => ({ default: m.AccountConnections })))
 const AccountProducts = lazy(() => import('./pages/AccountProducts.tsx').then(m => ({ default: m.AccountProducts })))
+const Tools = lazy(() => import('./pages/Tools').then(m => ({ default: m.Tools })))
 const AccountTeam = lazy(() => import('./pages/AccountTeam.tsx').then(m => ({ default: m.AccountTeam })))
 const Properties = lazy(() => import('./pages/Properties').then(m => ({ default: m.Properties })))
 const Brands = lazy(() => import('./pages/Brands').then(m => ({ default: m.Brands })))
@@ -138,8 +139,8 @@ function AuthedFloatingAiChat() {
   const { token, user } = useAuthStore()
   const { hasFeature } = useSubscription()
   const { pathname } = useLocation()
-  // A workspace is a focused product: the full admin's copilot stays out.
-  if (/^\/(appointments|content|loyalty|crm|time)(\/|$)/.test(pathname)) return null
+  // A workspace is a focused product: the full admin's copilot stays out. So does the public list of tools.
+  if (/^\/(appointments|content|loyalty|crm|time|tools)(\/|$)/.test(pathname)) return null
   if (!token) return null
   // Never in the member portal. This is the staff CRM copilot with 35+
   // admin tools behind it; a loyalty member has no business seeing the
@@ -271,6 +272,8 @@ export default function App() {
         <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
         <Routes>
           <Route path="/login" element={<Login />} />
+          {/* The five tools sold on their own, on one public page: each one's price, packages, trial and sign-in (owner 2026-12-04). */}
+          <Route path="/tools" element={<ChunkErrorBoundary><Suspense fallback={<PageLoader />}><Tools /></Suspense></ChunkErrorBoundary>} />
           <Route path="/account/connections" element={<ChunkErrorBoundary><Suspense fallback={<PageLoader />}><AccountConnections /></Suspense></ChunkErrorBoundary>} />
           {/* Plan & products: an organisation on modules sees what it holds, adds a product, pays (owner 2026-11-02). */}
           <Route path="/account/products" element={<ChunkErrorBoundary><Suspense fallback={<PageLoader />}><AccountProducts /></Suspense></ChunkErrorBoundary>} />
