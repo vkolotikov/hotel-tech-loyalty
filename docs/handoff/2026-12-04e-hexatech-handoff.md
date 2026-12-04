@@ -130,9 +130,27 @@ take effect could refuse an origin that works today. It is worth doing only toge
   run again whole on a fresh database: 95 and 138 passed.
 - No migration. No route added or changed: the admin access map is untouched.
 
-## The deploy
+## The deploy (4 December, 16:42 UTC)
 
-Recorded after the push, at the end of this file.
+- Production **34a2a9a** by the source-patch recipe on `origin/main` **a18fad3** (nothing landed while it was
+  built; `git fetch origin main` straight before the push): source patch **51bfad3** — 23 files, 3 added, 20
+  changed, none deleted; parity: the artifact's source equals the branch tip, file for file. Fresh build
+  **34a2a9a** (565 files: every chunk renamed, as a fresh build here always does). No migration.
+- Before it, the account's sessions and the newest `claude/*` branches were listed: one other session at work, on
+  Nightwatch #43, told twice which files this deploy touches and that `main` moved.
+- **Live by content** (16:46 UTC, under four minutes after the push): `/login` names `index-CebXtg_v.js` (the bundle
+  before, `index-C0FgVaeF.js`, answers 404); the Loyalty workspace's chunk holds "with the code to set a password"
+  and no longer "with a new code"; `/up`, `api/v1/modules`, `/login`, `/loyalty`, `/account/team`, `/crm`, `/time`
+  200; `api/v1/admin/team` 200. Read through the rollout: 200 at every reading.
+- **What could not be read**: none of the five server changes shows in a read — each is met by a write (a role
+  changed, a teammate switched off, a welcome resent) and a session writes nothing in production. The bundle Cloud
+  built from the same commit is the evidence that 34a2a9a is what runs.
+- One read with the admin API token (`api/v1/admin/team`); everything else was public.
+- CI on 34a2a9a: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47378948595 — all eight checks
+  green (the three SQLite shards, PostgreSQL 18 with only known failures, Larastan, the dependency audit, the SPA
+  on Node 24 and 26).
+- The branch was brought up to `main` by a merge: its source equals main's. The next source-patch baseline is
+  `34a2a9a`.
 
 ## Nightwatch #43 (the content planner's picture)
 
