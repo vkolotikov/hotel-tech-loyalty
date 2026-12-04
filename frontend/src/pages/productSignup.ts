@@ -54,6 +54,17 @@ export function viewFromPath(pathname: string): 'login' | 'trial' | 'forgot' | '
 }
 
 /**
+ * An email typed on a landing page (owner 2026-12-04: a trial form inside each tool's landing page). The website
+ * sends the visitor to `/<tool>/register#email=<address>` — in the fragment, never the query string: a fragment
+ * does not leave the browser, while `?email=` would be written into access logs, analytics and every referrer.
+ * Anything that is not one plausible address is dropped, and the visitor types it as before.
+ */
+export function emailFromFragment(hash: string): string {
+  const email = (new URLSearchParams(hash.replace(/^#/, '')).get('email') ?? '').trim().toLowerCase()
+  return email.length <= 254 && /^[^\s@<>"'`]+@[^\s@<>"'`]+\.[^\s@<>"'`]+$/.test(email) ? email : ''
+}
+
+/**
  * Where a product's page sends someone who signed in without a ?redirect=: its workspace, when their organisation has
  * it (landingPath still decides what they may reach). Without a user (before the answer) the workspace is assumed.
  */
