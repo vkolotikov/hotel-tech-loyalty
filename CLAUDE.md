@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04c-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04d-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -106,11 +106,16 @@ or add the next dated one, at the end of a session.
   SQLSTATE 25P02. SQLite never aborts, so only PostgreSQL shows it; stage the race with real processes
   (`docs/handoff/2026-12-04b-hexatech-handoff.md`). Answer every unique index the insert can meet, not only the one
   somebody caught, and pass on a violation the re-read does not explain.
-- An id in the address that reaches a controller typed `int`, or a model binding, is a 500 for `undefined` (a
-  TypeError; from a binding, 22P02 on PostgreSQL only) and `7.5` acts on record 7, unless the route carries
-  `ValidateCrmRecordId:<parameter>`: 404 before anything is looked up, run before route bindings
-  (`bootstrap/app.php`). The contact routes and the lead update carry it and `CrmUpdateRouteIdTest` lists them. Not
-  `whereNumber` there: it answers 405 where another verb shares the address, and a twenty-digit id is still a 500.
+- An id in the address is checked in one place (2026-12-04): `ValidateRecordIds`, in the `api` and `web` groups and
+  sorted before route bindings (`bootstrap/app.php`), asks each route which pieces of its address reach an argument
+  typed `int` or a model's numeric key (`App\Support\RouteIds\IdParameters`, by the framework's own placing) and
+  answers 404 "Invalid record ID." for whatever `RecordId::fits` refuses — `undefined`, `7.5`, zero, twenty digits —
+  before anything is looked up. Before, each was a 500 (a TypeError; from a binding, 22P02 on PostgreSQL only) and
+  `7.5` acted on record 7. So: type an id `int` or bind its model and it is guarded; an untyped or `string` argument
+  is its controller's own to check. A route outside both groups gets the guard by hand, or says why not, in
+  `tests/Feature/Routing/RecordIdsInAddressTest`. Not `whereNumber` for this: it answers 405 where another verb
+  shares the address, and twenty digits still pass. `ValidateCrmRecordId` stays on the contact routes and the lead
+  update (`CrmUpdateRouteIdTest` lists them); it is the same check, named route by route.
 
 ## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
 

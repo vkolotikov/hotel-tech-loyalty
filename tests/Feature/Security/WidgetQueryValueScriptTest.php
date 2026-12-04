@@ -182,6 +182,30 @@ class WidgetQueryValueScriptTest extends TestCase
         }
     }
 
+    public function test_a_list_where_the_stay_widget_expects_a_guests_detail_reads_as_not_given(): void
+    {
+        // ?prefill_name[]=x handed the script an array; `PREFILL_NAME.trim` is not a function and the script
+        // stopped there, as it had for the crafted string. A list is nobody's name, email or phone.
+        foreach (['prefill_name' => 'PREFILL_NAME', 'prefill_email' => 'PREFILL_EMAIL', 'prefill_phone' => 'PREFILL_PHONE'] as $parameter => $name) {
+            foreach ([[$parameter => ['x']], [$parameter => ['a' => ['b' => 'c']]]] as $query) {
+                $this->assertSame('""', $this->literal($this->page('/booking-widget', $query), 'var %s =', $name),
+                    "/booking-widget hands its script a list for ?{$parameter}.");
+            }
+        }
+    }
+
+    public function test_the_stay_widgets_escape_covers_both_kinds_of_quote(): void
+    {
+        // Its esc() writes text and quoted attributes alike (value="…" of the details step). innerHTML alone
+        // leaves quotes as they are, so a quote in a prefilled value ended the attribute. Seen in a browser on
+        // 4 December; here only that the function still names both. The services widget's own escape always did.
+        $body = $this->page('/booking-widget');
+
+        $this->assertSame(1, preg_match('/^function esc\(s\) \{.*\}$/m', $body, $m), 'The stay widget no longer has its esc() on a line of its own.');
+        $this->assertStringContainsString(".replace(/\"/g, '&quot;')", $m[0]);
+        $this->assertStringContainsString(".replace(/'/g, '&#39;')", $m[0]);
+    }
+
     /**
      * The mistake itself, wherever it is made. Blade finds @json's flags by
      * splitting the whole argument at commas, so the first comma has to be the
