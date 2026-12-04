@@ -295,12 +295,7 @@ class ChatInboxController extends Controller
                     ->orderByDesc('created_at')
                     ->value('content');
 
-                // The visitor may have written up to 2,000 characters and the knowledge base keeps 500 of a
-                // question: taught with the whole message, PostgreSQL refused the item and the correction was
-                // dropped with only a line in the log (2026-12-03). The answer is taught whole.
-                $question = KnowledgeItem::questionFrom((string) $question);
-
-                if ($question !== '') {
+                if ($question) {
                     $category = KnowledgeCategory::firstOrCreate(
                         ['organization_id' => $orgId, 'name' => 'AI Corrections'],
                         ['description' => 'Auto-curated answers from agent feedback', 'priority' => 10, 'sort_order' => 0, 'is_active' => true]
@@ -309,7 +304,9 @@ class ChatInboxController extends Controller
                     KnowledgeItem::create([
                         'organization_id' => $orgId,
                         'category_id'     => $category->id,
-                        'question'        => $question,
+                        // Filed under the start of what was asked. A question longer than the column was
+                        // refused by PostgreSQL, caught below, and the correction taught nothing (2026-12-04).
+                        'question'        => mb_substr((string) $question, 0, KnowledgeItem::QUESTION_LENGTH),
                         'answer'          => $validated['corrected_answer'],
                         'keywords'        => [],
                         'priority'        => 10,
