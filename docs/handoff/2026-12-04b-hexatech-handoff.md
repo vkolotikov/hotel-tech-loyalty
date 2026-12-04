@@ -278,7 +278,7 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   `GET api/v1/admin/guests/undefined/inquiries` — the address a page builds from a value that is not there yet —
   404 with the guard's sentence.
 
-### 2. The documentation — on top of 4b9a3ca
+### 2. The documentation — `main` 4b9a3ca → 2e19a35
 
 - **Artifact**: a worktree from `origin/main` 4b9a3ca; three files from the branch — this file, `CLAUDE.md` (the
   newest handoff's name, two rules under "Admin API rules" after this morning's one about `@json`, and two
@@ -286,8 +286,17 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   left it on its branch `claude/nifty-ritchie-jviu4v` (60eb3e1: the record of its own documentation deploy, twelve
   lines, which `main` was to carry from the next one — as that deploy carried `2026-12-03g`'s). Nothing the
   application runs and nothing a test reads. Parity: the artifact's tree is the branch's, file for file.
-- **Push, CI and production**: this section was written before that push. Its record is in the closing message
-  of the session and in the branch's copy of this file; `main` carries it from the next deploy.
+- **Push**: `deploy/three-quiet-faults-docs` → `main` at **13:14:33 UTC** (`main` read again straight before it:
+  still 4b9a3ca). Read back by content: `main`'s copy of this file is the branch's (the same blob), and the two
+  trees are equal.
+- **CI**: none, by the workflow's own rule (a push that touches only `docs/**` and `*.md`).
+- **Production through the rollout**: **16 of 16 readings**, every half minute from 13:14:46 to 13:23:00 UTC:
+  `/up` 200, `api/v1/modules` 200, `/login` 200 naming the same two SPA files, and
+  `guests/1.5/activities` 404 each time — the fix stayed live through the new release.
+- (These lines were written after that push; `main` carries them from the next deploy.)
+
+Both worktrees and their branches were removed afterwards, `main` was merged back into the branch, and the two
+hold the same tree but for those lines.
 
 ## Found and not changed
 
@@ -345,10 +354,11 @@ Both by the source-patch recipe (`docs/landing-page-builder.md` §6).
   second task card of `2026-12-03g` is this file and is closed.
 - The admin API token the owner saved on the cloud environment for `app.hexa-tech.uk` on 1 December ("It can be
   revoked on that page when the audit is closed", `2026-12-01`) is still there and still works. This session used
-  it for seventeen requests: sixteen for `GET api/v1/admin/guests/1.5/activities` — two before the deploy, twelve
-  through the rollout, two after — and one for `GET api/v1/admin/guests/undefined/inquiries` after it, keeping the
-  status code and, twice, the one-line refusal (under "The deploys"). Nothing was written with it. Revoke it in
-  Settings → Integrations → API tokens if it is no longer wanted.
+  it for thirty-three requests: thirty-two for `GET api/v1/admin/guests/1.5/activities` — two before the deploy,
+  twelve through its rollout, two after, sixteen through the documentation's rollout — and one for
+  `GET api/v1/admin/guests/undefined/inquiries`, keeping the status code and, twice, the one-line refusal (under
+  "The deploys"). Nothing was written with it. Revoke it in Settings → Integrations → API tokens if it is no
+  longer wanted.
 - **Three sessions had this card.** Besides this one and the widget's, the session that wrote `2026-12-03g`
   (`claude/confident-pascal-r22bor`) says the owner gave it the three faults too, and its branch holds its own
   version of the fixes (e6ec788, ba16cf9, 59e0d52). It found this branch at 09:19 UTC, wrote that it would not
