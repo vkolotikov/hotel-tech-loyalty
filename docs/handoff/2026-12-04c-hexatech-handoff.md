@@ -100,8 +100,8 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6), documentation o
   `CLAUDE.md` (the newest handoff's name; one sentence on the `@json` rule about `JSON_PARTIAL_OUTPUT_ON_ERROR`;
   the rule "One job, one session" under "Git and deploy"; that this repository is public, under "Secrets"); and
   `2026-12-04b-hexatech-handoff.md` as its own session left it on its branch (7af8ee0: the record of its
-  documentation deploy, which `main` was to carry from the next one). Nothing the application runs and nothing a test reads. Parity: the artifact's tree is the
-  branch's, file for file.
+  documentation deploy, which `main` was to carry from the next one). Nothing the application runs and nothing a
+  test reads. Parity: the artifact's tree is the branch's, file for file.
 - **CI**: none is expected, by the workflow's own rule (a push that touches only `docs/**` and `*.md`).
 - **Push, CI and production**: this section was written before the push. Its record is in the closing message of
   the session and in the branch's copy of this file; `main` carries it from the next deploy.
