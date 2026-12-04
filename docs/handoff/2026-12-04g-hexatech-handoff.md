@@ -32,7 +32,7 @@ from "I want this one tool" to "I pay for it", rechecked end to end for all five
   plan is started again (§2, §3).
 - **The browser found what the tests had not**: Loyalty has a frame of its own and showed no notice; two
   workspaces said the wrong thing about a trial that ended (§3).
-- One deploy. See "The deploy".
+- One deploy, live at 20:27 UTC and read by content and in a browser. See "The deploy".
 
 ## 1. What the recheck found
 
@@ -144,9 +144,31 @@ On the deploy artifact (`origin/main` **f07c931** with this change list), PHP 8.
 - Frontend: `tsc -b` clean; Vitest 523 files, **7,766 tests**; lint passes (1,375 legacy diagnostics, as before);
   a fresh build.
 
-## The deploy
+## The deploy (4 December, 20:23 UTC)
 
-The record follows in this file's next commit, once production has been read.
+- Production **5aa852a** by the source-patch recipe on `origin/main` **f07c931**: source patch **9e71f98** — 54
+  files, 11 added, 43 changed, none deleted; parity: the artifact's source equals the branch tip, file for file.
+  Fresh build **5aa852a** (731 files). No migration, no new route.
+- Before the push the account's sessions and the newest `claude/*` branches were listed (no other session at
+  work, no new branch), and `git fetch origin main` straight before it showed `main` where the artifact was built.
+- **Live by content** (20:26:54 UTC, three minutes after the push): `/login` names `index-DgWbby_2.js` (the bundle
+  before, `index-CNZjB2M-.js`, answers 404). The words' chunk holds "Pick the tool you need", "See packages",
+  "Free trial until", "Choose package and subscribe" and "Confirming your payment"; the shared frame's chunk and
+  Loyalty's hold the trial notice, Loyalty's "Your plan is not active". `/up`, `api/v1/modules`, `/tools`, the
+  five `/<tool>/register`, `/loyalty/login`, `/account/products` and `/billing` answer 200.
+- **Live in a browser** (Chromium, 1440 and 390 wide): `/tools` lists the five tools with production's prices
+  (from €49 a month; Content from €39) and no sideways scroll; `/loyalty/register?packages=1` opens Lite, Standard
+  ("Your trial") and Pro at €49, €85 and €149; `/crm/register` says "Then from €49 a month. See packages";
+  `/time/register?packages=1` in German.
+- **The server change, read once**: one signed-in `GET /api/v1/auth/modules` with the audit token (a full
+  customer's organisation) answers the new `choices` and `subscription.card_on_file`. That was the only read with
+  the token; everything else was public.
+- **What could not be read**: a trial itself. Signing up, the notice in a workspace, the way to Stripe and back
+  were watched on local trials of all five tools (§3), not in production: a session writes nothing there. The
+  first real trial after this deploy is the first live one.
+- CI on 5aa852a: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47418136517 — all eight jobs green (20:39 UTC).
+- The branch was brought up to `main` by a merge: its source equals main's. The next source-patch baseline is
+  `5aa852a`.
 
 ## Found and not changed
 
