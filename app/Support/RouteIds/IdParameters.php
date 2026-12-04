@@ -30,12 +30,12 @@ final class IdParameters
     {
         $this->container = new class
         {
-            public function make(string $class): ?object
+            public function make(string $class): null
             {
                 return null;
             }
 
-            public function resolveFromAttribute(mixed ...$arguments): ?object
+            public function resolveFromAttribute(mixed ...$arguments): null
             {
                 return null;
             }
