@@ -113,7 +113,19 @@ because several PHP tests read `frontend/src` and the built shell.
 
 ## The deploy
 
-Not out yet when this was written: the record follows as this file's next commit on `main`.
+- `main` 5eb7c06 → **6cfa793** (source a369e01, build 6cfa793), 4 December, about 21:35 UTC. Twelve files under
+  `frontend/src`, this handoff and the pointer in `CLAUDE.md`; no PHP, no migration.
+- The guard: the account's sessions listed (this one alone at work), the newest `claude/*` branches read, `main`
+  fetched straight before the push and unmoved.
+- Live by content: the shell names a new bundle (`index-C5liKmxX.js`; Cloud builds its own, so not the name the
+  artifact carried) and the old one (`index-DgWbby_2.js`) answers 404; a chunk `pageFocus-….js` carries
+  `preventScroll`, and no workspace's chunk keeps the old effect.
+- Live in a browser, signed out, nothing submitted: `/crm/register#email=…` opened with the address in the field,
+  the focus in the password and the fragment gone from the address bar; a value that is not an address was
+  ignored, and so was the fragment on `/crm/login`. `/tools`, `/login` and `/content/register` asked for no
+  subscription.
+- Not seen live: a workspace opening at its top, which needs a signed-in session (seen on the local build, above).
+- CI run 47430173284 on 6cfa793: all eight jobs green.
 
 ## Cloud container notes (addition)
 
@@ -126,4 +138,7 @@ Not out yet when this was written: the record follows as this file's next commit
 
 - **For the owner**: the pending teammate of 2 December — press Resend once (`2026-12-02`, item 3), if not done.
 - The two task cards of `2026-12-04g` are done by this piece and withdrawn.
+- The websites' free-trial section (calls to action, the packages, the email form that uses §3) is the other
+  repository's: `vkolotikov/hexa-tech-websites`, `shared/trial/README.md`. Websites are published from the
+  owner's machine, not from a cloud session.
 - Whatever `2026-12-04e` to `2026-12-04g` list beside these is unchanged.
