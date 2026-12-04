@@ -12,7 +12,8 @@ use Tests\TestCase;
 /**
  * The full admin's contact endpoints the CRM works on (2026-11-08): tag names unique per organisation and tags only
  * this organisation's; a field sent as null is cleared (an empty string still ignored); the sorts the contact list
- * offers; delete-impact says what the delete really does; guest-merge refusals carry codes.
+ * offers; delete-impact says what the delete really does; guest-merge refusals carry codes; an id in the address
+ * that is not a record's id is a 404 before anything is looked up (2026-12-04).
  */
 class ContactsTest extends TestCase
 {
@@ -142,6 +143,95 @@ class ContactsTest extends TestCase
         $venue = DB::table('venues')->insertGetId(['organization_id' => $this->org->id, 'property_id' => $property, 'name' => 'Hall', 'venue_type' => 'hall', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('venue_bookings')->insert(['organization_id' => $this->org->id, 'venue_id' => $venue, 'guest_id' => $guest, 'booking_date' => '2026-12-01', 'start_time' => '10:00', 'end_time' => '12:00', 'created_at' => now(), 'updated_at' => now()]);
         $this->asStaffMember()->getJson($this->adminApi("guests/{$guest}/delete-impact"))->assertOk()->assertJsonPath('blocked', true)->assertJsonPath('venue_bookings', 1);
+    }
+
+    /**
+     * The contact routes that take the contact's id from the address, besides the read (`GET guests/{id}`, which
+     * answers for itself) and the update (guarded since 2026-09-09): [method, path, a body the route accepts].
+     */
+    private const ID_ROUTES = [
+        ['GET', 'guests/%s/delete-impact', []],
+        ['DELETE', 'guests/%s', []],
+        ['GET', 'guests/%s/inquiries', []],
+        ['GET', 'guests/%s/reservations', []],
+        ['GET', 'guests/%s/activities', []],
+        ['POST', 'guests/%s/activities', ['type' => 'note', 'description' => 'Called back']],
+        ['POST', 'guests/%s/tags', ['tag_ids' => []]],
+    ];
+
+    public function test_an_id_that_is_no_records_id_is_a_404_on_every_contact_route_that_takes_one(): void
+    {
+        // Five of these hand the id to a controller typed `int`: "abc" was a TypeError, a 500 (the class of
+        // Nightwatch #7). The two POSTs resolve a model: on PostgreSQL the lookup itself failed ("invalid input
+        // syntax for type bigint"), a 500 SQLite never showed. A twenty-digit id was a 500 on all seven.
+        $this->guest();
+        $onGuests = [];
+        DB::listen(function ($query) use (&$onGuests) {
+            if (str_contains($query->sql, '"guests"')) {
+                $onGuests[] = $query->sql;
+            }
+        });
+
+        foreach (self::ID_ROUTES as [$method, $path, $body]) {
+            foreach (['abc', 'undefined', 'null', '1.5', '1e3', '0', '-1', '+1', '9223372036854775808', '99999999999999999999'] as $id) {
+                $response = $this->asManager()->json($method, $this->adminApi(sprintf($path, rawurlencode($id))), $body);
+
+                $this->assertSame([404, ['message' => 'Invalid record ID.']], [$response->status(), $response->json()],
+                    "{$method} " . sprintf($path, $id));
+            }
+        }
+
+        $this->assertSame([], $onGuests, 'an id that cannot be a record\'s never reaches the table');
+    }
+
+    public function test_an_id_with_a_fraction_never_acts_on_the_contact_its_whole_part_names(): void
+    {
+        // PHP hands "7.5" to an `int` parameter as 7 (with a deprecation notice nobody sees): `DELETE guests/7.5`
+        // deleted contact 7 and `GET guests/7.5/activities` read its timeline.
+        $guest = $this->guest();
+        DB::table('guest_activities')->insert(['guest_id' => $guest, 'type' => 'note', 'description' => 'Met at the fair', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->asManager()->deleteJson($this->adminApi("guests/{$guest}.5"))->assertNotFound()->assertExactJson(['message' => 'Invalid record ID.']);
+        $this->assertTrue(DB::table('guests')->where('id', $guest)->exists(), 'the contact is still there');
+
+        $this->asManager()->getJson($this->adminApi("guests/{$guest}.5/activities"))->assertNotFound()->assertJsonMissingPath('data');
+    }
+
+    public function test_a_real_id_is_answered_on_each_of_those_routes_as_before(): void
+    {
+        $guest = $this->guest();
+        $answers = [];
+        // The delete last: it takes the contact the others read.
+        $routes = self::ID_ROUTES;
+        usort($routes, fn ($a, $b) => ($a[0] === 'DELETE') <=> ($b[0] === 'DELETE'));
+        foreach ($routes as [$method, $path, $body]) {
+            $answers["{$method} {$path}"] = $this->asManager()->json($method, $this->adminApi(sprintf($path, $guest)), $body)->status();
+        }
+
+        $this->assertSame([
+            'GET guests/%s/delete-impact' => 200,
+            'GET guests/%s/inquiries'     => 200,
+            'GET guests/%s/reservations'  => 200,
+            'GET guests/%s/activities'    => 200,
+            'POST guests/%s/activities'   => 201,
+            'POST guests/%s/tags'         => 200,
+            'DELETE guests/%s'            => 200,
+        ], $answers);
+        $this->assertFalse(DB::table('guests')->where('id', $guest)->exists());
+
+        // An id that could be a record's and is nobody's keeps each route's own answer.
+        $this->asManager()->getJson($this->adminApi('guests/999999999/delete-impact'))->assertNotFound()->assertExactJson(['message' => 'Guest not found.']);
+        $this->asManager()->getJson($this->adminApi('guests/999999999/activities'))->assertOk()->assertExactJson(['data' => []]);
+        $this->asManager()->deleteJson($this->adminApi('guests/999999999'))->assertNotFound()->assertExactJson(['message' => 'Guest not found.']);
+    }
+
+    public function test_the_id_is_checked_after_sign_in_and_before_the_record_is_looked_up(): void
+    {
+        // Somebody who is not signed in learns nothing about ids: 401 first, for a good id and a bad one alike.
+        foreach (['abc', '1'] as $id) {
+            $this->postJson($this->adminApi("guests/{$id}/activities"), ['type' => 'note', 'description' => 'x'])->assertUnauthorized();
+            $this->getJson($this->adminApi("guests/{$id}/activities"))->assertUnauthorized();
+        }
     }
 
     public function test_merge_refusals_carry_codes(): void

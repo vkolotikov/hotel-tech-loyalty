@@ -6,6 +6,7 @@ use App\Models\ChatChannelAccount;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\Visitor;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -91,14 +92,18 @@ class MessengerDispatcher implements ChannelDispatcher
 
         // Conversation upsert. Lock to avoid the race when Meta fires two
         // webhooks back-to-back for the same PSID and we'd otherwise create
-        // two conversation rows.
+        // two conversation rows. The lock serialises deliveries to a
+        // conversation that exists; for a sender's FIRST messages there is
+        // no row to lock yet, and the unique indexes decide — see
+        // insertOrWinner().
         return DB::transaction(function () use ($account, $payload, $psid, $mid) {
-            $conversation = ChatConversation::query()
+            $existingConversation = fn (): ?ChatConversation => ChatConversation::query()
                 ->withoutGlobalScopes()
                 ->where('channel_account_id', $account->id)
                 ->where('external_thread_id', $psid)
                 ->lockForUpdate()
                 ->first();
+            $conversation = $existingConversation();
 
             // Resolve/create the Visitor row for this PSID. EngagementFeedService
             // queries OUT from visitors → conversations, so a conversation
@@ -108,7 +113,7 @@ class MessengerDispatcher implements ChannelDispatcher
             $visitor = $this->resolveVisitor($account, $psid);
 
             if ($conversation === null) {
-                $conversation = ChatConversation::create([
+                $conversation = $this->insertOrWinner(fn () => ChatConversation::create([
                     'organization_id'    => $account->organization_id,
                     'brand_id'           => $account->brand_id,
                     'channel'            => ChatChannelAccount::CHANNEL_MESSENGER,
@@ -125,7 +130,7 @@ class MessengerDispatcher implements ChannelDispatcher
                     // badge instead of the web-widget badge.
                     'session_id'         => 'fb_' . $psid,
                     'last_message_at'    => now(),
-                ]);
+                ]), $existingConversation);
             } elseif ($conversation->visitor_id === null) {
                 // Heal legacy conversations that were created before this
                 // dispatcher started linking visitors. One self-repair on
@@ -145,7 +150,8 @@ class MessengerDispatcher implements ChannelDispatcher
             }
 
             try {
-                $message = ChatMessage::create([
+                // In a savepoint, like the two inserts above: see insertOrWinner().
+                $message = DB::transaction(fn () => ChatMessage::create([
                     'organization_id'    => $account->organization_id,
                     'conversation_id'    => $conversation->id,
                     'sender_type'        => 'visitor',
@@ -172,18 +178,26 @@ class MessengerDispatcher implements ChannelDispatcher
                     'created_at'         => isset($payload['timestamp'])
                         ? now()->createFromTimestampMs((int) $payload['timestamp'])
                         : now(),
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                // Unique-index violation = duplicate that slipped past the
-                // pre-check (two webhooks arriving simultaneously). Re-fetch
-                // the winner's row so the caller still gets a ChatMessage
-                // back (mirrors the resolveVisitor() pattern in this file).
-                $winner = ChatMessage::query()
+                ]));
+            } catch (UniqueConstraintViolationException $e) {
+                // The same mid delivered twice at the same moment: both
+                // passed the pre-check above and the index refused this
+                // one. The other delivery saved the message and answers
+                // it, so this is the duplicate the pre-check would have
+                // dropped, found late — NULL, as ChannelDispatcher says.
+                // (Until 2026-12-04 the winner's row was handed back: on
+                // PostgreSQL the re-read failed in the aborted transaction
+                // before it could be, and had it worked the webhook would
+                // have had the assistant answer one message twice.)
+                $saved = $mid !== '' && ChatMessage::query()
                     ->withoutGlobalScopes()
                     ->where('channel_account_id', $account->id)
                     ->where('channel_message_id', $mid)
-                    ->first();
-                return $winner; // null if even the re-fetch misses (shouldn't happen)
+                    ->exists();
+                if (! $saved) {
+                    throw $e; // not this message's duplicate: another index, not ours to explain
+                }
+                return null;
             }
 
             // Bump conversation counters in the same transaction so the
@@ -286,26 +300,54 @@ class MessengerDispatcher implements ChannelDispatcher
             return $existing;
         }
 
+        // Two simultaneous webhook deliveries raced past the pre-check;
+        // the loser re-fetches the row the winner just created.
+        return $this->insertOrWinner(fn () => Visitor::create([
+            'organization_id'    => $account->organization_id,
+            'brand_id'           => $account->brand_id,
+            'visitor_key'        => $visitorKey,
+            'display_name'       => 'Messenger user',
+            'first_seen_at'      => now(),
+            'last_seen_at'       => now(),
+            'visit_count'        => 1,
+            'page_views_count'   => 0,
+            'messages_count'     => 0,
+            'is_lead'            => false,
+        ]), fn () => Visitor::query()->withoutGlobalScopes()
+            ->where('organization_id', $account->organization_id)
+            ->where('visitor_key', $visitorKey)
+            ->first());
+    }
+
+    /**
+     * An insert that another delivery may be making at this very moment
+     * (a sender's first messages arrive together: each reads "no row
+     * yet", each inserts, and the unique index refuses all but one).
+     *
+     * The insert runs in a transaction of its own — a savepoint inside
+     * handleIncoming()'s — because on PostgreSQL a refused statement
+     * aborts the transaction around it: the re-read for the winner's row
+     * then failed with SQLSTATE 25P02 ("current transaction is aborted")
+     * and the delivery's message was lost, logged by the webhook and
+     * reported nowhere (found 2026-12-03; of 24 first messages sent four
+     * at a time, 6 were kept). With the savepoint only the insert is
+     * undone and the rest of the delivery goes on.
+     *
+     * The index refuses the insert only once the winner has committed, so
+     * the re-read finds its row. When it finds none, some other unique
+     * index was violated: that is not this race and goes on as it came.
+     *
+     * @template T of Model
+     * @param  callable(): T        $insert
+     * @param  callable(): (T|null) $winner
+     * @return T
+     */
+    private function insertOrWinner(callable $insert, callable $winner): Model
+    {
         try {
-            return Visitor::create([
-                'organization_id'    => $account->organization_id,
-                'brand_id'           => $account->brand_id,
-                'visitor_key'        => $visitorKey,
-                'display_name'       => 'Messenger user',
-                'first_seen_at'      => now(),
-                'last_seen_at'       => now(),
-                'visit_count'        => 1,
-                'page_views_count'   => 0,
-                'messages_count'     => 0,
-                'is_lead'            => false,
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            // Two simultaneous webhook deliveries raced past the pre-check;
-            // the loser re-fetches the row the winner just created.
-            return Visitor::query()->withoutGlobalScopes()
-                ->where('organization_id', $account->organization_id)
-                ->where('visitor_key', $visitorKey)
-                ->firstOrFail();
+            return DB::transaction($insert);
+        } catch (UniqueConstraintViolationException $e) {
+            return $winner() ?? throw $e;
         }
     }
 
