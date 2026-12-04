@@ -46,7 +46,7 @@ trait StubsContentPostProviders
         $client = Mockery::mock(ClientContract::class);
         $client->shouldReceive('images')->andReturn($images);
         $service = new ImageGenerationService(Mockery::mock(ContentVisualBriefService::class));
-        (new ReflectionProperty($service, 'client'))->setValue($service, $client);
+        $service->withClient($client);
         $this->app->instance(ImageGenerationService::class, $service);
     }
 
