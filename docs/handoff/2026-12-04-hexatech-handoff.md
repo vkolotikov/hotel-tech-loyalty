@@ -66,8 +66,8 @@ which compiles to `json_encode($prefillName, $jsQueryFlags, 512)` (read in the c
   It is kept on purpose: for bytes that are not UTF-8, `json_encode` without it answers `false`, the page would say
   `var PREFILL_NAME = ;` and the whole script would be a syntax error. With it the value is `null`, as before.
 - **The values are the same `request()` calls**, defaults included (`''`; `'widget'` for the services widget's
-  `source`). Only how the literal is spelled changes: `<` `>` `&` `'` `"` become `<` `>` `&` `'`
-  `"`.
+  `source`). Only how the literal is spelled changes: `<` `>` `&` `'` `"` become `\u003C` `\u003E` `\u0026` `\u0027`
+  `\u0022`.
 - **The block prints nothing.** It starts at the margin (no indentation before it) and PHP takes the line break
   after it, so the page has not one byte more. That matters: `ServicesWidgetDepositPageTest` compares the services
   page with `tests/fixtures/services-widget-deposits-off.html` byte for byte, and it passes unedited. A block
@@ -147,8 +147,21 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6).
   or `public/`. Parity: the artifact's tree is the tree of the branch's commit 9fa9d60, file for file.
 - **Checks on the artifact**: the table under "Tests".
 - **Push**: `deploy/widget-query-values` → `main` at **08:51:40 UTC**.
-- **CI and production after the push**: being watched as this draft was committed (CI run
-  https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47301229791); their record replaces this line.
+- **Production through the rollout**: the stay widget's page with the crafted value and `/up`, every half minute
+  from 08:51:50 to 08:59:06 UTC: **15 of 15 readings answered, `/up` 200 each time**; the first seven wrote the
+  value as before, the last eight (from 08:55) with the new spelling. No reading was an error or half a page.
+- **By content, in a browser** (Chromium through the session's proxy, 08:55:16 UTC): both
+  `https://app.hexa-tech.uk/booking-widget?prefill_name=…` and `…/services-widget?source=…` with `<!--<script>`
+  answer 200, write the value as `"\u003C!--\u003Cscript\u003E"` and **run their script** (the same check, same
+  links, said "did not run" at 08:42). All eleven values are spelled that way in the two pages and `<!--<script`
+  occurs in neither.
+- **The same link's page before and after** (the stay widget, 2,384 lines each): two lines differ. One is the
+  value's. The other is the edge's own: Cloudflare inserts its script before `</body>`, and before the fix it
+  did not on this link — the unescaped value hid `</body>` from its rewriter exactly as it hid `</script>` from
+  the browser. A plain page had that insert all along.
+- **CI on b98331f** (https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/47301229791): seven of the eight
+  checks green by 08:57:09 UTC ("Dependency audit", "Larastan (new findings only)", the three SQLite shards,
+  "SPA on Node 24", "SPA on Node 26"); the PostgreSQL job was still running as this was committed.
 
 Production before the deploy, read at 08:42 UTC in Chromium through the session's proxy: both
 `https://app.hexa-tech.uk/booking-widget?prefill_name=…` and `…/services-widget?source=…` with `<!--<script>`
