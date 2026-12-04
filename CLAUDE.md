@@ -89,6 +89,10 @@ or add the next dated one, at the end of a session.
   `App\Support\QueryString` (`parse`, `text`), never a bare `parse_str()` nor a `(string)` cast of one of its values:
   PHP warns about a deeply nested key only where `display_errors` is off — production — and every warning here is an
   exception (Nightwatch #37, 2026-12-03). `tests/Unit/Support/QueryStringTest` refuses a bare call under `app/`.
+- A value handed to Blade's `@json` has no comma inside it: take it into a variable first, then `@json($value)` or
+  `@json($value, $flags)`. Blade splits the argument at commas, so `@json(request('x', ''))` silently loses the HEX
+  escaping (2026-12-04: a link with `<!--<script>` left the public widgets' script unrun) and an inline array no
+  longer compiles (Nightwatch #17, #18). `tests/Feature/Security/WidgetQueryValueScriptTest` refuses one in any view.
 - An insert that may lose a race to another request (a unique index decides) runs in its own `DB::transaction` — a
   savepoint — before the winner's row is read again (`TierNames::writing`, `MessengerDispatcher::insertOrWinner`,
   2026-12-04): on PostgreSQL a refused statement aborts the transaction around it and the re-read fails with
