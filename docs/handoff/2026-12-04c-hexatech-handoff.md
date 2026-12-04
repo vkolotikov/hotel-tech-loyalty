@@ -103,8 +103,22 @@ By the source-patch recipe (`docs/landing-page-builder.md` §6), documentation o
   documentation deploy, which `main` was to carry from the next one). Nothing the application runs and nothing a
   test reads. Parity: the artifact's tree is the branch's, file for file.
 - **CI**: none is expected, by the workflow's own rule (a push that touches only `docs/**` and `*.md`).
-- **Push, CI and production**: this section was written before the push. Its record is in the closing message of
-  the session and in the branch's copy of this file; `main` carries it from the next deploy.
+- **Push**: `deploy/handoff-4c` → `main` 2e19a35 → 0a921a8 at **13:27:38 UTC** (`main` read again straight before
+  it: still 2e19a35). Read back by content: the three files on `main` are the branch's blobs, and the two trees are
+  equal.
+- **CI**: none started, as expected (no check run on 0a921a8).
+- **Production through the rollout**: **17 of 17 readings**, every half minute from 13:27:45 to 13:36:17 UTC:
+  `/up` 200, `api/v1/modules` 200, `/login` 200 naming the same two SPA files (`index-C0FgVaeF.js`,
+  `index-MVhQs2gw.css`). After it `guests/1.5/activities` still answered 404: the card session's fix stayed live.
+- (These lines were written after that push; `main` carries them from the next deploy.)
+
+The worktree and its branch were removed afterwards and `main` was merged back into the branch; the two hold the
+same tree but for these lines.
+
+One thing about this branch's history: its first copy of this file (commit 218276e, pushed at about 13:26 UTC)
+described Card builder's faults and the state of its production. That was a mistake for a public repository. The
+commit was replaced on the branch (ef58152) before anything went to `main`, and the detail moved to Card builder's
+own repository. `main` never held it.
 
 ## Cloud container notes (additions)
 
