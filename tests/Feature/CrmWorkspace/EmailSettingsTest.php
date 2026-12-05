@@ -238,6 +238,27 @@ class EmailSettingsTest extends TestCase
         $this->getJson($assistant)->assertOk()->assertJsonMissingPath('results.brief.coverage.model')->assertJsonMissingPath('results.sales_strategy.coverage.effort');
     }
 
+    public function test_the_full_admins_proposal_screen_keeps_the_time_its_request_has(): void
+    {
+        // That screen waits for the draft inside its own web request: no effort above the default and priority service
+        // there, whatever the brand chose for the drafts the workspace writes on the queue. What the email says is the brand's.
+        $this->asManager()->putJson($this->crmApi('email-settings'), ['model' => 'gpt-6.2-astra', 'effort' => 'xhigh', 'speed' => 'standard',
+            'closing_line' => 'Kind regards, the studio'])->assertOk();
+        $lead = $this->lead(['notes' => 'What do 100 steel cards cost?']);
+        $this->postJson($this->adminApi("inquiries/$lead/draft-proposal?brand_id=all"))->assertOk()->assertJsonPath('body', self::BODY."\n\nKind regards, the studio");
+        $this->assertSame(['gpt-6.2-astra', 'priority', 'high', 6000], [$this->requests[0]['model'], $this->requests[0]['tier'], $this->requests[0]['effort'], $this->requests[0]['tokens']]);
+
+        // An effort at or below the default is the brand's there too.
+        $this->putJson($this->crmApi('email-settings'), ['effort' => 'low'])->assertOk();
+        $this->postJson($this->adminApi("inquiries/$lead/draft-proposal?brand_id=all"))->assertOk();
+        $this->assertSame(['priority', 'low'], [$this->requests[1]['tier'], $this->requests[1]['effort']]);
+
+        // The workspace's own draft of the same lead is queued and keeps every setting.
+        $this->putJson($this->crmApi('email-settings'), ['effort' => 'xhigh'])->assertOk();
+        $this->draft($lead, 'asManager', 'proposal');
+        $this->assertSame(['default', 'xhigh', 12000], [$this->requests[2]['tier'], $this->requests[2]['effort'], $this->requests[2]['tokens']]);
+    }
+
     public function test_an_effort_the_provider_refuses_is_asked_once_more_at_high_and_never_costs_the_draft(): void
     {
         $logged = [];

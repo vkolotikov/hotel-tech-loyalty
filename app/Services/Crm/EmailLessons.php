@@ -140,7 +140,11 @@ final class EmailLessons
 
     private static function tidy(string $text): string
     {
-        return trim(preg_replace('/\s+/u', ' ', str_replace("\0", '', $text)) ?? '', " \t\n\r\"'“”„«»");
+        // Quotes are cut as characters, never as bytes: a byte-wise trim() given a typographic quote also takes the
+        // bytes it shares with other letters, and left a Cyrillic sentence ending in half a letter.
+        $text = preg_replace('/\s+/u', ' ', str_replace("\0", '', $text)) ?? '';
+
+        return preg_replace('/^[\s"\'“”„«»]+|[\s"\'“”„«»]+$/u', '', $text) ?? trim($text);
     }
 
     /** The same instruction said again: the same words in any order, or nearly all of them. */

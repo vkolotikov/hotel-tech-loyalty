@@ -58,6 +58,10 @@ final class LeadAssistantWriter
         $email = in_array($mode, LeadAssistant::EMAIL_MODES, true);
         // The brand's own switches for its emails (EmailSettings): which model writes, how hard it thinks and how
         // fast it is served here; what the finished draft is held to further down. A brief and a strategy have none.
+        // A draft answered inside a web request (the full admin's proposal screen) keeps the time that request has.
+        if ($email && ! empty($run['within_request']) && isset($snapshot['input']['email_settings'])) {
+            $snapshot['input']['email_settings'] = EmailSettings::withinRequest((array) $snapshot['input']['email_settings']);
+        }
         $settings = [...EmailSettings::DEFAULTS, ...($email ? (array) ($snapshot['input']['email_settings'] ?? []) : [])];
         $writingModel = in_array($mode, ['sales_strategy', 'marketing_strategy'], true) ? self::STRATEGY_MODEL
             : ($email ? (string) $settings['model'] : self::EMAIL_MODEL);

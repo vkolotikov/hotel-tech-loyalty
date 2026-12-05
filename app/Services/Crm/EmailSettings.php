@@ -275,6 +275,21 @@ final class EmailSettings
         return $at !== false && $at > array_search(self::DEFAULTS['effort'], self::EFFORTS, true);
     }
 
+    /**
+     * The settings for a draft that is answered inside one web request (the full admin's proposal screen). That
+     * request has the time it always had, so the draft keeps priority service and thinks no harder than the default;
+     * what the email says stays the brand's. The CRM workspace writes on the queue and keeps every setting.
+     *
+     * @param  array<string, mixed>  $settings
+     * @return array<string, mixed>
+     */
+    public static function withinRequest(array $settings): array
+    {
+        $effort = (string) ($settings['effort'] ?? self::DEFAULTS['effort']);
+
+        return [...$settings, 'speed' => self::DEFAULTS['speed'], 'effort' => self::above($effort) ? self::DEFAULTS['effort'] : $effort];
+    }
+
     /** The most words an email should have by the brand's own setting, or null where the length is left to the task. */
     public static function wordLimit(array $settings): ?int
     {

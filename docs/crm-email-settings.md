@@ -193,8 +193,10 @@ again to the result.
   every model, and how long a draft at `xhigh` takes are the provider's to answer; the two fall-backs above are what
   the writer does when the answer is no.
 - The premium for priority service is the default model's published rate (twice Standard), taken for every model.
-- The full admin's proposal screen answers inside one web request. A draft at `xhigh` or at `standard` speed can take
-  longer than that request is given; the CRM workspace writes on the queue and has the time.
+- The full admin's proposal screen answers inside one web request, so it keeps the time that request always had:
+  `EmailSettings::withinRequest()` gives its draft priority service and no effort above `high`, whatever the brand
+  chose (`InquiryController::draftProposal` marks the run `within_request`). The model and everything about what the
+  email says stay the brand's. The CRM workspace writes on the queue and keeps every setting.
 - `always_mention` is an instruction: nothing checks that an email mentions it.
 - `never_say` matches the phrase as written. An inflected form, or the same idea in other words, is not found.
 - A fixed `language` is what the writer is told. A colleague's comment on a draft may still ask for another.
