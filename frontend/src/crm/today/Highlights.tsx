@@ -131,7 +131,7 @@ function Slide({ highlight: h, days, lang }: { highlight: HomeHighlight; days: n
         : t('crm.today.highlight.record_day.line', '{{date}} brought the most in these {{days}} days.', { date: dayLabel(h.date, lang), days })
       break
     case 'top_source':
-      headline = t('crm.today.highlight.top_source.title', '{{source}}: {{share}} % of new leads', { source: sourceLabel(t, h.source), share: h.share })
+      headline = t('crm.today.highlight.top_source.title', '{{share}} % of new leads: {{source}}', { source: sourceLabel(t, h.source), share: h.share })
       sentence = t('crm.today.highlight.top_source.line', '{{count}} of the {{total}} new leads of these {{days}} days came from this source.', { count: h.count, total: count(h.total, lang), days })
       link = t('crm.today.highlight.top_source.open', 'See these leads')
       break

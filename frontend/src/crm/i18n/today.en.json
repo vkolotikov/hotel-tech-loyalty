@@ -87,7 +87,7 @@
       "line": "{{date}} brought the most in these {{days}} days."
     },
     "top_source": {
-      "title": "{{source}}: {{share}} % of new leads",
+      "title": "{{share}} % of new leads: {{source}}",
       "line": "{{count}} of the {{total}} new leads of these {{days}} days came from this source.",
       "open": "See these leads"
     },

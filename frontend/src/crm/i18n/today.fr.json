@@ -87,7 +87,7 @@
       "line": "{{date}} : le plus haut de ces {{days}} jours."
     },
     "top_source": {
-      "title": "{{source}} : {{share}} % des nouveaux prospects",
+      "title": "{{share}} % des nouveaux prospects : {{source}}",
       "line": "{{count}} des {{total}} nouveaux prospects de ces {{days}} jours viennent de cette source.",
       "open": "Voir ces prospects"
     },

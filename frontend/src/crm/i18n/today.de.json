@@ -87,7 +87,7 @@
       "line": "{{date}}: der höchste Wert dieser {{days}} Tage."
     },
     "top_source": {
-      "title": "{{source}}: {{share}} % der neuen Leads",
+      "title": "{{share}} % der neuen Leads: {{source}}",
       "line": "{{count}} der {{total}} neuen Leads dieser {{days}} Tage kamen aus dieser Quelle.",
       "open": "Diese Leads ansehen"
     },

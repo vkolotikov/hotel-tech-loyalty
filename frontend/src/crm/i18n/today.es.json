@@ -87,7 +87,7 @@
       "line": "{{date}}: el máximo de estos {{days}} días."
     },
     "top_source": {
-      "title": "{{source}}: {{share}} % de los nuevos clientes potenciales",
+      "title": "{{share}} % de los nuevos clientes potenciales: {{source}}",
       "line": "{{count}} de los {{total}} nuevos clientes potenciales de estos {{days}} días llegaron por esta fuente.",
       "open": "Ver estos clientes potenciales"
     },

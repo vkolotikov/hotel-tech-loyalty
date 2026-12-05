@@ -809,3 +809,157 @@ The manager-only `sales-profile/capture` endpoint starts work on the `ai` queue 
 receives only the public business identity. Document extraction uses a tool-free request. Uploaded input is encrypted
 until claimed and is cleared on claim, failure, or expiry. The app keeps the findings and their references. Metered use
 appears under `crm_sales_capture`. Reported update conflicts retain the existing profile until the manager reloads it.
+
+## Round 6: the home screen (owner 2026-12-05)
+
+The owner: "need much modern, animated, interesting, interactive valuable home screen of crm, full width, make
+something what makes users open it more often to see nice design and some animations or smth., KPI and usefull info.
+Some modules can be like in main app home screen or smth."
+
+The page keeps its address (`/crm`), its name in the menu (Today) and everything it did: the three tabs of "Needs you
+now" with their done ticks and the task's form, the team's activity a page at a time, the new leads, the set-up banner.
+Around them it gained a hero, the period's figures, what is live, the pipeline's stages, a chart and the highlights.
+
+### The modules, in reading order
+
+| Module | File (`frontend/src/crm/today/`) | Its read | What it shows |
+| --- | --- | --- | --- |
+| Hero | `Hero.tsx` | `crm/today`, `crm/home`, `crm/pulse` | The day and a clock that ticks in the venue's zone, the greeting (the page's `h1`), "since your last visit", the state of the day as three chips, the ring of your own day, Add a lead, Add a task, Team dashboard; the place and the weather when the pulse knows them |
+| Your numbers | `KpiStrip.tsx` | `crm/home` | Six tiles for 7, 30 or 90 days (`?days=`, 30 when absent): New leads, Won, Win rate, Won value, Website chats, Closed by the AI |
+| Needs you now | `NeedsNow.tsx` | `crm/today` | As before: chats waiting, follow-ups, your tasks (`?need=`) |
+| Live now | `LiveNow.tsx` | `crm/today`, `visitors?status=online` | On the website now (only where the plan has live visitors and the read answered), chats waiting, chats with nobody, new leads of 24 hours, open leads; every row is a link to its list |
+| Open pipeline | `LiveNow.tsx` (`PipelineCard`) | `crm/today`, `pipelines` | What the open leads are worth (`OpenValueTile` over the server's valuation) and the default pipeline's open stages as bars with their counts |
+| Momentum | `Momentum.tsx` | `crm/home` | The period day by day: Leads, Won and lost, or Chats (`?chart=`) |
+| Highlights | `Highlights.tsx` | `crm/home` | What the server found worth telling, one card at a time |
+| Team activity, New leads, the chat's week | `Feeds.tsx` | `crm/activity`, `crm/today` | As before; the AI's share of the week's chats is a ring |
+
+`TodayPage.tsx` only reads and places them. Each module has its own loading shape and its own failure line with "Try
+again" (`parts.tsx` `ModuleState`): when `crm/home` fails, "Needs you now" and the rest of today's read stand, and the
+other way round. `crm/today` is read again every minute and `crm/home` every five; a period chosen keeps the figures
+on screen while the next ones arrive.
+
+**Layout.** The page is `Page`'s new `bare` and `wide` (no header of its own: the hero holds the heading) and lays
+itself out on its own width with container queries (`TodayPage.tsx` `LAYOUT`), so the side panel never has to be
+counted: one column on a phone; from 44rem the small cards in pairs; from 62rem two columns, the wide one changing
+sides so that cards of like height share a row; from 94rem three. The order in the page is the reading order at every
+width. Cards in one row are equally tall through `Card`'s new `fill`. A dialog (the task's form) is drawn outside the
+sized container: an element with a container type holds `position: fixed` descendants inside itself. For the same
+reason a card lifts under the pointer by `top`, never by a transform.
+
+**The pipeline's stages** come from `pipelines` (the list Insights' "Where your leads are" reads, open to every staff
+member), not from `crm/reports/funnel`: that report's stages are fixed and cumulative, and it needs the analytics
+right.
+
+### `GET /v1/admin/crm/home`
+
+`App\Services\Crm\CrmHome` through `WorkspaceController::home()`, behind `workspace:crm` under the AccessMap key
+`admin/crm`. It only reads, under the request's organisation and brand. `days` is 7, 30 or 90 (anything else is 30);
+`since` is an instant: one that does not parse is ignored, and one older than 30 days counts from 30 days ago.
+
+```json
+{
+  "days": 30, "from": "2026-11-06", "to": "2026-12-05",
+  "before": { "from": "2026-10-07", "to": "2026-11-05" },
+  "series": { "dates": ["2026-11-06", "2026-11-07"], "leads": [4, 0], "won": [0, 0], "lost": [0, 0], "chats": [19, 9] },
+  "totals": {
+    "leads": { "now": 87, "before": 78 }, "won": { "now": 13, "before": 7 }, "lost": { "now": 7, "before": 9 },
+    "chats": { "now": 433, "before": 466 }, "ai_resolved": { "now": 188, "before": 207 },
+    "leads_from_chat": { "now": 29, "before": 45 }
+  },
+  "won_value": {
+    "now": { "currency": "EUR", "amount": "51048.28", "rate_date": "2026-12-04", "converted": true,
+             "missing_currency": 0, "missing_rate": 0, "groups": [{ "currency": "EUR", "amount": "42600", "count": 10, "included": true }] },
+    "before": { "currency": "EUR", "amount": "28049.00", "rate_date": "2026-12-04", "converted": false,
+                "missing_currency": 0, "missing_rate": 0, "groups": [] }
+  },
+  "my_day": { "done": 3, "due": 1 },
+  "since": { "at": "2026-12-05T18:32:16+00:00", "leads": 1, "chats": 5, "won": 1 },
+  "highlights": [{ "code": "wins_week", "count": 6, "lead": { "id": 231, "name": "A lead's name" } }]
+}
+```
+
+(`series` has one entry per day of the period, shortened here to two; `since` is `null` without a usable instant;
+`amount` is `null` when leads were won and none of them could be valued, `"0.00"` when none was won.)
+
+No figure is new; each follows a definition the CRM already has, so the home screen, Today, Insights and the Team
+dashboard agree:
+
+- the **period** is the venue's today and the `days - 1` days before it, **before** the same number of days straight
+  before that; a day is the venue's calendar day (every instant is put on the venue's clock in PHP);
+- a **lead** counts on the day it came in; it is **won** at its first "Marked Won" line of the timeline
+  (`TeamPerformance::firstWins`, the Team dashboard's clock) and **lost** on the day it last changed while `Lost`;
+- a **chat** is a conversation a visitor wrote in, on the day it started; **closed by the AI** is such a chat now
+  resolved with nobody assigned; **leads from chat** are conversations that left a lead;
+- **won value** is `OpenLeadValue::summary()` over the leads won in the period: one reporting currency, the leads
+  without a currency or a rate counted apart, never a sum of raw amounts. There is no amount per day;
+- **my day** is the asker's tasks completed during the venue's day, and those still due before its end (today's and
+  overdue alike);
+- **since** counts the leads that came in, the chats that started and the leads won after that instant; `null` when
+  no usable instant was sent.
+
+What the workspace works out from two of the server's counts, and nothing else: a tile's change against the period
+before (`insightsMath` `countChange`, `rateChange`), the win rate (won of won and lost) and the AI's share of the
+chats. The won value is compared only when both valuations are whole and in one currency (`homeLogic.valueChange`);
+otherwise the tile says nothing about its change.
+
+### The highlights
+
+A highlight is in the answer only when its figures can carry it; the workspace words it (`highlight.<code>.*` in the
+five `today.<lang>.json`) and leads to where the figure lives (`homeLogic.highlightTo`).
+
+| Code | In the answer when | Fields | Leads to |
+| --- | --- | --- | --- |
+| `wins_week` | a lead was won in the venue's last 7 days | `count`, `lead` (the latest: `id`, `name`) | that lead's panel, else Deals |
+| `today_vs_usual` | the same weekday of the last 8 weeks brought 4 leads or more together | `today`, `usual` (one decimal), `weekday`, `weeks` | Leads |
+| `record_day` | one day of the period stands alone at the top with 3 leads or more | `date`, `count`, `is_today` | Leads |
+| `top_source` | the period has 5 leads or more and one named source is strictly ahead | `source`, `count`, `total`, `share` | Leads of that source (`?source=`) |
+| `busiest_weekday` | `days` is 30 or 90, the whole weeks ending today (4 or 12) hold 10 leads or more and one weekday is strictly ahead | `weekday` (1 Monday … 7 Sunday), `count`, `total`, `weeks` | Insights, the pipeline tab |
+| `stale_leads` | an open lead was not changed for 14 days | `count`, `days` | Insights, the pipeline tab |
+
+A day that is not over is never called slow: `today_vs_usual` says "already ahead" or "the day is not over"
+(`homeLogic.usualWord`). The cards take turns every 7 seconds (`ROTATE_MS`), never for a device that asked for less
+motion and not while a pointer is over them or the focus is inside; the dots and the arrows always work.
+
+### Since your last visit
+
+The device keeps `crm:home-seen` (`{ since, last }`, every read and write in a try: a device that keeps nothing simply
+has nothing to compare with). Opening the page within 30 minutes of the last look continues the same sitting and keeps
+its `since`; later a new sitting starts, whose `since` is that last look (`homeLogic.visit`). The page sends `since`
+with `crm/home` and writes `last` when it opens and each time the figures are read again. The line is shown only when
+that visit is at least an hour old and something came in (`sinceLine`). Nothing of it is stored on the server.
+
+### Motion
+
+- The arithmetic is `crm/lib/motion.ts` (`motionOk`, `easeOut`, `countAt`, `staggerDelay`, pure and tested), the
+  components `crm/ui/motion.tsx`: `CountUp` (800 ms, the finished figure is always the element's own text), `Ring`,
+  `GrowBar`, `LiveDot`, `Rise` (the shared `animate-a-rise` with a delay per card).
+- Every rule and keyframe of the page is in `crm/today/home.css`, under `[data-crm]`, named `crm-home-*`
+  (`homeStyles.test.ts` holds both). The frame's rule stops every element's animation under reduced motion; the
+  stylesheet's own block stops the ones on pseudo-elements and the aurora, and takes the highlights' timer away.
+- Motion made in script (counting up, the highlights taking turns, a smooth scroll to "Needs you now") asks
+  `motionOk()` first. Under reduced motion every figure, bar, ring and line stands in its final state.
+- The hero's text holds 4.5:1 over the worst overlap of the aurora's three lights, for a set of brand colours in both
+  themes (`homeStyles.test.ts`): change `--crm-home-glow` or the third light's share there and in the test together.
+- A figure of the page is `parts.tsx` `FIGURE` with its size in pixels (`text-[24px]`, never `text-2xl`): the full
+  admin's mood typography still reaches the named sizes from `text-xl` up inside this workspace (`index.css`'s mood
+  rules exclude Appointments, Content and Loyalty, not the CRM) and would set some figures in another face.
+
+### Adding a figure or a highlight
+
+A KPI tile: the count (and its series, when it has days) in `CrmHome` with a test in
+`tests/Feature/CrmWorkspace/HomeTest.php`; its type in `crm/lib/types.ts` `Home`; a key in `homeLogic.KPI_KEYS` and
+its line in `kpiTiles()` (unit, change, series or the aside under the figure, where it leads) with its test; its icon
+and tone in `KpiStrip.tsx` `META` and its label in all five bundles (`kpi.<key>`). Six tiles fill the grid at every
+width: a seventh needs the grid looked at again. Money goes through `OpenLeadValue::summary()` on the server and the
+valuation's own fields on the page, never a raw sum.
+
+A highlight: a method in `CrmHome` that answers `null` unless its figures carry it (the thresholds are constants
+there), with its test; its shape in `HomeHighlight`; its code in `homeLogic.HIGHLIGHT_CODES` and its address in
+`highlightTo()`; its icon and tone in `Highlights.tsx` `LOOK`, its words in the `switch` of `Slide` and in all five
+bundles. An answer with a code the page has no words for is left out (`highlightsOf`), so the server may ship first.
+
+### Tests
+
+`tests/Feature/CrmWorkspace/HomeTest.php` (the endpoint, on SQLite and PostgreSQL); `crm/today/homeLogic.test.ts`,
+`crm/lib/motion.test.ts`, `crm/today/homeStyles.test.ts`, `crm/today/TodayPage.test.tsx`; `crmLocales.test.ts` holds
+the five bundles together and `tokens.test.ts` the workspace's classes and paths.
