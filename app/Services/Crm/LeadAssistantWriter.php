@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\AiUsageService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -97,8 +98,9 @@ final class LeadAssistantWriter
                     'kind' => $row['kind'], 'updated' => $row['updated'] ?? null], [...$knowledge['answers'], ...$knowledge['documents']])];
         }
 
-        // The effort the draft was written at in the end, for "Sources used": the brand's, or the default after a refusal.
-        $wrote = ['effort' => null];
+        // The effort the draft was written at in the end, for "Sources used": the brand's, or the default after a
+        // refusal, which is remembered for the run so that a follow-up asked again is not refused a second time.
+        $wrote = ['effort' => null, 'refused' => false];
         $ask = function (string $instructions, array $payload, array $schema, string $effort, int $tokens, int $timeout) use ($org, $user, $brand, $writingModel, $feature, $email, $settings, &$wrote) {
             $model = $writingModel;
             LeadAssistant::checkAvailability($org);
@@ -117,14 +119,19 @@ final class LeadAssistantWriter
                     'input' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
                     'text' => ['format' => ['type' => 'json_schema', 'name' => 'crm_lead_assistant', 'strict' => true, 'schema' => $schema]],
                 ]);
+            if ($wrote['refused'] && $stage === 'draft') {
+                $effort = EmailSettings::DEFAULTS['effort'];
+            }
             try {
                 $response = $post($effort);
-                // The brand's own effort never costs a draft: a request the provider refuses outright (HTTP 400, as a
-                // model answers an effort it does not take) is asked once more at the default effort, and said in one line.
-                if ($email && $stage === 'draft' && $response->status() === 400 && $effort !== EmailSettings::DEFAULTS['effort']) {
+                // The brand's own effort never costs a draft: a request the provider refuses for it (HTTP 400, as a
+                // model answers an effort it does not take) is asked once more at the default effort, and said in one
+                // line. A correction is asked at low and a refusal at the default is no setting's doing: neither is retried.
+                if ($email && $stage === 'draft' && $effort !== EmailSettings::DEFAULTS['effort'] && $this->effortRefused($response)) {
                     Log::warning('CRM email effort refused by the provider: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
                         'model' => $model, 'effort' => $effort, 'provider_type' => $this->text($response->json('error.type'), 60),
                         'provider_code' => $this->text($response->json('error.code'), 60), 'provider_param' => $this->text($response->json('error.param'), 60)]);
+                    $wrote['refused'] = true;
                     $effort = EmailSettings::DEFAULTS['effort'];
                     $response = $post($effort);
                 }
@@ -219,6 +226,21 @@ final class LeadAssistantWriter
         }
 
         return [...$result, ...$meta];
+    }
+
+    /**
+     * Whether the provider's HTTP 400 is about the reasoning effort: it names the effort, or it names nothing at
+     * all. A 400 that names something else (the input, the schema, the model) would be refused at any effort.
+     * The provider's sentence is read here and never logged or shown.
+     */
+    private function effortRefused(Response $response): bool
+    {
+        if ($response->status() !== 400) {
+            return false;
+        }
+        $named = trim($this->text($response->json('error.param'), 120).' '.$this->text($response->json('error.message'), 600));
+
+        return $named === '' || preg_match('/effort|reasoning/i', $named) === 1;
     }
 
     private function validatedEmail(array $original, array $input, array $raw, array $run, \Closure $write, Organization $org, Brand $brand): array

@@ -38,8 +38,10 @@ class EmailSettingsTest extends TestCase
     /** What the provider answers next, in turn; with none left, the plain draft. */
     private array $answers = [];
 
-    /** Efforts the provider answers HTTP 400 for. */
+    /** Efforts the provider answers HTTP 400 for, and what it says the refusal is about. */
     private array $refused = [];
+
+    private array $refusal = ['code' => 'unsupported_value', 'param' => 'reasoning.effort'];
 
     protected function setUp(): void
     {
@@ -56,8 +58,7 @@ class EmailSettingsTest extends TestCase
             $this->requests[] = ['model' => $request['model'], 'tier' => $request['service_tier'], 'effort' => $request['reasoning']['effort'],
                 'instructions' => $request['instructions'], 'input' => json_decode($request['input'], true), 'raw' => $request['input']];
             if (in_array($request['reasoning']['effort'], $this->refused, true)) {
-                return Http::response(['error' => ['type' => 'invalid_request_error', 'code' => 'unsupported_value', 'param' => 'reasoning.effort',
-                    'message' => 'The provider\'s own sentence about this request.']], 400);
+                return Http::response(['error' => ['type' => 'invalid_request_error', 'message' => 'The provider\'s own sentence about this request.'] + $this->refusal], 400);
             }
 
             return Http::response(['status' => 'completed', 'service_tier' => $request['service_tier'], 'usage' => ['input_tokens' => 2040, 'output_tokens' => 230],
@@ -88,9 +89,10 @@ class EmailSettingsTest extends TestCase
 
         // What is kept is tidy: one line, each phrase once, and only what differs from the default.
         $this->asManager()->putJson($path, ['length' => 'brief', 'closing_line' => "  Looking forward \n to your reply. ",
-            'never_say' => [' “Unfortunately” ', 'unfortunately', 'do not  hesitate']])->assertOk()
+            'never_say' => [' “Unfortunately” ', 'unfortunately', 'do not  hesitate', '«как сказал»']])->assertOk()
             ->assertJsonPath('settings.length', 'brief')->assertJsonPath('settings.closing_line', 'Looking forward to your reply.')
-            ->assertJsonPath('settings.never_say', ['Unfortunately', 'do not hesitate'])->assertJsonPath('settings.effort', 'high');
+            // The marks around a phrase come off as whole characters: a Cyrillic last letter shares a byte with » and stays.
+            ->assertJsonPath('settings.never_say', ['Unfortunately', 'do not hesitate', 'как сказал'])->assertJsonPath('settings.effort', 'high');
         $this->assertSame(['length', 'closing_line', 'never_say'], array_keys($this->stored()));
 
         // Only the settings a request names change; one put back to its default follows the default again.
@@ -106,7 +108,7 @@ class EmailSettingsTest extends TestCase
         foreach ([['effort' => 'max'], ['effort' => null], ['speed' => 'slow'], ['length' => 'long'], ['formality' => 'rude'], ['greeting' => 'hey'],
             ['language' => 'xx'], ['price_policy' => 'none'], ['follow_up_after_days' => 1], ['follow_up_after_days' => 15], ['follow_up_after_days' => 2.5],
             ['open_points_named' => 0], ['open_points_named' => 4], ['closing_line' => str_repeat('x', 161)], ['always_mention' => str_repeat('x', 301)],
-            ['never_say' => array_map(fn ($n) => "phrase $n", range(1, 11))], ['never_say' => [str_repeat('x', 61)]], ['never_say' => ['']],
+            ['never_say' => array_map(fn ($n) => "phrase $n", range(1, 11))], ['never_say' => [str_repeat('x', 61)]], ['never_say' => ['']], ['never_say' => ['"a"']], ['never_say' => ['“”']],
             ['never_say' => 'unfortunately'], ['never_say' => ['a' => 'unfortunately']], ['model' => 'gpt-4o'], ['model' => 'claude-sonnet-5-5']] as $refused) {
             $fields = array_keys((array) $this->putJson($path, $refused)->assertStatus(422)->json('errors'));
             $this->assertStringStartsWith(array_key_first($refused), $fields[0] ?? '', json_encode($refused));
@@ -257,6 +259,44 @@ class EmailSettingsTest extends TestCase
         $this->getJson($path)->assertOk()->assertJsonPath('run.error', 'ai_failed')->assertJsonMissingPath('results.reply');
         $this->assertCount(1, $this->requests);
         $this->assertCount(1, $logged);
+
+        // Nor is a 400 that names something else (the schema, the input): it would be refused at any effort, so it is
+        // asked once and fails as it did.
+        $this->putJson($this->crmApi('email-settings'), ['effort' => 'xhigh'])->assertOk();
+        [$this->requests, $this->refused, $this->refusal] = [[], ['xhigh'], ['code' => 'invalid_json_schema', 'param' => 'text.format.schema']];
+        $lead = $this->lead(['notes' => 'Do you print on wood?'], 'Katherine Johnson');
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('run.error', 'ai_failed')->assertJsonMissingPath('results.reply');
+        $this->assertSame(['xhigh'], array_column($this->requests, 'effort'));
+        $this->assertCount(1, $logged);
+    }
+
+    public function test_a_refused_effort_is_remembered_for_the_run_and_a_correction_keeps_its_low_effort(): void
+    {
+        $logged = 0;
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
+            $logged += (int) str_starts_with($event->message, 'CRM email effort refused');
+        });
+        $this->asManager()->putJson($this->crmApi('email-settings'), ['effort' => 'xhigh'])->assertOk();
+
+        // A follow-up that is due and answered "wait" is asked again: the second request starts at high, with one line.
+        $this->refused = ['xhigh'];
+        $this->answers = [['decision' => 'wait', 'reason' => 'No follow-up was requested.'], []];
+        $draft = $this->draft($this->followUpLead(), 'asManager', 'follow_up');
+        $this->assertSame(['xhigh', 'high', 'high'], array_column($this->requests, 'effort'));
+        $this->assertSame(['draft', 'high'], [$draft['decision'], $draft['coverage']['effort']]);
+        $this->assertSame(1, $logged);
+
+        // The correction pass is asked at low, whatever the brand chose, and "Sources used" names the draft's effort.
+        [$this->requests, $this->refused] = [[], []];
+        $this->answers = [['body' => 'The cards are £111 each.'], ['body' => 'Send the artwork and the price follows with the proof.']];
+        $draft = $this->draft($this->lead(['notes' => 'What do 100 steel cards cost?'], 'Grace Hopper'));
+        $this->assertSame(['xhigh', 'low'], array_column($this->requests, 'effort'));
+        $this->assertArrayHasKey('candidate_to_correct', $this->requests[1]['input']);
+        $this->assertSame('Send the artwork and the price follows with the proof.', $draft['body']);
+        $this->assertSame('xhigh', $draft['coverage']['effort']);
     }
 
     public function test_the_brands_style_reaches_the_writer_in_words_and_the_finished_draft_is_held_to_it(): void
@@ -349,11 +389,7 @@ class EmailSettingsTest extends TestCase
 
     public function test_a_follow_up_is_due_after_the_brands_own_number_of_days(): void
     {
-        $lead = $this->lead(['notes' => 'Engraved steel cards for the team.', 'created_at' => now()->subDays(7)]);
-        foreach ([['inbound', 'Can you engrave both sides?', 6], ['outbound', 'Yes, both sides. Send the artwork and we return a proof.', 4]] as [$direction, $body, $daysAgo]) {
-            DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
-                'type' => 'email', 'direction' => $direction, 'subject' => 'Steel cards', 'body' => $body, 'occurred_at' => now()->subDays($daysAgo)]);
-        }
+        $lead = $this->followUpLead();
         $due = function () use ($lead): bool {
             $this->requests = [];
             $this->draft($lead, 'asManager', 'follow_up');
@@ -395,6 +431,18 @@ class EmailSettingsTest extends TestCase
             }
             $this->assertStringContainsString('“x”', trans('crm_email.check_never_say', ['phrases' => '“x”'], $locale));
         }
+    }
+
+    /** A lead whose customer wrote six days ago and whom we answered four days ago: the next message is theirs. */
+    private function followUpLead(): int
+    {
+        $lead = $this->lead(['notes' => 'Engraved steel cards for the team.', 'created_at' => now()->subDays(7)]);
+        foreach ([['inbound', 'Can you engrave both sides?', 6], ['outbound', 'Yes, both sides. Send the artwork and we return a proof.', 4]] as [$direction, $body, $daysAgo]) {
+            DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
+                'type' => 'email', 'direction' => $direction, 'subject' => 'Steel cards', 'body' => $body, 'occurred_at' => now()->subDays($daysAgo)]);
+        }
+
+        return $lead;
     }
 
     /** What is kept for the brand: only the settings that differ from the default. */

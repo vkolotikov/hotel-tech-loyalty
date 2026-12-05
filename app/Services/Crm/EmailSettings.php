@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Services\AiUsageService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * A brand's switches for its customer emails (owner 2026-12-05: "more control … more settings, more instructions,
@@ -55,6 +56,8 @@ final class EmailSettings
     public const PHRASES = 10;
 
     public const PHRASE_LENGTH = 60;
+
+    public const PHRASE_MIN = 2;
 
     /** What holds for a brand that set nothing: the writer as it was before there were settings. */
     public const DEFAULTS = [
@@ -165,7 +168,7 @@ final class EmailSettings
             'closing_line' => ['sometimes', 'nullable', 'string', 'max:'.self::CLOSING_LENGTH],
             'always_mention' => ['sometimes', 'nullable', 'string', 'max:'.self::MENTION_LENGTH],
             'never_say' => ['sometimes', 'array', 'list', 'max:'.self::PHRASES],
-            'never_say.*' => ['required', 'string', 'min:2', 'max:'.self::PHRASE_LENGTH],
+            'never_say.*' => ['required', 'string', 'min:'.self::PHRASE_MIN, 'max:'.self::PHRASE_LENGTH],
         ];
     }
 
@@ -180,6 +183,11 @@ final class EmailSettings
         $changes = self::tidied(array_intersect_key($input, self::DEFAULTS));
         if (isset($changes['model']) && ! in_array($changes['model'], self::models($org), true)) {
             throw new AiHelperRefused('model_not_allowed', 'Your plan does not include this AI model.', 422);
+        }
+        // A phrase is judged as it is kept, without the quotation marks somebody typed around it: one letter, or
+        // nothing, would be "found" in every email.
+        if (array_any((array) ($changes['never_say'] ?? []), fn (string $phrase) => mb_strlen($phrase) < self::PHRASE_MIN)) {
+            throw ValidationException::withMessages(['never_say' => ['A phrase needs at least '.self::PHRASE_MIN.' characters.']]);
         }
         foreach (['closing_line', 'always_mention'] as $key) {
             self::refuse(self::refusal((string) ($changes[$key] ?? '')));
@@ -315,7 +323,7 @@ final class EmailSettings
             'closing_line' => is_string($value) && mb_strlen($value) <= self::CLOSING_LENGTH,
             'always_mention' => is_string($value) && mb_strlen($value) <= self::MENTION_LENGTH,
             'never_say' => is_array($value) && array_is_list($value) && count($value) <= self::PHRASES
-                && array_all($value, fn ($phrase) => is_string($phrase) && $phrase !== '' && mb_strlen($phrase) <= self::PHRASE_LENGTH),
+                && array_all($value, fn ($phrase) => is_string($phrase) && mb_strlen($phrase) >= self::PHRASE_MIN && mb_strlen($phrase) <= self::PHRASE_LENGTH),
             default => false,
         };
     }
@@ -341,13 +349,19 @@ final class EmailSettings
     {
         $kept = [];
         foreach ($phrases as $phrase) {
-            $phrase = trim($phrase, " \t\"'“”„«»");
-            if ($phrase !== '' && ! array_any($kept, fn (string $other) => mb_strtolower($other) === mb_strtolower($phrase))) {
+            $phrase = self::unquoted($phrase);
+            if (! array_any($kept, fn (string $other) => mb_strtolower($other) === mb_strtolower($phrase))) {
                 $kept[] = $phrase;
             }
         }
 
         return $kept;
+    }
+
+    /** A phrase without the quotation marks and spaces around it. The marks are whole characters: never a byte of one. */
+    private static function unquoted(string $phrase): string
+    {
+        return preg_replace('/^[\s"\'“”„«»]+|[\s"\'“”„«»]+$/u', '', $phrase) ?? $phrase;
     }
 
     /**
