@@ -1694,6 +1694,7 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::get('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture']);
                 Route::post('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture'])
                     ->middleware('throttle:8,15,crm-sales-capture');
+                Route::delete('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture']);
                 Route::match(['get', 'put'], 'leads/{inquiry}/assistant', \App\Http\Controllers\Api\V1\Admin\Crm\LeadAssistantController::class)
                     ->whereNumber('inquiry');
                 Route::post('leads/{inquiry}/assistant', \App\Http\Controllers\Api\V1\Admin\Crm\LeadAssistantController::class)

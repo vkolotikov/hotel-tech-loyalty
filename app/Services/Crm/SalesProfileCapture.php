@@ -91,6 +91,32 @@ final class SalesProfileCapture
             ->update(['status' => $status, 'input' => null, 'outcome' => json_encode($outcome, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)]);
     }
 
+    /**
+     * A manager sets suggestions aside (owner 2026-12-05): one field's, or with no field all of a finished capture's,
+     * and a failed capture's message. They are gone for everyone, not for one device, so a suggestion nobody wants
+     * is not offered again beside the text a manager saved. Only the run the manager was looking at is touched (a
+     * newer one keeps what it found) and never one still at work. The last suggestion set aside takes the capture
+     * with it. Nothing of the saved profile changes.
+     */
+    public function dismiss(Brand $brand, string $run, ?string $field = null): void
+    {
+        DB::transaction(function () use ($brand, $run, $field): void {
+            $row = CrmSalesProfileCapture::query()->whereKey($brand->id)->where('run_id', $run)
+                ->whereIn('status', ['ready', 'failed'])->lockForUpdate()->first();
+            if (! $row) {
+                return;
+            }
+            $outcome = (array) $row->outcome;
+            $left = $field === null ? [] : array_diff_key((array) ($outcome['fields'] ?? []), [$field => true]);
+            if ($left === []) {
+                $row->delete();
+
+                return;
+            }
+            $row->update(['outcome' => ['fields' => $left] + $outcome]);
+        });
+    }
+
     public static function expirePending(): int
     {
         return CrmSalesProfileCapture::query()->whereIn('status', self::ACTIVE)->where('queued_at', '<=', now()->subMinutes(self::TIMEOUT_MINUTES))
