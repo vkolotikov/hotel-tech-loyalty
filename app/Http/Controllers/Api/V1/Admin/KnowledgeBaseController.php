@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Services\Appointments\VenueClock;
 use App\Services\Booking\Setup\OwnRows;
 use App\Http\Controllers\Controller;
 use App\Models\KnowledgeCategory;
@@ -10,6 +11,8 @@ use App\Models\KnowledgeItem;
 use App\Services\KnowledgeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class KnowledgeBaseController extends Controller
 {
@@ -92,13 +95,24 @@ class KnowledgeBaseController extends Controller
             });
         }
 
-        $items = $query->orderByDesc('priority')->orderByDesc('use_count')->get();
+        $today = VenueClock::today((int) $request->user()->organization_id);
+        $items = $query->orderByDesc('priority')->orderByDesc('use_count')->get()
+            ->map(fn (KnowledgeItem $item) => $this->shown($item, $today))->all();
 
-        return response()->json($items);
+        // The list as it always was (the full admin's page reads an array), each answer with its controls and how
+        // its dates stand today. `?controls=1` (HexaTech CRM's form) adds what the form offers and the venue's day.
+        if (! $request->boolean('controls')) {
+            return response()->json($items);
+        }
+
+        return response()->json(['items' => $items, 'today' => $today, 'controls' => [
+            'markets' => KnowledgeItem::MARKETS, 'markets_max' => KnowledgeItem::MARKETS_MAX, 'use_in' => KnowledgeItem::USE_IN,
+        ]]);
     }
 
     public function storeItem(Request $request): JsonResponse
     {
+        $this->cleanMarkets($request);
         $validated = $request->validate([
             'category_id' => ['nullable', OwnRows::rule('knowledge_categories')],
             'question'    => 'required|string|max:500',
@@ -107,13 +121,15 @@ class KnowledgeBaseController extends Controller
             'keywords.*'  => 'string|max:50',
             'priority'    => 'nullable|integer|min:0',
             'is_active'   => 'nullable|boolean',
-        ]);
+        ] + $this->controlRules());
+        $this->checkControls($validated, null);
 
         $item = KnowledgeItem::create(array_merge($validated, [
             'organization_id' => $request->user()->organization_id,
         ]));
 
-        return response()->json($item->load('category:id,name'), 201);
+        // Read again: a control that was not sent has the table's default, which the new model does not know.
+        return response()->json($this->shown($item->refresh()->load('category:id,name'), VenueClock::today((int) $item->organization_id)), 201);
     }
 
     public function updateItem(Request $request, int $id): JsonResponse
@@ -121,6 +137,7 @@ class KnowledgeBaseController extends Controller
         $item = KnowledgeItem::where('organization_id', $request->user()->organization_id)
             ->findOrFail($id);
 
+        $this->cleanMarkets($request);
         $validated = $request->validate([
             'category_id' => ['nullable', OwnRows::rule('knowledge_categories')],
             'question'    => 'filled|string|max:500',
@@ -129,11 +146,71 @@ class KnowledgeBaseController extends Controller
             'keywords.*'  => 'string|max:50',
             'priority'    => 'nullable|integer|min:0',
             'is_active'   => 'nullable|boolean',
-        ]);
+        ] + $this->controlRules());
+        $this->checkControls($validated, $item);
 
         $item->update($validated);
 
-        return response()->json($item->load('category:id,name'));
+        return response()->json($this->shown($item->load('category:id,name'), VenueClock::today((int) $item->organization_id)));
+    }
+
+    /**
+     * The four controls of an answer (owner 2026-12-05; docs/crm-knowledge-controls.md). Each is taken only when
+     * sent, so a form that does not know them (the full admin's) leaves them as they are.
+     *
+     * `use_in` and `always_in_emails` are required columns with a default: there is no "empty" for either, so a
+     * null is refused here with a sentence and never reaches the table (no `nullable`, and not in the model's
+     * REQUIRED). The markets and the two dates may be emptied: null is every market, and no first or last day.
+     */
+    private function controlRules(): array
+    {
+        return [
+            'markets'          => 'nullable|array|max:' . KnowledgeItem::MARKETS_MAX,
+            'markets.*'        => ['string', Rule::in(KnowledgeItem::MARKETS)],
+            'use_in'           => ['sometimes', 'string', Rule::in(KnowledgeItem::USE_IN)],
+            'always_in_emails' => 'sometimes|boolean',
+            'valid_from'       => 'nullable|date_format:Y-m-d',
+            'valid_until'      => 'nullable|date_format:Y-m-d',
+        ];
+    }
+
+    /** Country codes as the rule reads them: upper-case, each once. Anything that is no text is left for the rule to refuse. */
+    private function cleanMarkets(Request $request): void
+    {
+        $markets = $request->input('markets');
+        if (! is_array($markets)) {
+            return;
+        }
+        $clean = [];
+        foreach ($markets as $code) {
+            $code = is_string($code) ? strtoupper(trim($code)) : $code;
+            if (! is_string($code) || ! in_array($code, $clean, true)) {
+                $clean[] = $code;
+            }
+        }
+        $request->merge(['markets' => $clean]);
+    }
+
+    /**
+     * What one field cannot say alone, judged on the answer as it will be saved: the last day is not before the
+     * first, and an answer for the website's assistant alone is not also pinned to every email.
+     */
+    private function checkControls(array $validated, ?KnowledgeItem $item): void
+    {
+        $will = fn (string $key, mixed $new) => array_key_exists($key, $validated) ? $validated[$key] : ($item ? $item->{$key} : $new);
+        [$from, $until] = [$will('valid_from', null), $will('valid_until', null)];
+        if ($from !== null && $until !== null && $until < $from) {
+            throw ValidationException::withMessages(['valid_until' => ['The last day cannot be before the first day.']]);
+        }
+        if ($will('use_in', KnowledgeItem::USE_ALL) === KnowledgeItem::USE_CHAT && filter_var($will('always_in_emails', false), FILTER_VALIDATE_BOOLEAN)) {
+            throw ValidationException::withMessages(['always_in_emails' => ['An answer for the website chat only cannot be included in every email.']]);
+        }
+    }
+
+    /** An answer as the lists and the forms read it: its columns, its markets as a list, and how its dates stand on the venue's day. */
+    private function shown(KnowledgeItem $item, string $today): array
+    {
+        return [...$item->toArray(), 'markets' => $item->marketList(), 'validity' => $item->validityOn($today)];
     }
 
     public function destroyItem(Request $request, int $id): JsonResponse

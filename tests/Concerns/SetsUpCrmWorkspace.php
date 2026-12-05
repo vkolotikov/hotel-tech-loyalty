@@ -373,6 +373,10 @@ trait SetsUpCrmWorkspace
                 $t->timestamps();
             });
         }
+        if (!Schema::hasColumn('knowledge_items', 'use_in')) {
+            // An answer's markets, channel, pin and dates (2026-12-05), as the migration itself adds them.
+            (require database_path('migrations/2026_12_05_150000_add_use_controls_to_knowledge_items.php'))->up();
+        }
         if (!Schema::hasTable('knowledge_documents')) {
             Schema::create('knowledge_documents', function (Blueprint $t) {
                 $t->bigIncrements('id');

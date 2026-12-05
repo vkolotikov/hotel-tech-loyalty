@@ -5,6 +5,7 @@ namespace App\Services\Crm;
 use App\Models\ChatbotBehaviorConfig;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
+use App\Models\KnowledgeItem;
 use App\Models\Organization;
 use App\Scopes\TenantScope;
 use App\Services\AiUsageService;
@@ -57,7 +58,9 @@ final class ReplyDrafter
 
         $brandId = $conversation->getAttribute('brand_id');
         $behavior = ChatbotBehaviorConfig::getForOrg((int) $org->id, $brandId);
-        $knowledge = $this->knowledge->getKnowledgeContext((string) $lastVisitor->content, (int) $org->id, $brandId, countUse: false);
+        // A draft a person reads before it goes out: the answers kept for emails, not those for the website's assistant alone.
+        $knowledge = $this->knowledge->getKnowledgeContext((string) $lastVisitor->content, (int) $org->id, $brandId, countUse: false,
+            channel: KnowledgeItem::USE_EMAIL);
 
         $thread = $messages->map(fn (ChatMessage $m) => '[' . match ($m->sender_type) {
             'visitor' => 'VISITOR',

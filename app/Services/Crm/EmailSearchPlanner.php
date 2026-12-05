@@ -26,15 +26,20 @@ PROMPT;
 
     public function __construct(private readonly AiUsageService $usage, private readonly KnowledgeService $knowledge) {}
 
-    /** @return list<string> */
-    public function phrases(Organization $org, Brand $brand, User $user, string $request, string $recorded, string $feature, bool $continues = false): array
+    /**
+     * @param ?string $market the enquiry's market (EmailPricing::market): the library's titles are those of the
+     *                        answers an email to that market may use, so the plan is made in their words
+     * @return list<string>
+     */
+    public function phrases(Organization $org, Brand $brand, User $user, string $request, string $recorded, string $feature, bool $continues = false,
+        ?string $market = null): array
     {
         $request = trim($request);
         if (! config('openai.crm_email_search_planner', true) || ! config('openai.api_key') || mb_strlen($request) < 12) {
             return [];
         }
         try {
-            $titles = $this->knowledge->salesTitles($brand);
+            $titles = $this->knowledge->salesTitles($brand, market: $market);
             if (! $titles) {
                 // Nothing to look up: an empty library answers no search, whatever its words.
                 return [];

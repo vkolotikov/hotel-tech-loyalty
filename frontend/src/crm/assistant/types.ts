@@ -60,6 +60,12 @@ export interface KnowledgeCategory {
   items_count?: number
 }
 
+/** Where an answer is used: everywhere, in the drafts a person sends (emails, inbox replies), or by the website's assistant only. */
+export type UseIn = 'all' | 'email' | 'chat'
+
+/** The server's reading of an answer's dates on the venue's day (KnowledgeItem::validityOn). */
+export type Validity = 'current' | 'upcoming' | 'expired'
+
 export interface KnowledgeItem {
   id: number
   category_id: number | null
@@ -70,6 +76,22 @@ export interface KnowledgeItem {
   use_count: number
   is_active: boolean
   category?: { id: number; name: string } | null
+  /** The controls of 2026-12-05 (docs/crm-knowledge-controls.md). ISO 3166-1 codes; empty is every market. */
+  markets?: string[] | null
+  use_in?: UseIn
+  /** Handed to every email draft of the brand, whatever the search returns. */
+  always_in_emails?: boolean
+  /** The venue's calendar days, both inclusive (`YYYY-MM-DD`); outside them the answer is used nowhere. */
+  valid_from?: string | null
+  valid_until?: string | null
+  validity?: Validity
+}
+
+/** GET knowledge/items?controls=1: the answers with what their form offers and the venue's day. */
+export interface KnowledgeList {
+  items: KnowledgeItem[]
+  controls: { markets: string[]; markets_max: number; use_in: UseIn[] }
+  today: string
 }
 
 export type DocumentStatus = 'pending' | 'processing' | 'completed' | 'failed'
