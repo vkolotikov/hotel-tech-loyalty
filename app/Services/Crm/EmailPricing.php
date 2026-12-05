@@ -137,6 +137,16 @@ final class EmailPricing
     }
 
     /**
+     * The market an enquiry belongs to, as an ISO 3166-1 alpha-2 code: the customer's country by their own record,
+     * failing that the country of our own site they enquired on, as evidence() reads them. Null when neither names
+     * one. The knowledge search asks, to hand over only the answers kept for that market (KnowledgeItem::usableFor).
+     */
+    public static function market(Inquiry $lead, ?Guest $guest): ?string
+    {
+        return self::country($guest) ?? self::siteCountry($lead);
+    }
+
+    /**
      * The one currency of this enquiry and where it comes from, most binding first: the approved quote, a
      * manager's instruction, what we already quoted (in the thread being answered before any other thread), the
      * customer's own words, the lead's record, the customer's country when our prices exist in its currency, the

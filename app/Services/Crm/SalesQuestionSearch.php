@@ -18,14 +18,23 @@ final class SalesQuestionSearch
     private const ANY_BUYER = '/\b(?:bulk|volume|quantity\s+discount\pL*|mengenrabatt\pL*|staffelpreis\pL*|remises?\s+(?:sur\s+)?(?:quantité|volume)|descuentos?\s+por\s+(?:volumen|cantidad)|оптом)\b/iu';
 
     /**
+     * `$items` are the answers sure to be for this enquiry. `$labelled` are answers that name markets while the
+     * enquiry's market is not known (KnowledgeItem::usableFor): one is used only for a question that no answer of
+     * `$items` matches, and is handed over with its markets in its title. Both null and empty when the market is
+     * known or nothing is scoped, and then nothing here differs from a search without them.
+     *
      * @param Builder<KnowledgeItem> $items
      * @param Builder<KnowledgeDocument> $documents
+     * @param ?Builder<KnowledgeItem> $labelled
+     * @param array<int, list<string>> $markets the markets of each answer of `$labelled`, by its id
      */
-    public function retrieve(array $plan, Builder $items, Builder $documents, Closure $tokenise): array
+    public function retrieve(array $plan, Builder $items, Builder $documents, Closure $tokenise, ?Builder $labelled = null, array $markets = []): array
     {
         $queries = [];
+        // Two rankings when there are labelled answers: [0] without them, [1] with them. Otherwise only [0].
         $ranked = [];
         $topical = [];
+        $answered = [];
         $asksProgramme = [];
         foreach ($plan['questions'] as $q) {
             // Each alias (a topic's usual words) is its own pass: searched together, one topic's words outweighed the next.
@@ -55,7 +64,7 @@ final class SalesQuestionSearch
         }
         $frequency = [];
         $total = 0;
-        foreach ($this->sources($items, $documents, $plan['partner_purchase']) as $source) {
+        foreach ($this->sources($items, $documents, $plan['partner_purchase'], $labelled, $markets) as $source) {
             $total++;
             $text = $source['title'].' '.$source['keywords'].' '.$source['text'];
             foreach ($vocabulary as $word => $pattern) {
@@ -65,7 +74,11 @@ final class SalesQuestionSearch
             }
         }
         $few = max(2, (int) ceil($total * 0.05));
-        foreach ($this->sources($items, $documents, $plan['partner_purchase']) as $source) {
+        foreach ($this->sources($items, $documents, $plan['partner_purchase'], $labelled, $markets) as $source) {
+            // A labelled answer is ranked only where it may be used; an answer of ours that is not a document
+            // and is sure to be for this enquiry is what keeps the labelled ones out of a question.
+            $sets = $source['markets'] ? [1] : ($labelled ? [0, 1] : [0]);
+            $sure = ! $source['markets'] && ! str_starts_with($source['id'], 'doc-');
             $weights = [];
             foreach ($vocabulary as $word => $pattern) {
                 $weight = 3 * (int) preg_match($pattern, $source['title']) + 2 * (int) preg_match($pattern, $source['keywords'])
@@ -105,17 +118,24 @@ final class SalesQuestionSearch
                         // in its title or keywords that few sources of this library use at all.
                         $hit += ['terms' => $matched, 'about' => array_filter($matched,
                             fn ($word) => ($frequency[$word] ?? 0) <= $few && preg_match($vocabulary[$word], $marks) === 1, ARRAY_FILTER_USE_KEY)];
-                        foreach ($matched as $word => $weight) {
-                            $top = $topical[$q['id']][$word] ?? null;
-                            if ($top === null || [$weight, $hit['score']] > [$top['terms'][$word], $top['score']]) {
-                                $topical[$q['id']][$word] = $hit;
+                    }
+                    if ($sure) {
+                        $answered[$q['id']] = true;
+                    }
+                    foreach ($sets as $set) {
+                        if ($pass === 'search') {
+                            foreach ($matched as $word => $weight) {
+                                $top = $topical[$set][$q['id']][$word] ?? null;
+                                if ($top === null || [$weight, $hit['score']] > [$top['terms'][$word], $top['score']]) {
+                                    $topical[$set][$q['id']][$word] = $hit;
+                                }
                             }
                         }
+                        $rows = $ranked[$set][$q['id']][$pass] ?? [];
+                        $rows[$source['id']] = $hit;
+                        uasort($rows, fn ($a, $b) => $b['score'] <=> $a['score'] ?: strcmp($a['source']['id'], $b['source']['id']));
+                        $ranked[$set][$q['id']][$pass] = array_slice($rows, 0, 10, true);
                     }
-                    $rows = $ranked[$q['id']][$pass] ?? [];
-                    $rows[$source['id']] = $hit;
-                    uasort($rows, fn ($a, $b) => $b['score'] <=> $a['score'] ?: strcmp($a['source']['id'], $b['source']['id']));
-                    $ranked[$q['id']][$pass] = array_slice($rows, 0, 10, true);
                 }
             }
         }
@@ -124,7 +144,9 @@ final class SalesQuestionSearch
         $sources = [];
         $remaining = 24000;
         foreach ($plan['questions'] as &$q) {
-            $choices[$q['id']] = $this->chosen($q, $ranked[$q['id']] ?? [], $topical[$q['id']] ?? []);
+            // An answer for some markets, this enquiry's not being known, only where no other answer matches the question.
+            $set = $labelled && empty($answered[$q['id']]) ? 1 : 0;
+            $choices[$q['id']] = $this->chosen($q, $ranked[$set][$q['id']] ?? [], $topical[$set][$q['id']] ?? []);
             $q['matches'] = [];
         }
         unset($q);
@@ -155,7 +177,8 @@ final class SalesQuestionSearch
             if (str_starts_with($source['id'], 'doc-')) {
                 $docs[] = $meta + ['title' => $source['title'], 'excerpt' => $source['text']];
             } else {
-                $answers[] = $meta + ['question' => $source['title'], 'answer' => $source['text']];
+                // One that names markets says so in its title, so the writer does not present it as holding everywhere.
+                $answers[] = $meta + ['question' => KnowledgeItem::labelled($source['title'], $source['markets']), 'answer' => $source['text']];
             }
         }
 
@@ -254,21 +277,27 @@ final class SalesQuestionSearch
      * Iterate scoped sources twice without retaining a tenant's full document library in memory.
      * @param Builder<KnowledgeItem> $items
      * @param Builder<KnowledgeDocument> $documents
+     * @param ?Builder<KnowledgeItem> $labelled
+     * @param array<int, list<string>> $markets
      */
-    private function sources(Builder $items, Builder $documents, bool $partner): \Generator
+    private function sources(Builder $items, Builder $documents, bool $partner, ?Builder $labelled = null, array $markets = []): \Generator
     {
-        foreach ((clone $items)->lazyById(100) as $item) {
-            $catalog = str_starts_with((string) $item->source_key, FdsBuilderKnowledge::PREFIX);
-            $keywords = implode(' ', $item->keywords ?? []);
-            if ($catalog && $partner && preg_match('/^1 cards —/mu', (string) $item->answer) && ! str_ends_with($item->source_key, '.priority')) {
-                $product = str_replace('FDS builder prices · ', '', $item->question);
-                yield ['id' => 'product-'.$item->id, 'kind' => 'public_product_quantity', 'title' => $product, 'keywords' => $keywords,
-                    'text' => $product.'. The published product list includes a quantity of one card.', 'updated' => $item->source_checked_at];
+        foreach (array_filter([$items, $labelled]) as $answers) {
+            foreach ((clone $answers)->lazyById(100) as $item) {
+                // The markets an answer is handed over with: none for one sure to be for this enquiry.
+                $for = $answers === $labelled ? ($markets[$item->id] ?? []) : [];
+                $catalog = str_starts_with((string) $item->source_key, FdsBuilderKnowledge::PREFIX);
+                $keywords = implode(' ', $item->keywords ?? []);
+                if ($catalog && $partner && preg_match('/^1 cards —/mu', (string) $item->answer) && ! str_ends_with($item->source_key, '.priority')) {
+                    $product = str_replace('FDS builder prices · ', '', $item->question);
+                    yield ['id' => 'product-'.$item->id, 'kind' => 'public_product_quantity', 'title' => $product, 'keywords' => $keywords,
+                        'text' => $product.'. The published product list includes a quantity of one card.', 'updated' => $item->source_checked_at, 'markets' => $for];
+                }
+                $kind = $this->priceScope($item->question.' '.$keywords, (string) $item->answer, 'active_brand_answer');
+                yield ['id' => 'faq-'.$item->id, 'kind' => $catalog ? 'public_catalog' : $kind,
+                    'title' => (string) $item->question, 'keywords' => $keywords, 'text' => (string) $item->answer,
+                    'updated' => $item->source_checked_at ?? $item->updated_at?->toDateString(), 'markets' => $for];
             }
-            $kind = $this->priceScope($item->question.' '.$keywords, (string) $item->answer, 'active_brand_answer');
-            yield ['id' => 'faq-'.$item->id, 'kind' => $catalog ? 'public_catalog' : $kind,
-                'title' => (string) $item->question, 'keywords' => $keywords, 'text' => (string) $item->answer,
-                'updated' => $item->source_checked_at ?? $item->updated_at?->toDateString()];
         }
         foreach ((clone $documents)->select(['id', 'file_name', 'extracted_text', 'updated_at', 'reference_only'])->lazyById(8) as $doc) {
             $chunks = mb_str_split((string) $doc->extracted_text, 1100);
@@ -276,7 +305,7 @@ final class SalesQuestionSearch
                 $passage = trim($chunk.mb_substr($chunks[$index + 1] ?? '', 0, 300));
                 // History and marketing can explain what we do. It is never the source of a price or a promise.
                 yield ['id' => 'doc-'.$doc->id.'-'.($index + 1), 'kind' => $doc->reference_only ? 'background_document' : $this->priceScope($doc->file_name, $passage, 'brand_document'),
-                    'title' => (string) $doc->file_name, 'keywords' => '', 'text' => $passage, 'updated' => $doc->updated_at?->toDateString()];
+                    'title' => (string) $doc->file_name, 'keywords' => '', 'text' => $passage, 'updated' => $doc->updated_at?->toDateString(), 'markets' => []];
             }
         }
     }

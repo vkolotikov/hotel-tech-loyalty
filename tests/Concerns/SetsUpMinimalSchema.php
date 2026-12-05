@@ -292,6 +292,27 @@ trait SetsUpMinimalSchema
                 $table->index('organization_id');
             });
         }
+        if (!Schema::hasColumn('knowledge_items', 'use_in')) {
+            // An answer's markets, channel, pin and dates (2026-12-05), as the migration itself adds them:
+            // every reader of answers asks about them (KnowledgeItem::usableFor).
+            (require database_path('migrations/2026_12_05_150000_add_use_controls_to_knowledge_items.php'))->up();
+        }
+        // The dates are judged on the venue's day, and the venue's zone is read from its settings (VenueClock).
+        if (!Schema::hasTable('hotel_settings')) {
+            Schema::create('hotel_settings', function ($table) {
+                $table->bigIncrements('id');
+                $table->unsignedBigInteger('organization_id');
+                $table->string('key', 100);
+                $table->text('value')->nullable();
+                $table->string('type', 32)->nullable();
+                $table->string('group', 32)->nullable();
+                $table->string('label')->nullable();
+                $table->text('description')->nullable();
+                $table->string('scope', 16)->default('company');
+                $table->timestamps();
+                $table->index(['organization_id', 'key']);
+            });
+        }
     }
 
     /**
