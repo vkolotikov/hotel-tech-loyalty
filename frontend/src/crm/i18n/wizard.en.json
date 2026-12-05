@@ -1,6 +1,5 @@
 {
   "brand": "Brand",
-  "discard_edits": "Discard the unsaved changes for this brand?",
   "open_knowledge": "Open chatbot knowledge",
   "open_profile": "Open business profile",
   "choose_knowledge_brand": "Choose the brand whose answers and documents you want to manage.",
@@ -8,11 +7,8 @@
   "knowledge_count": "Active answers ({{answers}}) · Indexed documents ({{documents}})",
   "website_depth": "Reads up to 24 public pages, following product links and the website’s sitemap.",
   "pages_read": "Website pages read ({{total}})",
-  "visitor_facts": "Company facts for the public chatbot",
-  "visitor_hint": "Select the facts visitors may receive in a chat. Saving the profile makes future changes to these values available to the chatbot.",
   "goal_hint": "Shared with this brand’s chatbot. What should a successful customer conversation achieve?",
   "email_instructions_hint": "Used for proposals and email replies. For example, lead with the answer and ask one question if artwork is missing. You can also paste an email you were happy with: drafts follow its style, never its facts. Your email app adds the signature.",
-  "steps_label": "Business profile steps",
   "progress": "{{filled}} of {{total}} fields filled",
   "website": "Public website",
   "use_website": "Use the saved website",
@@ -28,37 +24,22 @@
   "review_suggestions": "Review suggestions",
   "fill_empty": "Fill empty fields",
   "ai_suggestion": "AI suggestion",
-  "use_suggestion": "Use suggestion",
   "use_field": "Use suggestion for {{field}}",
-  "full_value": "Show full text",
-  "blank": "Empty",
-  "edit_section": "Edit {{section}}",
   "restore_planner": "Use Content Planner value",
-  "back": "Back",
-  "enter_manually": "Enter manually",
-  "continue": "Continue",
-  "review_profile": "Review profile",
-  "profile_summary": "Profile to save",
-  "current_value": "Current value",
-  "save_profile": "Save profile",
   "suggestion_count": "{{count}} suggestions ready to review",
   "suggestion_count_one": "{{count}} suggestion ready to review",
   "suggestion_count_few": "{{count}} suggestions ready to review",
   "suggestion_count_many": "{{count}} suggestions ready to review",
   "suggestion_count_other": "{{count}} suggestions ready to review",
   "steps": {
-    "sources": "Sources",
     "company": "Company",
     "market": "Market",
-    "services": "Sales",
-    "review": "Review"
+    "services": "Sales"
   },
   "intro": {
-    "sources": "Use existing chatbot knowledge, a website, public search or files to fill this brand’s profile. You can also enter details manually.",
     "company": "Describe the business and what it stands for.",
     "market": "Describe who you serve, where you work, and what makes your offer different.",
-    "services": "Record what you sell and the details the AI should use in proposals.",
-    "review": "Check the profile and save the details you want the CRM to use."
+    "services": "Record what you sell and the details the AI should use in proposals."
   },
   "errors": {
     "capture_bad_website": "Enter a public website address.",

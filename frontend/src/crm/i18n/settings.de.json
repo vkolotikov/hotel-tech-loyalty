@@ -236,7 +236,8 @@
     "fields": "Eigene Felder",
     "forms": "Lead-Formulare",
     "pipelines": "Pipelines",
-    "templates": "Vorlagen"
+    "templates": "Vorlagen",
+    "business": "Unternehmen & E-Mail"
   },
   "types": {
     "checkbox": "Ja oder nein",
@@ -258,7 +259,8 @@
     "forms": "Formulare auf Ihrer Website, die Ihnen Leads senden.",
     "fields": "Eigene Felder für Leads, Kontakte und Aufgaben.",
     "account": "Ihr Team und Ihr Tarif.",
-    "templates": "E-Mail-Vorlagen, die Ihr Team aus einem Lead sendet."
+    "templates": "E-Mail-Vorlagen, die Ihr Team aus einem Lead sendet.",
+    "business": "Was Ihr Unternehmen anbietet und wie die KI Ihre Kunden-E-Mails schreibt."
   },
   "form": {
     "flagged": "muss korrigiert werden",
@@ -288,5 +290,9 @@
     "services": "Dienstleistung / Agentur",
     "services_line": "Position, Entscheider, Projektart, Budget, Frist, Menge, Link zum Briefing."
   },
-  "read_only_short": "Nur lesen: Änderungen macht ein Manager."
+  "read_only_short": "Nur lesen: Änderungen macht ein Manager.",
+  "leave_unsaved": "Es gibt ungespeicherte Änderungen. Ohne Speichern verlassen?",
+  "unsaved_count": "{{count}} ungespeicherte Änderungen",
+  "unsaved_count_one": "{{count}} ungespeicherte Änderung",
+  "unsaved_count_other": "{{count}} ungespeicherte Änderungen"
 }

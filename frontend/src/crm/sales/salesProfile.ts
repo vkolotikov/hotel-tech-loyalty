@@ -142,6 +142,11 @@ export function shownKeys(profile: Profile, group: Group, chatbot: boolean): str
   return (profile.steps[group] ?? []).filter(key => key !== 'goal' || chatbot)
 }
 
+/** Every field the editor shows, in order: what "16/16" counts (an organisation without the chat has no goal to fill). */
+export function countedKeys(profile: Profile, chatbot: boolean): string[] {
+  return GROUPS.flatMap(group => shownKeys(profile, group, chatbot))
+}
+
 /** How many of the fields hold something the assistant can use (a CRM value, Content Planner's or the brand's own). */
 export function progress(profile: Profile, draft: Draft | null, keys: readonly string[]): { filled: number; total: number; percent: number } {
   const fields = draftFields(profile, draft)

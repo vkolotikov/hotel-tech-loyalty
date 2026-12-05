@@ -40,11 +40,28 @@ function render(canEdit: boolean, settings: Partial<EmailSettings> = {}) {
   return renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><EmailSettingsCard canEdit={canEdit} /></MemoryRouter></QueryClientProvider>)
 }
 
-/** The option a list shows as chosen. */
+/** The option a setting shows as chosen: a list's selected option, or the ticked card of a group of choices. */
 function chosen(html: string, label: string): string | undefined {
-  const list = new RegExp(`<label for="([^"]+)"[^>]*>${label.replace(/[.]/g, '\\.')}</label>`).exec(html)?.[1]
-  const select = list ? new RegExp(`<select[^>]*id="${list}"[^>]*>(.*?)</select>`, 's').exec(html)?.[1] : undefined
-  return select ? /<option[^>]*value="([^"]*)"[^>]*selected=""/.exec(select)?.[1] : undefined
+  const name = label.replace(/[.]/g, '\\.')
+  const list = new RegExp(`<label for="([^"]+)"[^>]*>${name}</label>`).exec(html)?.[1]
+  if (list) {
+    const select = new RegExp(`<select[^>]*id="${list}"[^>]*>(.*?)</select>`, 's').exec(html)?.[1]
+    return select ? /<option[^>]*value="([^"]*)"[^>]*selected=""/.exec(select)?.[1] : undefined
+  }
+  const group = choices(html, label)
+  const ticked = group ? /<input[^>]*\bchecked=""[^>]*>/.exec(group)?.[0] : undefined
+  return ticked ? /\bvalue="([^"]*)"/.exec(ticked)?.[1] : undefined
+}
+
+/** A group of choices (round 6: every option in sight), by the name it is labelled with. */
+function choices(html: string, label: string): string | undefined {
+  const id = new RegExp(`<span id="([^"]+)"[^>]*>${label.replace(/[.]/g, '\\.')}</span>`).exec(html)?.[1]
+  return id ? new RegExp(`<div role="radiogroup" aria-labelledby="${id}"[^>]*>(.*?)</div>`, 's').exec(html)?.[1] : undefined
+}
+
+/** One choice of a group: its card. */
+function choice(html: string, label: string, value: string): string | undefined {
+  return new RegExp(`<label data-choice="${value}"[^>]*>.*?</label>`, 's').exec(choices(html, label) ?? '')?.[0]
 }
 
 describe('the email assistant card', () => {
@@ -65,10 +82,26 @@ describe('the email assistant card', () => {
     expect(html).toContain('crm.sales.email_settings.length.brief 60/120')
     expect(html).toContain('>German</option>')
     expect(html).toContain('>Latvian</option>')
-    // One short line each says what the chosen effort and speed cost.
-    expect(html).toContain('crm.sales.email_settings.effort_hint.high')
-    expect(html).toContain('crm.sales.email_settings.speed_hint.fast')
-    expect(html.match(/crm\.sales\.email_settings\.(?:effort|speed)_hint\./g)).toHaveLength(2)
+    // Every effort and speed is in sight with its one line; the one a brand that set nothing gets carries the badge.
+    expect(html.match(/crm\.sales\.email_settings\.(?:effort|speed)_hint\./g)).toHaveLength(6)
+    expect(choice(html, 'crm.sales.email_settings.effort_label', 'high')).toContain('crm.sales.email_settings.effort_hint.high')
+    expect(choice(html, 'crm.sales.email_settings.effort_label', 'high')).toContain('crm.sales.email_settings.default_badge')
+    expect(choice(html, 'crm.sales.email_settings.effort_label', 'high')).toContain('data-on="true"')
+    expect(choice(html, 'crm.sales.email_settings.effort_label', 'low')).not.toContain('crm.sales.email_settings.default_badge')
+    expect(choice(html, 'crm.sales.email_settings.effort_label', 'low')).not.toContain('data-on')
+    // A setting with a handful of choices shows each with what it means (the length's with the server's words).
+    for (const [label, values] of Object.entries({
+      length: ['as_instructed', 'brief', 'standard', 'detailed'], formality: ['as_customer', 'formal', 'neutral', 'friendly'],
+      greeting: ['as_customer', 'first_name', 'title_surname'], price_policy: ['state_supported', 'link_only', 'manager_only'],
+    })) {
+      for (const value of values) expect(choice(html, `crm.sales.email_settings.${label}_label`, value), `${label} ${value}`).toContain(`crm.sales.email_settings.${label}_hint.${value}`)
+      expect(chosen(html, `crm.sales.email_settings.${label}_label`)).toBe(values[0])
+    }
+    expect(html).toContain('crm.sales.email_settings.length_hint.brief 60/120')
+    // Nothing differs from the defaults: nothing to put back, nothing to save.
+    expect(html).toContain('data-settings-state="default"')
+    expect(html).not.toContain('crm.sales.email_settings.reset')
+    expect(html).not.toContain('data-save-bar')
   })
 
   it('shows what a brand chose, and lets a manager change it', () => {
@@ -88,9 +121,12 @@ describe('the email assistant card', () => {
     expect(html).toContain('crm.sales.email_settings.never_count 2/10')
     expect(html).toContain('aria-label="crm.sales.email_settings.never_remove unfortunately"')
     expect(html).toContain('crm.sales.email_settings.never_placeholder')
-    // Nothing is changed yet: Save waits for a change, and there is nothing to discard.
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""[^>]*>crm\.common\.save<\/button>/)
-    expect(html).not.toContain('crm.sales.email_settings.discard')
+    expect(chosen(html, 'crm.sales.email_settings.open_points_label')).toBe('1')
+    // The settings differ from the defaults, so they can be put back; nothing is edited yet, so there is no save bar.
+    expect(html).toContain('data-settings-state="changed"')
+    expect(html).toContain('crm.sales.email_settings.reset')
+    expect(html).not.toContain('data-save-bar')
+    expect(html).not.toContain('crm.common.save')
     expect(html).not.toContain('crm.sales.email_settings.read_only')
     expect(html).not.toMatch(/<fieldset[^>]*disabled/)
   })
@@ -101,14 +137,16 @@ describe('the email assistant card', () => {
     expect(chosen(html, 'crm.sales.email_settings.effort_label')).toBe('low')
     expect(html).toContain('unfortunately')
     expect(html).toContain('crm.sales.email_settings.read_only')
-    for (const control of ['crm.common.save', 'crm.sales.email_settings.never_remove', 'crm.sales.email_settings.never_placeholder', 'crm.common.add']) {
+    for (const control of ['crm.common.save', 'crm.sales.email_settings.reset', 'crm.sales.email_settings.never_remove', 'crm.sales.email_settings.never_placeholder', 'crm.common.add']) {
       expect(html).not.toContain(control)
     }
     expect(render(false)).toContain('crm.common.none')
   })
 
-  it('sits under what the writer has learned, on the business profile, for a manager to edit', () => {
+  it('is its own part of the business section, for a manager to edit', () => {
+    const section = fs.readFileSync(path.resolve(__dirname, '../settings/BusinessSection.tsx'), 'utf8')
+    expect(section).toMatch(/\{part === 'email' && <EmailSettingsCard canEdit=\{canEdit\} \/>\}/)
     const page = fs.readFileSync(path.resolve(__dirname, '../settings/SettingsPage.tsx'), 'utf8')
-    expect(page).toMatch(/<EmailLessonsCard canEdit=\{can\.manage_integrations === true\} \/>\s*<EmailSettingsCard canEdit=\{can\.manage_integrations === true\} \/>/)
+    expect(page).toMatch(/<BusinessSection canEdit=\{can\.manage_integrations === true\}/)
   })
 })

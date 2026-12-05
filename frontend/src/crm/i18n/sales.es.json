@@ -139,7 +139,8 @@
       "contact": "Una regla no lleva dirección, enlace ni número de teléfono.",
       "full": "La lista está llena. Elimine una regla antes de añadir otra.",
       "known": "Esta regla ya está en la lista."
-    }
+    },
+    "part": "Reglas aprendidas"
   },
   "email_settings": {
     "title": "Asistente de correo",
@@ -148,7 +149,6 @@
     "all_default": "Ajustes predeterminados",
     "read_only": "Un responsable puede cambiar estos ajustes.",
     "saved": "Ajustes del asistente de correo guardados",
-    "discard": "Descartar los cambios",
     "default_mark": "{{name}} · predeterminado",
     "groups": {
       "model": "Modelo",
@@ -239,6 +239,30 @@
       "terms": "Un ajuste indica cómo escribir. Las condiciones de pago y de cancelación van en el perfil de la empresa.",
       "phrase_known": "Esta expresión ya está en la lista.",
       "phrase_full": "La lista está llena. Quite una expresión antes de añadir otra."
+    },
+    "default_badge": "Por defecto",
+    "reset": "Restablecer los predeterminados",
+    "length_hint": {
+      "as_instructed": "Sin extensión fija: deciden la tarea y sus instrucciones de redacción.",
+      "brief": "Breve y directo. Nunca más de {{to}} palabras.",
+      "standard": "Una respuesta completa con su siguiente paso. Nunca más de {{to}} palabras.",
+      "detailed": "Espacio para una propuesta o varias preguntas. Nunca más de {{to}} palabras."
+    },
+    "formality_hint": {
+      "as_customer": "Sigue el tono del propio cliente.",
+      "formal": "Frases completas, sin coloquialismos, tratamiento de cortesía.",
+      "neutral": "Profesional: ni rígido ni demasiado coloquial.",
+      "friendly": "Cálido y personal, sin dejar de ser profesional."
+    },
+    "greeting_hint": {
+      "as_customer": "Como el cliente se dirige a usted.",
+      "first_name": "«Hola, Anna:» Si no consta el nombre, sin nombre.",
+      "title_surname": "«Estimada Sra. Smith:» Nunca se adivina un tratamiento."
+    },
+    "price_policy_hint": {
+      "state_supported": "Importes de un presupuesto aprobado, del comentario de un responsable, de lo que ya indicó a este cliente o de sus respuestas, condiciones y documentos vigentes.",
+      "link_only": "Sin precio de lista: el correo remite a su página o lista de precios. Un presupuesto, el comentario de un responsable y lo que ya indicó siguen contando.",
+      "manager_only": "Ningún importe, salvo que lo dé un presupuesto aprobado o el comentario de un responsable: el correo dice que el precio se enviará después."
     }
   },
   "quote": {
@@ -258,18 +282,12 @@
     "remove": "Quitar presupuesto"
   },
   "profile": {
-    "title": "Nuestra empresa",
-    "caption": "Añada la información que debe usar la IA. Los campos vacíos pueden tomar los datos de esta marca en Content Planner.",
+    "title": "Perfil de empresa",
+    "caption": "La IA lee este perfil cuando prepara correos, resúmenes, propuestas y estrategias para esta marca. Un campo vacío toma el texto de la marca en Content Planner, si lo hay.",
     "read_only": "Un responsable puede modificar los datos de la empresa.",
     "planner": "Content Planner",
-    "crm_value": "Valor del CRM",
-    "view_planner": "Ver el valor de Content Planner",
     "saved": "Perfil de empresa guardado",
     "changed": "El perfil cambió. Cargue la última versión antes de guardar.",
-    "groups": {
-      "business": "Identidad de la empresa",
-      "selling": "Servicios y ventas"
-    },
     "fields": {
       "name": "Nombre de la empresa",
       "website": "Sitio web",
@@ -287,6 +305,52 @@
       "goal": "Objetivo compartido de la conversación",
       "email_instructions": "Instrucciones de redacción de correos",
       "next_step": "Próximo paso preferido"
+    },
+    "state": {
+      "edited": "Modificado, sin guardar",
+      "filled": "Completo",
+      "planner": "Tomado de Content Planner",
+      "brand": "Tomado de los datos de la marca",
+      "empty": "Vacío"
+    },
+    "state_short": {
+      "edited": "Sin guardar",
+      "brand": "Datos de la marca"
+    },
+    "refused": "Este valor no se ha aceptado. Revíselo y guarde de nuevo.",
+    "share": "Decirlo también en el chat del sitio web",
+    "share_tip": "Si está activado, el asistente del chat del sitio web puede dar este dato a los visitantes. La elección se guarda con el perfil.",
+    "dismiss": "Descartar",
+    "dismiss_field": "Descartar la sugerencia para {{field}}",
+    "use_it": "Usar",
+    "suggestion_show": "Mostrar la sugerencia de IA para {{field}}",
+    "suggestion_hide": "Ocultar la sugerencia de IA para {{field}}",
+    "suggestions_tip": "Las ha encontrado «Completar con IA». Una sugerencia nunca cambia un campo por sí sola: úsela o descártela. Una sugerencia descartada desaparece para todo el equipo.",
+    "fill_ai": "Completar con IA",
+    "capturing_line": "Puede seguir editando. Las sugerencias aparecerán bajo sus campos.",
+    "open_sources": "Abrir las fuentes",
+    "sources_line": "Elija qué puede leer la IA. Propone un valor para cada campo sobre el que encuentra algo. Nada cambia hasta que usted usa una sugerencia y guarda.",
+    "show_all": "Mostrar todos los campos",
+    "dismiss_all": "Descartar todas",
+    "dismiss_all_title": "¿Descartar todas las sugerencias?",
+    "dismiss_all_body": "Todas las sugerencias pendientes ({{n}}) se descartan para todo el equipo. Lo guardado en el perfil no cambia.",
+    "use": {
+      "name": "Así nombra la IA a su empresa en todo lo que escribe. «Completar con IA» también busca este nombre en la web.",
+      "website": "Su sitio público. «Completar con IA» puede leerlo, y la IA lo conoce como su dirección.",
+      "overview": "La imagen que la IA tiene de su empresa. En ella se apoyan los resúmenes, las propuestas y los borradores de correo; la IA de Time Planner también la lee.",
+      "values": "Lo que usted defiende. La IA recurre a ello cuando presenta su empresa.",
+      "usp": "Por qué los clientes le eligen. La IA lo usa para explicar a un cliente por qué hacerlo.",
+      "audiences": "A quién vende. La IA adapta los resúmenes y las estrategias a estos clientes; la IA de Time Planner también lo lee.",
+      "markets": "Dónde vende y entrega. Forma parte de lo que la IA sabe de su empresa; la IA de Time Planner también lo lee.",
+      "positioning": "En qué se diferencia de las alternativas. La IA lo usa en propuestas y estrategias.",
+      "offerings": "Lo que vende. A partir de este texto la IA describe sus productos y servicios en correos y propuestas; la IA de Time Planner también lo lee.",
+      "proof": "Resultados, clientes y casos de éxito a los que la IA puede referirse en propuestas y respuestas.",
+      "terms": "Precios, mínimos, condiciones de pago y de entrega. Un precio o una condición en un borrador de correo supera la comprobación del servidor cuando este texto los respalda; la IA de Time Planner también lo lee.",
+      "voice": "Cómo suena su marca. Los borradores de correo la siguen, después de sus instrucciones de redacción de correos.",
+      "guidelines": "Lo que se puede y no se puede afirmar al vender. Los borradores de correo lo respetan, después de sus instrucciones de redacción de correos.",
+      "next_step": "Lo que suele pedir al cliente como siguiente paso. Un borrador de correo termina con ello cuando encaja.",
+      "goal": "Lo que debe lograr una buena conversación con un cliente. Se comparte con el asistente del chat del sitio web; los borradores de correo orientan su paso final hacia él.",
+      "email_instructions": "Su primera regla para los borradores de correo: extensión, saludo, formato. Prevalece sobre los valores predeterminados del redactor y sobre los ajustes del asistente de correo."
     }
   },
   "errors": {

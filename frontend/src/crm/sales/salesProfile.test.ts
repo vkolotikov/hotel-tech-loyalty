@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addFiles, asksBeforeDismissAll, captureMessageKey, dismissCalls, draftFields, editedFields, effectiveValue, emptyFills, fieldEvidence, fieldShape, fieldState,
+  addFiles, asksBeforeDismissAll, captureMessageKey, countedKeys, dismissCalls, draftFields, editedFields, effectiveValue, emptyFills, fieldEvidence, fieldShape, fieldState,
   hasSource, missingSuggestions, offeredSuggestions, pendingSuggestions, profileKeys, progress, refusedFields, rowsFor, saveBody, shareOffered, sharedChanges,
   shownKeys, startDraft, suggestionOpen, suggestionSummary, takenCalls, unsavedCount, validWebsite, websiteAddress, withFields, withShared, withoutSuggestion,
   type Capture, type CaptureData, type Profile,
@@ -112,6 +112,10 @@ describe('the business profile editor', () => {
     // The shared goal is the website chat's: it is drawn only with that feature.
     expect(shownKeys(studio, 'services', true)).toEqual(['offerings', 'terms', 'goal'])
     expect(shownKeys(studio, 'services', false)).toEqual(['offerings', 'terms'])
+    // …and counted only with it: an organisation without the chat can reach "all filled" without a goal it never sees.
+    expect(countedKeys(studio, true)).toEqual(profileKeys(studio))
+    expect(countedKeys(studio, false)).toEqual(['name', 'website', 'overview', 'usp', 'markets', 'offerings', 'terms'])
+    expect(progress(studio, null, countedKeys(studio, false)).total).toBe(7)
   })
 
   it('offers a finished capture\'s suggestions to a manager only, and lists those still waiting in the profile\'s order', () => {

@@ -31,7 +31,9 @@ function leaves(node: unknown, prefix = ''): string[] {
 
 const files = Object.fromEntries(fs.readdirSync(I18N).filter(f => f.endsWith('.json')).map(f => [`./${f}`, JSON.parse(fs.readFileSync(path.join(I18N, f), 'utf8'))]))
 const bundles = crmBundles(files)
-const used = [...new Set(sources(DIR).flatMap(file => [...fs.readFileSync(file, 'utf8').matchAll(/\bt\(\s*['"`](crm\.[a-zA-Z0-9_.]+)['"`]/g)].map(m => m[1])))].sort()
+/** The names under one place of an area's English file: a field with a label, an option with a name. */
+const namesAt = (area: string, dotted: string) => Object.keys((readAt(files[`./${area}.en.json`], dotted) ?? {}) as Record<string, unknown>)
+const used =[...new Set(sources(DIR).flatMap(file => [...fs.readFileSync(file, 'utf8').matchAll(/\bt\(\s*['"`](crm\.[a-zA-Z0-9_.]+)['"`]/g)].map(m => m[1])))].sort()
 const built = [
   ...['today', 'inbox', 'visitors', 'leads', 'deals', 'contacts', 'tasks', 'assistant', 'widget', 'insights', 'settings'].map(a => `crm.nav.${a}`),
   ...['conversations', 'sales', 'reports', 'setup'].map(g => `crm.nav.groups.${g}`),
@@ -45,6 +47,13 @@ const built = [
   ...['needed','waiting_week','checkin'].map(kind => `crm.focus.${kind}`),
   'crm.team.week', 'crm.team.month', 'crm.nav.team',
   'crm.errors.unknown',
+  // Round 6, the business profile editor: a field's state, what the AI does with each field (its (i)), the words a
+  // ternary chooses between, and the one-line meaning of each option card of the email assistant's settings.
+  ...['edited', 'filled', 'planner', 'brand', 'empty'].map(state => `crm.sales.profile.state.${state}`),
+  ...namesAt('sales', 'profile.fields').map(field => `crm.sales.profile.use.${field}`),
+  'crm.sales.profile.refused', 'crm.sales.profile.suggestion_show', 'crm.sales.profile.suggestion_hide',
+  ...['effort', 'speed', 'length', 'formality', 'greeting', 'price_policy'].flatMap(list => namesAt('sales', `email_settings.${list}`).map(option => `crm.sales.email_settings.${list}_hint.${option}`)),
+  ...['connected', 'off', 'none'].map(word => `crm.mail.connection.state.${word}`),
 ]
 
 describe('HexaTech CRM words', () => {

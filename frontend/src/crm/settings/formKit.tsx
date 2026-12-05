@@ -29,7 +29,7 @@ const STATE_DOT = { success: 'bg-a-st-confirmed', pending: 'bg-a-st-pending', ne
  * view (the widget's preview). One tab stop for the list; the arrow keys, Home and End move. The page keeps the open
  * part in its address (`?part=`, sectionLogic.ts). A part with a refused field carries a dot.
  */
-export function SectionedForm<T extends string>({ label, idPrefix, parts, value, onChange, aside, next: offerNext = true, children }: {
+export function SectionedForm<T extends string>({ label, idPrefix, parts, value, onChange, aside, next: offerNext = true, roomy = false, children }: {
   label: string
   idPrefix: string
   parts: FormPart<T>[]
@@ -38,6 +38,8 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
   aside?: ReactNode
   /** A "Next: …" button at the foot of a part (a form's parts follow one another; a set of lists' do not). */
   next?: boolean
+  /** A wider list (round 6): for parts whose names carry a fact beside them ("Business profile 16/16"). */
+  roomy?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
@@ -66,7 +68,7 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
   const nextPart = offerNext ? parts.find(p => p.key === after) : undefined
 
   return (
-    <div className={`grid min-w-0 items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] ${aside ? 'xl:grid-cols-[13rem_minmax(0,1fr)_minmax(0,20rem)]' : ''}`}>
+    <div className={`grid min-w-0 items-start gap-4 ${roomy ? 'lg:grid-cols-[16.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[13rem_minmax(0,1fr)]'} ${aside ? 'xl:grid-cols-[13rem_minmax(0,1fr)_minmax(0,20rem)]' : ''}`}>
       <div className="min-w-0 lg:sticky lg:top-4">
         <div ref={strip} role="tablist" aria-label={label}
           className="flex gap-1 overflow-x-auto rounded-xl bg-a-surface-2/60 p-1 [scrollbar-width:none] lg:flex-col lg:overflow-visible lg:rounded-2xl lg:border lg:border-a-border lg:bg-a-surface lg:p-1.5 lg:shadow-a-sm">

@@ -22,6 +22,7 @@ import { DocumentsCard } from './KnowledgeDocuments'
 import { CategoryDialog, ExtractPanel, ItemPanel } from './KnowledgeForms'
 import { activeFilters, answerMarks, categoryFilterOf, dayOf, expiredCount, filterItems, itemCounts, marketName, marketsLabel, readList, type CategoryFilter } from './knowledge'
 import { SectionedForm, type FormPart } from '../settings/formKit'
+import { businessLink } from '../settings/lists'
 import type { KnowledgePart } from './lists'
 import { AiButton, IconButton, ReadOnlyNote } from './parts'
 import { KNOWLEDGE_KEY, knowledgeChanged } from './queries'
@@ -46,7 +47,7 @@ export function KnowledgeTab(props: KnowledgeTabProps) {
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-a-border bg-a-surface px-4 py-3">
       <KnowledgeBrandPicker value={brand} />
       {needsChoice ? <p className="text-sm text-a-text-2">{t('crm.wizard.choose_knowledge_brand')}</p>
-        : <Link to={`/crm/settings?tab=business${brand ? `&for_brand=${brand}` : ''}`}
+        : <Link to={businessLink('profile', brand)}
           className="text-sm font-medium text-a-accent-text hover:underline">{t('crm.wizard.open_profile')}</Link>}
     </div>
     {!needsChoice && <KnowledgeLibrary key={brand ?? 'default'} {...props} />}

@@ -21,11 +21,11 @@ import { useToast } from '../ui/Toast'
 import { TONE_CHIP, type Tone } from '../ui/tones'
 import { ProfileField } from './ProfileField'
 import { ProgressBar, ProgressRing } from './profileParts'
-import { CAPTURE_PATH, PROFILE_PATH, useSalesProfile } from './profileQueries'
+import { useSalesProfile } from './profileQueries'
 import { ProfileSources } from './ProfileSources'
 import {
-  GROUPS, asksBeforeDismissAll, captureMessageKey, dismissCalls, draftFields, effectiveValue, emptyFills, fieldEvidence, fieldState, hasSource, isCapturing,
-  offeredSuggestions, pendingSuggestions, profileKeys, progress, refusedFields, saveBody, shareOffered, shownKeys, suggestionOpen, suggestionSummary, takenCalls,
+  GROUPS, asksBeforeDismissAll, captureMessageKey, countedKeys, dismissCalls, draftFields, effectiveValue, emptyFills, fieldEvidence, fieldState, hasSource, isCapturing,
+  offeredSuggestions, pendingSuggestions, progress, refusedFields, saveBody, shareOffered, shownKeys, suggestionOpen, suggestionSummary, takenCalls,
   unsavedCount, validWebsite, websiteAddress, withFields, withShared, withoutSuggestion,
   type CaptureData, type DismissBody, type Draft, type Fields, type Group, type Profile, type SaveBody, type Sources,
 } from './salesProfile'
@@ -70,15 +70,14 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
   const [badCaptureWebsite, setBadCaptureWebsite] = useState(false)
 
   const fields = draftFields(profile, draft)
-  const total = progress(profile, draft, profileKeys(profile))
+  const total = progress(profile, draft, countedKeys(profile, chatbot))
   const count = unsavedCount(profile, draft)
   const dirty = count > 0
   useUnsaved('profile', dirty)
 
-  const capturePath = CAPTURE_PATH + scope
   const captureKey = ['crm', 'sales-profile-capture', brandParam(), profile.brand.id] as const
   const captureQuery = useQuery({
-    queryKey: captureKey, queryFn: () => get<CaptureData>(capturePath), enabled: canEdit,
+    queryKey: captureKey, queryFn: () => get<CaptureData>(`crm/sales-profile/capture${scope}`), enabled: canEdit,
     refetchInterval: query => isCapturing(query.state.data?.capture) ? 3000 : false,
   })
   const capture = captureQuery.data?.capture
@@ -106,7 +105,7 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
   const dismissal = useMutation({
     mutationFn: async ({ calls }: { calls: DismissBody[]; quiet?: boolean }) => {
       let answer: CaptureData | undefined
-      for (const call of calls) answer = await send<CaptureData>('delete', capturePath, call)
+      for (const call of calls) answer = await send<CaptureData>('delete', `crm/sales-profile/capture${scope}`, call)
       return answer
     },
     onMutate: async ({ calls }) => {
@@ -142,7 +141,7 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
       if (sources.search) form.set('company_name', sources.name.trim())
       form.set('language', (i18n.resolvedLanguage ?? 'en').split('-')[0])
       sources.files.forEach(file => form.append('attachments[]', file))
-      return send<CaptureData>('post', capturePath, form)
+      return send<CaptureData>('post', `crm/sales-profile/capture${scope}`, form)
     },
     onMutate: () => cache.cancelQueries({ queryKey: captureKey }),
     onSuccess: next => {
@@ -153,7 +152,7 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
     },
   })
   const save = useMutation({
-    mutationFn: ({ body }: { body: SaveBody; from: Draft }) => send<Profile>('put', PROFILE_PATH + scope, body),
+    mutationFn: ({ body }: { body: SaveBody; from: Draft }) => send<Profile>('put', `crm/sales-profile${scope}`, body),
     onSuccess: (next, { body, from }) => {
       cache.setQueryData(queryKey, next)
       void cache.invalidateQueries({ queryKey: BEHAVIOUR_KEY })
@@ -208,8 +207,8 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
   }
 
   const groups = GROUPS.map(group => {
-    const keys = shownKeys(profile, group, chatbot)
-    return { group, keys: review ? keys.filter(key => key in waiting) : keys, done: progress(profile, draft, profile.steps[group] ?? []) }
+    const shown = shownKeys(profile, group, chatbot)
+    return { group, keys: review ? shown.filter(key => key in waiting) : shown, done: progress(profile, draft, shown) }
   }).filter(item => item.keys.length > 0)
   const field = (key: string) => {
     const share = shareOffered(profile, draft, key, chatbot)
@@ -305,15 +304,17 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
             {summary === 'fill'
               ? <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg crm-ai-soft"><Sparkles size={15} /></span>
               : <Sparkles size={14} aria-hidden className="crm-ai-text shrink-0" />}
-            {t('crm.sales.profile.suggestions_ready', { count: pending.length })}
+            {t('crm.wizard.suggestion_count', { count: pending.length })}
             <InfoTip text={t('crm.sales.profile.suggestions_tip')} />
           </p>
           <span className="flex flex-wrap items-center gap-1.5">
             {summary === 'fill' && (
-              <Button type="button" size="sm" className="crm-ai-fill" onClick={() => edit(fills, capture.id)}>{t('crm.sales.profile.fill_empty', { n: Object.keys(fills).length })}</Button>
+              <Button type="button" size="sm" className="crm-ai-fill" onClick={() => edit(fills, capture.id)}>
+                {t('crm.wizard.fill_empty')}<span className="tabular-nums opacity-80">{Object.keys(fills).length}</span>
+              </Button>
             )}
             <Button type="button" size="sm" variant={summary === 'fill' || review ? 'secondary' : 'ghost'} aria-pressed={review} onClick={() => setReviewing(!review)}>
-              {review ? <><Eye size={14} aria-hidden />{t('crm.sales.profile.show_all')}</> : t('crm.sales.profile.review_them')}
+              {review ? <><Eye size={14} aria-hidden />{t('crm.sales.profile.show_all')}</> : t('crm.wizard.review_suggestions')}
             </Button>
             <Button type="button" size="sm" variant="ghost" disabled={dismissal.isPending} onClick={dismissAll}>{t('crm.sales.profile.dismiss_all')}</Button>
           </span>

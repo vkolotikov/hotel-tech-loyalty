@@ -19,9 +19,6 @@ export function useSettingsScope(): { brand: string; target: number | null; scop
   return { brand, target, scope: params({ for_brand: target }) }
 }
 
-export const PROFILE_PATH = 'crm/sales-profile'
-export const CAPTURE_PATH = 'crm/sales-profile/capture'
-
 /**
  * The reads of the business section, each under one key whoever asks: the part that shows it, and the section's list
  * of parts, which says how far each is (16/16, 3 changed, 5 rules) without a second request.
@@ -29,7 +26,7 @@ export const CAPTURE_PATH = 'crm/sales-profile/capture'
 export function useSalesProfile() {
   const { brand, target, scope } = useSettingsScope()
   const queryKey = ['crm', 'sales-profile', brand, target] as const
-  return { scope, queryKey, query: useQuery({ queryKey, queryFn: () => get<Profile>(PROFILE_PATH + scope) }) }
+  return { scope, queryKey, query: useQuery({ queryKey, queryFn: () => get<Profile>(`crm/sales-profile${scope}`) }) }
 }
 
 export function useEmailSettings() {
