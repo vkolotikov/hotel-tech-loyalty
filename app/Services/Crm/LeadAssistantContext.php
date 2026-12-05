@@ -135,7 +135,9 @@ final class LeadAssistantContext
                 ],
                 'contact' => array_map(fn ($value) => $this->text($value, 350), $guest?->only([
                     'full_name', 'first_name', 'salutation', 'company', 'position_title', 'country', 'city', 'preferred_language',
-                ]) ?? []) + ['staff_notes' => $this->text($guest?->notes, 2000)],
+                ]) ?? []) + ['staff_notes' => $this->text($guest?->notes, 2000),
+                    // Whether we can write to them is one fact; whether our mailbox's history could be read is another.
+                    'email_address_on_record' => filled($guest?->email)],
                 'customer_account' => $account?->only(['company_name', 'industry', 'status']) ?? [],
                 'reviewed_customer_business' => $company,
                 'customer_sources' => collect($customer->sources ?? [])->map(fn ($sources) => array_column($sources, 'url'))->all(),
@@ -154,7 +156,9 @@ final class LeadAssistantContext
                 'reviewed_profile_evidence' => array_intersect_key((array) $profile['manual'], array_flip(SalesProfile::PUBLIC_FIELDS)),
                 'project_evidence' => $evidence,
                 // What the record and the whole captured conversation say about money (email drafts only).
-                ...($draft ? ['pricing' => EmailPricing::evidence($lead, $guest, $org, $email['messages'], $whatsapp['messages'], $activities)] : []),
+                // With the currencies of the brand's whole price list, so the enquiry's currency never turns on one search.
+                ...($draft ? ['pricing' => [...EmailPricing::evidence($lead, $guest, $org, $email['messages'], $whatsapp['messages'], $activities),
+                    'listed_currencies' => $this->knowledge->priceCurrencies($brand, PortalBootstrap::currency($org) ?: null)]] : []),
                 'chatbot_guidance' => $behavior->exists ? $behavior->only(['identity', 'goal', 'tone', 'core_rules', 'custom_instructions', 'sales_style']) : [],
                 // What a manager's comments on earlier drafts taught the writer, for every customer of this brand.
                 ...($draft ? ['email_lessons' => $lessons = EmailLessons::forWriter($brand)] : []),

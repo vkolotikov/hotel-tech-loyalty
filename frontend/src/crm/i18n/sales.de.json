@@ -59,6 +59,7 @@
       "customer_wrote": "Angabe des Kunden",
       "recorded_on_lead": "Eintrag im Lead",
       "customer_country": "Land des Kunden",
+      "customer_region": "der Region des Kunden",
       "only_currency_of_our_prices": "einzige Währung unserer Preise",
       "house_currency": "Währung der Organisation"
     },

@@ -59,6 +59,7 @@
       "customer_wrote": "les propres mots du client",
       "recorded_on_lead": "la fiche du prospect",
       "customer_country": "le pays du client",
+      "customer_region": "la région du client",
       "only_currency_of_our_prices": "la seule devise de nos prix",
       "house_currency": "la devise de l’organisation"
     },

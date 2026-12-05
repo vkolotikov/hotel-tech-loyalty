@@ -59,6 +59,7 @@
       "customer_wrote": "слова самого клиента",
       "recorded_on_lead": "запись в лиде",
       "customer_country": "страна клиента",
+      "customer_region": "региона клиента",
       "only_currency_of_our_prices": "единственная валюта наших цен",
       "house_currency": "валюта организации"
     },

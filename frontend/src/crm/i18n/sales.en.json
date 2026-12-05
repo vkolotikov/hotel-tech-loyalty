@@ -59,6 +59,7 @@
       "customer_wrote": "the customer’s own words",
       "recorded_on_lead": "the lead’s record",
       "customer_country": "the customer’s country",
+      "customer_region": "the customer’s region",
       "only_currency_of_our_prices": "the only currency of our prices",
       "house_currency": "the organisation’s currency"
     },

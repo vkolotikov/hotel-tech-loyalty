@@ -29,6 +29,9 @@ final class EmailPricing
         'NL' => 'EUR', 'PT' => 'EUR', 'SK' => 'EUR', 'SI' => 'EUR', 'ES' => 'EUR', 'MC' => 'EUR',
     ];
 
+    /** European countries with a currency of their own, where a price list in euros is the one they are quoted from. */
+    private const EUROPE_OUTSIDE_THE_EURO = ['SE', 'NO', 'DK', 'PL', 'CZ', 'HU', 'RO', 'IS', 'CH', 'LI', 'GB', 'IM', 'JE', 'GG'];
+
     /** Calling codes that name one country. +1 and +7 are shared and settle nothing. */
     private const CALLING = [
         '44' => 'GB', '61' => 'AU', '64' => 'NZ', '353' => 'IE', '49' => 'DE', '33' => 'FR', '34' => 'ES', '39' => 'IT',
@@ -65,7 +68,9 @@ final class EmailPricing
      */
     public static function evidence(Inquiry $lead, ?Guest $guest, Organization $org, array $emails, array $whatsapp, array $activities): array
     {
-        $country = self::country($guest);
+        // The customer's country by their own record; failing that, the market of our own site they enquired on.
+        $site = self::siteCountry($lead);
+        $country = self::country($guest) ?? $site;
         // $ours is what we wrote in the conversation being answered; $apart what we wrote this contact in another
         // email thread, which may be another order's (a saved builder quote, a payment reminder).
         $ours = $apart = [];
@@ -124,6 +129,8 @@ final class EmailPricing
             'lead_default_currency' => $chosen === null && strtoupper(trim((string) $lead->currency)) === self::UNCHOSEN ? self::UNCHOSEN : null,
             'customer_country' => $country,
             'country_currency' => $country ? (self::REGION_CURRENCY[$country] ?? null) : null,
+            // The market of the brand's own site the enquiry came through ("website_form · example.lv").
+            'enquiry_site_currency' => $site ? (self::REGION_CURRENCY[$site] ?? null) : null,
             'house_currency' => PortalBootstrap::currency($org) ?: null,
             'crm_record_not_a_quotation' => $recorded,
         ], fn ($value) => $value !== null && $value !== []);
@@ -146,12 +153,15 @@ final class EmailPricing
         $apart = $pricing['quoted_in_other_threads'] ?? [];
         // The customer's national currency: also what a bare dollar sign means in this conversation.
         $country = $pricing['country_currency'] ?? null;
-        // In our own list a bare dollar sign is the house's dollar: the customer's country does not re-price it.
-        $listed = self::currencies(implode("\n", [
+        // The currencies our prices exist in: the brand's price list as a whole where the context read it, so that
+        // the answer does not turn on which answers one search happened to return (a Latvian enquiry settled in
+        // pounds when the UK prices were retrieved and in euros when none were). In our own list a bare dollar
+        // sign is the house's dollar: the customer's country does not re-price it.
+        $listed = is_array($pricing['listed_currencies'] ?? null) ? array_values($pricing['listed_currencies']) : self::listed(implode("\n", [
             ...array_column($input['brand_knowledge']['answers'] ?? [], 'answer'),
             ...array_column(array_filter($input['brand_knowledge']['documents'] ?? [], fn ($row) => ($row['kind'] ?? '') !== 'background_document'), 'excerpt'),
             (string) ($input['project_evidence']['reviewed_brand_terms'] ?? ''),
-        ]), EmailPriceCheck::ownDollar($pricing['house_currency'] ?? null));
+        ]), $pricing['house_currency'] ?? null);
         $guidance = '';
         foreach (array_reverse($input['manager_guidance'] ?? []) as $line) {
             if (self::currencies($line, $country)) {
@@ -168,21 +178,52 @@ final class EmailPricing
             'customer_wrote' => ! $listed || in_array($pricing['customer_wrote_in'] ?? null, $listed, true) ? [$pricing['customer_wrote_in'] ?? null] : [],
             'recorded_on_lead' => [$pricing['recorded_on_lead'] ?? null],
             'customer_country' => $country && in_array($country, $listed, true) ? [$country] : [],
+            // A European customer outside the euro is quoted from a price list in euros when we have one.
+            'customer_region' => $country && ! in_array($country, $listed, true) && in_array('EUR', $listed, true)
+                && in_array($pricing['customer_country'] ?? null, self::EUROPE_OUTSIDE_THE_EURO, true) ? ['EUR'] : [],
             'recorded_on_lead_by_default' => ! $listed || in_array($pricing['lead_default_currency'] ?? null, $listed, true) ? [$pricing['lead_default_currency'] ?? null] : [],
+        ];
+        // What is left says only what we price in, never what this customer is priced in.
+        $fallbacks = [
             'only_currency_of_our_prices' => count($listed) === 1 ? $listed : [],
             'house_currency' => in_array($pricing['house_currency'] ?? null, $listed, true) ? [$pricing['house_currency']] : [],
         ];
-        $currency = $basis = null;
-        foreach ($candidates as $reason => $codes) {
-            $codes = array_values(array_filter($codes, fn ($code) => is_string($code) && preg_match('/^[A-Z]{3}$/', $code)));
-            if ($codes) {
-                [$currency, $basis] = [$codes[0], $reason];
-                break;
+        $first = function (array $candidates): array {
+            foreach ($candidates as $reason => $codes) {
+                $codes = array_values(array_filter($codes, fn ($code) => is_string($code) && preg_match('/^[A-Z]{3}$/', $code)));
+                if ($codes) {
+                    return [$codes[0], $reason];
+                }
             }
+
+            return [null, null];
+        };
+        [$currency, $basis] = $first($candidates);
+        $conflict = null;
+        if ($currency === null) {
+            // Two cases in which our list is no price for this customer, and none is stated until staff say so:
+            // the enquiry came through the brand's own site for a market we hold no prices for (a Latvian site's
+            // enquiry met a price list in pounds: those are another market's courses), or we price in several
+            // currencies and the customer's is none of them (which of ours would be a guess; the owner quotes
+            // such customers by hand). A brand with one currency quotes it to a customer from anywhere, as before.
+            $site = $pricing['enquiry_site_currency'] ?? null;
+            $theirs = $pricing['customer_wrote_in'] ?? $country;
+            if (is_string($site) && $listed && ! in_array($site, $listed, true)) {
+                $conflict = ['market' => $site, 'from' => 'enquiry_site', 'listed' => $listed];
+            } elseif (is_string($theirs) && count($listed) > 1 && ! in_array($theirs, $listed, true)) {
+                $conflict = ['market' => $theirs, 'from' => isset($pricing['customer_wrote_in']) ? 'customer_wrote' : 'customer_country', 'listed' => $listed];
+            }
+            [$currency, $basis] = $conflict ? [null, 'no_price_for_this_market'] : $first($fallbacks);
         }
-        unset($pricing['currency'], $pricing['currency_basis'], $pricing['record_differs'], $pricing['quoted_in_other_threads'], $pricing['lead_default_currency']);
+        unset($pricing['currency'], $pricing['currency_basis'], $pricing['record_differs'], $pricing['quoted_in_other_threads'], $pricing['lead_default_currency'],
+            $pricing['listed_currencies'], $pricing['enquiry_site_currency'], $pricing['market_conflict'], $pricing['no_price_for_this_market']);
         // To staff the default is what the lead records: one reason on the screen, two places in the order.
         $settled = ['currency' => $currency, 'currency_basis' => $basis === 'recorded_on_lead_by_default' ? 'recorded_on_lead' : ($basis ?? 'not_established')];
+        if ($conflict) {
+            // For the server's check and the staff note, with the currencies named; for the writer, without them.
+            $settled['market_conflict'] = $conflict;
+            $settled['no_price_for_this_market'] = 'Our listed prices are for another market than this customer\'s. State no amount: say the price for their market is being confirmed.';
+        }
         // The lead's record naming another currency is for staff to put right, not for the customer to read.
         if ($currency && isset($pricing['recorded_on_lead']) && $pricing['recorded_on_lead'] !== $currency) {
             $settled['record_differs'] = 'The lead records '.$pricing['recorded_on_lead'].': a note for staff, never for the email.';
@@ -317,6 +358,12 @@ final class EmailPricing
         return $code === self::UNCHOSEN && ! $money ? null : $code;
     }
 
+    /** The currencies a price list is written in, most used first; a bare dollar sign in it is the house's dollar. */
+    public static function listed(string $text, ?string $house): array
+    {
+        return self::currencies($text, EmailPriceCheck::ownDollar($house));
+    }
+
     /** The currency a text prices in when it uses one: the customer's "our budget is £2,000", "please quote in AUD". */
     private static function currencyOf(string $text): ?string
     {
@@ -351,6 +398,21 @@ final class EmailPricing
     }
 
     /** The customer's country: the contact's own field, else their address's country domain, else their calling code. */
+    /** The country of the brand's own site an enquiry came through, by its country domain; a .com names none. */
+    private static function siteCountry(Inquiry $lead): ?string
+    {
+        if (preg_match('/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\s*$/i', (string) ($lead->external_source ?: $lead->source), $found) !== 1) {
+            return null;
+        }
+        $domain = strtolower((string) substr(strrchr($found[1], '.') ?: '', 1));
+        if (strlen($domain) !== 2 || in_array($domain, self::BORROWED_DOMAINS, true)) {
+            return null;
+        }
+        $region = $domain === 'uk' ? 'GB' : strtoupper($domain);
+
+        return isset(self::REGION_CURRENCY[$region]) ? $region : null;
+    }
+
     private static function country(?Guest $guest): ?string
     {
         if (! $guest) {

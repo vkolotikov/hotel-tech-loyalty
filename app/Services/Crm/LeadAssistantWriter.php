@@ -162,6 +162,10 @@ final class LeadAssistantWriter
         if (isset($run['revise']) && $result['decision'] !== 'draft') {
             throw new AiHelperRefused('draft_revision_failed', $result['reason'], 422);
         }
+        // Our prices are in another market's currency than this customer's: the draft states none, and staff are told why.
+        if ($email && $result['decision'] === 'draft' && ($conflict = $input['pricing']['market_conflict'] ?? null)) {
+            $result = $this->noted($result, trans('crm_email.check_market', ['market' => $conflict['market'], 'listed' => implode(', ', $conflict['listed'])], $run['language']), $run['language']);
+        }
         // The customer says a file came with their message and no attachment can be opened here: staff look before sending.
         if ($email && (EmailDraftBrief::from($input)['conversation']['state']['unseen_attachment'] ?? false)) {
             $meta['coverage'] += ['unseen_attachment' => true];
@@ -284,6 +288,9 @@ final class LeadAssistantWriter
     private function priceCorrection(array $draft, array $input): string
     {
         $currency = $input['pricing']['currency'] ?? null;
+        if (! empty($input['pricing']['market_conflict'])) {
+            return 'Our listed prices are for another market than this customer\'s. State no amount at all: say the price for their market is being confirmed and what we need to confirm it.';
+        }
 
         return $currency && EmailPriceCheck::wrongCurrency($draft['subject']."\n".$draft['body'], $input)
             ? 'This enquiry is priced in '.$currency.'. State amounts in '.$currency.' only. '.self::PRICE_CORRECTION

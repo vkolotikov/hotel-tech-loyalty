@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04h-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-05-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -567,6 +567,14 @@ or add the next dated one, at the end of a session.
   notes are placed only by `LeadAssistantWriter::noted()` (a removed sentence or a price first, then the server's
   others, then the writer's). What FDS charges, promises and pays (VAT, import charges, bespoke at the listed price,
   payment in advance) is the brand's saved answers and profile: change it there, never in a prompt.
+- The market an enquiry belongs to (2026-12-05, `docs/crm-workspace.md`): the currencies we price in are the brand's
+  whole price list (`pricing.listed_currencies`), never what one search returned; the brand's own site an enquiry came
+  through names its market (`EmailPricing::siteCountry()`). When that market, or the customer's currency beside a list
+  of several, is none of ours, no amount is stated (`no_price_for_this_market`, the note `check_market`): never fall
+  back to the house currency or another market's list there. A brand with one currency quotes it to anyone. The
+  mailbox's state (`captured.our_mailbox_history`) says nothing about the customer's address
+  (`contact.email_address_on_record`). `CrmMail` still serves one organisation's brand: per-brand mailboxes are a
+  project that starts in the mail bridge, not a constant to change.
 
 ## Time-Planner-workspace code rules
 

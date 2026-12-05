@@ -11,6 +11,7 @@ return [
     'check_open_points' => 'Dieser Entwurf ist lang und nennt viele offene Punkte. Behalten Sie die zwei oder drei, die über den Auftrag entscheiden; der Rest kann mit dem Korrekturabzug oder dem Angebot folgen.',
     'check_other_quote' => 'Eine andere Nachricht von uns an diesen Kunden nennt einen Betrag in einer anderen Währung (:figure). Prüfen Sie, welcher gilt, bevor dieser Preis hinausgeht.',
     'check_attachment' => 'Der Kunde erwähnt einen Anhang. Der Assistent kann Anhänge nicht öffnen: Sehen Sie sich die Datei im Postfach an, bevor diese E-Mail hinausgeht.',
+    'check_market' => 'Unsere Preise gibt es nur in :listed, und diese Anfrage sieht nach :market aus. Der Entwurf nennt keinen Preis: Nennen Sie ihn im Kommentar oder ergänzen Sie die Preise dieses Marktes in den Wissensantworten.',
     'suppressed' => 'Diese Adresse steht auf der E-Mail-Sperrliste.',
     'opted_out' => 'Der Kontakt hat Vertriebs-E-Mails abbestellt.',
     'declined' => 'Diese Verkaufschance wurde abgelehnt oder verloren.',

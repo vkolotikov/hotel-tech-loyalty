@@ -148,7 +148,8 @@ class EmailAuditRegressionTest extends TestCase
         $this->assertSame(['GBP', 'only_currency_of_our_prices'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(
             ['pricing' => ['customer_wrote_in' => 'USD'], 'brand_knowledge' => ['answers' => [['answer' => '100 cards — GBP 249.00']], 'documents' => []]]), 0, 2)));
         $this->assertSame(['EUR', 'customer_wrote'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['customer_wrote_in' => 'EUR', 'country_currency' => 'GBP']] + $listed), 0, 2)));
-        $this->assertSame([null, 'not_established'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['customer_wrote_in' => 'USD', 'house_currency' => 'USD']] + $listed), 0, 2)));
+        // With prices in two currencies and the customer's a third, which of ours applies would be a guess: none is stated.
+        $this->assertSame([null, 'no_price_for_this_market'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['customer_wrote_in' => 'USD', 'house_currency' => 'USD']] + $listed), 0, 2)));
         $this->assertSame(['AUD', 'recorded_on_lead'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['recorded_on_lead' => 'AUD', 'country_currency' => 'GBP']] + $listed), 0, 2)));
 
         // Nobody authorised a payment hold: the sentence is sent back once, by name ...
@@ -352,7 +353,73 @@ class EmailAuditRegressionTest extends TestCase
             $this->assertSame($expected, in_array($note, $draft['review_notes'], true));
             $this->assertSame($expected, $draft['coverage']['unseen_attachment'] ?? false);
         }
-        $this->assertStringContainsString('do not ask for it again and do not say what it shows', $requests[0]['instructions']);
+        // The owner's own rule (2026-12-05): a file is not said to have arrived or been looked at unless that is confirmed.
+        $this->assertStringContainsString('do not ask for it again, do not say what it shows and do not confirm that it arrived or was looked at', $requests[0]['instructions']);
+    }
+
+    public function test_an_enquiry_through_the_brands_site_for_a_market_without_prices_is_given_no_price_from_another_markets_list(): void
+    {
+        // A training brand with a site in Latvia and a price list for its London courses only (live, 2026-12-05).
+        $this->answer('How much is a private lecture?', 'A private lecture at our London studio costs £450 for up to three hours.');
+        $this->answer('Who leads the training?', 'Every session is led by a practising consultant.');
+        $requests = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests) {
+            $requests[] = json_decode($request['input'], true);
+
+            return Http::response($this->provider(['subject' => 'Private lecture', 'body' => 'A private lecture costs £450 for up to three hours. Which date would suit you?',
+                'review_notes' => [], 'email_language' => 'en']));
+        }]);
+        $draft = function (string $site, string $name) use (&$requests): array {
+            $requests = [];
+            $lead = $this->lead(['source' => 'website_form · '.$site, 'currency' => 'EUR', 'total_value' => 0, 'notes' => 'How much is a private lecture?'], $name);
+            $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+            $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+
+            return $this->getJson($path)->assertOk()->json('results.reply');
+        };
+
+        $latvian = $draft('academy-example.lv', 'Monta Liepa');
+        // Settled from the brand's whole price list, whatever the search returned: no currency, and the reason named.
+        $this->assertSame([null, 'no_price_for_this_market'], [$latvian['coverage']['currency'], $latvian['coverage']['currency_basis']]);
+        $this->assertStringNotContainsString('450', $latvian['subject'].$latvian['body']);
+        $this->assertStringContainsString('Which date would suit you?', $latvian['body']);
+        $this->assertContains(trans('crm_email.check_market', ['market' => 'EUR', 'listed' => 'GBP'], 'en'), $latvian['review_notes']);
+        // The writer is told to state no amount, without a currency it could reach for; the correction says the same.
+        $this->assertStringContainsString('another market', $requests[0]['pricing']['no_price_for_this_market']);
+        $this->assertArrayNotHasKey('market_conflict', $requests[0]['pricing']);
+        $this->assertArrayNotHasKey('listed_currencies', $requests[0]['pricing']);
+        $this->assertStringContainsString('State no amount at all', $requests[1]['corrections'][0]);
+        // No mailbox is linked for this brand, and that is not said of the customer's address.
+        $this->assertSame('not_connected', $requests[0]['conversation']['captured']['our_mailbox_history']);
+        $this->assertTrue($requests[0]['contact']['email_address_on_record']);
+
+        // The same question through the brand's UK site is answered from that list, in its currency.
+        $uk = $draft('academy-example.co.uk', 'Philip Marsh');
+        $this->assertSame(['GBP', 'customer_country'], [$uk['coverage']['currency'], $uk['coverage']['currency_basis']]);
+        $this->assertStringContainsString('£450', $uk['body']);
+        $this->assertCount(1, $requests);
+    }
+
+    public function test_a_customer_outside_every_listed_currency_is_quoted_by_hand_and_a_european_one_in_euros(): void
+    {
+        $listed = ['brand_knowledge' => ['answers' => [], 'documents' => []]];
+        $settled = fn (array $pricing) => array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => $pricing + ['listed_currencies' => ['GBP', 'EUR', 'USD'], 'house_currency' => 'USD']] + $listed), 0, 2));
+        // Australia: none of our three currencies is theirs, and the house's dollars are not an answer (owner: "by hand").
+        $this->assertSame([null, 'no_price_for_this_market'], $settled(['customer_country' => 'AU', 'country_currency' => 'AUD']));
+        // A Czech or a Danish customer is quoted from the euro list.
+        $this->assertSame(['EUR', 'customer_region'], $settled(['customer_country' => 'CZ', 'country_currency' => 'CZK']));
+        $this->assertSame(['EUR', 'customer_region'], $settled(['customer_country' => 'DK', 'country_currency' => 'DKK']));
+        // Nothing known about the customer: the house currency, when we price in it, as before.
+        $this->assertSame(['USD', 'house_currency'], $settled([]));
+        // A brand with one currency quotes it to a customer from anywhere.
+        $one = fn (array $pricing) => array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => $pricing + ['listed_currencies' => ['GBP']]] + $listed), 0, 2));
+        $this->assertSame(['GBP', 'only_currency_of_our_prices'], $one(['customer_country' => 'AU', 'country_currency' => 'AUD']));
+        // …unless the enquiry came through its own site for another market.
+        $this->assertSame([null, 'no_price_for_this_market'], $one(['customer_country' => 'LV', 'country_currency' => 'EUR', 'enquiry_site_currency' => 'EUR']));
+        // What we already quoted, or a manager's word, settles it whatever the market.
+        $this->assertSame(['GBP', 'manager_instruction'], array_values(array_slice(\App\Services\Crm\EmailPricing::settle(['pricing' => ['listed_currencies' => ['GBP'], 'enquiry_site_currency' => 'EUR'],
+            'manager_guidance' => ['Quote the London course: GBP 450.']] + $listed), 0, 2)));
     }
 
     public function test_a_reseller_answer_tagged_with_volume_discount_stays_out_of_an_ordinary_buyers_draft(): void
