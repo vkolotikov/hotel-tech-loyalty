@@ -65,7 +65,8 @@
     },
     "history_limited": "Ce brouillon utilise une sélection de l’historique enregistré.",
     "written_by": "Rédigé par {{model}}.",
-    "written_by_effort": "Rédigé par {{model}}, réflexion : {{effort}}."
+    "written_by_effort": "Rédigé par {{model}}, réflexion : {{effort}}.",
+    "attachments": "Fichiers joints aux e-mails du client restés sans réponse, non lus par l’assistant : {{files}}"
   },
   "mail": {
     "empty": "Aucun e-mail n’a encore été enregistré pour ce contact.",

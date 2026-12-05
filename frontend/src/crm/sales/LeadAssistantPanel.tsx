@@ -272,6 +272,7 @@ function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage
         {written && <p>{written.effort
           ? t('crm.sales.context.written_by_effort', { model: written.model, effort: t(`crm.sales.email_settings.effort_name.${written.effort}`) })
           : t('crm.sales.context.written_by', { model: written.model })}</p>}
+        {coverage.attachments?.length ? <p className="break-words">{t('crm.sales.context.attachments', { files: coverage.attachments.join(', ') })}</p> : null}
         {coverage.history_limited && <p>{t('crm.sales.context.history_limited')}</p>}
         {coverage.project_history_limited && <p>{t('crm.sales.context.project_history_limited')}</p>}
         {coverage.strategies.length > 0 && <p>{t('crm.sales.strategy.used', { plans: coverage.strategies.map(item => t(`crm.sales.modes.${item}`)).join(' · ') })}</p>}

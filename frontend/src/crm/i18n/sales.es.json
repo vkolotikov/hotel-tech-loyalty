@@ -65,7 +65,8 @@
     },
     "history_limited": "Este borrador utiliza una selección del historial registrado.",
     "written_by": "Redactado por {{model}}.",
-    "written_by_effort": "Redactado por {{model}}, razonamiento: {{effort}}."
+    "written_by_effort": "Redactado por {{model}}, razonamiento: {{effort}}.",
+    "attachments": "Archivos adjuntos a los correos del cliente aún sin responder, que el asistente no ha leído: {{files}}"
   },
   "mail": {
     "empty": "Aún no se han registrado correos para este contacto.",
