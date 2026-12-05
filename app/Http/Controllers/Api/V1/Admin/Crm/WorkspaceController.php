@@ -57,9 +57,8 @@ class WorkspaceController extends Controller
                 'today'    => VenueClock::today($orgId),
                 'currency' => PortalBootstrap::currency($org),
                 'lead_currencies' => \App\Services\Crm\EmailPriceCheck::currencyCodes(),
-                'lead_currency' => $orgId === \App\Services\Integrations\CrmMail::ORGANIZATION
-                    && (int) $newLeadBrand === \App\Services\Integrations\CrmMail::BRAND
-                    ? 'EUR' : PortalBootstrap::currency($org),
+                // A new lead's currency is the brand's own rule for a lead without one (Inquiry), else the venue's.
+                'lead_currency' => Inquiry::currencyForValue(null, false, $orgId, (int) $newLeadBrand) ?? PortalBootstrap::currency($org),
             ],
             // What the plan holds: the chatbot's setup and the knowledge base answer 402 `feature_locked` without
             // `chatbot`, the live visitor feed without `engagement`. The AI capture of a lead from pasted text
@@ -69,8 +68,8 @@ class WorkspaceController extends Controller
                 'chatbot'    => $platform || $org->hasFeature('chatbot'),
                 'engagement' => $platform || $org->hasFeature('engagement'),
                 'ai_capture' => \App\Http\Middleware\RequireAiCapture::allows($org, $user),
-                'whatsapp_brand_id' => app(\App\Services\Integrations\CrmMail::class)->available($user)
-                    ? \App\Services\Integrations\CrmMail::BRAND : null,
+                'whatsapp_brand_id' => app(\App\Services\Integrations\CrmWhatsApp::class)->available($user)
+                    ? \App\Services\Integrations\CrmWhatsApp::BRAND : null,
             ],
             // The month's AI allowance (the widget's assistant and the inbox's drafts spend it).
             'ai'           => ['status' => $budget['status'], 'percent' => $budget['percent']],

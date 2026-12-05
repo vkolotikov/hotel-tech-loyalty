@@ -643,10 +643,14 @@ class EmailAuditRegressionTest extends TestCase
             'question' => $question, 'answer' => $answer, 'is_active' => true]);
     }
 
+    /** A second brand with its own mailbox connected (the bridge's default one), as the cards brand has in production. */
     private function brand(int $id): int
     {
-        return DB::table('brands')->insertGetId(['id' => $id, 'organization_id' => $this->org->id, 'name' => 'Cards brand', 'slug' => 'cards-brand',
+        $id = DB::table('brands')->insertGetId(['id' => $id, 'organization_id' => $this->org->id, 'name' => 'Cards brand', 'slug' => 'cards-brand',
             'widget_token' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->connectMailbox($id);
+
+        return $id;
     }
 
     private function runLatest(): void

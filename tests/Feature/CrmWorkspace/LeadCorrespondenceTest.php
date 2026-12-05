@@ -9,7 +9,7 @@ use App\Services\Crm\EuroReferenceRates;
 use App\Services\Crm\LeadCorrespondenceSync;
 use App\Services\Crm\LeadReplyBadges;
 use App\Services\Crm\TeamEmailThreads;
-use App\Services\Integrations\CrmMail;
+use App\Services\Integrations\CrmWhatsApp;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,14 +37,17 @@ class LeadCorrespondenceTest extends TestCase
         if (! Schema::hasTable('crm_correspondence_syncs')) {
             (require database_path('migrations/2026_11_25_210000_create_crm_correspondence_syncs.php'))->up();
         }
+        // The organisation and brand the WhatsApp number and the FDS currency rules are for; its mailbox is a
+        // connection like any brand's (the constants CrmMail::ORGANIZATION / BRAND are gone), the bridge's default.
         $this->org = new Organization(['name' => 'Capture fixtures', 'slug' => 'fds-auto-test']);
-        $this->org->forceFill(['id' => CrmMail::ORGANIZATION])->saveQuietly();
+        $this->org->forceFill(['id' => CrmWhatsApp::ORGANIZATION])->saveQuietly();
         app()->instance('current_organization_id', $this->org->id);
-        $this->brandId = CrmMail::BRAND;
+        $this->brandId = CrmWhatsApp::BRAND;
         foreach ([$this->brandId, 80000023] as $id) {
             $brand = new Brand(['organization_id' => $this->org->id, 'name' => 'Brand '.$id, 'slug' => 'capture-'.$id]);
             $brand->forceFill(['id' => $id, 'widget_token' => str()->random(32)])->saveQuietly();
         }
+        $this->connectMailbox($this->brandId);
         $this->staffMember = $this->staffUser($this->org);
         $this->travelTo(now()->startOfMinute());
         config(['crm_mail.token' => str_repeat('t', 40)]);
@@ -107,10 +110,10 @@ class LeadCorrespondenceTest extends TestCase
         $leads = Inquiry::with('guest')->whereKey($id)->get();
         DB::table('activities')->insert(['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'inquiry_id' => $id,
             'type' => 'email', 'direction' => 'outbound', 'subject' => 'Re: Artwork', 'occurred_at' => now()->addSecond()]);
-        $heads = app(TeamEmailThreads::class)->heads($leads, $this->org->id, true)[$id];
+        $heads = app(TeamEmailThreads::class)->heads($leads, $this->org->id, ['mail' => [$this->brandId], 'whatsapp' => $this->brandId])[$id];
         $this->assertSame(['outbound','activity'], [$heads[hash('sha256', 'artwork')]['direction'], $heads[hash('sha256', 'artwork')]['source']]);
         $this->assertSame('Samples-inbound', $heads[hash('sha256', 'samples')]['id']);
-        $unconnected = app(TeamEmailThreads::class)->heads($leads, $this->org->id, false)[$id];
+        $unconnected = app(TeamEmailThreads::class)->heads($leads, $this->org->id, ['mail' => [], 'whatsapp' => null])[$id];
         $this->assertCount(1, $unconnected);
     }
 
@@ -131,7 +134,7 @@ class LeadCorrespondenceTest extends TestCase
         $this->artisan('crm:sync-lead-correspondence')->expectsOutput('Contacts checked: 1')->assertSuccessful();
         $this->assertSame(['email' => 'needs_reply', 'whatsapp' => 'awaiting_customer'], $this->badges($lead));
         $record = Inquiry::with('guest')->findOrFail($lead);
-        $page = LeadReplyBadges::emailPage($record->guest, $record, ['connected' => true, 'messages' => [['id' => 'Artwork-inbound'], ['id' => 'older']]]);
+        $page = LeadReplyBadges::emailPage($record->guest, $record, ['connected' => true, 'messages' => [['id' => 'Artwork-inbound'], ['id' => 'older']]], $this->brandId);
         $this->assertSame('needs_reply', $page['messages'][0]['reply_status']);
         $this->assertArrayNotHasKey('reply_status', $page['messages'][1]);
         $this->assertSame(0, app(LeadCorrespondenceSync::class)->run());

@@ -49,15 +49,18 @@ final class LeadAssistantContext
         $chat = $this->chat($lead, $brand, $multiple);
         $email = ['state' => 'not_connected', 'messages' => [], 'reply_to' => null];
         $whatsapp = ['state' => null, 'messages' => [], 'has_more' => false];
-        if ($guest && (int) $lead->brand_id === CrmMail::BRAND && $this->mail->available($user)) {
-            $email = $this->mail->assistantHistory($guest, $multiple ? $this->projectSubjects($lead, $brand) : null);
-            if ($draft) {
-                LeadReplyBadges::attach(collect([$lead]), $user);
-            }
-            // The WhatsApp bridge identifies a contact, with no opportunity linkage.
-            if (! $multiple) {
-                $whatsapp = $this->whatsapp->assistantHistory($guest);
-            }
+        // The mailbox is the lead's own brand's (its connection); a brand without one stays `not_connected`.
+        $mailbox = $guest ? $this->mail->connection($user, $lead->brand_id ? (int) $lead->brand_id : null) : null;
+        $onWhatsApp = $guest && (int) $lead->brand_id === CrmWhatsApp::BRAND && $this->whatsapp->available($user);
+        if ($mailbox) {
+            $email = $this->mail->assistantHistory($guest, $mailbox, $multiple ? $this->projectSubjects($lead, $brand) : null);
+        }
+        if ($draft && ($mailbox || $onWhatsApp)) {
+            LeadReplyBadges::attach(collect([$lead]), $user);
+        }
+        // The WhatsApp bridge identifies a contact, with no opportunity linkage.
+        if ($onWhatsApp && ! $multiple) {
+            $whatsapp = $this->whatsapp->assistantHistory($guest);
         }
         // The mail bridge stored every message eight hours late (audit 2026-12-01). A time after now is that skew
         // showing: day counts run short by it and email sorts late against notes, chat and WhatsApp. Said once a run.
@@ -182,6 +185,8 @@ final class LeadAssistantContext
                 'writing_samples' => count($correspondence['customer_writing_samples'] ?? []),
                 'discovery_fields' => count($research),
                 'email_state' => $email['state'],
+                // The files the customer sent that we have not answered for, by name: the mail service names them, nothing reads them.
+                ...(($files = CrmMail::unansweredFiles($email['messages'])) ? ['attachments' => $files] : []),
                 'message_times' => CustomerCorrespondence::times($email['messages'], $whatsapp['messages'], $chat, $activities, $multiple ? [] : $previous),
                 'strategies' => array_keys($reviewed),
                 'style_fields' => count(array_filter(Arr::only((array) $profile['fields'], ['email_instructions', 'voice', 'guidelines']), 'filled')),

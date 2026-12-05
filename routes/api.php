@@ -1702,6 +1702,9 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::post('email-lessons', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'store'])->middleware('throttle:30,1,crm-email-lessons');
                 Route::put('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'update'])->whereNumber('id');
                 Route::delete('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'destroy'])->whereNumber('id');
+                // The mailbox a brand's customer email is read from (MailConnections, 2026-12-05); reading asks the mail service for its mailboxes.
+                Route::get('mail-connection', [\App\Http\Controllers\Api\V1\Admin\Crm\MailConnectionController::class, 'show'])->middleware('throttle:30,1,crm-mail-connection');
+                Route::put('mail-connection', [\App\Http\Controllers\Api\V1\Admin\Crm\MailConnectionController::class, 'update'])->middleware('throttle:30,1,crm-mail-connection');
                 Route::get('bootstrap', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'bootstrap']);
                 Route::get('pulse', [\App\Http\Controllers\Api\V1\Admin\PulseController::class, 'show']);
                 Route::get('today', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'today']);

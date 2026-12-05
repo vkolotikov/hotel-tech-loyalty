@@ -979,12 +979,18 @@ class LeadAssistantTest extends TestCase
         $this->assertFalse(\App\Services\Crm\EmailQuestionPlan::searches('Hinnapakkumine 500 kaardile?', 'Kaardid')['partner_purchase']);
     }
 
+    /** Another brand of the organisation. One made with an id is the cards brand: the WhatsApp number's, with its mailbox connected. */
     private function brand(?int $id = null): int
     {
-        return DB::table('brands')->insertGetId(array_filter(['id' => $id]) + [
+        $brand = DB::table('brands')->insertGetId(array_filter(['id' => $id]) + [
             'organization_id' => $this->org->id, 'name' => 'Other brand', 'slug' => 'other-brand',
             'widget_token' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now(),
         ]);
+        if ($id !== null) {
+            $this->connectMailbox($brand);
+        }
+
+        return $brand;
     }
 
     private function activity(int $lead, int $brand, string $body): void

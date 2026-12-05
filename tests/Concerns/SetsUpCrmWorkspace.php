@@ -111,6 +111,17 @@ trait SetsUpCrmWorkspace
         }
     }
 
+    /**
+     * Connect one of this organisation's brands to a mailbox, as its row stands after a manager's save: the
+     * organisation goes on the mail bridge's list and the brand gets its connection (no address: the bridge's default).
+     */
+    protected function connectMailbox(int $brandId, ?string $mailbox = null, bool $active = true): void
+    {
+        config(['crm_mail.bridge_organizations' => array_values(array_unique([...(array) config('crm_mail.bridge_organizations', []), (int) $this->org->id]))]);
+        DB::table('crm_mail_connections')->updateOrInsert(['brand_id' => $brandId], ['organization_id' => $this->org->id, 'driver' => 'bridge',
+            'mailbox' => $mailbox, 'is_active' => $active, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
     /** On the admin host, as an absolute address. */
     protected function crmApi(string $path): string
     {
@@ -490,6 +501,10 @@ trait SetsUpCrmWorkspace
                 // Production has created_at only.
                 $t->timestamp('created_at')->nullable();
             });
+        }
+        // Which mailbox a brand's email is read from (MailConnections): a list of leads asks, so every CRM test has it.
+        if (! Schema::hasTable('crm_mail_connections')) {
+            (require database_path('migrations/2026_12_05_120000_create_crm_mail_connections.php'))->up();
         }
     }
 }
