@@ -171,8 +171,9 @@ again to the result.
   Every other explanation is an (i).
 - A draft's **Sources used** names the model and the effort (`LeadAssistantPanel.tsx`, `writtenBy()`).
 - Every string is `crm.sales.email_settings.…` or `crm.sales.context.written_by…` in all five
-  `crm/i18n/sales.<lang>.json`. The staff notes are `lang/<lang>/crm_email.php`: `check_never_say` and
-  `check_open_points_named`.
+  `crm/i18n/sales.<lang>.json` (Save, Add and None are the workspace's shared `crm.common.…`). A fixed language is
+  named by the browser in the reader's own language. The staff notes are `lang/<lang>/crm_email.php`:
+  `check_never_say` and `check_open_points_named`.
 
 ## Tests
 

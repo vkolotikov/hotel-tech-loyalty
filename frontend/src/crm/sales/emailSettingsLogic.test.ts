@@ -99,7 +99,7 @@ describe('a brand\'s email-assistant settings', () => {
   })
 
   it('gives each of the server\'s own refusals its sentence', () => {
-    expect(settingsErrorKey(refused('model_not_allowed'))).toBe('crm.assistant.model.not_in_plan')
+    expect(settingsErrorKey(refused('model_not_allowed'))).toBe('crm.sales.email_settings.errors.not_in_plan')
     expect(settingsErrorKey(refused('email_setting_money'))).toBe('crm.sales.email_settings.errors.money')
     expect(settingsErrorKey(refused('email_setting_terms'))).toBe('crm.sales.email_settings.errors.terms')
     expect(settingsErrorKey(refused('manager_only', 403))).toBeNull()
@@ -120,7 +120,7 @@ describe('a brand\'s email-assistant settings', () => {
     for (const lang of ['en', 'de', 'fr', 'es', 'ru']) {
       const words = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../i18n/sales.${lang}.json`), 'utf8')).email_settings
       const lists: [string, readonly string[]][] = [['effort', EFFORTS], ['effort_hint', EFFORTS], ['effort_name', EFFORTS], ['speed', SPEEDS], ['speed_hint', SPEEDS],
-        ['length', LENGTHS], ['formality', FORMALITIES], ['greeting', GREETINGS], ['price_policy', PRICE_POLICIES], ['errors', ['money', 'terms', 'phrase_known', 'phrase_full']]]
+        ['length', LENGTHS], ['formality', FORMALITIES], ['greeting', GREETINGS], ['price_policy', PRICE_POLICIES], ['errors', ['not_in_plan', 'money', 'terms', 'phrase_known', 'phrase_full']]]
       for (const [group, codes] of lists) {
         for (const code of codes) expect(words[group][code], `${lang}: ${group}.${code}`).toEqual(expect.any(String))
         expect(Object.keys(words[group]).sort(), `${lang}: ${group}`).toEqual([...codes].sort())

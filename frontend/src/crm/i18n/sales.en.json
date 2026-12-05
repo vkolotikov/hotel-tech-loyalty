@@ -233,6 +233,7 @@
     "never_remove": "Remove “{{phrase}}”",
     "never_count": "{{used}} of {{limit}}",
     "errors": {
+      "not_in_plan": "Your plan does not include this model. Choose another.",
       "money": "A setting says how to write. A price, a discount or a currency belongs in a quote or in the knowledge answers.",
       "terms": "A setting says how to write. Payment and cancellation terms belong in the business profile.",
       "phrase_known": "This phrase is already in the list.",

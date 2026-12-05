@@ -199,7 +199,7 @@ export function languageName(code: string, locale: string): string {
 /** The server's refusals of a settings change that have a sentence of their own; null for any other failure. */
 export function settingsErrorKey(error: unknown): string | null {
   const { code } = failureOf(error)
-  if (code === 'model_not_allowed') return 'crm.assistant.model.not_in_plan'
+  if (code === 'model_not_allowed') return 'crm.sales.email_settings.errors.not_in_plan'
   if (code === 'email_setting_money') return 'crm.sales.email_settings.errors.money'
   if (code === 'email_setting_terms') return 'crm.sales.email_settings.errors.terms'
   return null

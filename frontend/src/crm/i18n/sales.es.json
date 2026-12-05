@@ -233,6 +233,7 @@
     "never_remove": "Quitar «{{phrase}}»",
     "never_count": "{{used}} de {{limit}}",
     "errors": {
+      "not_in_plan": "Su plan no incluye este modelo. Elija otro.",
       "money": "Un ajuste indica cómo escribir. Un precio, un descuento o una moneda van en un presupuesto o en las respuestas de conocimiento.",
       "terms": "Un ajuste indica cómo escribir. Las condiciones de pago y de cancelación van en el perfil de la empresa.",
       "phrase_known": "Esta expresión ya está en la lista.",

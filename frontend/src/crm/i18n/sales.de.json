@@ -233,6 +233,7 @@
     "never_remove": "„{{phrase}}“ entfernen",
     "never_count": "{{used}} von {{limit}}",
     "errors": {
+      "not_in_plan": "Ihr Tarif enthält dieses Modell nicht. Wählen Sie ein anderes.",
       "money": "Eine Einstellung sagt, wie geschrieben wird. Ein Preis, ein Rabatt oder eine Währung gehört in ein Angebot oder in die Wissensantworten.",
       "terms": "Eine Einstellung sagt, wie geschrieben wird. Zahlungs- und Stornobedingungen gehören ins Unternehmensprofil.",
       "phrase_known": "Diese Formulierung steht bereits in der Liste.",

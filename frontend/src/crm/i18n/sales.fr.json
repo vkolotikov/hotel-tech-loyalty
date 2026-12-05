@@ -233,6 +233,7 @@
     "never_remove": "Retirer « {{phrase}} »",
     "never_count": "{{used}} sur {{limit}}",
     "errors": {
+      "not_in_plan": "Votre forfait n’inclut pas ce modèle. Choisissez-en un autre.",
       "money": "Un réglage indique comment écrire. Un prix, une remise ou une devise a sa place dans un devis ou dans les réponses de la base de connaissances.",
       "terms": "Un réglage indique comment écrire. Les conditions de paiement et d’annulation ont leur place dans le profil de l’entreprise.",
       "phrase_known": "Cette formulation figure déjà dans la liste.",
