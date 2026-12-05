@@ -20,7 +20,7 @@ mail bridge (more mailboxes, attachments, the eight-hour error), and connect mai
 | A. The email assistant's settings | `docs/crm-email-settings.md` | Deployed (below) |
 | B. Controls on a knowledge answer | `docs/crm-knowledge-controls.md` | Deployed (below) |
 | C. The mail bridge: times, attachments, more than one mailbox | its own repository (`hexa-contacts`) | See "The mailbox work" |
-| D. A mailbox per brand in the CRM, in place of `CrmMail`'s constants | branch `feat/crm-mail-connections` | See "The mailbox work" |
+| D. A mailbox per brand in the CRM, in place of `CrmMail`'s constants | `docs/crm-mailboxes.md` | Deployed (see "The mailbox work") |
 
 The four were written in parallel in separate worktrees, each with the files it owned, and merged here one after
 another. Four at once used up the session's allowance in mid-work on 5 December; they were restarted two at a time
@@ -104,10 +104,19 @@ Also changed on review: the migration's name (it shared a timestamp with one tha
 program attaches by itself are not counted as a customer's file (`smime.p7s`, `winmail.dat`, a `.vcf`), and the card
 names the default mailbox by its address where the bridge marks it.
 
-**To connect a second brand's mailbox**, in this order: the bridge's release; its allow-list and the mailbox added
-there (its README); then, here, the brand's Mailbox card → choose the address → Connect. Until the bridge's release the
-card offers the default mailbox alone, and connecting a second brand to it would only show "review required" on that
-brand's leads.
+**To connect a second brand's mailbox**, in this order: a bridge that lists its mailboxes and asks about a brand's
+contact; its allow-list and the mailbox added there (its README); then, here, the brand's Mailbox card → choose the
+address → Connect. Against a bridge that lists no mailboxes the card offers the default mailbox alone, and a second
+brand connected to that would only show "review required" on its leads.
+
+**Deployed** on 5 December, 17:02 UTC (`59dbca5c1`, build `c625cd52a`), after the whole PHP suite and the frontend
+suite on the deploy tree under CI's environment (the morning's lesson), and the mail, draft, knowledge and schema test
+files on PostgreSQL. Verified by content: the migration wrote its one row (the first brand shows "Connected", the
+default mailbox); that brand's lead still lists its emails and a draft-only run read them (9, and 4 on a second lead,
+`captured` as before the deploy); the second brand shows "Not connected"; `mail-identity` answers 401 without the
+feed's token; the live bundle carries the card's words in five languages; the card was looked at in a read-only
+browser for both brands; Nightwatch shows no open issue. No customer email was sent and no lead was changed. CI on
+the deploy: all eight jobs green, the PostgreSQL 18 job among them (it had been red since the morning's deploy).
 
 Not done, and why: nothing reads a file's content yet (the bridge can serve one; handing a PDF or a picture to the
 writer needs its own check of size, type and cost); WhatsApp is still one brand's number.
