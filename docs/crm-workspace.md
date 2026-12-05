@@ -736,6 +736,23 @@ What a brand needs for this to help is its own market's prices in its knowledge 
 euros and no business profile beyond its goal, and its mailbox is not linked (`CrmMail` serves one brand; linking
 others starts in the mail bridge's repository).
 
+### The brand's own switches, and control over each answer (2026-12-05)
+
+The owner, the same day: "more control of knowledge, more settings, more instructions, style … some AI model and
+high / extra high". Two things, each with its own runbook:
+
+- **Email assistant settings**, one set a brand (`docs/crm-email-settings.md`; Settings → Business profile → Email
+  assistant): the model, its effort (`low` to `xhigh`) and speed, length, tone, greeting, a fixed language, what may
+  be said about prices, the days before a follow-up is due, how many open points an email names, a closing line,
+  something always to mention and wording never to use. One reader and writer, `Crm\EmailSettings`; a brand that set
+  nothing is written for exactly as before. The full admin's proposal screen, which waits inside a web request,
+  keeps priority service and no effort above `high` (`EmailSettings::withinRequest()`).
+- **Controls on a knowledge answer** (`docs/crm-knowledge-controls.md`; AI assistant → Knowledge, "Where and when
+  it is used"): the markets it is for, emails or the website chat or both, "always include in emails", and its first
+  and last day. One rule, `KnowledgeItem::usableFor()`, for every reader of answers; the enquiry's market is
+  `EmailPricing::market()`. This is what lets one brand hold two markets' prices: Hexa Academy's London answers get
+  `GB`, its Latvian ones `LV`.
+
 ### Lead navigation and FDS Cards pricing
 
 **Open value** on Leads, Today and Insights shows one total. FDS Cards and its organisation's all-brand view report in euros. Other brands use the venue

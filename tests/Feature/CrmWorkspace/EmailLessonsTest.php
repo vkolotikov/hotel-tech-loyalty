@@ -150,6 +150,21 @@ class EmailLessonsTest extends TestCase
         $this->postJson($path, ['text' => self::LESSON])->assertStatus(422)->assertJsonPath('error', 'lesson_full');
     }
 
+    public function test_a_lesson_in_another_alphabet_is_kept_whole(): void
+    {
+        // A byte-wise trim that names a typographic quote takes the bytes it shares with other letters: «р» and «л»
+        // end in one, and a sentence ending in either was stored as invalid UTF-8.
+        $path = $this->crmApi('email-lessons');
+        $rule = 'Обращайтесь к клиенту на «вы» и в конце письма предлагайте один следующий шаг: выслать макет на проверку и согласовать тираж';
+        $this->asManager()->postJson($path, ['text' => "  «{$rule}»\n"])->assertOk()->assertJsonPath('lessons.0.text', $rule);
+        $second = 'Не повторяйте в ответе то, что клиент уже сам написал';
+        $listed = $this->postJson($path, ['text' => "“{$second}”"])->assertOk()->json('lessons.*.text');
+        $this->assertEqualsCanonicalizing([$rule, $second], $listed);
+        $kept = EmailLessons::forWriter(Brand::findOrFail($this->brandId));
+        $this->assertSame([$rule, $second], $kept);
+        $this->assertTrue(mb_check_encoding(implode('', $kept), 'UTF-8'));
+    }
+
     public function test_what_can_be_a_lesson(): void
     {
         foreach ([

@@ -11,17 +11,21 @@ import { errorText } from '../lib/errors'
 import { Select, TextArea, TextInput, Toggle } from '../ui/inputs'
 import { SidePanel } from '../ui/SidePanel'
 import { useToast } from '../ui/Toast'
+import { AnswerControls } from './AnswerControls'
 import {
-  KNOWLEDGE_LIMITS, categoryForm, categoryPayload, categoryValid, importPayload, itemForm, itemPayload, itemProblems,
+  KNOWLEDGE_LIMITS, categoryForm, categoryPayload, categoryValid, controlsPayload, importPayload, itemForm, itemPayload, itemProblems,
   pickedDrafts, reviewDrafts, sourceUsable, type CategoryForm, type ItemForm, type ReviewDraft,
 } from './knowledge'
 import { mergeTexts } from './lists'
 import { AiButton, CharCount, ChipEditor, Problem } from './parts'
 import { knowledgeChanged } from './queries'
-import type { DraftFaq, KnowledgeCategory, KnowledgeItem } from './types'
+import type { DraftFaq, KnowledgeCategory, KnowledgeControls, KnowledgeItem } from './types'
 
-/** An answer, new or edited: its question, answer, category, keywords (the AI can suggest some), priority and use. */
-export function ItemPanel({ item, categories, onClose }: { item: KnowledgeItem | null; categories: KnowledgeCategory[]; onClose: () => void }) {
+/**
+ * An answer, new or edited: its question, answer, category, keywords (the AI can suggest some), priority and use, and
+ * its four controls (AnswerControls: markets, channel, pin, dates) with what the server offers for them.
+ */
+export function ItemPanel({ item, categories, controls, onClose }: { item: KnowledgeItem | null; categories: KnowledgeCategory[]; controls: KnowledgeControls | null; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const say = useToast()
@@ -32,8 +36,8 @@ export function ItemPanel({ item, categories, onClose }: { item: KnowledgeItem |
 
   const save = useMutation({
     mutationFn: () => item
-      ? send<KnowledgeItem>('put', `knowledge/items/${item.id}`, itemPayload(form))
-      : send<KnowledgeItem>('post', 'knowledge/items', itemPayload(form)),
+      ? send<KnowledgeItem>('put', `knowledge/items/${item.id}`, { ...itemPayload(form), ...controlsPayload(form) })
+      : send<KnowledgeItem>('post', 'knowledge/items', { ...itemPayload(form), ...controlsPayload(form) }),
     onSuccess: () => { knowledgeChanged(qc); say(t('crm.common.saved', 'Saved')); onClose() },
     onError: error => say(errorText(t, error), 'danger'),
   })
@@ -95,6 +99,7 @@ export function ItemPanel({ item, categories, onClose }: { item: KnowledgeItem |
           )} />
         {suggest.isError && <Notice tone="danger">{errorText(t, suggest.error)}</Notice>}
         <Toggle label={t('crm.assistant.knowledge.active', 'The assistant uses this answer')} checked={form.is_active} onChange={on => set('is_active', on)} />
+        <AnswerControls form={form} onChange={setForm} controls={controls} problems={problems} />
       </div>
     </SidePanel>
   )

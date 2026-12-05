@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-05-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-05b-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -575,6 +575,24 @@ or add the next dated one, at the end of a session.
   mailbox's state (`captured.our_mailbox_history`) says nothing about the customer's address
   (`contact.email_address_on_record`). `CrmMail` still serves one organisation's brand: per-brand mailboxes are a
   project that starts in the mail bridge, not a constant to change.
+- The email assistant's settings (owner 2026-12-05, "more settings, more instructions, style … AI model and high /
+  extra high"; `docs/crm-email-settings.md`): a brand's switches are `crm_email_settings`, read and written only by
+  `Crm\EmailSettings` (`forWriter`, `save`; only what differs from `DEFAULTS` is stored, and with nothing stored the
+  provider request is the same to the byte — `EmailSettingsTest` holds that). Every setting acts in one place: model,
+  effort and speed in the request (an effort the provider refuses or that uses up the output is asked once more at
+  the default, never a lost draft); style as sentences in `writing_style.email_settings` (`words()`); the price policy
+  in `EmailPriceCheck::supported()` through `pricing.policy`, never by instruction alone; the closing line and the
+  `never_say` check on the finished draft. A new setting gets its default, its `fits()` rule, its one place and its
+  words in all five bundles; a line that states an amount or changes terms is refused (`refusal()`), as a lesson is.
+  A draft answered inside a web request (the full admin's proposal screen) goes through `withinRequest()`.
+- Controls on a knowledge answer (owner 2026-12-05, "more control of knowledge"; `docs/crm-knowledge-controls.md`):
+  `markets`, `use_in`, `always_in_emails`, `valid_from` / `valid_until` on `knowledge_items`, all optional. Whether an
+  answer may be used is `KnowledgeItem::usableFor()` alone (channel, market, the venue's day): a new reader of
+  answers goes through it by a `KnowledgeService` method, never `knowledge_items` with its own conditions. An answer
+  that names markets reaches a reader that knows no market only as the labelled last resort. The market of an email
+  is `EmailPricing::market()`; pinned answers are `KnowledgeService::withPinned()` (five, by priority) and are read
+  by the price and terms checks like any other answer. The forms take each control only when sent, so the full
+  admin's knowledge page and `FdsBuilderKnowledge` leave them as they are.
 
 ## Time-Planner-workspace code rules
 

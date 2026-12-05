@@ -63,7 +63,9 @@
       "only_currency_of_our_prices": "einzige Währung unserer Preise",
       "house_currency": "Währung der Organisation"
     },
-    "history_limited": "Dieser Entwurf nutzt eine Auswahl aus dem erfassten Verlauf."
+    "history_limited": "Dieser Entwurf nutzt eine Auswahl aus dem erfassten Verlauf.",
+    "written_by": "Geschrieben von {{model}}.",
+    "written_by_effort": "Geschrieben von {{model}}, Denkaufwand: {{effort}}."
   },
   "mail": {
     "empty": "Für diesen Kontakt wurden noch keine E-Mails erfasst.",
@@ -136,6 +138,106 @@
       "contact": "Eine Regel enthält keine Adresse, keinen Link und keine Telefonnummer.",
       "full": "Die Liste ist voll. Entfernen Sie eine Regel, bevor Sie eine weitere hinzufügen.",
       "known": "Diese Regel steht bereits in der Liste."
+    }
+  },
+  "email_settings": {
+    "title": "E-Mail-Assistent",
+    "description": "Wie die Kunden-E-Mails dieser Marke geschrieben werden: das Modell, der Stil und die Regeln, an die sich jede Antwort, jedes Angebot und jede Nachfass-E-Mail hält. Kurzbriefings und Strategien sind nicht betroffen.",
+    "changed": "Vom Standard abweichend: {{n}}",
+    "all_default": "Standardeinstellungen",
+    "read_only": "Diese Einstellungen kann ein Manager ändern.",
+    "saved": "Einstellungen des E-Mail-Assistenten gespeichert",
+    "discard": "Änderungen verwerfen",
+    "default_mark": "{{name}} · Standard",
+    "groups": {
+      "model": "Modell",
+      "style": "Stil",
+      "rules": "Preise und Nachfassen",
+      "lines": "Ihre eigenen Zeilen"
+    },
+    "model_label": "Modell für E-Mails",
+    "model_tip": "Das Modell, das Antworten, Angebote und Nachfass-E-Mails schreibt. Ihr Plan bestimmt, welche Modelle angeboten werden.",
+    "model_cost": "{{model}} · etwa {{factor}}× der Preis",
+    "effort_label": "Nachdenken vor dem Schreiben",
+    "effort": {
+      "low": "Niedrig",
+      "medium": "Mittel",
+      "high": "Hoch",
+      "xhigh": "Sehr hoch"
+    },
+    "effort_hint": {
+      "low": "Am schnellsten und günstigsten. Genügt für kurze, einfache Antworten.",
+      "medium": "Schneller und günstiger als Hoch.",
+      "high": "Liest den ganzen Verlauf sorgfältig. Die übliche Wahl.",
+      "xhigh": "Am langsamsten und verbraucht am meisten von Ihrem KI-Kontingent. Für lange, schwierige Verläufe."
+    },
+    "effort_name": {
+      "low": "niedrig",
+      "medium": "mittel",
+      "high": "hoch",
+      "xhigh": "sehr hoch"
+    },
+    "speed_label": "Geschwindigkeit",
+    "speed": {
+      "fast": "Schnell",
+      "standard": "Standard"
+    },
+    "speed_hint": {
+      "fast": "Wird vom KI-Anbieter bevorzugt bearbeitet, zum doppelten Token-Preis.",
+      "standard": "Normaler Preis. Zu Stoßzeiten kann ein Entwurf länger dauern."
+    },
+    "length_label": "Länge",
+    "length_tip": "Eine Antwort auf eine einzelne Frage und eine Nachfass-E-Mail bleiben kurz, was auch immer hier gewählt ist.",
+    "length": {
+      "as_instructed": "Wie Aufgabe und Ihre Anweisungen es vorgeben",
+      "brief": "Kurz · {{from}}–{{to}} Wörter",
+      "standard": "Standard · {{from}}–{{to}} Wörter",
+      "detailed": "Ausführlich · {{from}}–{{to}} Wörter"
+    },
+    "formality_label": "Ton",
+    "formality": {
+      "as_customer": "Wie der Kunde",
+      "formal": "Förmlich",
+      "neutral": "Neutral",
+      "friendly": "Freundlich"
+    },
+    "greeting_label": "Anrede",
+    "greeting": {
+      "as_customer": "Wie der Kunde",
+      "first_name": "Vorname",
+      "title_surname": "Anrede und Nachname"
+    },
+    "language_label": "Sprache",
+    "language_tip": "Mit einer festen Sprache wird jede E-Mail dieser Marke in ihr geschrieben, in welcher Sprache der Kunde auch schreibt.",
+    "language_customer": "Die Sprache des Kunden",
+    "price_policy_label": "Preise in einer E-Mail",
+    "price_policy_tip": "Jeder Entwurf wird an dieser Regel geprüft, und ein Betrag, den sie nicht erlaubt, wird entfernt. Ein freigegebenes Angebot und der Kommentar eines Managers zum Entwurf gelten immer.",
+    "price_policy": {
+      "state_supported": "Einen Preis nennen, den unser Wissen stützt",
+      "link_only": "Auf die Preisseite verlinken, kein Listenpreis",
+      "manager_only": "Nur ein Preis von einem Manager oder aus einem freigegebenen Angebot"
+    },
+    "follow_up_label": "Nachfassen fällig nach (Tagen)",
+    "follow_up_tip": "Wie alt unsere letzte Nachricht sein muss, bevor eine Nachfass-E-Mail geschrieben wird. Früher angefragt, sagt der Assistent, dass es zu früh ist.",
+    "open_points_label": "Genannte offene Punkte",
+    "open_points_tip": "Ist mehr offen als hier angegeben, nennt die E-Mail so viele Punkte und sagt, dass der Rest folgt. Die ganze Liste bleibt bei Ihnen.",
+    "closing_label": "Schlusszeile",
+    "closing_tip": "Wird genau so als letzte Zeile jeder E-Mail angefügt. Ihr E-Mail-Programm setzt die Signatur darunter.",
+    "closing_placeholder": "Zum Beispiel: Wir freuen uns auf Ihre Antwort.",
+    "mention_label": "Immer erwähnen",
+    "mention_tip": "Der Assistent baut es ein, wo es passt, zum Beispiel einen Link zu Ihren Referenzen. Preise und Bedingungen gehören in die Wissensantworten.",
+    "mention_placeholder": "Zum Beispiel: Unsere aktuellen Arbeiten finden Sie unter …",
+    "never_label": "Nie sagen",
+    "never_tip": "Wörter oder Formulierungen, die der Assistent vermeiden soll. Ein Entwurf, der dennoch eine verwendet, wird für Sie markiert. Die E-Mail wird nie stillschweigend geändert.",
+    "never_placeholder": "Wort oder Formulierung hinzufügen",
+    "never_remove": "„{{phrase}}“ entfernen",
+    "never_count": "{{used}} von {{limit}}",
+    "errors": {
+      "not_in_plan": "Ihr Tarif enthält dieses Modell nicht. Wählen Sie ein anderes.",
+      "money": "Eine Einstellung sagt, wie geschrieben wird. Ein Preis, ein Rabatt oder eine Währung gehört in ein Angebot oder in die Wissensantworten.",
+      "terms": "Eine Einstellung sagt, wie geschrieben wird. Zahlungs- und Stornobedingungen gehören ins Unternehmensprofil.",
+      "phrase_known": "Diese Formulierung steht bereits in der Liste.",
+      "phrase_full": "Die Liste ist voll. Entfernen Sie eine Formulierung, bevor Sie eine weitere hinzufügen."
     }
   },
   "quote": {

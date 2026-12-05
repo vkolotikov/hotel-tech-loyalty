@@ -38,6 +38,9 @@ export type Coverage = {
   /** The one currency settled for this enquiry before the draft was written, and what settled it. */
   currency?: string | null
   currency_basis?: string
+  /** Which model wrote an email draft and at which reasoning effort (the brand's email settings; EmailSettings). */
+  model?: string | null
+  effort?: string | null
   email_state: 'captured' | 'empty' | 'partial' | 'unavailable' | 'address_required' | 'review_required' | 'not_connected'
   strategies: Strategy[]
   reply_to: { channel: 'email' | 'whatsapp' | 'chat' | 'activity'; subject?: string } | null

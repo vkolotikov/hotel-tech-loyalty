@@ -1261,7 +1261,8 @@ class InquiryController extends Controller
         $brand = $scope->forLead($user, $inquiry);
         $org = Organization::findOrFail($inquiry->organization_id);
         $input = $request->validate(['language' => 'sometimes|in:en,de,fr,es,ru', ...EmailDraftRevision::rules(false)]);
-        $run = ['mode' => 'proposal', 'language' => $input['language'] ?? app()->getLocale(), 'focus' => $input['focus'] ?? ''];
+        // This screen waits for the draft inside its own request (EmailSettings::withinRequest); the CRM workspace's is queued.
+        $run = ['mode' => 'proposal', 'language' => $input['language'] ?? app()->getLocale(), 'focus' => $input['focus'] ?? '', 'within_request' => true];
         if (isset($input['revise'])) {
             $state = CrmLeadAssistant::query()->whereKey($id)->where('brand_id', $brand->id)->first();
             $stamp = LeadEmailEvidence::quoteStamp(LeadEmailEvidence::currentQuote($state, $inquiry), (int) $org->id);

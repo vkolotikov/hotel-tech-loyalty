@@ -36,7 +36,7 @@ class ContentKnowledgeService
      */
     public function buildForBrand(int $orgId, int $brandId): array
     {
-        $faq = $this->loadFaq($brandId);
+        $faq = $this->loadFaq($orgId, $brandId);
         $chatbot = $this->loadChatbotConfig($brandId);
         $services = $this->loadServices($orgId);
         $org = Organization::find($orgId);
@@ -126,15 +126,17 @@ class ContentKnowledgeService
     }
 
     /**
-     * Load active FAQ items from the knowledge base.
+     * The brand's answers Content may read: active and usable by the one rule every reader of answers goes through
+     * (KnowledgeItem::usableFor, 2026-12-05). Content writes for everybody, so it reads only the answers kept for
+     * every channel, inside their dates on the venue's day; one kept for some markets comes with them in its
+     * title. With no control set on any answer this is every active answer of the brand, as before.
      */
-    private function loadFaq($brandId)
+    private function loadFaq(int $orgId, $brandId)
     {
-        return KnowledgeItem::where('brand_id', $brandId)
-            ->active()
-            ->with('category')
-            ->orderBy('priority', 'desc')
-            ->get();
+        return app(KnowledgeService::class)->everyUsable(
+            KnowledgeItem::where('brand_id', $brandId)->active()->with('category')->orderBy('priority', 'desc'),
+            $orgId, KnowledgeItem::USE_ALL,
+        )->sortByDesc('priority')->values();
     }
 
     /**
