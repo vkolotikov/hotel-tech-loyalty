@@ -71,6 +71,12 @@ for a request it cannot have, on every draft) and the tests pin the level. For t
 run the changed suites once with CI's own environment** (`cp .env .env.mine && cp .env.example .env && php8.5 artisan
 key:generate --force`, then put `.env` back), or give the container's `.env` `LOG_LEVEL=error`.
 
+**And the PostgreSQL job went red on the same deploy**, for one test of `KnowledgeControlsTest`: the knowledge list
+is ordered by priority and use, four answers were level, and PostgreSQL 18 handed the level ones back in another order
+than PostgreSQL 16 does here. Not the test's fault alone: the list on production could move about between two
+readings. The list now ends its order with the id (`KnowledgeBaseController::indexItems`). A test that reads a list in
+order names an order the query guarantees.
+
 ## The mailbox work
 
 **D, in this application** (`docs/crm-mailboxes.md`): a brand's customer email is read from its own row in

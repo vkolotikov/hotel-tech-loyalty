@@ -96,7 +96,9 @@ class KnowledgeBaseController extends Controller
         }
 
         $today = VenueClock::today((int) $request->user()->organization_id);
-        $items = $query->orderByDesc('priority')->orderByDesc('use_count')->get()
+        // The id last: answers of one priority and use are otherwise in no order PostgreSQL has to keep, and the list
+        // moved about between two readings (CI on PostgreSQL 18, 2026-12-05).
+        $items = $query->orderByDesc('priority')->orderByDesc('use_count')->orderBy('id')->get()
             ->map(fn (KnowledgeItem $item) => $this->shown($item, $today))->all();
 
         // The list as it always was (the full admin's page reads an array), each answer with its controls and how
