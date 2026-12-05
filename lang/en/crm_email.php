@@ -11,6 +11,7 @@ return [
     'check_open_points' => 'This draft is long and names many open points. Keep the two or three that decide the order; the rest can go with the proof or the quotation.',
     'check_other_quote' => 'Another message of ours to this customer names a figure in another currency (:figure). Check which applies before this price goes out.',
     'check_attachment' => 'The customer mentions an attachment. The assistant cannot open attachments: look at the file in the mailbox before this goes out.',
+    'check_market' => 'Our prices exist only in :listed and this enquiry looks like :market. The draft states no price: quote by hand in the comment, or add this market\'s prices to the knowledge answers.',
     'suppressed' => 'This address is on the email suppression list.',
     'opted_out' => 'The contact has opted out of sales email.',
     'declined' => 'This opportunity is marked as declined or lost.',

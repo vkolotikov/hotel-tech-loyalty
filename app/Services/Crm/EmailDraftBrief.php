@@ -80,7 +80,7 @@ final class EmailDraftBrief
             'project_evidence' => $evidence,
             // The writer is told what was settled and why, never the candidates that lost: the organisation's own
             // currency named anywhere in what it reads is how a UK enquiry came to be quoted in it.
-            'pricing' => Arr::only($input['pricing'] ?? [], ['currency', 'currency_basis', 'record_differs', 'quoted_by_us', 'crm_record_not_a_quotation']),
+            'pricing' => Arr::only($input['pricing'] ?? [], ['currency', 'currency_basis', 'no_price_for_this_market', 'record_differs', 'quoted_by_us', 'crm_record_not_a_quotation']),
             'lead' => $lead,
             'contact' => self::present($input['contact'] ?? []),
             'customer_account' => self::present($input['customer_account'] ?? []),
@@ -89,8 +89,9 @@ final class EmailDraftBrief
             'reviewed_strategies' => $input['reviewed_strategies'] ?? [],
             'writing_style' => $style,
             'conversation' => [
-                'captured' => array_filter(['email' => $conversation['email_capture_state'] ?? null,
-                    'whatsapp' => $conversation['whatsapp_capture_state'] ?? null]),
+                // Named for what they are: "email: not_connected" was read as "we have no address for this customer".
+                'captured' => array_filter(['our_mailbox_history' => $conversation['email_capture_state'] ?? null,
+                    'whatsapp_history' => $conversation['whatsapp_capture_state'] ?? null]),
                 ...array_diff_key($conversation, array_flip([...self::DROPPED, 'reply_target', 'latest_customer_update'])),
                 'timeline' => $timeline,
                 'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now, $target['at'] ?? null),

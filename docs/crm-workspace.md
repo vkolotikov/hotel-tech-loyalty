@@ -705,6 +705,37 @@ the CRM side would hand names to the timeline and the readable ones (PDF, images
 price needs checking come first, then the server's other notes, then the writer's own, three in all. The note that a
 sentence was removed used to be added last and could be cut off by the writer's three.
 
+### The market an enquiry belongs to (2026-12-05)
+
+Found on the live Hexa Academy brand (a site in Latvia, a price list for its London courses only): the same kind of
+enquiry settled in pounds when the search returned the UK price answers and in euros when it returned none, and the
+pounds were another market's courses. Three changes, all in `EmailPricing`:
+
+- **The price list as a whole.** `LeadAssistantContext` hands `pricing.listed_currencies`, the currencies of every
+  current answer of the brand (`KnowledgeService::priceCurrencies()`), and `settle()` uses it in place of what one
+  search returned. The retrieved answers still decide which figures may be stated.
+- **The site an enquiry came through.** A lead's `external_source` ("website_form · example.lv") names the brand's own
+  site; its country domain is the market (`siteCountry()`), used as the customer's country when their own record
+  names none. A `.com` names no market.
+- **No price for this market.** Nothing is stated, the basis is `no_price_for_this_market` and staff get the note
+  `check_market`, in two cases: the enquiry came through the brand's own site for a market none of our prices are in;
+  or we price in several currencies and the customer's is none of them (which of ours applies would be a guess: the
+  owner quotes those by hand). A European customer outside the euro is quoted from a euro list when there is one
+  (`customer_region`). A brand with one currency still quotes it to a customer from anywhere. A manager's comment
+  or a quotation of ours settles the currency whatever the market. `EmailPriceCheck::supported()` refuses any amount
+  while `pricing.market_conflict` stands; the writer is told only `pricing.no_price_for_this_market`, without a
+  currency it could reach for.
+
+Also: the mailbox's state reaches the writer as `conversation.captured.our_mailbox_history` (it read
+"email: not_connected" as "we have no address for this customer") beside `contact.email_address_on_record`; a file
+the customer mentions is not said to have arrived or been looked at (the owner's own rule of 5 December: "say you
+will check the file"); a date, quantity or budget the customer named is theirs until a message or record of ours
+confirms it; what we quoted stands for the quantity and specification it was given for.
+
+What a brand needs for this to help is its own market's prices in its knowledge answers: Hexa Academy holds none in
+euros and no business profile beyond its goal, and its mailbox is not linked (`CrmMail` serves one brand; linking
+others starts in the mail bridge's repository).
+
 ### Lead navigation and FDS Cards pricing
 
 **Open value** on Leads, Today and Insights shows one total. FDS Cards and its organisation's all-brand view report in euros. Other brands use the venue

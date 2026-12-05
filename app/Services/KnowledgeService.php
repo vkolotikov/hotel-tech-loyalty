@@ -256,6 +256,18 @@ class KnowledgeService
             ->pluck('question')->map(fn ($title) => mb_substr(trim((string) $title), 0, 90))->filter()->unique()->values()->all();
     }
 
+    /**
+     * Every currency the brand's current answers price in, most used first: the price list as a whole, whatever
+     * one search returns (EmailPricing::settle).
+     *
+     * @return list<string>
+     */
+    public function priceCurrencies(Brand $brand, ?string $house): array
+    {
+        return \App\Services\Crm\EmailPricing::listed(
+            $this->items((int) $brand->organization_id, $brand)->pluck('answer')->implode("\n"), $house);
+    }
+
     /** Match exact model references first, then rank relevant brand answers and document passages. */
     public function forSales(string $query, Brand $brand): array
     {

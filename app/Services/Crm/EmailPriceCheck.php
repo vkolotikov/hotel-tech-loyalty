@@ -62,6 +62,10 @@ final class EmailPriceCheck
         if (self::wrongCurrency($text, $context)) {
             return false;
         }
+        // Our prices are another market's than this customer's (EmailPricing): no amount is theirs until staff say so.
+        if (! empty($context['pricing']['market_conflict']) && self::amounts($text, '', true) !== []) {
+            return false;
+        }
         $claims = self::amounts($text, $currency);
         $rates = self::commercialRates($text);
         [$managerAmounts, $managerRates] = self::managerTerms($context['manager_guidance'] ?? [], $currency);

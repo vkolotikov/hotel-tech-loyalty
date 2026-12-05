@@ -146,7 +146,7 @@ final class EmailDraftBriefTest extends TestCase
         $conversation = $brief['conversation'];
         self::assertSame(['captured', 'other_logged_customer_emails', 'customer_writing_samples', 'timeline', 'state', 'latest_customer_update', 'reply_target'],
             array_keys($conversation));
-        self::assertSame(['email' => 'captured'], $conversation['captured']);
+        self::assertSame(['our_mailbox_history' => 'captured'], $conversation['captured']);
         self::assertSame('How long is delivery?', $conversation['timeline'][0]['body']);
         self::assertSame(6, $conversation['state']['customer_waiting_days']);
 
