@@ -100,7 +100,8 @@ is what writes when nothing was chosen, whatever the plan lists. When a plan cha
 model, the next draft is written by the default one and the card shows the default.
 
 **Effort.** `low`, `medium`, `high` or `xhigh` for the draft. The correction pass keeps `low`, as before. Two things
-keep a brand's own effort from costing a draft; each is asked **once** more at `high`, with one log line, and is then
+keep a brand's own effort from costing a draft; each is asked **once** more at `high`, with one log line (at `error`
+level: a log level of `error`, which `.env.example` and CI have, drops a warning before it is written), and is then
 remembered for the run so that a follow-up asked again starts at `high`:
 
 - the provider answers HTTP 400 for the effort (a model that does not take it). The 400 has to be about the effort: it
@@ -189,9 +190,10 @@ again to the result.
 
 ## Known limits
 
-- Nothing here was run against the provider. Whether a model takes `xhigh`, whether priority service is offered for
-  every model, and how long a draft at `xhigh` takes are the provider's to answer; the two fall-backs above are what
-  the writer does when the answer is no.
+- One thing was run against the provider, in production on 5 December 2026: the default model at `xhigh`, fast, on
+  one real lead. The provider took it (`coverage.effort` came back `xhigh`) and the run took 19 seconds. Whether each
+  other model takes `xhigh`, whether priority service is offered for every model, and how long a long thread takes at
+  `xhigh` are still the provider's to answer; the two fall-backs above are what the writer does when the answer is no.
 - The premium for priority service is the default model's published rate (twice Standard), taken for every model.
 - The full admin's proposal screen answers inside one web request, so it keeps the time that request always had:
   `EmailSettings::withinRequest()` gives its draft priority service and no effort above `high`, whatever the brand

@@ -56,6 +56,21 @@ changed files, and on a PostgreSQL 16 database built from every migration: the e
 files, and `scripts/required-columns-scan.py` (306 rules, the checked set: no new candidate). Figures are in the
 deploy's commit message.
 
+## After the deploy
+
+Verified by content: the live CRM bundle carries the new card's strings; `GET admin/crm/email-settings` answers the
+defaults and four models; `GET admin/knowledge/items?controls=1` answers the controls and 249 countries, and the plain
+list is the array it was. Both screens were looked at in a read-only browser on production (no save pressed). One
+draft was asked for at `xhigh` on the default model: the provider took it, 19 seconds; the setting was put back.
+
+**CI went red on the deploy and the local suite had not.** Three tests of `EmailSettingsTest` listened for a
+`Log::warning`. `.env.example` (which CI copies) has `LOG_LEVEL=error`, and Laravel 13's logger returns before
+writing, and before announcing `MessageLogged`, a line its channel does not handle; the cloud container's `.env` has
+no `LOG_LEVEL`, so every line is written there. The two lines are now `Log::error` (they say a brand's setting pays
+for a request it cannot have, on every draft) and the tests pin the level. For the next session: **before a deploy,
+run the changed suites once with CI's own environment** (`cp .env .env.mine && cp .env.example .env && php8.5 artisan
+key:generate --force`, then put `.env` back), or give the container's `.env` `LOG_LEVEL=error`.
+
 ## The mailbox work
 
 Written at the end of the session: see the last section of this file.
