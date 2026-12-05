@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Building2, ClipboardList, Columns3, Mails, MessageSquareReply, Settings2, SlidersHorizontal, Store } from 'lucide-react'
 import { useBoot } from '../CrmProvider'
+import { MailConnectionCard } from '../mail/MailConnectionCard'
 import { Page } from '../ui/Page'
 import { SectionNav, type Section } from '../ui/SectionNav'
 import { EmailLessonsCard } from '../sales/EmailLessonsCard'
@@ -60,6 +61,7 @@ export function SettingsPage() {
           <SalesProfileTab canEdit={can.manage_integrations === true} />
           <EmailLessonsCard canEdit={can.manage_integrations === true} />
           <EmailSettingsCard canEdit={can.manage_integrations === true} />
+          <MailConnectionCard canEdit={can.manage_integrations === true} zone={boot.venue.timezone} />
         </>}
         {tab === 'account' && <AccountTab />}
       </div>

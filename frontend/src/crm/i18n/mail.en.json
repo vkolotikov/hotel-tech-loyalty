@@ -32,5 +32,36 @@
   "mail_setup_required": "Email history is prepared. The server connection still needs activation.",
   "mail_email_required": "Add a valid email address to this CRM contact first.",
   "crm_contact_review_required": "Sync this contact to Contacts and review its CRM match and email address before opening history.",
-  "count": "{{count}}"
+  "count": "{{count}}",
+  "connection": {
+    "title": "Mailbox",
+    "description": "Where this brand's customer email is read from. Each brand has its own mailbox; a brand without one shows no email history.",
+    "unavailable": "Connecting a mailbox is not available for this organisation yet.",
+    "state": {
+      "connected": "Connected",
+      "off": "Switched off",
+      "none": "Not connected"
+    },
+    "default_mailbox": "The mail service's default mailbox",
+    "none_line": "No mailbox is connected for this brand.",
+    "last_sync": "Last synced {{when}}",
+    "not_offered": "The mail service no longer offers this mailbox. Choose another one or disconnect.",
+    "not_offered_mark": "{{address}} (no longer offered)",
+    "choose": "Read email from",
+    "choose_tip": "Only a mailbox the mail service offers can be chosen.",
+    "list_unavailable": "The mail service could not list its mailboxes just now, so only its default mailbox can be chosen.",
+    "active": "Read this mailbox",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "disconnect_title": "Disconnect this mailbox?",
+    "disconnect_line": "This brand's email history and reply badges are no longer shown. Nothing is deleted in the mailbox itself.",
+    "saved": "Mailbox saved",
+    "removed": "Mailbox disconnected",
+    "read_only": "A manager can change this.",
+    "errors": {
+      "not_available": "A mailbox cannot be connected for this organisation yet.",
+      "list_unavailable": "The mail service could not list its mailboxes just now. Only its default mailbox can be connected.",
+      "not_listed": "This mailbox is not one the mail service offers."
+    }
+  }
 }
