@@ -87,10 +87,17 @@ export interface KnowledgeItem {
   validity?: Validity
 }
 
+/** What the answer form offers, as the server keeps it: the countries a market may be, how many one answer names, the channels. */
+export interface KnowledgeControls {
+  markets: string[]
+  markets_max: number
+  use_in: UseIn[]
+}
+
 /** GET knowledge/items?controls=1: the answers with what their form offers and the venue's day. */
 export interface KnowledgeList {
   items: KnowledgeItem[]
-  controls: { markets: string[]; markets_max: number; use_in: UseIn[] }
+  controls: KnowledgeControls
   today: string
 }
 
