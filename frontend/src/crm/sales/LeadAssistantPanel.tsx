@@ -16,6 +16,7 @@ import { QueryState } from '../ui/QueryState'
 import { SectionNav } from '../ui/SectionNav'
 import { useToast } from '../ui/Toast'
 import { assistantKey, MODES, SALES_FIELD, strategyMode, working, type Assistant, type Mode, type Result, type Strategy, type useAssistant } from './assistantData'
+import { writtenBy } from './emailSettingsLogic'
 import { keep, LEARN_KEY, learnChoice, learnFlag, stored } from './lessonLogic'
 import { OpportunityQuote } from './OpportunityQuote'
 
@@ -251,6 +252,8 @@ function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage
   const channelLabels = { whatsapp: 'crm.whatsapp.title', chat: 'crm.sales.context.chats', activity: 'crm.sales.context.activities' } as const
   const replySource = target?.channel === 'email' ? target.subject || t('crm.mail.no_subject')
     : target ? t(channelLabels[target.channel]) : null
+  // An email draft says which model wrote it and how hard it thought (the brand's email-assistant settings).
+  const written = writtenBy(coverage)
   return (
     <div className="mt-3">
       <dl className="space-y-1.5 text-sm">
@@ -266,6 +269,9 @@ function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage
           : t('crm.sales.context.currency_unknown')}</p>}
         {coverage.email_state !== 'captured' && <p>{t(`crm.sales.mail.${coverage.email_state}`)}</p>}
         {coverage.whatsapp_state && coverage.whatsapp_state !== 'connected' && <p>{t('crm.whatsapp.title')} · {t(`crm.whatsapp.state.${coverage.whatsapp_state}`)}</p>}
+        {written && <p>{written.effort
+          ? t('crm.sales.context.written_by_effort', { model: written.model, effort: t(`crm.sales.email_settings.effort_name.${written.effort}`) })
+          : t('crm.sales.context.written_by', { model: written.model })}</p>}
         {coverage.history_limited && <p>{t('crm.sales.context.history_limited')}</p>}
         {coverage.project_history_limited && <p>{t('crm.sales.context.project_history_limited')}</p>}
         {coverage.strategies.length > 0 && <p>{t('crm.sales.strategy.used', { plans: coverage.strategies.map(item => t(`crm.sales.modes.${item}`)).join(' · ') })}</p>}

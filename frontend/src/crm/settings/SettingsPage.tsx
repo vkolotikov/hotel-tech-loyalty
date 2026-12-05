@@ -5,6 +5,7 @@ import { useBoot } from '../CrmProvider'
 import { Page } from '../ui/Page'
 import { SectionNav, type Section } from '../ui/SectionNav'
 import { EmailLessonsCard } from '../sales/EmailLessonsCard'
+import { EmailSettingsCard } from '../sales/EmailSettingsCard'
 import { SalesProfileTab } from '../sales/SalesProfileTab'
 import { AccountTab } from './AccountTab'
 import { CannedTab } from './CannedTab'
@@ -58,6 +59,7 @@ export function SettingsPage() {
         {tab === 'business' && <>
           <SalesProfileTab canEdit={can.manage_integrations === true} />
           <EmailLessonsCard canEdit={can.manage_integrations === true} />
+          <EmailSettingsCard canEdit={can.manage_integrations === true} />
         </>}
         {tab === 'account' && <AccountTab />}
       </div>

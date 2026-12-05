@@ -147,22 +147,29 @@
     "all_default": "Default settings",
     "read_only": "A manager can change these settings.",
     "saved": "Email assistant settings saved",
+    "discard": "Discard changes",
+    "default_mark": "{{name}} · default",
     "groups": {
       "model": "Model",
       "style": "Style",
       "rules": "Prices and follow-up",
       "lines": "Your own lines"
     },
+    "model_label": "Model for emails",
     "model_tip": "The model that writes replies, proposals and follow-ups. Your plan decides which models are offered.",
-    "model_default": "{{model}} · default",
     "model_cost": "{{model}} · about {{factor}}× the price",
     "effort_label": "Thinking before it writes",
-    "effort_tip": "More thinking reads a long thread more carefully. It also takes longer and uses more of your AI allowance.",
     "effort": {
-      "low": "Low · fastest, costs least",
+      "low": "Low",
       "medium": "Medium",
-      "high": "High · default",
-      "xhigh": "Extra high · slowest, costs most"
+      "high": "High",
+      "xhigh": "Extra high"
+    },
+    "effort_hint": {
+      "low": "Fastest and cheapest. Enough for short, simple replies.",
+      "medium": "Quicker and cheaper than high.",
+      "high": "Reads the whole thread with care. The usual choice.",
+      "xhigh": "Slowest and uses the most of your AI allowance. For long, difficult threads."
     },
     "effort_name": {
       "low": "low",
@@ -171,10 +178,13 @@
       "xhigh": "extra high"
     },
     "speed_label": "Speed",
-    "speed_tip": "Fast drafts are served first by the AI provider, at twice the token price. Standard costs the normal price and can take longer at busy times.",
     "speed": {
-      "fast": "Fast · twice the token price",
-      "standard": "Standard · normal price, can take longer"
+      "fast": "Fast",
+      "standard": "Standard"
+    },
+    "speed_hint": {
+      "fast": "Served first by the AI provider, at twice the token price.",
+      "standard": "Normal price. A draft can take longer at busy times."
     },
     "length_label": "Length",
     "length_tip": "A reply to one question and a follow-up stay short whatever is chosen here.",
@@ -208,7 +218,7 @@
       "manager_only": "Only a price from a manager or an approved quote"
     },
     "follow_up_label": "Follow-up due after (days)",
-    "follow_up_tip": "How many days our last message has to go unanswered before a follow-up is written.",
+    "follow_up_tip": "How old our last message has to be before a follow-up is written. Asked for earlier, the assistant says it is too soon.",
     "open_points_label": "Open points named",
     "open_points_tip": "When more is still open than this, the email names this many and says the rest follows. The full list stays with you.",
     "closing_label": "Closing line",
@@ -223,9 +233,10 @@
     "never_remove": "Remove “{{phrase}}”",
     "never_count": "{{used}} of {{limit}}",
     "errors": {
-      "days": "Choose a whole number from {{min}} to {{max}}.",
       "money": "A setting says how to write. A price, a discount or a currency belongs in a quote or in the knowledge answers.",
-      "terms": "A setting says how to write. Payment and cancellation terms belong in the business profile."
+      "terms": "A setting says how to write. Payment and cancellation terms belong in the business profile.",
+      "phrase_known": "This phrase is already in the list.",
+      "phrase_full": "The list is full. Remove a phrase before adding another."
     }
   },
   "quote": {

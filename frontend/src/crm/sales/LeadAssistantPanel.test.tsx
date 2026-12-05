@@ -100,6 +100,17 @@ describe('response email sources', () => {
     expect(render(original)).not.toContain('crm.sales.context.currency')
   })
 
+  it('says which model wrote the draft and how hard it thought', () => {
+    // The panel's `t` answers the key: the line and the effort's own word are both asked for.
+    expect(render({ ...original, model: 'gpt-6.2-astra', effort: 'xhigh' })).toContain('crm.sales.context.written_by_effort')
+    // An effort this screen has no word for is left unsaid; the model is still named.
+    const unnamed = render({ ...original, model: 'gpt-6.2-sol', effort: 'max' })
+    expect(unnamed).toContain('crm.sales.context.written_by')
+    expect(unnamed).not.toContain('crm.sales.context.written_by_effort')
+    // A draft made before this was recorded, a brief and a strategy say nothing.
+    expect(render(original)).not.toContain('crm.sales.context.written_by')
+  })
+
   it('identifies a WhatsApp request, writing samples and incomplete history', () => {
     const html = render({ ...original, emails: 0, whatsapp: 75, email_state: 'empty', reply_to: { channel: 'whatsapp' },
       writing_samples: 3, history_limited: true, discovery_fields: 1, knowledge_answers: 12, knowledge_documents: 0 })

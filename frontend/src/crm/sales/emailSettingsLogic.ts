@@ -167,6 +167,25 @@ export function costFactor(model: ModelChoice, base: ModelChoice | undefined): s
   return factor >= 10 ? String(Math.round(factor)) : String(Math.round(factor * 10) / 10)
 }
 
+export type ModelOption = { id: string; name: string; isDefault: boolean; factor: string | null }
+
+/**
+ * The models to offer, as the server lists them (the plan's, the default first): each with its name, whether it is
+ * the default, and what it costs beside the default. A model the form holds that is no longer offered is listed too,
+ * so the list always shows what is chosen.
+ */
+export function modelOptions(models: readonly ModelChoice[], defaultId: string, chosen: string): ModelOption[] {
+  const base = models.find(model => model.id === defaultId)
+  const listed = models.map(model => ({ id: model.id, name: modelLabel(model.id), isDefault: model.id === defaultId, factor: costFactor(model, base) }))
+  return listed.some(model => model.id === chosen) ? listed : [...listed, { id: chosen, name: modelLabel(chosen), isDefault: chosen === defaultId, factor: null }]
+}
+
+/** Every whole number of a limit, for a list to choose from: [2, 14] is 2, 3 … 14. Nothing for a limit that is no range. */
+export function range(limit: readonly [number, number] | undefined): number[] {
+  if (!limit || !Number.isInteger(limit[0]) || !Number.isInteger(limit[1]) || limit[1] < limit[0] || limit[1] - limit[0] > 60) return []
+  return Array.from({ length: limit[1] - limit[0] + 1 }, (_, index) => limit[0] + index)
+}
+
 /** A language's name in the reader's own language ("German", "Deutsch"); the code itself where the browser has no name. */
 export function languageName(code: string, locale: string): string {
   try {

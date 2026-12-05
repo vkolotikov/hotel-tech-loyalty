@@ -63,7 +63,9 @@
       "only_currency_of_our_prices": "la seule devise de nos prix",
       "house_currency": "la devise de l’organisation"
     },
-    "history_limited": "Ce brouillon utilise une sélection de l’historique enregistré."
+    "history_limited": "Ce brouillon utilise une sélection de l’historique enregistré.",
+    "written_by": "Rédigé par {{model}}.",
+    "written_by_effort": "Rédigé par {{model}}, réflexion : {{effort}}."
   },
   "mail": {
     "empty": "Aucun e-mail n’a encore été enregistré pour ce contact.",
@@ -136,6 +138,105 @@
       "contact": "Une règle ne contient ni adresse, ni lien, ni numéro de téléphone.",
       "full": "La liste est pleine. Supprimez une règle avant d’en ajouter une autre.",
       "known": "Cette règle figure déjà dans la liste."
+    }
+  },
+  "email_settings": {
+    "title": "Assistant e-mail",
+    "description": "Comment sont rédigés les e-mails clients de cette marque : le modèle, le style et les règles que respecte chaque réponse, chaque proposition et chaque relance. Les briefs et les stratégies ne sont pas concernés.",
+    "changed": "Modifiés par rapport au réglage par défaut : {{n}}",
+    "all_default": "Réglages par défaut",
+    "read_only": "Un responsable peut modifier ces réglages.",
+    "saved": "Réglages de l’assistant e-mail enregistrés",
+    "discard": "Annuler les modifications",
+    "default_mark": "{{name}} · par défaut",
+    "groups": {
+      "model": "Modèle",
+      "style": "Style",
+      "rules": "Prix et relances",
+      "lines": "Vos propres lignes"
+    },
+    "model_label": "Modèle pour les e-mails",
+    "model_tip": "Le modèle qui rédige les réponses, les propositions et les relances. Votre formule détermine les modèles proposés.",
+    "model_cost": "{{model}} · environ {{factor}}× le prix",
+    "effort_label": "Réflexion avant d’écrire",
+    "effort": {
+      "low": "Faible",
+      "medium": "Moyenne",
+      "high": "Élevée",
+      "xhigh": "Très élevée"
+    },
+    "effort_hint": {
+      "low": "Le plus rapide et le moins cher. Suffit pour des réponses courtes et simples.",
+      "medium": "Plus rapide et moins cher que le niveau élevé.",
+      "high": "Lit tout le fil avec soin. Le choix habituel.",
+      "xhigh": "Le plus lent, et celui qui consomme le plus votre crédit IA. Pour les fils longs et difficiles."
+    },
+    "effort_name": {
+      "low": "faible",
+      "medium": "moyenne",
+      "high": "élevée",
+      "xhigh": "très élevée"
+    },
+    "speed_label": "Vitesse",
+    "speed": {
+      "fast": "Rapide",
+      "standard": "Standard"
+    },
+    "speed_hint": {
+      "fast": "Traité en priorité par le fournisseur d’IA, au double du prix des jetons.",
+      "standard": "Prix normal. Un brouillon peut prendre plus de temps aux heures de pointe."
+    },
+    "length_label": "Longueur",
+    "length_tip": "Une réponse à une seule question et une relance restent courtes, quel que soit le choix fait ici.",
+    "length": {
+      "as_instructed": "Selon la tâche et vos consignes",
+      "brief": "Bref · {{from}}–{{to}} mots",
+      "standard": "Standard · {{from}}–{{to}} mots",
+      "detailed": "Détaillé · {{from}}–{{to}} mots"
+    },
+    "formality_label": "Ton",
+    "formality": {
+      "as_customer": "Comme le client",
+      "formal": "Formel",
+      "neutral": "Neutre",
+      "friendly": "Chaleureux"
+    },
+    "greeting_label": "Formule d’appel",
+    "greeting": {
+      "as_customer": "Comme le client",
+      "first_name": "Prénom",
+      "title_surname": "Civilité et nom"
+    },
+    "language_label": "Langue",
+    "language_tip": "Avec une langue fixe, chaque e-mail de cette marque est rédigé dans cette langue, quelle que soit celle du client.",
+    "language_customer": "La langue du client",
+    "price_policy_label": "Prix dans un e-mail",
+    "price_policy_tip": "Chaque brouillon est vérifié selon cette règle, et un montant qu’elle n’autorise pas est retiré. Un devis validé et le commentaire d’un responsable sur le brouillon comptent toujours.",
+    "price_policy": {
+      "state_supported": "Indiquer un prix que nos connaissances confirment",
+      "link_only": "Renvoyer à la page des prix, sans prix catalogue",
+      "manager_only": "Uniquement un prix donné par un responsable ou un devis validé"
+    },
+    "follow_up_label": "Relance due après (jours)",
+    "follow_up_tip": "L’ancienneté que doit avoir notre dernier message avant qu’une relance soit rédigée. Demandée plus tôt, l’assistant répond qu’il est trop tôt.",
+    "open_points_label": "Points en suspens cités",
+    "open_points_tip": "S’il reste plus de points en suspens, l’e-mail en cite ce nombre et précise que le reste suivra. La liste complète reste chez vous.",
+    "closing_label": "Phrase de fin",
+    "closing_tip": "Ajoutée telle quelle comme dernière ligne de chaque e-mail. Votre messagerie ajoute la signature en dessous.",
+    "closing_placeholder": "Par exemple : Dans l’attente de votre réponse.",
+    "mention_label": "Toujours mentionner",
+    "mention_tip": "L’assistant l’intègre là où cela convient, par exemple un lien vers vos réalisations. Les prix et les conditions ont leur place dans les réponses de la base de connaissances.",
+    "mention_placeholder": "Par exemple : nos réalisations récentes sont sur …",
+    "never_label": "Ne jamais dire",
+    "never_tip": "Mots ou formulations que l’assistant doit éviter. Un brouillon qui en emploie quand même une vous est signalé. L’e-mail n’est jamais modifié en silence.",
+    "never_placeholder": "Ajouter un mot ou une formulation",
+    "never_remove": "Retirer « {{phrase}} »",
+    "never_count": "{{used}} sur {{limit}}",
+    "errors": {
+      "money": "Un réglage indique comment écrire. Un prix, une remise ou une devise a sa place dans un devis ou dans les réponses de la base de connaissances.",
+      "terms": "Un réglage indique comment écrire. Les conditions de paiement et d’annulation ont leur place dans le profil de l’entreprise.",
+      "phrase_known": "Cette formulation figure déjà dans la liste.",
+      "phrase_full": "La liste est pleine. Retirez une formulation avant d’en ajouter une autre."
     }
   },
   "quote": {
