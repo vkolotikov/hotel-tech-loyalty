@@ -197,7 +197,7 @@ view) use it, and `BrandTest` asks the CRM's day plan under another brand for a 
   new `brands` field the code returns and accepts. Types only — nothing behaves differently, and every test passes —
   but main was red. Reproduced here (`php8.5 -d memory_limit=4G vendor/bin/phpstan analyse`: the same two lines),
   fixed by declaring the field in both shapes (`[OK] No errors`), shipped with the follow-up below. PostgreSQL 18 was
-  still running when this was written; its result is with the follow-up's CI.
+  finished green afterwards: seven of eight, the eighth fixed by the follow-up.
 - **The artifact's checks now run Larastan too** (`vendor/bin/phpstan analyse --no-progress` in the deploy worktree,
   after the build and before the PHP sweep): the recipe ran everything CI runs except this, which is how a red check
   reached main. Keep it in every artifact script.
@@ -242,18 +242,52 @@ foot, and on a phone the same link was in one menu twice — the owner's "there 
 planner the foot's menu is now **Shortcuts & search** (two more optional props of the shared `FrameFooter`,
 `helpLabel` and `helpIcon`; the other workspaces pass neither) and holds only the list of shortcuts and Find; the
 planner passes no `guide`. Checked: `tsc -b`, Vitest for `src/time` and `src/workspace` (59 files / 1,020 tests), the
-Help browser check (36 of 36) and a phone, the foot and German by `scratchpad/foot-phone.cjs`. It goes out in its own
-small deploy; that deploy is recorded below.
+Help browser check (36 of 36) and a phone, the foot and German by `scratchpad/foot-phone.cjs`.
+
+### Deploy of the follow-up (1 Dec, 12:09 UTC)
+
+- Source patch `27a869c3` on main `2318bbfa` (13 files: the foot's name and the planner's words in five languages,
+  the shared `FrameFooter` and its test, `PlannerProfiles`' two annotated shapes — Larastan's findings, see the CI
+  note above — the runbook, CLAUDE.md, this handoff), parity confirmed; build `40c04fa3`. The first artifact run was
+  stopped to take the Larastan fix in.
+- **Artifact checks**: `tsc -b` clean; lint baseline 1,377; **Vitest 513 files / 7,684 tests**; **Larastan
+  `[OK] No errors`** (the first artifact to run it); **PHP: 82 runs, 8,109 passed, 31 skipped, none failed**, the
+  same line for line as the release before. **Real browser on the served artifact: 270 checks and the foot's five** —
+  brands 24, Help and the menu 36, the AI for any business 21, the calendar 54, the date field 37, My day 45, less
+  copy 40, its dialogs 13; a phone's menu holds Help & guide once, the foot reads "Appearance & language · Shortcuts
+  & search" (German too) and its Keyboard shortcuts opens the sheet.
+- Pushed `2318bbfa..40c04fa3` at 12:09:51 UTC; **live by content at 12:13:35 UTC** (`scratchpad/live-r11b.sh`: the
+  served `TimeApp` chunk holds "Shortcuts & search"; the planner's pages and `/loyalty`, `/content`, `/crm` answer
+  200; the planner's endpoints 401 without a login).
+- Main merged back into the feature branch (`0b1bf2dd`), cleanly: source equal to the pre-merge tip, built files
+  equal to main's. The **next source-patch baseline** is `git merge-base origin/main HEAD` = `40c04fa3`.
+- CI on 40c04fa3: https://github.com/vkolotikov/hotel-tech-loyalty/actions/runs/46643417678 — **all eight checks
+  green** (the three SQLite shards, PostgreSQL 18, Larastan, the SPA on Node 24 and 26, the dependency audit). Main is
+  green again after the two red runs of the day (the audit on `be2328cb`, Larastan on `2318bbfa`).
 
 ## Item 3: FDS Cards' AI fields
 
 Not done yet, and not possible from this container as asked: there is no access to production's data (the task
-types, tasks and employees the owner added are only there). After releases 9 and 10 the route is one of:
+types, tasks and employees the owner added are only there, and this container holds no sign-in to the live
+application). Put to the owner in the report of 1 December; the routes, in the order offered:
 
-- the owner presses **Draft with AI** on Teach the AI in production (it reads the company profile, the task types,
-  the tasks, the team and the history, fills the form, and a person saves) — the AI never writes on its own, by rule;
-- or the owner sends the list of task types and tasks and the house rules, and the texts are written here and
-  shipped as a one-time fill for organisation 19, brand 23.
+1. **In the product, a few minutes**: choose FDS Cards in the top bar, AI coach → Teach the AI. The company card
+   already shows what the CRM and Content know about the brand (the shared profile); the three **Draft with AI**
+   buttons (the planner's own notes; task types and tasks; people) read the real types, tasks, team and history, fill
+   only what is empty, and a manager reads and saves. The AI never saves on its own, by rule.
+2. **Written here from the owner's screens**: pictures of Settings → Task types and Tasks and of Team & skills, and a
+   few lines on how the team works; the texts come back ready to paste.
+3. **Done here end to end**: a manager's sign-in for `app.hexa-tech.uk` given through the secure credential form
+   (`request_credential`; never pasted into the chat), with which this container reads the planner's set-up and
+   writes the notes through the planner's own endpoints (`scratchpad/fds/read.sh` reads; only what is empty is
+   filled). The only token the admin API takes is the staff sign-in itself (`auth_token` in the browser's storage;
+   integration tokens reach only `POST integrations/leads`), so it is the owner's whole sign-in: sign out in that
+   browser afterwards (it revokes the token) and remove the secret from the environment. **While such a secret is
+   stored, every request from this environment to the live site is signed in** — the live checks that expect 401
+   without a login will read 200 or 403 instead.
+
+Whether FDS Cards should keep its own set-up (Settings → Brands → Its own) before the notes are written is the
+owner's: with a shared set-up, what the AI is taught is also Hexa Academy's.
 
 ## What the owner does by hand
 
