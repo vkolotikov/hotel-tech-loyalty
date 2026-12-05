@@ -15,6 +15,7 @@ use App\Services\Integrations\CrmMail;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -312,7 +313,7 @@ class MailConnectionsTest extends TestCase
             ->assertExactJson(['brand' => ['id' => $this->brandId, 'name' => Brand::findOrFail($this->brandId)->name], 'can_connect' => true,
                 'connection' => null, 'mailboxes' => [], 'mailboxes_listed' => true]);
         $this->putJson($settings, ['mailbox' => self::FIRST, 'is_active' => true])->assertStatus(403);
-        $this->assertSame(0, DB::table('crm_mail_connections')->count());
+        $this->assertDatabaseCount('crm_mail_connections', 0);
         $this->asManager()->getJson($settings)->assertOk()->assertJsonPath('mailboxes', $offered);
         // The bridge is asked for its list about no contact, and told nothing but the question.
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/crm-mail/0') && $request->data() === ['action' => 'mailboxes']
@@ -325,7 +326,7 @@ class MailConnectionsTest extends TestCase
         foreach (['old@first.example.test', 'someone@elsewhere.example.test'] as $mailbox) {
             $this->putJson($settings, ['mailbox' => $mailbox, 'is_active' => true])->assertStatus(422)->assertJsonPath('error', 'mailbox_not_listed');
         }
-        $this->assertSame(0, DB::table('crm_mail_connections')->count());
+        $this->assertDatabaseCount('crm_mail_connections', 0);
 
         // The default mailbox first: with one enabled mailbox listed, that is the one being read.
         $this->putJson($settings, ['mailbox' => null, 'is_active' => true])->assertOk()->assertJsonPath('connection.mailbox', null)
@@ -359,11 +360,11 @@ class MailConnectionsTest extends TestCase
 
         // Disconnected: the row goes, with what was captured, and the brand reads as never connected.
         $this->putJson($settings, ['remove' => true])->assertOk()->assertJsonPath('connection', null)->assertJsonPath('can_connect', true);
-        $this->assertSame(0, DB::table('crm_mail_connections')->count());
+        $this->assertDatabaseCount('crm_mail_connections', 0);
         $this->assertNull(DB::table('crm_correspondence_syncs')->where('brand_id', $this->brandId)->value('email'));
-        $this->assertSame(1, DB::table('audit_logs')->where('action', 'crm.mail_connection.removed')->count());
+        $this->assertSame(1, $this->audited('crm.mail_connection.removed'));
         $this->putJson($settings, ['remove' => true])->assertOk()->assertJsonPath('connection', null);
-        $this->assertSame(1, DB::table('audit_logs')->where('action', 'crm.mail_connection.removed')->count());
+        $this->assertSame(1, $this->audited('crm.mail_connection.removed'));
         $this->asStaffMember()->putJson($settings, ['remove' => true])->assertStatus(403);
     }
 
@@ -539,7 +540,7 @@ class MailConnectionsTest extends TestCase
         DB::table('brands')->where('id', 23)->update(['deleted_at' => now()]);
         $this->assertSame([], $again());
         // The list of organisations that may use the bridge is that one unless the environment says otherwise.
-        if (env('CRM_MAIL_BRIDGE_ORGANIZATIONS') === null) {
+        if (Env::get('CRM_MAIL_BRIDGE_ORGANIZATIONS') === null) {
             $this->assertSame([19], (require config_path('crm_mail.php'))['bridge_organizations']);
         }
         app()->instance('current_organization_id', $this->org->id);
@@ -549,6 +550,16 @@ class MailConnectionsTest extends TestCase
     private function files(array $timeline): array
     {
         return array_map(fn (array $row) => [$row['attachments'] ?? null, $row['says_a_file_came_with_it'] ?? false], $timeline);
+    }
+
+    /**
+     * How many times an action was audited, read from the table each time it is asked.
+     *
+     * @phpstan-impure
+     */
+    private function audited(string $action): int
+    {
+        return DB::table('audit_logs')->where('action', $action)->count();
     }
 
     /** What the bridge was asked since this was last read. */
