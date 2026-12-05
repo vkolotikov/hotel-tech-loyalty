@@ -63,7 +63,9 @@
       "only_currency_of_our_prices": "the only currency of our prices",
       "house_currency": "the organisation’s currency"
     },
-    "history_limited": "This draft uses a selection from the captured history."
+    "history_limited": "This draft uses a selection from the captured history.",
+    "written_by": "Written by {{model}}.",
+    "written_by_effort": "Written by {{model}}, thinking: {{effort}}."
   },
   "mail": {
     "empty": "No emails have been captured for this contact yet.",
@@ -136,6 +138,94 @@
       "contact": "A rule carries no address, link or phone number.",
       "full": "The list is full. Remove a rule before adding another.",
       "known": "This rule is already in the list."
+    }
+  },
+  "email_settings": {
+    "title": "Email assistant",
+    "description": "How this brand’s customer emails are written: the model, the style and the rules every reply, proposal and follow-up is held to. Briefs and strategies are not affected.",
+    "changed": "Changed from the default: {{n}}",
+    "all_default": "Default settings",
+    "read_only": "A manager can change these settings.",
+    "saved": "Email assistant settings saved",
+    "groups": {
+      "model": "Model",
+      "style": "Style",
+      "rules": "Prices and follow-up",
+      "lines": "Your own lines"
+    },
+    "model_tip": "The model that writes replies, proposals and follow-ups. Your plan decides which models are offered.",
+    "model_default": "{{model}} · default",
+    "model_cost": "{{model}} · about {{factor}}× the price",
+    "effort_label": "Thinking before it writes",
+    "effort_tip": "More thinking reads a long thread more carefully. It also takes longer and uses more of your AI allowance.",
+    "effort": {
+      "low": "Low · fastest, costs least",
+      "medium": "Medium",
+      "high": "High · default",
+      "xhigh": "Extra high · slowest, costs most"
+    },
+    "effort_name": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "extra high"
+    },
+    "speed_label": "Speed",
+    "speed_tip": "Fast drafts are served first by the AI provider, at twice the token price. Standard costs the normal price and can take longer at busy times.",
+    "speed": {
+      "fast": "Fast · twice the token price",
+      "standard": "Standard · normal price, can take longer"
+    },
+    "length_label": "Length",
+    "length_tip": "A reply to one question and a follow-up stay short whatever is chosen here.",
+    "length": {
+      "as_instructed": "As the task and your instructions say",
+      "brief": "Brief · {{from}}–{{to}} words",
+      "standard": "Standard · {{from}}–{{to}} words",
+      "detailed": "Detailed · {{from}}–{{to}} words"
+    },
+    "formality_label": "Tone",
+    "formality": {
+      "as_customer": "Match the customer",
+      "formal": "Formal",
+      "neutral": "Neutral",
+      "friendly": "Friendly"
+    },
+    "greeting_label": "Greeting",
+    "greeting": {
+      "as_customer": "Match the customer",
+      "first_name": "First name",
+      "title_surname": "Title and surname"
+    },
+    "language_label": "Language",
+    "language_tip": "With a fixed language, every email of this brand is written in it, whatever language the customer writes in.",
+    "language_customer": "The customer’s language",
+    "price_policy_label": "Prices in an email",
+    "price_policy_tip": "Every draft is checked against this rule and an amount it does not allow is taken out. An approved quote and a manager’s comment on the draft always count.",
+    "price_policy": {
+      "state_supported": "State a price our knowledge supports",
+      "link_only": "Link to the price page, no list price",
+      "manager_only": "Only a price from a manager or an approved quote"
+    },
+    "follow_up_label": "Follow-up due after (days)",
+    "follow_up_tip": "How many days our last message has to go unanswered before a follow-up is written.",
+    "open_points_label": "Open points named",
+    "open_points_tip": "When more is still open than this, the email names this many and says the rest follows. The full list stays with you.",
+    "closing_label": "Closing line",
+    "closing_tip": "Added exactly as written as the last line of every email. Your mail app adds the signature below it.",
+    "closing_placeholder": "For example: Looking forward to your reply.",
+    "mention_label": "Always mention",
+    "mention_tip": "The assistant works this in where it fits, for example a link to your portfolio. Prices and terms belong in the knowledge answers.",
+    "mention_placeholder": "For example: our recent work is at …",
+    "never_label": "Never say",
+    "never_tip": "Words or phrases the assistant is told to avoid. A draft that still uses one is flagged for you. The email is never changed silently.",
+    "never_placeholder": "Add a word or phrase",
+    "never_remove": "Remove “{{phrase}}”",
+    "never_count": "{{used}} of {{limit}}",
+    "errors": {
+      "days": "Choose a whole number from {{min}} to {{max}}.",
+      "money": "A setting says how to write. A price, a discount or a currency belongs in a quote or in the knowledge answers.",
+      "terms": "A setting says how to write. Payment and cancellation terms belong in the business profile."
     }
   },
   "quote": {
