@@ -1702,6 +1702,8 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::post('email-lessons', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'store'])->middleware('throttle:30,1,crm-email-lessons');
                 Route::put('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'update'])->whereNumber('id');
                 Route::delete('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'destroy'])->whereNumber('id');
+                // A brand's switches for its customer emails: model, effort, length, tone, price policy (EmailSettings, 2026-12-05).
+                Route::match(['get', 'put'], 'email-settings', \App\Http\Controllers\Api\V1\Admin\Crm\EmailSettingsController::class);
                 // The mailbox a brand's customer email is read from (MailConnections, 2026-12-05); reading asks the mail service for its mailboxes.
                 Route::get('mail-connection', [\App\Http\Controllers\Api\V1\Admin\Crm\MailConnectionController::class, 'show'])->middleware('throttle:30,1,crm-mail-connection');
                 Route::put('mail-connection', [\App\Http\Controllers\Api\V1\Admin\Crm\MailConnectionController::class, 'update'])->middleware('throttle:30,1,crm-mail-connection');

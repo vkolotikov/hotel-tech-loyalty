@@ -101,6 +101,9 @@ trait SetsUpCrmWorkspace
         if (! Schema::hasTable('crm_email_lessons')) {
             (require database_path('migrations/2026_12_02_120000_create_crm_email_lessons.php'))->up();
         }
+        if (! Schema::hasTable('crm_email_settings')) {
+            (require database_path('migrations/2026_12_05_120000_create_crm_email_settings.php'))->up();
+        }
         if (! Schema::hasColumn('crm_lead_assistant', 'approved_quote')) {
             (require database_path('migrations/2026_11_25_160000_add_reviewed_email_records.php'))->up();
         }
@@ -383,6 +386,10 @@ trait SetsUpCrmWorkspace
                 $t->boolean('is_active')->default(true);
                 $t->timestamps();
             });
+        }
+        if (!Schema::hasColumn('knowledge_items', 'use_in')) {
+            // An answer's markets, channel, pin and dates (2026-12-05), as the migration itself adds them.
+            (require database_path('migrations/2026_12_05_150000_add_use_controls_to_knowledge_items.php'))->up();
         }
         if (!Schema::hasTable('knowledge_documents')) {
             Schema::create('knowledge_documents', function (Blueprint $t) {

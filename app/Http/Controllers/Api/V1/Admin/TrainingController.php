@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\KnowledgeItem;
 use App\Models\KnowledgeDocument;
 use App\Models\TrainingJob;
+use App\Services\KnowledgeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class TrainingController extends Controller
@@ -41,7 +43,7 @@ class TrainingController extends Controller
     {
         $orgId = $request->user()->organization_id;
 
-        $items = KnowledgeItem::where('organization_id', $orgId)->active()->get();
+        $items = $this->chatAnswers($orgId);
         $docs = KnowledgeDocument::where('organization_id', $orgId)->completed()->get();
 
         $lines = [];
@@ -95,7 +97,7 @@ class TrainingController extends Controller
         $orgId = $request->user()->organization_id;
 
         // Export training data
-        $items = KnowledgeItem::where('organization_id', $orgId)->active()->get();
+        $items = $this->chatAnswers($orgId);
         if ($items->count() < 10) {
             return response()->json(['error' => 'At least 10 active FAQ items are required for fine-tuning'], 422);
         }
@@ -185,6 +187,18 @@ class TrainingController extends Controller
     }
 
     /**
+     * The answers the website's assistant is trained on: active, for the chat or for every channel, and inside
+     * their dates on the venue's day (KnowledgeItem::usableFor through KnowledgeService::forChatTraining). An answer
+     * kept for some markets goes with them in its question.
+     *
+     * @return Collection<int, KnowledgeItem>
+     */
+    private function chatAnswers(int $orgId): Collection
+    {
+        return app(KnowledgeService::class)->forChatTraining(KnowledgeItem::where('organization_id', $orgId)->active(), $orgId);
+    }
+
+    /**
      * Get training data stats.
      */
     public function stats(Request $request): JsonResponse
@@ -192,7 +206,7 @@ class TrainingController extends Controller
         $orgId = $request->user()->organization_id;
 
         return response()->json([
-            'faq_count' => KnowledgeItem::where('organization_id', $orgId)->active()->count(),
+            'faq_count' => $this->chatAnswers($orgId)->count(),
             'document_count' => KnowledgeDocument::where('organization_id', $orgId)->completed()->count(),
             'total_items' => KnowledgeItem::where('organization_id', $orgId)->count(),
             'jobs_count' => TrainingJob::where('organization_id', $orgId)->count(),

@@ -63,7 +63,9 @@
       "only_currency_of_our_prices": "la única moneda de nuestros precios",
       "house_currency": "la moneda de la organización"
     },
-    "history_limited": "Este borrador utiliza una selección del historial registrado."
+    "history_limited": "Este borrador utiliza una selección del historial registrado.",
+    "written_by": "Redactado por {{model}}.",
+    "written_by_effort": "Redactado por {{model}}, razonamiento: {{effort}}."
   },
   "mail": {
     "empty": "Aún no se han registrado correos para este contacto.",
@@ -136,6 +138,106 @@
       "contact": "Una regla no lleva dirección, enlace ni número de teléfono.",
       "full": "La lista está llena. Elimine una regla antes de añadir otra.",
       "known": "Esta regla ya está en la lista."
+    }
+  },
+  "email_settings": {
+    "title": "Asistente de correo",
+    "description": "Cómo se redactan los correos a clientes de esta marca: el modelo, el estilo y las reglas que cumple cada respuesta, propuesta y seguimiento. Los resúmenes y las estrategias no se ven afectados.",
+    "changed": "Cambiados respecto al valor predeterminado: {{n}}",
+    "all_default": "Ajustes predeterminados",
+    "read_only": "Un responsable puede cambiar estos ajustes.",
+    "saved": "Ajustes del asistente de correo guardados",
+    "discard": "Descartar los cambios",
+    "default_mark": "{{name}} · predeterminado",
+    "groups": {
+      "model": "Modelo",
+      "style": "Estilo",
+      "rules": "Precios y seguimiento",
+      "lines": "Sus propias líneas"
+    },
+    "model_label": "Modelo para los correos",
+    "model_tip": "El modelo que redacta respuestas, propuestas y seguimientos. Su plan determina qué modelos se ofrecen.",
+    "model_cost": "{{model}} · aproximadamente {{factor}}× el precio",
+    "effort_label": "Razonamiento antes de escribir",
+    "effort": {
+      "low": "Bajo",
+      "medium": "Medio",
+      "high": "Alto",
+      "xhigh": "Muy alto"
+    },
+    "effort_hint": {
+      "low": "El más rápido y económico. Basta para respuestas cortas y sencillas.",
+      "medium": "Más rápido y económico que el nivel alto.",
+      "high": "Lee todo el hilo con cuidado. La opción habitual.",
+      "xhigh": "El más lento y el que más consume de su saldo de IA. Para hilos largos y difíciles."
+    },
+    "effort_name": {
+      "low": "bajo",
+      "medium": "medio",
+      "high": "alto",
+      "xhigh": "muy alto"
+    },
+    "speed_label": "Velocidad",
+    "speed": {
+      "fast": "Rápida",
+      "standard": "Estándar"
+    },
+    "speed_hint": {
+      "fast": "El proveedor de IA lo atiende primero, al doble del precio por token.",
+      "standard": "Precio normal. Un borrador puede tardar más en horas de mucha demanda."
+    },
+    "length_label": "Extensión",
+    "length_tip": "Una respuesta a una sola pregunta y un seguimiento siguen siendo breves, elija lo que elija aquí.",
+    "length": {
+      "as_instructed": "Según la tarea y sus instrucciones",
+      "brief": "Breve · {{from}}–{{to}} palabras",
+      "standard": "Estándar · {{from}}–{{to}} palabras",
+      "detailed": "Detallado · {{from}}–{{to}} palabras"
+    },
+    "formality_label": "Tono",
+    "formality": {
+      "as_customer": "Como el cliente",
+      "formal": "Formal",
+      "neutral": "Neutro",
+      "friendly": "Cercano"
+    },
+    "greeting_label": "Saludo",
+    "greeting": {
+      "as_customer": "Como el cliente",
+      "first_name": "Nombre de pila",
+      "title_surname": "Tratamiento y apellido"
+    },
+    "language_label": "Idioma",
+    "language_tip": "Con un idioma fijo, todos los correos de esta marca se redactan en él, sea cual sea el idioma en que escriba el cliente.",
+    "language_customer": "El idioma del cliente",
+    "price_policy_label": "Precios en un correo",
+    "price_policy_tip": "Cada borrador se comprueba con esta regla y se retira el importe que no permita. Un presupuesto aprobado y el comentario de un responsable sobre el borrador cuentan siempre.",
+    "price_policy": {
+      "state_supported": "Indicar un precio que nuestro conocimiento respalde",
+      "link_only": "Enlazar la página de precios, sin precio de lista",
+      "manager_only": "Solo un precio de un responsable o de un presupuesto aprobado"
+    },
+    "follow_up_label": "Seguimiento pendiente tras (días)",
+    "follow_up_tip": "La antigüedad que debe tener nuestro último mensaje antes de que se redacte un seguimiento. Si lo pide antes, el asistente indica que es demasiado pronto.",
+    "open_points_label": "Puntos pendientes mencionados",
+    "open_points_tip": "Si queda más pendiente, el correo menciona este número de puntos e indica que el resto llegará después. La lista completa queda para usted.",
+    "closing_label": "Línea de cierre",
+    "closing_tip": "Se añade tal cual como última línea de cada correo. Su programa de correo añade la firma debajo.",
+    "closing_placeholder": "Por ejemplo: Quedamos a la espera de su respuesta.",
+    "mention_label": "Mencionar siempre",
+    "mention_tip": "El asistente lo incluye donde encaje, por ejemplo un enlace a sus trabajos. Los precios y las condiciones van en las respuestas de conocimiento.",
+    "mention_placeholder": "Por ejemplo: nuestros trabajos recientes están en …",
+    "never_label": "No decir nunca",
+    "never_tip": "Palabras o expresiones que el asistente debe evitar. Si un borrador usa alguna, se le avisa. El correo nunca se modifica sin que usted lo sepa.",
+    "never_placeholder": "Añada una palabra o expresión",
+    "never_remove": "Quitar «{{phrase}}»",
+    "never_count": "{{used}} de {{limit}}",
+    "errors": {
+      "not_in_plan": "Su plan no incluye este modelo. Elija otro.",
+      "money": "Un ajuste indica cómo escribir. Un precio, un descuento o una moneda van en un presupuesto o en las respuestas de conocimiento.",
+      "terms": "Un ajuste indica cómo escribir. Las condiciones de pago y de cancelación van en el perfil de la empresa.",
+      "phrase_known": "Esta expresión ya está en la lista.",
+      "phrase_full": "La lista está llena. Quite una expresión antes de añadir otra."
     }
   },
   "quote": {

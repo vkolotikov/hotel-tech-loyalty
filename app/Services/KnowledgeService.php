@@ -8,6 +8,7 @@ use App\Models\KnowledgeDocument;
 use App\Models\KnowledgeItem;
 use App\Models\Organization;
 use App\Scopes\BrandScope;
+use App\Services\Appointments\VenueClock;
 use App\Services\Crm\SalesProfile;
 use App\Services\Crm\SalesQuestionSearch;
 use App\Services\Integrations\FdsBuilderKnowledge;
@@ -94,7 +95,7 @@ class KnowledgeService
     {
         $brand = $this->resolveBrand($orgId, $brandId);
 
-        return $this->rankedItems($this->items($orgId, $brand), $this->words($query), $limit, $brand);
+        return $this->ranked($this->usable($orgId, $brand, KnowledgeItem::USE_CHAT), $this->words($query), $limit, $brand);
     }
 
     private function resolveBrand(int $orgId, ?int $id): ?Brand
@@ -103,7 +104,12 @@ class KnowledgeService
         return $id === null ? null : Brand::query()->where('organization_id', $orgId)->findOrFail($id);
     }
 
-    /** @return Builder<KnowledgeItem> */
+    /**
+     * The brand's library as it is kept: every active answer. A reader that hands an answer to a customer, a draft
+     * or a model takes it from usable(), never from here.
+     *
+     * @return Builder<KnowledgeItem>
+     */
     private function items(int $orgId, ?Brand $brand): Builder
     {
         return KnowledgeItem::withoutGlobalScope(BrandScope::class)->where('organization_id', $orgId)
@@ -112,6 +118,78 @@ class KnowledgeService
                 ->orWhere('source_key', 'not like', FdsBuilderKnowledge::PREFIX.'%')
                 ->orWhere('source_checked_at', '>=', now()->subHours(FdsBuilderKnowledge::FRESH_HOURS))))
             ->active();
+    }
+
+    /**
+     * The answers a reader may use, by the one rule (KnowledgeItem::usableFor, owner 2026-12-05): its channel, the
+     * market when one is known, and the venue's day.
+     *
+     * @return array{sure: Builder<KnowledgeItem>, labelled: ?Builder<KnowledgeItem>, markets: array<int, list<string>>}
+     */
+    private function usable(int $orgId, ?Brand $brand, string $channel, ?string $market = null): array
+    {
+        return KnowledgeItem::usableFor($this->items($orgId, $brand), $channel, $market, VenueClock::today($orgId));
+    }
+
+    /**
+     * Ranked answers for a reader: from those sure to be for it and, only when none of them matches, from the
+     * answers that name markets while the market is not known, each with its markets in its title.
+     *
+     * @param array{sure: Builder<KnowledgeItem>, labelled: ?Builder<KnowledgeItem>, markets: array<int, list<string>>} $use
+     */
+    private function ranked(array $use, array $words, int $limit, ?Brand $brand = null): Collection
+    {
+        $items = $this->rankedItems(clone $use['sure'], $words, $limit, $brand);
+        if ($items->isNotEmpty() || ! $use['labelled']) {
+            return $items;
+        }
+
+        return $this->relabelled($this->rankedItems(clone $use['labelled'], $words, $limit, $brand), $use['markets']);
+    }
+
+    /**
+     * In memory only: each title names the answer's markets, and the row is left clean, so nothing saves the label.
+     *
+     * @param Collection<int, KnowledgeItem> $items
+     * @param array<int, list<string>> $markets
+     * @return Collection<int, KnowledgeItem>
+     */
+    private function relabelled(Collection $items, array $markets): Collection
+    {
+        return $items->each(function (KnowledgeItem $item) use ($markets) {
+            $item->setAttribute('question', KnowledgeItem::labelled((string) $item->question, $markets[$item->id] ?? []));
+            $item->syncOriginalAttribute('question');
+        });
+    }
+
+    /**
+     * What the website's assistant may be trained on, from a library the caller scoped: the same rule, with no
+     * market known, so an answer for some markets goes with them in its title.
+     *
+     * @param Builder<KnowledgeItem> $library
+     * @return Collection<int, KnowledgeItem>
+     */
+    public function forChatTraining(Builder $library, int $orgId): Collection
+    {
+        return $this->everyUsable($library, $orgId, KnowledgeItem::USE_CHAT);
+    }
+
+    /**
+     * Every answer of a library the caller scoped that a reader without a question and without a market may use,
+     * by the one rule: for its channel (KnowledgeItem::USE_ALL for a reader that serves them all, such as the
+     * Content planner) and inside its dates on the venue's day. No question is asked here, so there is nothing
+     * for an answer kept for some markets to be the last resort of: it is handed over after the others, with its
+     * markets in its title, and the reader sees whom it is for.
+     *
+     * @param Builder<KnowledgeItem> $library the caller's own scope, order and relations; consumed
+     * @return Collection<int, KnowledgeItem>
+     */
+    public function everyUsable(Builder $library, int $orgId, string $channel): Collection
+    {
+        $use = KnowledgeItem::usableFor($library, $channel, null, VenueClock::today($orgId));
+        $items = $use['sure']->get();
+
+        return $use['labelled'] ? $items->concat($this->relabelled($use['labelled']->get(), $use['markets']))->values() : $items;
     }
 
     private function words(string $query): array
@@ -195,7 +273,9 @@ class KnowledgeService
         $sources = [];
         $remaining = 80000;
         // Prices stay in the live source. A profile captured today must not turn them into permanent company facts.
-        $base = $this->items((int) $brand->organization_id, $brand)
+        // The profile serves every channel and every market, so it is drawn only from answers that do (and whose
+        // dates hold): one for the chat alone, for emails alone or for some markets is no company fact.
+        $base = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_ALL)['sure']
             ->when(FdsBuilderKnowledge::owns($brand), fn ($q) => $q->where(fn ($q) => $q->whereNull('source_key')
                 ->orWhere('source_key', 'not like', FdsBuilderKnowledge::PREFIX.'%')));
         $items = $this->rankedItems($base, [], 80);
@@ -222,22 +302,28 @@ class KnowledgeService
         return (bool) preg_match('/(?<![\pL\d-])'.preg_quote($id, '/').'(?![\pL\d-])/iu', $text);
     }
 
-    public function forSalesQuestions(Brand $brand, array $plan): array
+    /**
+     * @param ?string $market the enquiry's market (EmailPricing::market), null when it is not known
+     */
+    public function forSalesQuestions(Brand $brand, array $plan, ?string $market = null): array
     {
         $orgId = (int) $brand->organization_id;
         $terms = collect($plan['questions'])->map(fn ($q) => implode(' ', [$q['need'], $q['search'], $q['alternate'], $q['price_subject'] ?? '']))->implode(' ');
+        $use = $this->usable($orgId, $brand, KnowledgeItem::USE_EMAIL, $market);
 
-        return (new SalesQuestionSearch)->retrieve($plan, $this->salesItems($brand, $terms),
-            $this->documents($orgId, $brand), $this->tokeniseQuery(...));
+        return (new SalesQuestionSearch)->retrieve($plan, $this->salesItems($use['sure'], $brand, $terms),
+            $this->documents($orgId, $brand), $this->tokeniseQuery(...),
+            $use['labelled'] ? $this->salesItems($use['labelled'], $brand, $terms) : null, $use['markets']);
     }
 
     /**
      * Pen engraving, packaging and shipping have their own builder tariff.
+     *
+     * @param Builder<KnowledgeItem> $items
      * @return Builder<KnowledgeItem>
      */
-    private function salesItems(Brand $brand, string $terms): Builder
+    private function salesItems(Builder $items, Brand $brand, string $terms): Builder
     {
-        $items = $this->items((int) $brand->organization_id, $brand);
         if (FdsBuilderKnowledge::owns($brand) && preg_match('/(?:\bcards?\b|kaart|visiit|cartes?\b|tarjet|karte|карт)/iu', $terms)
             && ! preg_match('/\b(?:pens?|parker|jotter|sonnet|stylo\pL*|kugelschreiber\pL*|bol[ií]grafo\pL*|ручк\pL*|pastapliiats\pL*)\b/iu', $terms)) {
             $items->where(fn ($q) => $q->whereNull('source_key')->orWhereNotLike('source_key', FdsBuilderKnowledge::PREFIX.'pens.%'));
@@ -250,42 +336,85 @@ class KnowledgeService
      * What the brand's library calls things, for a search that must use its words.
      * @return list<string>
      */
-    public function salesTitles(Brand $brand, int $limit = 60): array
+    public function salesTitles(Brand $brand, int $limit = 60, ?string $market = null): array
     {
-        return $this->items((int) $brand->organization_id, $brand)->orderByDesc('priority')->orderBy('id')->limit($limit)
-            ->pluck('question')->map(fn ($title) => mb_substr(trim((string) $title), 0, 90))->filter()->unique()->values()->all();
+        $use = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_EMAIL, $market);
+        $titles = fn (Builder $items, int $most) => $items->orderByDesc('priority')->orderBy('id')->limit($most)->pluck('question');
+        $found = $titles($use['sure'], $limit);
+        // With no market known an answer for some markets may still be the one handed over: its words are search words too.
+        if ($use['labelled'] && $found->count() < $limit) {
+            $found = $found->concat($titles($use['labelled'], $limit - $found->count()));
+        }
+
+        return $found->map(fn ($title) => mb_substr(trim((string) $title), 0, 90))->filter()->unique()->values()->all();
     }
 
     /**
      * Every currency the brand's current answers price in, most used first: the price list as a whole, whatever
-     * one search returns (EmailPricing::settle).
+     * one search returns (EmailPricing::settle). With the enquiry's market it is the price list for that market:
+     * only the answers an email to it may use are counted, so a list kept for another market is no price for this
+     * one. With no market known every answer an email may use counts, scoped or not.
      *
      * @return list<string>
      */
-    public function priceCurrencies(Brand $brand, ?string $house): array
+    public function priceCurrencies(Brand $brand, ?string $house, ?string $market = null): array
     {
-        return \App\Services\Crm\EmailPricing::listed(
-            $this->items((int) $brand->organization_id, $brand)->pluck('answer')->implode("\n"), $house);
+        $use = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_EMAIL, $market);
+        $answers = $use['sure']->pluck('answer');
+        if ($use['labelled']) {
+            $answers = $answers->concat($use['labelled']->pluck('answer'));
+        }
+
+        return \App\Services\Crm\EmailPricing::listed($answers->implode("\n"), $house);
     }
 
-    /** Match exact model references first, then rank relevant brand answers and document passages. */
-    public function forSales(string $query, Brand $brand): array
+    /** How many answers every email draft is handed, and how much of each. */
+    private const PINNED = 5;
+
+    private const PINNED_LENGTH = 1200;
+
+    /**
+     * The answers a manager pinned (`always_in_emails`), added to what a search found for an email draft: usable
+     * for the enquiry's market by the same rule, five at most by priority, each cut to 1,200 characters, and none
+     * the search already returned. They are current answers of the brand like any other, so the price check and
+     * the terms guard read them as they read the rest. With no market known only the pinned answers that name no
+     * market are added: no question asked for the others.
+     *
+     * @param array<string, mixed> $knowledge what a search returned (forSales, forSalesQuestions): its `answers` grow
+     * @return array<string, mixed>
+     */
+    public function withPinned(array $knowledge, Brand $brand, ?string $market = null): array
     {
-        $query = mb_strtolower(mb_substr($query, 0, 8000));
-        preg_match_all('/(?<![\pL\d-])(?=[\pL\d.-]{1,40}(?![\pL\d.-]))(?=[\pL\d.-]*\d)\pL[\pL\d]*(?:[-.][\pL\d]+)*(?![\pL\d-])/u', $query, $matches);
-        $ids = array_slice(array_unique($matches[0]), 0, 12);
-        $words = $this->words($query);
-        foreach ([
-            ['pricing', 'price', 'tarif', 'precio', 'prix', 'preis', 'цена'],
-            ['shipping', 'delivery', 'livraison', 'entrega', 'versand', 'доставка'],
-            ['sample', 'échantillon', 'muestra', 'muster', 'образец'],
-            ['invoice', 'facture', 'factura', 'rechnung', 'счёт'],
-        ] as $terms) {
-            if (array_intersect($words, $terms)) {
-                $words = array_values(array_unique([...$words, ...$terms]));
+        $use = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_EMAIL, $market);
+        $have = array_flip(array_column($knowledge['answers'], 'id'));
+        $pinned = $use['sure']->where('always_in_emails', true)->orderByDesc('priority')->orderBy('id')
+            ->limit(self::PINNED + count($have))->get();
+        $added = 0;
+        foreach ($pinned as $item) {
+            if (isset($have['faq-'.$item->id])) {
+                continue;
+            }
+            $knowledge['answers'][] = ['id' => 'faq-'.$item->id, 'kind' => 'pinned_brand_answer',
+                'question' => mb_substr((string) $item->question, 0, 500), 'answer' => mb_substr((string) $item->answer, 0, self::PINNED_LENGTH),
+                'updated' => $item->source_checked_at ?? $item->updated_at?->toDateString()];
+            if (++$added === self::PINNED) {
+                break;
             }
         }
-        $base = $this->salesItems($brand, $query);
+
+        return $knowledge;
+    }
+
+    /**
+     * The answers of one set that the pooled search matches: those naming a model reference exactly, then the ranked ones.
+     *
+     * @param Builder<KnowledgeItem> $base left as it was: read through copies
+     * @param list<string> $ids
+     * @param list<string> $words
+     * @return Collection<int, KnowledgeItem>
+     */
+    private function salesMatches(Builder $base, array $ids, array $words, Brand $brand): Collection
+    {
         $matched = $words ? $this->rankedItems(clone $base, $words, 12, $brand) : collect();
         $exact = collect();
         if ($ids) {
@@ -304,14 +433,50 @@ class KnowledgeService
                 }
             }
         }
-        $items = $exact->concat($matched)->unique('id');
+
+        return $exact->concat($matched)->unique('id');
+    }
+
+    /**
+     * Match exact model references first, then rank relevant brand answers and document passages.
+     *
+     * @param ?string $market the enquiry's market (EmailPricing::market), null when it is not known
+     */
+    public function forSales(string $query, Brand $brand, ?string $market = null): array
+    {
+        $query = mb_strtolower(mb_substr($query, 0, 8000));
+        preg_match_all('/(?<![\pL\d-])(?=[\pL\d.-]{1,40}(?![\pL\d.-]))(?=[\pL\d.-]*\d)\pL[\pL\d]*(?:[-.][\pL\d]+)*(?![\pL\d-])/u', $query, $matches);
+        $ids = array_slice(array_unique($matches[0]), 0, 12);
+        $words = $this->words($query);
+        foreach ([
+            ['pricing', 'price', 'tarif', 'precio', 'prix', 'preis', 'цена'],
+            ['shipping', 'delivery', 'livraison', 'entrega', 'versand', 'доставка'],
+            ['sample', 'échantillon', 'muestra', 'muster', 'образец'],
+            ['invoice', 'facture', 'factura', 'rechnung', 'счёт'],
+        ] as $terms) {
+            if (array_intersect($words, $terms)) {
+                $words = array_values(array_unique([...$words, ...$terms]));
+            }
+        }
+        $use = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_EMAIL, $market);
+        $base = $this->salesItems($use['sure'], $brand, $query);
+        // The answers that name markets, while this enquiry's is not known: only where nothing else matches.
+        $others = $use['labelled'] ? $this->salesItems($use['labelled'], $brand, $query) : null;
+        $items = $this->salesMatches($base, $ids, $words, $brand);
+        if ($items->isEmpty() && $others) {
+            $items = $this->salesMatches($others, $ids, $words, $brand);
+        }
         if ($items->isEmpty() && ! $ids) {
             $items = $this->rankedItems($base, [], 4);
+            if ($items->isEmpty() && $others) {
+                $items = $this->rankedItems($others, [], 4);
+            }
         }
         $answers = [];
         $remaining = 22000;
         foreach ($items->take(12) as $item) {
-            $question = mb_substr((string) $item->question, 0, 500);
+            // One that names markets says so after its title, added once the title is cut: a long title never loses it.
+            $question = KnowledgeItem::labelled(mb_substr((string) $item->question, 0, 500), $use['markets'][$item->id] ?? []);
             $answer = mb_substr((string) $item->answer, 0, 4500);
             $length = mb_strlen($question) + mb_strlen($answer);
             if ($remaining < 1) {
@@ -328,14 +493,19 @@ class KnowledgeService
         return ['answers' => $answers, 'documents' => $this->excerpts(array_unique([...$ids, ...$words]), (int) $brand->organization_id, $brand, $ids)];
     }
 
-    public function getKnowledgeContext(string $query, int $orgId, ?int $brandId = null, bool $countUse = true): string
+    /**
+     * What an assistant answers a visitor from. `$channel` says who reads it: the website's assistant, which
+     * answers by itself (the default), or KnowledgeItem::USE_EMAIL for a draft a person sends (the inbox's
+     * ReplyDrafter). Neither knows the visitor's market, so an answer for some markets is used only when no other
+     * matches, with its markets in its title.
+     */
+    public function getKnowledgeContext(string $query, int $orgId, ?int $brandId = null, bool $countUse = true, string $channel = KnowledgeItem::USE_CHAT): string
     {
         $brand = $this->resolveBrand($orgId, $brandId);
-        $base = $this->items($orgId, $brand);
         $words = $this->words($query);
-        $items = $this->rankedItems(clone $base, $words, 5, $brand);
+        $items = $this->ranked($this->usable($orgId, $brand, $channel), $words, 5, $brand);
         if ($countUse && $items->isNotEmpty()) {
-            $base->whereKey($items->pluck('id')->all())->increment('use_count');
+            $this->items($orgId, $brand)->whereKey($items->pluck('id')->all())->increment('use_count');
         }
 
         $parts = [];

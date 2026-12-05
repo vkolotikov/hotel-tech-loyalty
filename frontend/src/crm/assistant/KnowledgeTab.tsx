@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useBoot } from '../CrmProvider'
 import { currentBrand } from '../lib/brand'
 import { KnowledgeBrandPicker } from '../shell/KnowledgeBrandPicker'
-import { BookOpen, FileText, FolderOpen, ListFilter, Pencil, Plus, Sparkles, Tag, Trash2 } from 'lucide-react'
+import { BookOpen, CalendarClock, CalendarX, FileText, FolderOpen, Globe, ListFilter, Mail, MessageCircle, Pencil, Pin, Plus, Sparkles, Tag, Trash2 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { get, send } from '../lib/api'
 import { count } from '../lib/format'
@@ -20,17 +20,19 @@ import { useToast } from '../ui/Toast'
 import { FilterChip, Toolbar } from '../ui/Toolbar'
 import { DocumentsCard } from './KnowledgeDocuments'
 import { CategoryDialog, ExtractPanel, ItemPanel } from './KnowledgeForms'
-import { activeFilters, categoryFilterOf, filterItems, itemCounts, type CategoryFilter } from './knowledge'
+import { activeFilters, answerMarks, categoryFilterOf, dayOf, expiredCount, filterItems, itemCounts, marketName, marketsLabel, readList, type CategoryFilter } from './knowledge'
 import { SectionedForm, type FormPart } from '../settings/formKit'
 import type { KnowledgePart } from './lists'
 import { AiButton, IconButton, ReadOnlyNote } from './parts'
 import { KNOWLEDGE_KEY, knowledgeChanged } from './queries'
-import type { KnowledgeCategory, KnowledgeDocument, KnowledgeItem } from './types'
+import type { KnowledgeCategory, KnowledgeControls, KnowledgeDocument, KnowledgeItem, KnowledgeList } from './types'
 
 /**
  * What the assistant answers from (knowledge/*): the answers with a toolbar (search, category, add, draft from a text),
  * then the categories and the documents, each in its own card. A manager adds, edits and deletes; the AI drafts
  * answers from pasted text, reviewed before they are added. A category's row shows its answers in the list above.
+ * An answer's row says what its controls hold (its markets, the one channel it is kept for, the pin, dates that
+ * passed or have not begun), and the answers whose last day passed can be shown alone.
  */
 type KnowledgeTabProps = { canManage: boolean; part: KnowledgePart; onPart: (next: KnowledgePart) => void }
 
@@ -53,19 +55,23 @@ export function KnowledgeTab(props: KnowledgeTabProps) {
 
 function KnowledgeLibrary({ canManage, part, onPart }: KnowledgeTabProps) {
   const { t } = useTranslation()
-  const items = useQuery({ queryKey: [...KNOWLEDGE_KEY, 'items'], queryFn: () => get<KnowledgeItem[]>('knowledge/items') })
+  // With what the answer form offers (the countries, how many, the channels): `controls=1`. Read by readList().
+  const answers = useQuery({ queryKey: [...KNOWLEDGE_KEY, 'items'], queryFn: () => get<KnowledgeItem[] | KnowledgeList>('knowledge/items?controls=1') })
+  const { items, controls } = useMemo(() => readList(answers.data), [answers.data])
   const categories = useQuery({ queryKey: [...KNOWLEDGE_KEY, 'categories'], queryFn: () => get<KnowledgeCategory[]>('knowledge/categories') })
   const documents = useQuery({ queryKey: [...KNOWLEDGE_KEY, 'documents'], queryFn: () => get<KnowledgeDocument[]>('knowledge/documents') })
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<CategoryFilter>(null)
+  const [expiredOnly, setExpiredOnly] = useState(false)
 
   const showCategory = (id: number) => {
     setCategory(id)
     setSearch('')
+    setExpiredOnly(false)
     onPart('answers')
   }
   const parts: FormPart<KnowledgePart>[] = [
-    { key: 'answers', icon: BookOpen, tone: 'accent', title: t('crm.assistant.knowledge.answers', 'Answers'), badge: items.data?.length },
+    { key: 'answers', icon: BookOpen, tone: 'accent', title: t('crm.assistant.knowledge.answers', 'Answers'), badge: answers.data ? items.length : undefined },
     { key: 'categories', icon: FolderOpen, tone: 'pending', title: t('crm.assistant.knowledge.categories', 'Categories'), badge: categories.data?.length },
     { key: 'documents', icon: FileText, tone: 'progress', title: t('crm.assistant.knowledge.documents', 'Documents'), badge: documents.data?.length },
   ]
@@ -75,9 +81,10 @@ function KnowledgeLibrary({ canManage, part, onPart }: KnowledgeTabProps) {
       {!canManage && <ReadOnlyNote />}
       <SectionedForm label={t('crm.assistant.knowledge.parts', 'Parts of the knowledge')} idPrefix="assistant-knowledge" parts={parts} value={part} onChange={onPart} next={false}>
         {part === 'answers' && (
-          <QueryState loading={items.isLoading} error={items.error} onRetry={() => { void items.refetch() }}>
-            <AnswersSection items={items.data ?? []} categories={categories.data ?? []} canManage={canManage}
-              search={search} setSearch={setSearch} category={category} setCategory={setCategory} />
+          <QueryState loading={answers.isLoading} error={answers.error} onRetry={() => { void answers.refetch() }}>
+            <AnswersSection items={items} controls={controls} categories={categories.data ?? []} canManage={canManage}
+              search={search} setSearch={setSearch} category={category} setCategory={setCategory}
+              expiredOnly={expiredOnly} setExpiredOnly={setExpiredOnly} />
           </QueryState>
         )}
         {part === 'categories' && (
@@ -95,14 +102,17 @@ function KnowledgeLibrary({ canManage, part, onPart }: KnowledgeTabProps) {
   )
 }
 
-function AnswersSection({ items, categories, canManage, search, setSearch, category, setCategory }: {
+function AnswersSection({ items, controls, categories, canManage, search, setSearch, category, setCategory, expiredOnly, setExpiredOnly }: {
   items: KnowledgeItem[]
+  controls: KnowledgeControls | null
   categories: KnowledgeCategory[]
   canManage: boolean
   search: string
   setSearch: (v: string) => void
   category: CategoryFilter
   setCategory: (v: CategoryFilter) => void
+  expiredOnly: boolean
+  setExpiredOnly: (v: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
@@ -110,9 +120,10 @@ function AnswersSection({ items, categories, canManage, search, setSearch, categ
   const [editing, setEditing] = useState<KnowledgeItem | 'new' | null>(null)
   const [extracting, setExtracting] = useState(false)
   const [deleting, setDeleting] = useState<KnowledgeItem | null>(null)
-  const shown = useMemo(() => filterItems(items, search, category), [items, search, category])
-  const filters = activeFilters(search, category, categories)
+  const shown = useMemo(() => filterItems(items, search, category, expiredOnly), [items, search, category, expiredOnly])
+  const filters = activeFilters(search, category, categories, expiredOnly)
   const counts = itemCounts(items)
+  const expired = expiredCount(items)
   const lang = i18n.language
 
   const remove = useMutation({
@@ -123,23 +134,35 @@ function AnswersSection({ items, categories, canManage, search, setSearch, categ
 
   const addButton = <Button onClick={() => setEditing('new')}><Plus size={15} aria-hidden />{t('crm.assistant.knowledge.add', 'Add an answer')}</Button>
   const draftButton = <AiButton onClick={() => setExtracting(true)}><Sparkles size={15} aria-hidden />{t('crm.assistant.knowledge.extract', 'Draft from a text')}</AiButton>
-  const clear = () => { setSearch(''); setCategory(null) }
+  const clear = () => { setSearch(''); setCategory(null); setExpiredOnly(false) }
+  const removeFilter = (key: 'search' | 'category' | 'expired') => {
+    if (key === 'search') setSearch('')
+    else if (key === 'category') setCategory(null)
+    else setExpiredOnly(false)
+  }
 
   return (
     <div className="space-y-3">
       {items.length > 0 && (
         <Toolbar
           actions={canManage ? <>{draftButton}{addButton}</> : undefined}
-          chips={filters.length > 0 ? (
+          chips={filters.length > 0 || expired > 0 ? (
             <>
               {filters.map(f => (
                 <FilterChip key={f.key} removeLabel={t('crm.assistant.knowledge.remove_filter', 'Remove the filter')}
                   label={f.key === 'search'
                     ? t('crm.assistant.knowledge.chip_search', 'Search: {{value}}', { value: f.value })
-                    : f.value ? t('crm.assistant.knowledge.chip_category', 'Category: {{value}}', { value: f.value }) : t('crm.assistant.knowledge.no_category', 'No category')}
-                  onRemove={() => (f.key === 'search' ? setSearch('') : setCategory(null))} />
+                    : f.key === 'expired' ? t('crm.assistant.knowledge.expired', 'Expired')
+                      : f.value ? t('crm.assistant.knowledge.chip_category', 'Category: {{value}}', { value: f.value }) : t('crm.assistant.knowledge.no_category', 'No category')}
+                  onRemove={() => removeFilter(f.key)} />
               ))}
-              <button type="button" onClick={clear} className="rounded-full px-2 py-0.5 text-xs font-medium text-a-accent-text hover:underline">{t('crm.assistant.knowledge.clear', 'Clear all')}</button>
+              {expired > 0 && !expiredOnly && (
+                <button type="button" aria-pressed={false} onClick={() => setExpiredOnly(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-a-border bg-a-surface px-2.5 py-0.5 text-xs text-a-text-2 hover:border-a-text-2/40 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent">
+                  <CalendarX size={12} aria-hidden />{t('crm.assistant.knowledge.show_expired', 'Expired: {{count}}', { count: expired })}
+                </button>
+              )}
+              {filters.length > 0 && <button type="button" onClick={clear} className="rounded-full px-2 py-0.5 text-xs font-medium text-a-accent-text hover:underline">{t('crm.assistant.knowledge.clear', 'Clear all')}</button>}
             </>
           ) : undefined}>
           <SearchInput className="min-w-0 sm:flex-1 sm:basis-56" label={t('crm.assistant.knowledge.search', 'Search questions and answers')} value={search} onChange={setSearch} />
@@ -192,6 +215,7 @@ function AnswersSection({ items, categories, canManage, search, setSearch, categ
                         </span>
                       )}
                     </p>
+                    <AnswerMarks item={item} />
                   </div>
                   <div role="cell" className="flex min-w-0 flex-1 items-center gap-2 md:block">
                     {item.category
@@ -218,7 +242,7 @@ function AnswersSection({ items, categories, canManage, search, setSearch, categ
         )}
       </Card>
 
-      {editing && <ItemPanel item={editing === 'new' ? null : editing} categories={categories} onClose={() => setEditing(null)} />}
+      {editing && <ItemPanel item={editing === 'new' ? null : editing} categories={categories} controls={controls} onClose={() => setEditing(null)} />}
       {extracting && <ExtractPanel categories={categories} onClose={() => setExtracting(false)} />}
       {deleting && (
         <Confirm title={t('crm.assistant.knowledge.delete_title', 'Delete this answer?')} confirm={t('crm.common.delete', 'Delete')} busy={remove.isPending}
@@ -227,6 +251,51 @@ function AnswersSection({ items, categories, canManage, search, setSearch, categ
         </Confirm>
       )}
     </div>
+  )
+}
+
+/**
+ * What an answer's controls hold, as small pills under it: the markets it is for, the one channel it is kept for,
+ * the pin, and dates that passed or have not begun. Which pills is knowledge.ts's (answerMarks); nothing shows for
+ * an answer with no control set.
+ */
+function AnswerMarks({ item }: { item: KnowledgeItem }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const marks = answerMarks(item)
+  if (marks.length === 0) return null
+  const markets = item.markets ?? []
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-1.5">
+      {marks.map(mark => {
+        switch (mark) {
+          case 'markets':
+            return (
+              <Pill key={mark} tone="accent" title={t('crm.assistant.knowledge.for_markets', 'Markets: {{markets}}', { markets: markets.map(code => marketName(code, lang)).join(', ') })}>
+                <Globe size={11} aria-hidden className="shrink-0" /><span className="truncate">{marketsLabel(markets, lang)}</span>
+              </Pill>
+            )
+          case 'email_only':
+            return <Pill key={mark} tone="progress"><Mail size={11} aria-hidden className="shrink-0" />{t('crm.assistant.knowledge.emails_only', 'Emails only')}</Pill>
+          case 'chat_only':
+            return <Pill key={mark} tone="progress"><MessageCircle size={11} aria-hidden className="shrink-0" />{t('crm.assistant.knowledge.chat_only', 'Chat only')}</Pill>
+          case 'pinned':
+            return <Pill key={mark} tone="success"><Pin size={11} aria-hidden className="shrink-0" />{t('crm.assistant.knowledge.in_every_email', 'In every email')}</Pill>
+          case 'expired':
+            return (
+              <Pill key={mark} tone="danger" title={t('crm.assistant.knowledge.until_day', 'Valid until {{day}}', { day: dayOf(item.valid_until, lang) })}>
+                <CalendarX size={11} aria-hidden className="shrink-0" />{t('crm.assistant.knowledge.expired', 'Expired')}
+              </Pill>
+            )
+          default:
+            return (
+              <Pill key={mark} tone="pending" title={t('crm.assistant.knowledge.from_day', 'Valid from {{day}}', { day: dayOf(item.valid_from, lang) })}>
+                <CalendarClock size={11} aria-hidden className="shrink-0" />{t('crm.assistant.knowledge.upcoming', 'Upcoming')}
+              </Pill>
+            )
+        }
+      })}
+    </p>
   )
 }
 

@@ -101,16 +101,23 @@ final class LeadAssistantContext
         $continues = $target !== null && (collect($email['messages'])->contains('direction', 'to_customer')
             || collect($whatsapp['messages'])->contains('direction', 'outbound')
             || collect($activities)->contains(fn ($row) => $row['direction'] === 'outbound' && in_array($row['kind'], ['email', 'chat'], true)));
+        // The market this enquiry belongs to decides which answers it may be handed (KnowledgeItem::usableFor):
+        // an answer kept for other markets is not read, searched or counted for it.
+        $market = EmailPricing::market($lead, $guest);
         $phrases = $answering ? $this->planner->phrases($org, $brand, $user, trim($focus."\n".($target['subject'] ?? '')."\n".$requestText),
-            $recorded, $feature, $continues) : [];
+            $recorded, $feature, $continues, $market) : [];
         // With the topics named, each is looked up on its own and weighed by how rare its words are in this
         // library: one pooled search matched "cards" and "price" in every answer and crowded an ordinary card
         // enquiry with reseller, membership and digital-profile answers (audit 2026-12-01).
         $needsPlan = $answering && ($phrases || EmailQuestionPlan::needed($requestText.' '.$focus));
         $knowledge = $needsPlan
             ? $this->knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($focus."\n".$requestText,
-                trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases))
-            : $this->knowledge->forSales(implode("\n", [...$phrases, $topic]), $brand);
+                trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases), $market)
+            : $this->knowledge->forSales(implode("\n", [...$phrases, $topic]), $brand, $market);
+        if ($draft) {
+            // What a manager pinned for every email of the brand, whatever the search returned.
+            $knowledge = $this->knowledge->withPinned($knowledge, $brand, $market);
+        }
         $company = Arr::only($customer->fields ?? [], array_keys(BusinessProfile::definitions()));
         $research = $draft ? BusinessProfile::sourcedDiscovery($customer, $company) : [];
         $enquiry = $lead->only([
@@ -161,10 +168,12 @@ final class LeadAssistantContext
                 // What the record and the whole captured conversation say about money (email drafts only).
                 // With the currencies of the brand's whole price list, so the enquiry's currency never turns on one search.
                 ...($draft ? ['pricing' => [...EmailPricing::evidence($lead, $guest, $org, $email['messages'], $whatsapp['messages'], $activities),
-                    'listed_currencies' => $this->knowledge->priceCurrencies($brand, PortalBootstrap::currency($org) ?: null)]] : []),
+                    'listed_currencies' => $this->knowledge->priceCurrencies($brand, PortalBootstrap::currency($org) ?: null, $market)]] : []),
                 'chatbot_guidance' => $behavior->exists ? $behavior->only(['identity', 'goal', 'tone', 'core_rules', 'custom_instructions', 'sales_style']) : [],
                 // What a manager's comments on earlier drafts taught the writer, for every customer of this brand.
                 ...($draft ? ['email_lessons' => $lessons = EmailLessons::forWriter($brand)] : []),
+                // The brand's own switches for its emails (EmailSettings): every key, the default where nothing was set.
+                ...($draft ? ['email_settings' => EmailSettings::forWriter($brand, $org)] : []),
                 'content_planner_fields' => array_values(array_diff(array_keys((array) $profile['inherited']), array_keys((array) $profile['manual']))),
                 'reviewed_strategies' => array_map(fn ($strategy) => $strategy['body'], $reviewed),
             ],

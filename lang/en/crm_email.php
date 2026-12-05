@@ -9,6 +9,9 @@ return [
     'check_terms' => 'A sentence about payment or agreed terms was removed: nobody authorised it. Add an instruction in the comment if it should be said.',
     'check_project_price' => 'A price was already given for this enquiry, and this draft states a different figure. Check which applies.',
     'check_open_points' => 'This draft is long and names many open points. Keep the two or three that decide the order; the rest can go with the proof or the quotation.',
+    // The brand set how many open points an email names (EmailSettings `open_points_named`): one or two.
+    'check_open_points_named' => '{1} This draft is long and names many open points. Keep the one that decides the order; the rest can go with the proof or the quotation.|{2} This draft is long and names many open points. Keep the two that decide the order; the rest can go with the proof or the quotation.',
+    'check_never_say' => 'This draft uses wording the brand asked never to use: :phrases. Reword it before it goes out.',
     'check_other_quote' => 'Another message of ours to this customer names a figure in another currency (:figure). Check which applies before this price goes out.',
     'check_attachment' => 'The customer mentions an attachment. The assistant cannot open attachments: look at the file in the mailbox before this goes out.',
     'check_market' => 'Our prices exist only in :listed and this enquiry looks like :market. The draft states no price: quote by hand in the comment, or add this market\'s prices to the knowledge answers.',

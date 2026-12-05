@@ -70,6 +70,11 @@ final class EmailPriceCheck
         $rates = self::commercialRates($text);
         [$managerAmounts, $managerRates] = self::managerTerms($context['manager_guidance'] ?? [], $currency);
         $currentQuote = ($quote['status'] ?? null) === 'valid';
+        // The brand's own price policy (EmailSettings `price_policy`, handed over as pricing.policy): `link_only`
+        // keeps every list price out of an email — the price page is linked instead — and leaves the approved
+        // quote, a manager's instruction and what we already told this customer; `manager_only` leaves the approved
+        // quote and a manager's instruction and nothing else. Without the key the check is what it was.
+        $policy = $context['pricing']['policy'] ?? null;
         if ($rates) {
             $verified = [];
             foreach ($context['brand_knowledge']['answers'] ?? [] as $row) {
@@ -109,10 +114,13 @@ final class EmailPriceCheck
         } elseif ($quote) {
             // A fresh manager offer may supply its own figures after the recorded quote has expired, and what we
             // quoted this customer still stands: only the expired record's own figures are gone.
-            $allowed = [...array_keys(array_filter($managerAmounts)), ...$told];
+            $allowed = [...array_keys(array_filter($managerAmounts)), ...($policy === 'manager_only' ? [] : $told)];
         } else {
             if (! $claims && ! str_contains($text, '{{quote.')) {
                 return true;
+            }
+            if ($policy === 'manager_only' || $policy === 'link_only') {
+                return array_diff($claims, [...array_keys(array_filter($managerAmounts)), ...($policy === 'link_only' ? $told : [])]) === [];
             }
             $published = array_column($context['brand_knowledge']['answers'] ?? [], 'answer');
             $published[] = $context['project_evidence']['reviewed_brand_terms'] ?? '';
