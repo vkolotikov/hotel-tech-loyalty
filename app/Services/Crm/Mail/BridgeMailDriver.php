@@ -15,7 +15,7 @@ use Throwable;
  * token. Because the token is one and the mailboxes are one owner's, it is offered only to the organisations
  * named in `crm_mail.bridge_organizations`; for every other organisation it allows nothing and is never called.
  *
- * A connection that names a mailbox sends it as `mailbox`; one that names none sends nothing and the bridge
+ * A connection that names a mailbox sends it as `mailbox`; one that names none sends none and the bridge
  * reads its default mailbox, as it always did. A bridge that does not know `mailbox` would ignore it and answer
  * from its default, which is why a connection may name only a mailbox the bridge itself listed (`mailboxes`,
  * MailConnections::save): a bridge that lists none can be given none. A mailbox the bridge no longer allows
@@ -63,6 +63,8 @@ final class BridgeMailDriver implements MailDriver
             }
             $synced = $row['last_synced_at'] ?? null;
             $mailboxes[$address] = ['address' => $address, 'enabled' => filter_var($row['enabled'] ?? false, FILTER_VALIDATE_BOOL),
+                // The mailbox that answers a request naming none, where the bridge says which that is.
+                'default' => filter_var($row['default'] ?? false, FILTER_VALIDATE_BOOL),
                 'last_synced_at' => is_string($synced) && strlen($synced) <= 40 && strtotime($synced) !== false ? $synced : null];
         }
 
@@ -121,10 +123,16 @@ final class BridgeMailDriver implements MailDriver
         return $answers;
     }
 
-    /** What the bridge is sent: the question, the contact's address, and the mailbox only when the connection names one. */
+    /**
+     * What the bridge is sent: the question, the contact's address, the brand whose contact it is, and the
+     * mailbox only when the connection names one. The bridge checks a contact it has not imported against this
+     * application before it reads for them, and `brand` says whose contact to ask about
+     * (Integrations\MailIdentityController); a bridge that does not know the field asks about its own one brand.
+     */
     private function body(CrmMailConnection $connection, string $email, array $input): array
     {
-        return [...$input, 'email' => $email, ...($connection->mailbox !== null ? ['mailbox' => $connection->mailbox] : [])];
+        return [...$input, 'email' => $email, 'brand' => (int) $connection->brand_id,
+            ...($connection->mailbox !== null ? ['mailbox' => $connection->mailbox] : [])];
     }
 
     private function client(int $timeout, int $connect): PendingRequest

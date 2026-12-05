@@ -12,7 +12,7 @@ assistant cannot see"): the connection only decides *which mailbox* is read. Wha
 
 ## One connection a brand, one writer
 
-`crm_mail_connections` (migration `2026_12_05_120000_create_crm_mail_connections`):
+`crm_mail_connections` (migration `2026_12_05_170000_create_crm_mail_connections`):
 
 | Column | Meaning |
 | --- | --- |
@@ -90,16 +90,41 @@ else, so what reads mail does not know which service answers. Another driver is 
 `MailConnections::DRIVERS`.
 
 The bridge's requests are what they were (`list`, `content`, `refresh`, `capture`, with the contact's address), plus
-three additions that are all optional — this application works the same against a bridge that knows none of them:
+four additions that are all optional — this application works the same against a bridge that knows none of them:
 
 | Addition | Sent or read | A bridge that does not know it |
 | --- | --- | --- |
-| `mailbox` (an address) in a request | only when the connection names one; a connection on the default sends nothing, so its requests are the same as before | cannot be given one: a connection may name only a mailbox the bridge itself listed |
-| `action: "mailboxes"` → `{mailboxes: [{address, enabled, last_synced_at}]}` | asked by the settings page, and by a save that names a new mailbox | the list reads as "cannot be listed": an empty list and `mailboxes_listed: false`, not an error |
+| `brand` (the connection's brand id) in a request about a contact | always | ignores it, and checks every contact against its own one brand (below) |
+| `mailbox` (an address) in a request | only when the connection names one; a connection on the default names none | cannot be given one: a connection may name only a mailbox the bridge itself listed |
+| `action: "mailboxes"` → `{mailboxes: [{address, enabled, default, last_synced_at}]}` (`default`: the mailbox that answers a request naming none) | asked by the settings page, and by a save that names a new mailbox | the list reads as "cannot be listed": an empty list and `mailboxes_listed: false`, not an error |
 | `attachments: [{id, name, mime, size, inline}]` on a list row or a `content` answer | kept by name on a draft's messages (below) | nothing is kept, and the customer's own words are read as before |
 
 A mailbox the bridge refuses (403 `mailbox_not_allowed`) reads as `mail_setup_required`, the same answer as a missing
 token: the connection needs attention on the settings page. It is never answered from another mailbox.
+
+## The bridge's own check of a contact
+
+The bridge does not take this application's word alone. Before it reads mail for a contact it has not imported, it asks
+this application, with its own separate token (the contacts feed's, `CONTACTS_FEED_TOKEN_HASH`), whether that contact
+exists and holds that address. For the feed's one brand (`CONTACTS_FEED_BRAND_ID`) it asks the feed, as it always did.
+The feed takes no brand from a request, on purpose (`ContactsFeedTest`), so a contact of any other brand would be
+refused: a second brand's mailbox would connect and then read nothing (409, shown as "review required").
+
+So a request says whose contact it is (`brand`), and for another brand the bridge asks
+
+```
+GET /api/v1/integrations/contacts-feed/mail-identity?guest_id=<contact id>&brand_id=<brand id>
+→ { account_id: "hexatech:brand:<brand id>", contacts: [ { external_id: "guest:<contact id>", emails: [<address>], active: true } ] }
+```
+
+(`Integrations\MailIdentityController`). It answers only for a brand of the feed brand's own organisation whose
+mailbox is connected and switched on (`MailConnections::active`, the bridge's driver); for any other brand it is a
+403. A contact is the brand's by the same rule as everywhere else (`CrmMail::owns`: a lead, a visitor, a task or an
+activity of theirs is the brand's), and one that is not is an empty list. It says an id and an address and nothing
+else of the contact, writes nothing, and has its own rate limit (240 a minute; the bridge keeps a yes for 30 seconds).
+
+Both sides are needed for a second brand: this application's release, and the bridge's release that sends the
+question. Either one alone changes nothing for the first brand.
 
 ## The settings
 
@@ -111,13 +136,14 @@ assistant's cards: the brand in the header, or `?for_brand=<brand id>` for a man
 
 ```
 { brand: {id, name}, can_connect,
-  connection: null | { driver, mailbox, is_active, last_synced_at, offered, updated_at },
-  mailboxes: [{address, enabled, last_synced_at}],   // for a manager only: only a manager chooses among them
+  connection: null | { driver, mailbox, address, is_active, last_synced_at, offered, updated_at },
+  mailboxes: [{address, enabled, default, last_synced_at}],   // for a manager only: only a manager chooses among them
   mailboxes_listed }                                  // false when the service could not list them
 ```
 
-`last_synced_at` is the service's own word for the mailbox being read (for the default mailbox it is known only when the
-service lists a single enabled one). `offered` is false when the saved mailbox is no longer one the service lists as
+`address` is the address being read: the one named, or the default's where the service says which that is (it marks
+one of its list `default`; a service that marks none is known only when it lists a single enabled one). `last_synced_at`
+is the service's own word for that mailbox. `offered` is false when the saved mailbox is no longer one the service lists as
 enabled, and null when that cannot be told (the list could not be read, or the connection reads the default).
 
 `PUT` takes `{mailbox, is_active}` or `{remove: true}`:
@@ -151,8 +177,9 @@ connected. Without the token the command reads nothing.
 ## The files a message came with
 
 Where the mail service names a message's files, `CrmMail::assistantHistory()` keeps them on the message: at most eight,
-each `{id, name, mime, size}`, a name cut at 120 characters and cleaned of control characters, and never one marked
-`inline` (a picture set into the body or the signature is not a customer's file). Then:
+each `{id, name, mime, size}`, a name cut at 120 characters and cleaned of control characters, never one marked
+`inline` (a picture set into the body or the signature is not a customer's file) and never one a mail program adds by
+itself (`CrmMail::NOT_A_FILE`: a signature's certificate, Outlook's wrapper, a business card). Then:
 
 - `EmailDraftBrief::timeline()` puts the **names** on the row as `attachments` and sets `says_a_file_came_with_it` for
   a customer's message that has any, so `conversation.state.unseen_attachment` rests on a fact. Where the service
@@ -168,8 +195,8 @@ what it is called, never what is in it: the staff note `check_attachment` still 
 
 The migration creates the table and writes **one row**, only where brand 23 of organisation 19 exists (and is not
 deleted): `bridge`, mailbox `NULL`, switched on. That is the connection that was a constant in code, and it keeps
-reading the default mailbox with requests that are byte for byte what they were. On any other database it writes
-nothing.
+reading the default mailbox: its requests are what they were, with the one field `brand` added, which today's bridge
+does not read. On any other database it writes nothing.
 
 After a deploy:
 
@@ -194,7 +221,10 @@ records every request it is sent:
 - a mailbox the bridge no longer allows reads as needing set-up;
 - the files the bridge names reach the draft by name;
 - the capture reads every connected brand of every allowed organisation and no other;
-- the migration writes its one row only where that brand exists.
+- the migration writes its one row only where that brand exists;
+- every question about a contact names its brand, and the bridge's check is answered for a contact of a connected
+  brand and for no other (not another brand's contact, not another organisation's, not a brand that is switched off);
+- what a mail program attaches by itself (`smime.p7s`, `winmail.dat`, `ATT00001.htm`, a `.vcf`) is nobody's file.
 
 The tests that used to rely on the constants now create the connection row first
 (`Tests\Concerns\SetsUpCrmWorkspace::connectMailbox()`).
@@ -202,8 +232,13 @@ The tests that used to rely on the constants now create the connection row first
 ## Known limits
 
 - One mailbox a brand, and one driver. A brand that answers customers from two addresses reads one of them.
-- The default mailbox's address is the mail service's to know: the card names it in words, not as an address.
+- The default mailbox's address is the mail service's to know: the card names it as an address where the service
+  marks it, and in words where it does not.
 - The list of mailboxes is the service's whole list; which organisation a mailbox belongs to is not something the
   service says. That is why the allow-list exists, and why it should stay as short as the mailboxes' one owner.
-- Attachments are names only. Reading a file starts in the mail service.
+- Attachments are names only. The mail service can hand over a file's bytes (its `attachment` action); nothing here
+  asks for them yet, so no file is read.
+- A bridge that is rolled back to a release that does not know `mailbox` would answer a named connection from its
+  default mailbox. It could not have listed that mailbox in the first place, which is the guard; after such a
+  rollback, switch the named connections off.
 - WhatsApp is still one brand's number.

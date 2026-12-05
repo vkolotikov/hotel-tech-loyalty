@@ -105,15 +105,19 @@ final class MailConnections
         $mailboxes = $listed ?? [];
         $named = $row?->mailbox;
         $enabled = array_values(array_filter($mailboxes, fn (array $box) => $box['enabled']));
-        // The mailbox being read: the one named, or the service's default — known only when it lists a single one.
+        $default = array_values(array_filter($enabled, fn (array $box) => $box['default']));
+        // The mailbox being read: the one named, or the service's default — the one it marks, else known only when
+        // it lists a single one.
         $read = match (true) {
             $row === null => null,
             $named !== null => array_values(array_filter($mailboxes, fn (array $box) => $box['address'] === $named))[0] ?? null,
-            default => count($enabled) === 1 ? $enabled[0] : null,
+            default => count($default) === 1 ? $default[0] : (count($enabled) === 1 ? $enabled[0] : null),
         };
 
         return [...$answer, 'can_connect' => true,
             'connection' => $row ? ['driver' => $row->driver, 'mailbox' => $named, 'is_active' => (bool) $row->is_active,
+                // The address being read, for everyone to see: the one named, or the default's where it is known.
+                'address' => $named ?? ($read['address'] ?? null),
                 'last_synced_at' => $read['last_synced_at'] ?? null,
                 // Whether the service still offers the named mailbox; null when that cannot be told.
                 'offered' => $named === null || $listed === null ? null : (bool) ($read['enabled'] ?? false),

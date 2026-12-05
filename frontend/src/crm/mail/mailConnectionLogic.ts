@@ -5,12 +5,20 @@ import { failureOf } from '../lib/api'
  * this organisation may connect one, which mailboxes the mail service offers and what a save may name are the
  * server's; the card only decides what it shows, what it sends and which sentence a refusal gets.
  */
-export type Mailbox = { address: string; enabled: boolean; last_synced_at: string | null }
+export type Mailbox = {
+  address: string
+  enabled: boolean
+  /** The mailbox a connection that names none is read from, where the mail service says which that is. */
+  default?: boolean
+  last_synced_at: string | null
+}
 
 export type Connection = {
   driver: string
   /** The address that is read; null is the mail service's own default mailbox. */
   mailbox: string | null
+  /** The address being read: the one named, or the default's where the service says which that is. */
+  address?: string | null
   is_active: boolean
   last_synced_at: string | null
   /** Whether the service still offers the named mailbox; null when that cannot be told. */
@@ -57,6 +65,12 @@ export function choices(answer: Pick<MailConnection, 'connection' | 'mailboxes'>
     ...offered.map(value => ({ value, offered: true })),
     ...(saved !== null && !offered.includes(saved) ? [{ value: saved, offered: false }] : []),
   ]
+}
+
+/** The address of the service's default mailbox, where it marks one of the mailboxes it lists; else null. */
+export function defaultAddress(answer: Pick<MailConnection, 'mailboxes'>): string | null {
+  const marked = answer.mailboxes.filter(box => box.enabled && box.default === true)
+  return marked.length === 1 ? marked[0].address : null
 }
 
 /** Whether the form differs from what is saved. A brand with no connection always has something to save: connecting. */

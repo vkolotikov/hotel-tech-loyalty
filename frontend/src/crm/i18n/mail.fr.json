@@ -43,6 +43,7 @@
       "none": "Non connectée"
     },
     "default_mailbox": "Boîte mail par défaut du service de messagerie",
+    "default_mailbox_named": "Boîte mail par défaut ({{address}})",
     "none_line": "Aucune boîte mail n’est connectée pour cette marque.",
     "last_sync": "Dernière synchronisation {{when}}",
     "not_offered": "Le service de messagerie ne propose plus cette boîte mail. Choisissez-en une autre ou déconnectez-la.",

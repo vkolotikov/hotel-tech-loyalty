@@ -31,9 +31,10 @@ interface MailDriver
 
     /**
      * The mailboxes a connection may name, or null when the service cannot say (not set up, no answer, or it
-     * does not list them).
+     * does not list them). `default` marks the one a connection that names none is read from, where the service
+     * says which that is.
      *
-     * @return list<array{address: string, enabled: bool, last_synced_at: string|null}>|null
+     * @return list<array{address: string, enabled: bool, default: bool, last_synced_at: string|null}>|null
      */
     public function mailboxes(): ?array;
 

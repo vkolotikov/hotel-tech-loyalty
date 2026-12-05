@@ -43,6 +43,7 @@
       "none": "Not connected"
     },
     "default_mailbox": "The mail service's default mailbox",
+    "default_mailbox_named": "Default mailbox ({{address}})",
     "none_line": "No mailbox is connected for this brand.",
     "last_sync": "Last synced {{when}}",
     "not_offered": "The mail service no longer offers this mailbox. Choose another one or disconnect.",

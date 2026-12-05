@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  CONNECTION_ERRORS, choices, connectionErrorKey, draftOf, isDirty, payload, stateOf, type Connection, type MailConnection,
+  CONNECTION_ERRORS, choices, connectionErrorKey, defaultAddress, draftOf, isDirty, payload, stateOf, type Connection, type MailConnection,
 } from './mailConnectionLogic'
 
 const connection = (over: Partial<Connection> = {}): Connection => ({
@@ -39,6 +39,16 @@ describe('a brand\'s mailbox connection', () => {
     // A service that lists nothing offers its default mailbox alone, beside what is saved.
     expect(choices(answer({ mailboxes: [], mailboxes_listed: false }))).toEqual([{ value: '', offered: true }])
     expect(choices(answer({ mailboxes: [], mailboxes_listed: false, connection: connection() }))).toEqual([{ value: '', offered: true }, { value: 'sales@first.example.test', offered: false }])
+  })
+
+  it('names the default mailbox by its address only where the service marks one that is switched on', () => {
+    const marked = (over: object = {}) => answer({ mailboxes: [{ address: 'sales@first.example.test', enabled: true, default: true, last_synced_at: null, ...over },
+      { address: 'hello@second.example.test', enabled: true, default: false, last_synced_at: null }] })
+    expect(defaultAddress(marked())).toBe('sales@first.example.test')
+    // A service that marks none (an older one), one whose default is switched off, and one that lists nothing.
+    expect(defaultAddress(answer())).toBeNull()
+    expect(defaultAddress(marked({ enabled: false }))).toBeNull()
+    expect(defaultAddress(answer({ mailboxes: [], mailboxes_listed: false }))).toBeNull()
   })
 
   it('has something to save for a brand with no connection, and afterwards only for a change', () => {

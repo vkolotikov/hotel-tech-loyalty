@@ -32,6 +32,12 @@ class CrmMail
     private const FILES = 8;
     private const FILE_NAME = 120;
 
+    /**
+     * Names a mail program attaches by itself, which are nobody's file: a signature's certificate, Outlook's
+     * wrapper, the plain-text twin of a forwarded message, a business card.
+     */
+    private const NOT_A_FILE = '/^(?:smime\.p7[sm]|winmail\.dat|att\d{3,6}\.(?:htm|html|txt|bin)|.+\.(?:p7s|vcf|asc|sig))$/iD';
+
     /** Mailbox providers: two addresses there are not colleagues. */
     private const PUBLIC_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com',
         'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'gmx.de', 'gmx.net', 'gmx.com', 'web.de',
@@ -239,8 +245,8 @@ class CrmMail
 
     /**
      * A message's files as the mail service names them: what was attached, not a picture set into the body or the
-     * signature (`inline`). Their names are the sender's own words, so they are cut and cleaned; nothing of a
-     * file's content is read here or anywhere in the CRM.
+     * signature (`inline`) and not what a mail program adds by itself (NOT_A_FILE). Their names are the sender's
+     * own words, so they are cut and cleaned; nothing of a file's content is read here or anywhere in the CRM.
      *
      * @return list<array{id: string, name: string, mime: string, size: int|null}>
      */
@@ -250,7 +256,7 @@ class CrmMail
         foreach (is_array($attachments) ? $attachments : [] as $file) {
             $name = is_array($file) && is_string($file['name'] ?? null)
                 ? trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $file['name'])) : '';
-            if ($name === '' || filter_var($file['inline'] ?? false, FILTER_VALIDATE_BOOL)) {
+            if ($name === '' || filter_var($file['inline'] ?? false, FILTER_VALIDATE_BOOL) || preg_match(self::NOT_A_FILE, $name)) {
                 continue;
             }
             [$id, $mime, $size] = [$file['id'] ?? null, $file['mime'] ?? null, $file['size'] ?? null];

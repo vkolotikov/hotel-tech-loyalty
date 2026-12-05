@@ -43,6 +43,7 @@
       "none": "Nicht verbunden"
     },
     "default_mailbox": "Standardpostfach des E-Mail-Dienstes",
+    "default_mailbox_named": "Standardpostfach ({{address}})",
     "none_line": "Für diese Marke ist kein Postfach verbunden.",
     "last_sync": "Zuletzt synchronisiert {{when}}",
     "not_offered": "Der E-Mail-Dienst bietet dieses Postfach nicht mehr an. Wählen Sie ein anderes oder trennen Sie die Verbindung.",

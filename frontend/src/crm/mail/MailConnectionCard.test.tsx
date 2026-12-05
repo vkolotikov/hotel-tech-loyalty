@@ -90,6 +90,13 @@ describe('the mailbox card', () => {
     expect(byDefault).toContain('>crm.mail.connection.default_mailbox</span>')
     expect(chosen(byDefault)).toBe('')
     expect(byDefault).not.toContain('crm.mail.connection.last_sync')
+    // Where the service marks its default, the list says which address that is, and everyone sees the address read.
+    const marked = [{ address: FIRST, enabled: true, default: true, last_synced_at: null }, { address: SECOND, enabled: true, default: false, last_synced_at: null }]
+    const named = render(true, { connection: connection({ mailbox: null, address: FIRST, offered: null }), mailboxes: marked })
+    expect(named).toContain(`>${FIRST}</span>`)
+    expect(named).toContain(`<option value="" selected="">crm.mail.connection.default_mailbox_named ${FIRST}</option>`)
+    expect(chosen(named)).toBe('')
+    expect(render(false, { connection: connection({ mailbox: null, address: FIRST, offered: null }) })).toContain(`>${FIRST}</span>`)
   })
 
   it('says when a connection is switched off, no longer offered, or the service\'s list cannot be read', () => {

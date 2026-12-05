@@ -573,8 +573,17 @@ or add the next dated one, at the end of a session.
   of several, is none of ours, no amount is stated (`no_price_for_this_market`, the note `check_market`): never fall
   back to the house currency or another market's list there. A brand with one currency quotes it to anyone. The
   mailbox's state (`captured.our_mailbox_history`) says nothing about the customer's address
-  (`contact.email_address_on_record`). `CrmMail` still serves one organisation's brand: per-brand mailboxes are a
-  project that starts in the mail bridge, not a constant to change.
+  (`contact.email_address_on_record`).
+- A brand's mailbox (2026-12-05, `docs/crm-mailboxes.md`): which mailbox a brand's customer email is read from is its
+  row in `crm_mail_connections`, written and judged only by `Crm\MailConnections` (`active`, `activeIn`, `everyActive`,
+  `usable`); every read of `CrmMail` is handed the connection of the record's own brand, and with none it answers "not
+  connected" — never another brand's mailbox, never a constant. The bridge is one owner's mailboxes behind one token:
+  only `crm_mail.bridge_organizations` (`CRM_MAIL_BRIDGE_ORGANIZATIONS`) may hold a connection, and a named mailbox
+  must be one the bridge listed. What the bridge is sent beyond the first contract (`brand`, `mailbox`, `mailboxes`)
+  and what it answers (`attachments`: file names only, never content) is optional on both sides. The bridge checks a
+  contact itself: the contacts feed keeps its one brand and takes none from a request, and a contact of another
+  connected brand is answered for only by `Integrations\MailIdentityController` (an id and an address, nothing else).
+  WhatsApp stays `CrmWhatsApp::BRAND`'s.
 - The email assistant's settings (owner 2026-12-05, "more settings, more instructions, style … AI model and high /
   extra high"; `docs/crm-email-settings.md`): a brand's switches are `crm_email_settings`, read and written only by
   `Crm\EmailSettings` (`forWriter`, `save`; only what differs from `DEFAULTS` is stored, and with nothing stored the

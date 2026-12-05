@@ -16,7 +16,7 @@ import { Confirm } from '../ui/Confirm'
 import { QueryState } from '../ui/QueryState'
 import { Select, Toggle } from '../ui/inputs'
 import { useToast } from '../ui/Toast'
-import { choices, connectionErrorKey, draftOf, isDirty, payload, stateOf, type ConnectionState, type Draft, type MailConnection } from './mailConnectionLogic'
+import { choices, connectionErrorKey, defaultAddress, draftOf, isDirty, payload, stateOf, type ConnectionState, type Draft, type MailConnection } from './mailConnectionLogic'
 
 /**
  * The mailbox a brand's customer email is read from (Settings, Business profile; the server's MailConnections).
@@ -77,7 +77,10 @@ function ConnectionForm({ answer, canEdit, zone, scope, queryKey }: { answer: Ma
   const failure = save.error ?? remove.error
   const busy = save.isPending || remove.isPending
   const dirty = isDirty(form, answer)
-  const name = (address: string) => address === '' ? t('crm.mail.connection.default_mailbox') : address
+  const usual = defaultAddress(answer)
+  // The default mailbox is named by its address where the mail service says which it is.
+  const name = (address: string) => address !== '' ? address
+    : usual ? t('crm.mail.connection.default_mailbox_named', { address: usual }) : t('crm.mail.connection.default_mailbox')
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (canEdit && dirty) save.mutate()
@@ -87,7 +90,7 @@ function ConnectionForm({ answer, canEdit, zone, scope, queryKey }: { answer: Ma
     <div className="space-y-3">
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         {connection
-          ? <span className="min-w-0 break-all font-medium text-a-text">{name(connection.mailbox ?? '')}</span>
+          ? <span className="min-w-0 break-all font-medium text-a-text">{connection.address ?? name(connection.mailbox ?? '')}</span>
           : <span className="text-a-text-2">{t('crm.mail.connection.none_line')}</span>}
         {when && <span className="text-xs text-a-text-2">{t('crm.mail.connection.last_sync', { when })}</span>}
       </p>

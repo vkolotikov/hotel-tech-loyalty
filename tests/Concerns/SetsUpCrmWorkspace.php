@@ -511,7 +511,7 @@ trait SetsUpCrmWorkspace
         }
         // Which mailbox a brand's email is read from (MailConnections): a list of leads asks, so every CRM test has it.
         if (! Schema::hasTable('crm_mail_connections')) {
-            (require database_path('migrations/2026_12_05_120000_create_crm_mail_connections.php'))->up();
+            (require database_path('migrations/2026_12_05_170000_create_crm_mail_connections.php'))->up();
         }
         // What the background capture keeps for the reply badges: read for every lead of a brand with a mailbox,
         // whichever organisation it is (it was read for one organisation's one brand only).

@@ -43,6 +43,9 @@ class MailConnectionsTest extends TestCase
     /** Every question the bridge got: the contact in its address, the action, the mailbox named (null: none named). */
     private array $asked = [];
 
+    /** The brand each question named, in the order they were asked. */
+    private array $brands = [];
+
     /** How the bridge answers a question; a test sets it and may change it on the way. */
     private \Closure $bridge;
 
@@ -66,6 +69,7 @@ class MailConnectionsTest extends TestCase
             self::BRIDGE.'*' => function (Request $request) {
                 $this->asked[] = ['contact' => basename((string) parse_url($request->url(), PHP_URL_PATH)), 'action' => $request['action'],
                     'mailbox' => $request->data()['mailbox'] ?? null, 'named' => array_key_exists('mailbox', $request->data())];
+                $this->brands[] = $request->data()['brand'] ?? null;
 
                 return ($this->bridge)($request);
             },
@@ -305,8 +309,8 @@ class MailConnectionsTest extends TestCase
         $lead = $this->lead();
         $guest = (int) DB::table('inquiries')->where('id', $lead)->value('guest_id');
         $settings = $this->crmApi('mail-connection?brand_id=all');
-        $offered = [['address' => self::FIRST, 'enabled' => true, 'last_synced_at' => '2026-11-04T09:30:00Z'],
-            ['address' => 'old@first.example.test', 'enabled' => false, 'last_synced_at' => null]];
+        $offered = [['address' => self::FIRST, 'enabled' => true, 'default' => false, 'last_synced_at' => '2026-11-04T09:30:00Z'],
+            ['address' => 'old@first.example.test', 'enabled' => false, 'default' => false, 'last_synced_at' => null]];
 
         // A staff member sees the state; which other mailboxes the service holds is a manager's to see, and to choose from.
         $this->asStaffMember()->getJson($settings)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
@@ -515,7 +519,7 @@ class MailConnectionsTest extends TestCase
         if (DB::table('brands')->where('id', 23)->exists() || DB::table('organizations')->where('id', 19)->exists()) {
             $this->markTestSkipped('This database already holds an organisation 19 or a brand 23.');
         }
-        $migration = require database_path('migrations/2026_12_05_120000_create_crm_mail_connections.php');
+        $migration = require database_path('migrations/2026_12_05_170000_create_crm_mail_connections.php');
         $again = function () use ($migration): array {
             Schema::dropIfExists('crm_mail_connections');
             $migration->up();
@@ -544,6 +548,116 @@ class MailConnectionsTest extends TestCase
             $this->assertSame([19], (require config_path('crm_mail.php'))['bridge_organizations']);
         }
         app()->instance('current_organization_id', $this->org->id);
+    }
+
+    public function test_the_default_mailbox_is_named_by_its_address_where_the_bridge_marks_it(): void
+    {
+        $listed = [['address' => self::FIRST, 'enabled' => true, 'default' => true, 'last_synced_at' => '2026-11-04T09:30:00Z'],
+            ['address' => self::SECOND, 'enabled' => true, 'default' => false, 'last_synced_at' => '2026-11-05T10:00:00Z']];
+        $this->bridge = fn (Request $request) => Http::response(['mailboxes' => $listed]);
+        $second = $this->brand('Second brand');
+        $this->connectMailbox($this->brandId);
+        $this->connectMailbox($second, self::SECOND);
+        $settings = fn (int $brand) => $this->crmApi('mail-connection?brand_id='.$brand);
+
+        // A connection on the default reads the mailbox the bridge marks, and everyone is told which that is.
+        $this->asStaffMember()->getJson($settings($this->brandId))->assertOk()->assertJsonPath('connection.mailbox', null)
+            ->assertJsonPath('connection.address', self::FIRST)->assertJsonPath('connection.last_synced_at', '2026-11-04T09:30:00Z')->assertJsonPath('mailboxes', []);
+        $this->asManager()->getJson($settings($second))->assertOk()->assertJsonPath('connection.address', self::SECOND)
+            ->assertJsonPath('connection.last_synced_at', '2026-11-05T10:00:00Z')->assertJsonPath('mailboxes', $listed);
+        // A bridge that marks none, with two mailboxes switched on, does not say which is its default: no guess is made.
+        $unmarked = array_map(fn (array $box) => array_diff_key($box, ['default' => true]), $listed);
+        $this->bridge = fn (Request $request) => Http::response(['mailboxes' => $unmarked]);
+        $this->getJson($settings($this->brandId))->assertOk()->assertJsonPath('connection.address', null)->assertJsonPath('connection.last_synced_at', null);
+        $this->getJson($settings($second))->assertOk()->assertJsonPath('connection.address', self::SECOND);
+    }
+
+    public function test_every_question_about_a_contact_names_the_brand_whose_contact_it_is(): void
+    {
+        $second = $this->brand('Second brand');
+        $this->connectMailbox($this->brandId);
+        $this->connectMailbox($second, self::SECOND);
+        $leadA = $this->lead(['brand_id' => $this->brandId]);
+        $leadB = $this->lead(['brand_id' => $second], 'Grace Hopper');
+        $history = fn (int $lead) => $this->adminApi("inquiries/$lead/email-history?brand_id=all");
+
+        $this->asManager()->getJson($history($leadA))->assertOk();
+        $this->postJson($history($leadB))->assertOk();
+        // The bridge checks a contact it does not know against this application, and has to say whose it is.
+        $this->assertSame([$this->brandId, $second], $this->brands);
+        // A question about no contact (the mailboxes) names no brand.
+        $this->getJson($this->crmApi('mail-connection?brand_id='.$second))->assertOk();
+        $this->assertSame([$this->brandId, $second, null], $this->brands);
+    }
+
+    public function test_the_mail_service_can_check_a_contact_of_a_connected_brand_and_of_no_other(): void
+    {
+        $token = 'testing-contacts-token-for-the-identity-cases';
+        $first = $this->brandId;
+        $second = $this->brand('Second brand');
+        $third = $this->brand('Third brand');
+        config(['contacts_feed.brand_id' => $first, 'contacts_feed.token_hash' => hash('sha256', $token)]);
+        $this->connectMailbox($first);
+        $this->connectMailbox($second, self::SECOND);
+        $theirs = $this->lead(['brand_id' => $second], 'Grace Hopper');
+        $guest = (int) DB::table('inquiries')->where('id', $theirs)->value('guest_id');
+        DB::table('guests')->where('id', $guest)->update(['email' => '  Grace.Hopper@Example.TEST ']);
+        $ours = (int) DB::table('inquiries')->where('id', $this->lead(['brand_id' => $first]))->value('guest_id');
+        [$other, , $theirBrand, , $theirGuest] = $this->elsewhere();
+        $url = fn (int $guest, int $brand) => "/api/v1/integrations/contacts-feed/mail-identity?guest_id=$guest&brand_id=$brand";
+
+        // It is the contacts application's own bearer, and nothing else opens it.
+        $this->getJson($url($guest, $second))->assertUnauthorized();
+        $this->withToken('another-token-of-the-same-length-as-the-right-one')->getJson($url($guest, $second))->assertUnauthorized();
+        $this->withToken($token);
+
+        // A contact of the brand: the id and the address, and nothing else of them.
+        $this->getJson($url($guest, $second))->assertOk()->assertExactJson(['account_id' => 'hexatech:brand:'.$second,
+            'contacts' => [['external_id' => 'guest:'.$guest, 'emails' => ['grace.hopper@example.test'], 'active' => true]]])
+            ->assertHeader('Cache-Control', 'no-store, private');
+        // A contact of another brand of ours, of another organisation, and one that does not exist are nobody of this brand's.
+        foreach ([$ours, $theirGuest, 99999999] as $stranger) {
+            $this->getJson($url($stranger, $second))->assertOk()->assertExactJson(['account_id' => 'hexatech:brand:'.$second, 'contacts' => []]);
+        }
+        // A task or an activity of the brand's makes a contact the brand's too, as it does for the feed.
+        DB::table('activities')->insert(['organization_id' => $this->org->id, 'brand_id' => $second, 'guest_id' => $ours, 'type' => 'note', 'occurred_at' => now()]);
+        $this->getJson($url($ours, $second))->assertOk()->assertJsonPath('contacts.0.external_id', 'guest:'.$ours);
+        // An address that is no address is not handed over as one.
+        DB::table('guests')->where('id', $guest)->update(['email' => 'not an address']);
+        $this->getJson($url($guest, $second))->assertOk()->assertJsonPath('contacts.0.emails', []);
+
+        // Only a brand whose mailbox is connected is answered for: not one without a connection, not one switched
+        // off, not another organisation's (though it holds a row and is on the bridge's list).
+        $this->getJson($url($guest, $third))->assertForbidden();
+        $this->connectMailbox($second, self::SECOND, false);
+        $this->getJson($url($guest, $second))->assertForbidden();
+        $this->connectMailbox($second, self::SECOND);
+        DB::table('crm_mail_connections')->insert(['organization_id' => $other->id, 'brand_id' => $theirBrand, 'driver' => 'bridge',
+            'mailbox' => null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        config(['crm_mail.bridge_organizations' => [(int) $this->org->id, (int) $other->id]]);
+        $this->getJson($url($theirGuest, $theirBrand))->assertForbidden();
+        // An organisation taken off the bridge's list is answered for no longer.
+        config(['crm_mail.bridge_organizations' => [(int) $other->id]]);
+        $this->getJson($url($guest, $second))->assertForbidden();
+        config(['crm_mail.bridge_organizations' => [(int) $this->org->id]]);
+
+        // Both are needed, as numbers; and with the feed's own brand gone there is no organisation to answer for.
+        $this->getJson('/api/v1/integrations/contacts-feed/mail-identity?guest_id='.$guest)->assertUnprocessable();
+        $this->getJson('/api/v1/integrations/contacts-feed/mail-identity?brand_id='.$second)->assertUnprocessable();
+        $this->getJson('/api/v1/integrations/contacts-feed/mail-identity?guest_id=abc&brand_id='.$second)->assertUnprocessable();
+        config(['contacts_feed.brand_id' => 0]);
+        $this->getJson($url($guest, $second))->assertForbidden();
+        $this->assertSame([], $this->asked, 'the check asks the mail service nothing');
+    }
+
+    public function test_what_a_mail_program_attaches_by_itself_is_nobodys_file(): void
+    {
+        $files = [['id' => 'a1', 'name' => 'smime.p7s', 'size' => 4000], ['id' => 'a2', 'name' => 'winmail.dat', 'size' => 9000],
+            ['id' => 'a3', 'name' => 'ATT00001.htm', 'size' => 300], ['id' => 'a4', 'name' => 'Jane Doe.vcf', 'size' => 500],
+            ['id' => 'a5', 'name' => 'logo-final.pdf', 'size' => 120000], ['id' => 'a6', 'name' => 'signature.png', 'size' => 2000, 'inline' => true],
+            ['id' => 'a7', 'name' => 'attendees.txt', 'size' => 100]];
+
+        $this->assertSame(['logo-final.pdf', 'attendees.txt'], array_column(CrmMail::files($files), 'name'));
     }
 
     /** Each timeline row's files by name, and whether it says that a file came (the timeline leaves out what is empty). */

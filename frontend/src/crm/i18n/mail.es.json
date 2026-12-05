@@ -43,6 +43,7 @@
       "none": "Sin conectar"
     },
     "default_mailbox": "Buzón predeterminado del servicio de correo",
+    "default_mailbox_named": "Buzón predeterminado ({{address}})",
     "none_line": "No hay ningún buzón conectado para esta marca.",
     "last_sync": "Última sincronización {{when}}",
     "not_offered": "El servicio de correo ya no ofrece este buzón. Elija otro o desconéctelo.",
