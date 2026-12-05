@@ -129,8 +129,10 @@ final class EmailDraftBrief
     }
 
     /**
-     * Whether the customer sent a file we have not answered for: the message to answer says so, or an email of
-     * theirs since our last message does. The file itself is not among what the writer is handed.
+     * Whether the customer sent a file we have not answered for: the message to answer came with one or says so,
+     * or an email of theirs since our last message did. Where the mail service names a message's files that is a
+     * fact; where it names none, their own words are read (EmailAttachmentHints). The file itself is not among
+     * what the writer is handed.
      */
     public static function unseenAttachment(array $timeline, ?array $target): bool
     {
@@ -142,6 +144,11 @@ final class EmailDraftBrief
             if ($row['from'] === 'us') {
                 $said = false;
             } elseif ($row['from'] === 'customer' && ! empty($row['says_a_file_came_with_it'])) {
+                // The message being answered keeps its file whatever we wrote since, in another thread.
+                if ($target && ($target['channel'] ?? '') === 'email' && ($row['channel'] ?? '') === 'email' && ! empty($row['attachments'])
+                    && ($row['at'] ?? null) === ($target['at'] ?? null) && ($row['subject'] ?? '') === ($target['subject'] ?? '')) {
+                    return true;
+                }
                 $said = true;
             }
         }
@@ -154,15 +161,19 @@ final class EmailDraftBrief
     {
         $rows = [];
         foreach ($conversation['recent_matched_emails'] ?? [] as $row) {
+            // The files the mail service names for the message, by name only: no file's content is read.
+            $files = array_values(array_filter(array_column(is_array($row['attachments'] ?? null) ? $row['attachments'] : [], 'name'), 'is_string'));
             $rows[] = ['at' => $row['sent_at'] ?? null, 'channel' => 'email',
                 'from' => match ($row['direction'] ?? '') { 'from_customer' => 'customer', 'to_customer' => 'us', default => 'unknown' },
                 'subject' => $row['subject'] ?? '', 'body' => $row['body'] ?? '',
                 'customer_quoted_our_words' => $row['customer_quoted_team_text'] ?? '',
                 'quoted_earlier_message' => $row['quoted_context'] ?? '',
                 'awaiting_our_reply' => ($row['reply_status'] ?? '') === 'needs_reply',
-                // The mail service hands over a message's words and nothing of its attachments: their words say a file came.
+                'attachments' => $files ?: null,
+                // A customer's message came with a file when the mail service names one; a service that names none
+                // hands over the message's words alone, and then their words say a file came.
                 'says_a_file_came_with_it' => ($row['direction'] ?? '') === 'from_customer'
-                    && EmailAttachmentHints::mentioned((string) ($row['subject'] ?? ''), (string) ($row['body'] ?? ''))];
+                    && ($files || EmailAttachmentHints::mentioned((string) ($row['subject'] ?? ''), (string) ($row['body'] ?? '')))];
         }
         foreach ($conversation['recent_whatsapp_messages'] ?? [] as $row) {
             $rows[] = ['at' => $row['sent_at'] ?? null, 'channel' => 'whatsapp',

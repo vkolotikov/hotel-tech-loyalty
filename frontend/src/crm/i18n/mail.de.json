@@ -32,5 +32,37 @@
   "mail_setup_required": "Der E-Mail-Verlauf ist vorbereitet. Die Serververbindung muss noch aktiviert werden.",
   "mail_email_required": "Fügen Sie diesem CRM-Kontakt zuerst eine gültige E-Mail-Adresse hinzu.",
   "crm_contact_review_required": "Synchronisieren Sie diesen Kontakt mit Contacts und prüfen Sie die CRM-Zuordnung und E-Mail-Adresse, bevor Sie den Verlauf öffnen.",
-  "count": "{{count}}"
+  "count": "{{count}}",
+  "connection": {
+    "title": "Postfach",
+    "description": "Aus welchem Postfach die Kunden-E-Mails dieser Marke gelesen werden. Jede Marke hat ihr eigenes Postfach; ohne Postfach wird kein E-Mail-Verlauf angezeigt.",
+    "unavailable": "Für diese Organisation kann noch kein Postfach verbunden werden.",
+    "state": {
+      "connected": "Verbunden",
+      "off": "Ausgeschaltet",
+      "none": "Nicht verbunden"
+    },
+    "default_mailbox": "Standardpostfach des E-Mail-Dienstes",
+    "default_mailbox_named": "Standardpostfach ({{address}})",
+    "none_line": "Für diese Marke ist kein Postfach verbunden.",
+    "last_sync": "Zuletzt synchronisiert {{when}}",
+    "not_offered": "Der E-Mail-Dienst bietet dieses Postfach nicht mehr an. Wählen Sie ein anderes oder trennen Sie die Verbindung.",
+    "not_offered_mark": "{{address}} (nicht mehr angeboten)",
+    "choose": "E-Mails lesen aus",
+    "choose_tip": "Es kann nur ein Postfach gewählt werden, das der E-Mail-Dienst anbietet.",
+    "list_unavailable": "Der E-Mail-Dienst konnte seine Postfächer gerade nicht auflisten; daher kann nur sein Standardpostfach gewählt werden.",
+    "active": "Dieses Postfach lesen",
+    "connect": "Verbinden",
+    "disconnect": "Trennen",
+    "disconnect_title": "Dieses Postfach trennen?",
+    "disconnect_line": "E-Mail-Verlauf und Antwortmarkierungen dieser Marke werden nicht mehr angezeigt. Im Postfach selbst wird nichts gelöscht.",
+    "saved": "Postfach gespeichert",
+    "removed": "Postfach getrennt",
+    "read_only": "Ein Manager kann dies ändern.",
+    "errors": {
+      "not_available": "Für diese Organisation kann noch kein Postfach verbunden werden.",
+      "list_unavailable": "Der E-Mail-Dienst konnte seine Postfächer gerade nicht auflisten. Nur sein Standardpostfach kann verbunden werden.",
+      "not_listed": "Dieses Postfach bietet der E-Mail-Dienst nicht an."
+    }
+  }
 }

@@ -10,25 +10,34 @@ use App\Services\Integrations\CrmMail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * A contact's and a lead's email history, read from the mailbox of the record's own brand (its connection,
+ * MailConnections). A brand without a connected mailbox answers `available: false` and the mail service is not asked.
+ */
 class CrmMailController extends Controller
 {
     public function guest(Request $request, Guest $guest, CrmMail $mail): JsonResponse
     {
-        if (! $mail->available($request->user())) {
+        $mailboxes = $mail->readable($request->user());
+        if (! $mailboxes) {
             return $this->json(['available' => false]);
         }
+        // A contact of none of the connected brands is not this page's to read.
+        $connection = $mail->forGuest($guest, $mailboxes);
+        abort_unless($connection !== null, 404);
 
-        return $this->json(LeadReplyBadges::emailPage($guest, null, $mail->read($guest, $this->input($request))));
+        return $this->json(LeadReplyBadges::emailPage($guest, null, $mail->read($guest, $connection, $this->input($request)), (int) $connection->brand_id));
     }
 
     public function inquiry(Request $request, Inquiry $inquiry, CrmMail $mail): JsonResponse
     {
-        if (! $mail->available($request->user()) || (int) $inquiry->brand_id !== CrmMail::BRAND) {
+        $connection = $mail->connection($request->user(), $inquiry->brand_id ? (int) $inquiry->brand_id : null);
+        if (! $connection) {
             return $this->json(['available' => false]);
         }
         $guest = Guest::findOrFail($inquiry->guest_id);
 
-        return $this->json(LeadReplyBadges::emailPage($guest, $inquiry, $mail->read($guest, $this->input($request))));
+        return $this->json(LeadReplyBadges::emailPage($guest, $inquiry, $mail->read($guest, $connection, $this->input($request)), (int) $connection->brand_id));
     }
 
     private function input(Request $request): array

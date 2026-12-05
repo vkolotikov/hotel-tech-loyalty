@@ -71,9 +71,46 @@ for a request it cannot have, on every draft) and the tests pin the level. For t
 run the changed suites once with CI's own environment** (`cp .env .env.mine && cp .env.example .env && php8.5 artisan
 key:generate --force`, then put `.env` back), or give the container's `.env` `LOG_LEVEL=error`.
 
+**And the PostgreSQL job went red on the same deploy**, for one test of `KnowledgeControlsTest`: the knowledge list
+is ordered by priority and use, four answers were level, and PostgreSQL 18 handed the level ones back in another order
+than PostgreSQL 16 does here. Not the test's fault alone: the list on production could move about between two
+readings. The list now ends its order with the id (`KnowledgeBaseController::indexItems`). A test that reads a list in
+order names an order the query guarantees.
+
 ## The mailbox work
 
-Written at the end of the session: see the last section of this file.
+**D, in this application** (`docs/crm-mailboxes.md`): a brand's customer email is read from its own row in
+`crm_mail_connections` (`Crm\MailConnections`, the Mailbox card in CRM → Settings → Business profile). The two
+constants in `CrmMail` are gone; the migration writes the one row that was the constant, so the first brand reads as
+before. A brand without a connection has no email, and nothing reads another brand's in its place. The mail service is
+reached through a small driver interface (`Crm\Mail\MailDriver`); the bridge is the one driver, and a mailbox
+connected inside this application (IMAP, Google, Microsoft) is a second class and a line in `MailConnections::DRIVERS`.
+That second driver was **not** built: it needs a place for each mailbox's credentials and a consent flow, which is a
+project of its own.
+
+**C, the bridge** is another application, in its own private repository (`hexa-contacts`, branch
+`claude/kind-fermat-s737hn`): message times, the files a message came with, more than one mailbox. What stands there,
+and what its release needs, is in that repository's README and in the session's closing message, not here.
+
+**Found when the two were put together** (each had passed its own tests): the bridge checks a contact it has not
+imported against this application's contacts feed, and the feed answers for one brand and takes none from a request, on
+purpose. A second brand's mailbox would have connected and then refused every one of its contacts. Now every request
+names its brand, and for another brand the bridge asks `integrations/contacts-feed/mail-identity`
+(`Integrations\MailIdentityController`: only for a brand whose mailbox is connected, an id and an address, nothing
+else). The feed itself is unchanged, and so is its test. The lesson is the old one: two halves written apart are
+tested against each other's real code before either ships, not against the contract each was told.
+
+Also changed on review: the migration's name (it shared a timestamp with one that had already run), the names a mail
+program attaches by itself are not counted as a customer's file (`smime.p7s`, `winmail.dat`, a `.vcf`), and the card
+names the default mailbox by its address where the bridge marks it.
+
+**To connect a second brand's mailbox**, in this order: the bridge's release; its allow-list and the mailbox added
+there (its README); then, here, the brand's Mailbox card → choose the address → Connect. Until the bridge's release the
+card offers the default mailbox alone, and connecting a second brand to it would only show "review required" on that
+brand's leads.
+
+Not done, and why: nothing reads a file's content yet (the bridge can serve one; handing a PDF or a picture to the
+writer needs its own check of size, type and cost); WhatsApp is still one brand's number.
 
 ## What the owner does by hand
 

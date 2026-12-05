@@ -2,31 +2,41 @@
 
 namespace App\Services\Integrations;
 
-use App\Models\Brand;
+use App\Models\CrmMailConnection;
 use App\Models\Guest;
 use App\Models\User;
 use App\Services\Appointments\VenueClock;
 use App\Services\Crm\CrmBrands;
 use App\Services\Crm\CustomerCorrespondence;
 use App\Services\Crm\LeadReplyBadges;
-use Illuminate\Http\Client\Pool;
-use Illuminate\Http\Client\Response;
+use App\Services\Crm\MailConnections;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Throwable;
 
+/**
+ * A customer's email as the CRM reads it, from the mailbox of the brand whose record is being worked on. Which
+ * mailbox that is, and how it is reached, is the brand's connection (MailConnections): every read here is
+ * handed one, and with none — a brand that was never connected, a connection switched off, an organisation
+ * that may not use the service — it answers as not connected. No read falls back to another brand's mailbox.
+ */
 class CrmMail
 {
-    public const ORGANIZATION = 19;
-    public const BRAND = 23;
-    private const ENDPOINT = 'https://contacts.hexa-tech.uk/api/integrations/crm-mail/';
     private const HEADER_PAGES = 4;
     private const BODY_LIMIT = 16;
 
     /** Our own messages in the thread being answered that are read before anything else: the quotation is among them. */
     private const THREAD_OURS = 8;
+
+    /** How many of a message's files are kept on its row, and how much of each name. */
+    private const FILES = 8;
+    private const FILE_NAME = 120;
+
+    /**
+     * Names a mail program attaches by itself, which are nobody's file: a signature's certificate, Outlook's
+     * wrapper, the plain-text twin of a forwarded message, a business card.
+     */
+    private const NOT_A_FILE = '/^(?:smime\.p7[sm]|winmail\.dat|att\d{3,6}\.(?:htm|html|txt|bin)|.+\.(?:p7s|vcf|asc|sig))$/iD';
 
     /** Mailbox providers: two addresses there are not colleagues. */
     private const PUBLIC_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com',
@@ -34,20 +44,64 @@ class CrmMail
         't-online.de', 'mail.ru', 'yandex.ru', 'yandex.com', 'proton.me', 'protonmail.com', 'zoho.com', 'mail.com', 'orange.fr',
         'free.fr', 'btinternet.com', 'inbox.lv'];
 
-    public function available(User $user): bool
-    {
-        $brand = Brand::find(self::BRAND);
-        $selected = app()->bound('current_brand_id') ? app('current_brand_id') : null;
+    public function __construct(private readonly MailConnections $connections) {}
 
-        return $brand !== null && ($selected === null || (int) $selected === self::BRAND)
-            && in_array(self::BRAND, array_column(CrmBrands::for($user)['brands'], 'id'), true);
+    /**
+     * The mailboxes this person may read on this request, by brand: each brand's own connection, for the brands
+     * they work in, held to the brand in view when one is chosen. A brand that is not here is not connected.
+     *
+     * @return array<int, CrmMailConnection>
+     */
+    public function readable(User $user): array
+    {
+        $organization = app()->bound('current_organization_id') ? (int) app('current_organization_id') : 0;
+        $connections = $organization > 0 ? $this->connections->activeIn($organization) : collect();
+        if ($connections->isEmpty()) {
+            return [];
+        }
+        $selected = app()->bound('current_brand_id') ? app('current_brand_id') : null;
+        $brands = array_column(CrmBrands::for($user)['brands'], 'id');
+
+        return $connections->filter(fn (CrmMailConnection $row) => in_array((int) $row->brand_id, $brands, true)
+            && ($selected === null || (int) $selected === (int) $row->brand_id))->all();
     }
 
-    public function owns(Guest $guest): bool
+    /** The mailbox for work on one brand's record, or null: that brand's email is not connected for this person. */
+    public function connection(User $user, ?int $brandId): ?CrmMailConnection
+    {
+        return $brandId ? ($this->readable($user)[$brandId] ?? null) : null;
+    }
+
+    public function available(User $user, ?int $brandId): bool
+    {
+        return $this->connection($user, $brandId) !== null;
+    }
+
+    /**
+     * The mailbox a contact's own page reads: the connected brand the contact belongs to. One who belongs to
+     * several, seen with no brand chosen, is read through the brand of their newest lead.
+     *
+     * @param array<int, CrmMailConnection> $readable
+     */
+    public function forGuest(Guest $guest, array $readable): ?CrmMailConnection
+    {
+        $own = array_filter($readable, fn (CrmMailConnection $row) => (int) $row->organization_id === (int) $guest->organization_id
+            && $this->owns($guest, (int) $row->brand_id));
+        if (count($own) < 2) {
+            return array_values($own)[0] ?? null;
+        }
+        $newest = DB::table('inquiries')->where('organization_id', $guest->organization_id)->where('guest_id', $guest->id)
+            ->whereIn('brand_id', array_keys($own))->orderByDesc('id')->value('brand_id');
+
+        return $own[(int) $newest] ?? array_values($own)[0];
+    }
+
+    /** Whether a contact is one of a brand's: a lead, a visitor, a task or an activity of theirs is the brand's. */
+    public function owns(Guest $guest, int $brandId): bool
     {
         $org = (int) $guest->organization_id;
         foreach (['inquiries', 'visitors', 'tasks', 'activities'] as $table) {
-            if (DB::table($table)->where('organization_id', $org)->where('brand_id', self::BRAND)->where('guest_id', $guest->id)->exists()) {
+            if (DB::table($table)->where('organization_id', $org)->where('brand_id', $brandId)->where('guest_id', $guest->id)->exists()) {
                 return true;
             }
         }
@@ -55,43 +109,32 @@ class CrmMail
         return false;
     }
 
-    public function read(Guest $guest, array $input, int $timeout = 25): array
+    /** One question about a contact's mail in a brand's mailbox. With no connection the answer is "not available". */
+    public function read(Guest $guest, ?CrmMailConnection $connection, array $input, int $timeout = 25): array
     {
-        abort_unless($this->owns($guest), 404);
-        $token = (string) config('crm_mail.token');
-        if (strlen($token) < 32) {
+        if (! $connection || ! $this->connections->usable($connection)) {
+            return ['available' => false];
+        }
+        abort_unless((int) $guest->organization_id === (int) $connection->organization_id && $this->owns($guest, (int) $connection->brand_id), 404);
+        $driver = $this->connections->driver($connection->driver);
+        if (! $driver?->ready()) {
             return ['available' => true, 'code' => 'mail_setup_required', 'messages' => []];
         }
         $email = strtolower(trim((string) $guest->email));
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return ['available' => true, 'code' => 'mail_email_required', 'messages' => []];
         }
-        try {
-            $response = Http::withToken($token)->acceptJson()->connectTimeout(5)->timeout($timeout)->withoutRedirecting()
-                ->post(self::ENDPOINT.$guest->id, [...$input, 'email' => $email]);
-        } catch (Throwable) {
-            abort(502, 'mail_unavailable');
-        }
-        if (in_array($response->status(), [401, 403], true) && ($input['action'] ?? '') === 'capture') {
-            return ['available' => true, 'code' => 'mail_setup_required'];
-        }
-        if ($response->status() === 422 && ($input['action'] ?? '') === 'capture' && ! empty($input['cursor'])) {
-            return ['available' => true, 'code' => 'mail_cursor_expired'];
-        }
-        if ($response->status() === 409) {
-            return ['available' => true, 'code' => 'crm_contact_review_required', 'messages' => []];
-        }
-        abort_unless($response->successful() && is_array($response->json()), 502, 'mail_unavailable');
 
-        return ['available' => true, ...$response->json(), 'timezone' => VenueClock::zone((int) $guest->organization_id)];
+        return ['available' => true, ...$driver->read($connection, $guest, $email, $input, $timeout),
+            'timezone' => VenueClock::zone((int) $guest->organization_id)];
     }
 
     /** Only already-captured messages for the saved CRM contact can go into the lead assistant. */
-    public function assistantHistory(Guest $guest, ?array $projectSubjects = null): array
+    public function assistantHistory(Guest $guest, ?CrmMailConnection $connection, ?array $projectSubjects = null): array
     {
         $deadline = microtime(true) + 25;
         try {
-            $page = $this->read($guest, ['action' => 'list', 'page' => 1], 7);
+            $page = $this->read($guest, $connection, ['action' => 'list', 'page' => 1], 7);
         } catch (HttpExceptionInterface) {
             return ['state' => 'unavailable', 'messages' => [], 'reply_to' => null];
         }
@@ -114,7 +157,7 @@ class CrmMail
                 break;
             }
             try {
-                $older = $this->read($guest, ['action' => 'list', 'page' => $number], 4);
+                $older = $this->read($guest, $connection, ['action' => 'list', 'page' => $number], 4);
             } catch (HttpExceptionInterface) {
                 break;
             }
@@ -131,7 +174,7 @@ class CrmMail
         if ($projectSubjects !== null) {
             $rows = $rows->filter(fn ($row) => isset($projectSubjects[self::threadSubject($row)]))->values();
         }
-        $page = LeadReplyBadges::emailPage($guest, null, ['connected' => true, 'messages' => $rows->all()]);
+        $page = LeadReplyBadges::emailPage($guest, null, ['connected' => true, 'messages' => $rows->all()], (int) $connection?->brand_id);
         $rows = collect($page['messages']);
         $teamSenders = $rows->where('reply_status', 'awaiting_customer')
             ->flatMap(fn ($row) => $this->addresses($row['participants']['from'] ?? []))->unique()->values()->all();
@@ -153,28 +196,24 @@ class CrmMail
             ->concat($sameThread->take(-1))->concat($inbound->take(4))->concat($rows)->unique('id')->take(self::BODY_LIMIT);
         $messages = [];
         $missing = false;
+        $driver = $connection ? $this->connections->driver($connection->driver) : null;
         foreach ($selected->chunk(4) as $batch) {
             $remaining = (int) floor($deadline - microtime(true));
-            if ($remaining < 1) {
+            if ($remaining < 1 || ! $connection || ! $driver) {
                 $missing = true;
                 break;
             }
-            // The bridge rechecks the guest and message on every request.
-            $responses = Http::pool(function (Pool $pool) use ($batch, $guest, $email, $remaining) {
-                foreach ($batch as $row) {
-                    $pool->as($row['id'])->withToken((string) config('crm_mail.token'))->acceptJson()
-                        ->connectTimeout(min(5, $remaining))->timeout(min(7, $remaining))->withoutRedirecting()
-                        ->post(self::ENDPOINT.$guest->id, ['action' => 'content', 'message_id' => $row['id'], 'email' => $email]);
-                }
-            }, 4);
+            $contents = $driver->contents($connection, $guest, $email, $batch->pluck('id')->all(), $remaining);
             foreach ($batch as $row) {
-                $response = $responses[$row['id']] ?? null;
-                if ($response instanceof Response && ($response->status() === 409 || $response->json('code') === 'crm_contact_review_required')) {
+                $content = $contents[$row['id']] ?? null;
+                if (($content['code'] ?? null) === 'crm_contact_review_required') {
                     return ['state' => 'review_required', 'messages' => [], 'reply_to' => null];
                 }
-                $body = $response instanceof Response && $response->successful() ? $response->json('body') : null;
+                $body = $content['body'] ?? null;
                 $missing = $missing || ! is_string($body) || trim($body) === '';
                 $from = $this->addresses($row['participants']['from'] ?? []);
+                // The files that came with it, as the service names them with the message's content or in the list.
+                $files = self::files(is_array($content['attachments'] ?? null) ? $content['attachments'] : ($row['attachments'] ?? null));
                 $messages[$row['id']] = [
                     'direction' => $row['direction'],
                     'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $this->addressedTo($row, $email),
@@ -184,6 +223,7 @@ class CrmMail
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),
                     'sent_at' => $row['sent_at'] ?? null,
                     'body' => is_string($body) ? mb_substr(trim($body), 0, 6000) : '',
+                    ...($files ? ['attachments' => $files] : []),
                 ];
             }
         }
@@ -201,6 +241,64 @@ class CrmMail
         $subject = mb_strtolower(trim((string) ($row['subject'] ?? '')));
 
         return trim(preg_replace('/^(?:(?:re|fw|fwd|aw|wg|sv|tr|rv)\s*:\s*)+/u', '', $subject));
+    }
+
+    /**
+     * A message's files as the mail service names them: what was attached, not a picture set into the body or the
+     * signature (`inline`) and not what a mail program adds by itself (NOT_A_FILE). Their names are the sender's
+     * own words, so they are cut and cleaned; nothing of a file's content is read here or anywhere in the CRM.
+     *
+     * @return list<array{id: string, name: string, mime: string, size: int|null}>
+     */
+    public static function files(mixed $attachments): array
+    {
+        $files = [];
+        foreach (is_array($attachments) ? $attachments : [] as $file) {
+            $name = is_array($file) && is_string($file['name'] ?? null)
+                ? trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $file['name'])) : '';
+            if ($name === '' || filter_var($file['inline'] ?? false, FILTER_VALIDATE_BOOL) || preg_match(self::NOT_A_FILE, $name)) {
+                continue;
+            }
+            [$id, $mime, $size] = [$file['id'] ?? null, $file['mime'] ?? null, $file['size'] ?? null];
+            $files[] = [
+                'id' => is_scalar($id) && preg_match('/^[A-Za-z0-9._:@-]{1,120}$/D', (string) $id) ? (string) $id : '',
+                'name' => mb_substr($name, 0, self::FILE_NAME),
+                'mime' => is_string($mime) && preg_match('#^[a-z0-9.+-]{1,60}/[a-z0-9.+-]{1,60}$#D', strtolower(trim($mime))) ? strtolower(trim($mime)) : '',
+                'size' => is_int($size) && $size >= 0 ? $size : null,
+            ];
+            if (count($files) === self::FILES) {
+                break;
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The names of the files the customer sent that we have not answered for: with their emails since our last
+     * one, and with the message being answered. For the draft's "Sources used"; the files themselves are not read.
+     *
+     * @param array<array-key, array<string, mixed>> $messages the captured emails (assistantHistory's rows)
+     * @return list<string>
+     */
+    public static function unansweredFiles(array $messages): array
+    {
+        $time = fn (array $row): int => strtotime((string) ($row['sent_at'] ?? '')) ?: 0;
+        $names = fn (array $row): array => array_column($row['attachments'] ?? [], 'name');
+        $rows = array_values($messages);
+        // Oldest first; rows without a date keep the service's order, which is newest first.
+        uksort($rows, fn ($a, $b) => [$time($rows[$a]), $b] <=> [$time($rows[$b]), $a]);
+        $waiting = [];
+        foreach ($rows as $row) {
+            if (($row['direction'] ?? '') === 'to_customer') {
+                $waiting = [];
+            } elseif (($row['direction'] ?? '') === 'from_customer') {
+                array_push($waiting, ...$names($row));
+            }
+        }
+        $target = CustomerCorrespondence::toAnswer($messages, fn ($row) => ($row['direction'] ?? '') === 'from_customer');
+
+        return array_slice(array_values(array_unique([...($target ? $names($target) : []), ...$waiting])), 0, self::FILES);
     }
 
     /**

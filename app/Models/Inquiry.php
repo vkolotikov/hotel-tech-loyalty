@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Services\Integrations\CrmMail;
+use App\Services\Integrations\FdsBuilderKnowledge;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,7 +52,7 @@ class Inquiry extends Model
             return $code;
         }
 
-        return $orgId === CrmMail::ORGANIZATION && $brandId === CrmMail::BRAND
+        return $orgId === FdsBuilderKnowledge::ORGANIZATION && $brandId === FdsBuilderKnowledge::BRAND
             ? ($hasValue ? 'XXX' : 'EUR') : null;
     }
 
@@ -60,14 +60,14 @@ class Inquiry extends Model
     {
         $query->whereNotNull('total_value')->where('total_value', '<>', 0)->where(fn ($q) => $q
             ->whereRaw('upper(trim(currency)) = ?', ['XXX'])
-            ->orWhere(fn ($fds) => $fds->where('organization_id', CrmMail::ORGANIZATION)
-                ->where('brand_id', CrmMail::BRAND)
+            ->orWhere(fn ($fds) => $fds->where('organization_id', FdsBuilderKnowledge::ORGANIZATION)
+                ->where('brand_id', FdsBuilderKnowledge::BRAND)
                 ->where(fn ($c) => $c->whereNull('currency')->orWhereRaw("trim(currency) = ''"))));
     }
 
     private function isFdsCards(): bool
     {
-        return (int) $this->organization_id === CrmMail::ORGANIZATION && (int) $this->brand_id === CrmMail::BRAND;
+        return (int) $this->organization_id === FdsBuilderKnowledge::ORGANIZATION && (int) $this->brand_id === FdsBuilderKnowledge::BRAND;
     }
 
     /**

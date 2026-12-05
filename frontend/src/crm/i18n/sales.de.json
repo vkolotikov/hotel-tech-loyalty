@@ -65,7 +65,8 @@
     },
     "history_limited": "Dieser Entwurf nutzt eine Auswahl aus dem erfassten Verlauf.",
     "written_by": "Geschrieben von {{model}}.",
-    "written_by_effort": "Geschrieben von {{model}}, Denkaufwand: {{effort}}."
+    "written_by_effort": "Geschrieben von {{model}}, Denkaufwand: {{effort}}.",
+    "attachments": "Dateien bei den unbeantworteten E-Mails des Kunden, vom Assistenten nicht gelesen: {{files}}"
   },
   "mail": {
     "empty": "Für diesen Kontakt wurden noch keine E-Mails erfasst.",

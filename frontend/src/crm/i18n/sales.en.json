@@ -65,7 +65,8 @@
     },
     "history_limited": "This draft uses a selection from the captured history.",
     "written_by": "Written by {{model}}.",
-    "written_by_effort": "Written by {{model}}, thinking: {{effort}}."
+    "written_by_effort": "Written by {{model}}, thinking: {{effort}}.",
+    "attachments": "Files with the customer’s unanswered emails, not read by the assistant: {{files}}"
   },
   "mail": {
     "empty": "No emails have been captured for this contact yet.",

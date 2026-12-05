@@ -32,5 +32,37 @@
   "mail_setup_required": "El historial está preparado. Falta activar la conexión entre servidores.",
   "mail_email_required": "Añada primero una dirección de correo válida a este contacto del CRM.",
   "crm_contact_review_required": "Sincronice este contacto con Contacts y revise la vinculación del CRM y su dirección de correo antes de abrir el historial.",
-  "count": "{{count}}"
+  "count": "{{count}}",
+  "connection": {
+    "title": "Buzón",
+    "description": "El buzón del que se lee el correo de los clientes de esta marca. Cada marca tiene su propio buzón; sin buzón no se muestra historial de correo.",
+    "unavailable": "Todavía no se puede conectar un buzón para esta organización.",
+    "state": {
+      "connected": "Conectado",
+      "off": "Desactivado",
+      "none": "Sin conectar"
+    },
+    "default_mailbox": "Buzón predeterminado del servicio de correo",
+    "default_mailbox_named": "Buzón predeterminado ({{address}})",
+    "none_line": "No hay ningún buzón conectado para esta marca.",
+    "last_sync": "Última sincronización {{when}}",
+    "not_offered": "El servicio de correo ya no ofrece este buzón. Elija otro o desconéctelo.",
+    "not_offered_mark": "{{address}} (ya no se ofrece)",
+    "choose": "Leer el correo de",
+    "choose_tip": "Solo puede elegir un buzón que ofrezca el servicio de correo.",
+    "list_unavailable": "El servicio de correo no ha podido listar sus buzones en este momento; solo puede elegir su buzón predeterminado.",
+    "active": "Leer este buzón",
+    "connect": "Conectar",
+    "disconnect": "Desconectar",
+    "disconnect_title": "¿Desconectar este buzón?",
+    "disconnect_line": "El historial de correo y los indicadores de respuesta de esta marca dejan de mostrarse. No se elimina nada en el propio buzón.",
+    "saved": "Buzón guardado",
+    "removed": "Buzón desconectado",
+    "read_only": "Un responsable puede cambiarlo.",
+    "errors": {
+      "not_available": "Todavía no se puede conectar un buzón para esta organización.",
+      "list_unavailable": "El servicio de correo no ha podido listar sus buzones en este momento. Solo puede conectar su buzón predeterminado.",
+      "not_listed": "El servicio de correo no ofrece este buzón."
+    }
+  }
 }

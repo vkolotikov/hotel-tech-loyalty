@@ -32,5 +32,37 @@
   "mail_setup_required": "L’historique est prêt. La connexion entre serveurs doit encore être activée.",
   "mail_email_required": "Ajoutez d’abord une adresse e-mail valide à ce contact CRM.",
   "crm_contact_review_required": "Synchronisez ce contact avec Contacts et vérifiez son association CRM et son adresse e-mail avant d’ouvrir l’historique.",
-  "count": "{{count}}"
+  "count": "{{count}}",
+  "connection": {
+    "title": "Boîte mail",
+    "description": "La boîte mail dans laquelle les e-mails des clients de cette marque sont lus. Chaque marque a la sienne ; sans boîte mail, aucun historique d’e-mails n’est affiché.",
+    "unavailable": "La connexion d’une boîte mail n’est pas encore disponible pour cette organisation.",
+    "state": {
+      "connected": "Connectée",
+      "off": "Désactivée",
+      "none": "Non connectée"
+    },
+    "default_mailbox": "Boîte mail par défaut du service de messagerie",
+    "default_mailbox_named": "Boîte mail par défaut ({{address}})",
+    "none_line": "Aucune boîte mail n’est connectée pour cette marque.",
+    "last_sync": "Dernière synchronisation {{when}}",
+    "not_offered": "Le service de messagerie ne propose plus cette boîte mail. Choisissez-en une autre ou déconnectez-la.",
+    "not_offered_mark": "{{address}} (n’est plus proposée)",
+    "choose": "Lire les e-mails depuis",
+    "choose_tip": "Seule une boîte mail proposée par le service de messagerie peut être choisie.",
+    "list_unavailable": "Le service de messagerie n’a pas pu lister ses boîtes mail pour l’instant ; seule sa boîte par défaut peut être choisie.",
+    "active": "Lire cette boîte mail",
+    "connect": "Connecter",
+    "disconnect": "Déconnecter",
+    "disconnect_title": "Déconnecter cette boîte mail ?",
+    "disconnect_line": "L’historique des e-mails et les indicateurs de réponse de cette marque ne sont plus affichés. Rien n’est supprimé dans la boîte mail elle-même.",
+    "saved": "Boîte mail enregistrée",
+    "removed": "Boîte mail déconnectée",
+    "read_only": "Un responsable peut modifier ce réglage.",
+    "errors": {
+      "not_available": "Une boîte mail ne peut pas encore être connectée pour cette organisation.",
+      "list_unavailable": "Le service de messagerie n’a pas pu lister ses boîtes mail pour l’instant. Seule sa boîte par défaut peut être connectée.",
+      "not_listed": "Le service de messagerie ne propose pas cette boîte mail."
+    }
+  }
 }

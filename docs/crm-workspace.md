@@ -697,9 +697,11 @@ bridge sends attachments, the customer's own words are read (`App\Services\Crm\E
 one). A customer's email that says so is marked in the timeline (`says_a_file_came_with_it`); when the message to
 answer, or an email of theirs since our last message, says so, the writer gets `conversation.state.unseen_attachment`
 (do not ask for the file again, do not say what it shows) and staff get the note `check_attachment`, with
-`coverage.unseen_attachment`. It reads words: a file sent without a word about it is still not seen. Reading the
-files themselves needs the bridge to list each message's attachments (name, type, size) and to serve their content;
-the CRM side would hand names to the timeline and the readable ones (PDF, images) to the writer.
+`coverage.unseen_attachment`. It reads words: a file sent without a word about it is still not seen. Since the
+same day's mailbox work (`docs/crm-mailboxes.md`, "The files a message came with") a bridge that names each message's
+files makes that a fact: the names reach the timeline and "Sources used", and the words are read only where the
+bridge names none. No file's content is read yet; the bridge can serve it, and handing the readable ones (PDF,
+images) to the writer is the next step.
 
 **The order of the server's notes** is `LeadAssistantWriter::noted()`: the notes that a sentence was taken out or a
 price needs checking come first, then the server's other notes, then the writer's own, three in all. The note that a
@@ -733,8 +735,9 @@ will check the file"); a date, quantity or budget the customer named is theirs u
 confirms it; what we quoted stands for the quantity and specification it was given for.
 
 What a brand needs for this to help is its own market's prices in its knowledge answers: Hexa Academy holds none in
-euros and no business profile beyond its goal, and its mailbox is not linked (`CrmMail` serves one brand; linking
-others starts in the mail bridge's repository).
+euros and no business profile beyond its goal, and its mailbox is not linked. (Since the same day a brand has its own
+mailbox connection, `docs/crm-mailboxes.md`: linking Hexa Academy's is the mail bridge's release, its allow-list, and
+then the Mailbox card in the brand's settings.)
 
 ### The brand's own switches, and control over each answer (2026-12-05)
 

@@ -308,6 +308,9 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
     // ─── External integration API (Sanctum personal access tokens) ──────────
     Route::get('integrations/contacts-feed', \App\Http\Controllers\Api\V1\Integrations\ContactsFeedController::class)
         ->middleware('throttle:60,1,contacts-feed');
+    // The mail service's check of a contact of another brand whose mailbox it reads (the feed keeps its one brand).
+    Route::get('integrations/contacts-feed/mail-identity', \App\Http\Controllers\Api\V1\Integrations\MailIdentityController::class)
+        ->middleware('throttle:240,1,mail-identity');
 
     // For third-party systems (FDS Card Builder, Zapier, custom integrations)
     // pushing leads or other data into the CRM. Auth is the user's personal
@@ -1704,6 +1707,9 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::delete('email-lessons/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\EmailLessonController::class, 'destroy'])->whereNumber('id');
                 // A brand's switches for its customer emails: model, effort, length, tone, price policy (EmailSettings, 2026-12-05).
                 Route::match(['get', 'put'], 'email-settings', \App\Http\Controllers\Api\V1\Admin\Crm\EmailSettingsController::class);
+                // The mailbox a brand's customer email is read from (MailConnections, 2026-12-05); reading asks the mail service for its mailboxes.
+                Route::get('mail-connection', [\App\Http\Controllers\Api\V1\Admin\Crm\MailConnectionController::class, 'show'])->middleware('throttle:30,1,crm-mail-connection');
+                Route::put('mail-connection', [\App\Http\Controllers\Api\V1\Admin\Crm\MailConnectionController::class, 'update'])->middleware('throttle:30,1,crm-mail-connection');
                 Route::get('bootstrap', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'bootstrap']);
                 Route::get('pulse', [\App\Http\Controllers\Api\V1\Admin\PulseController::class, 'show']);
                 Route::get('today', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'today']);

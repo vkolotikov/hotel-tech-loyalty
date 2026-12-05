@@ -4,6 +4,7 @@ namespace Tests\Feature\CrmWorkspace;
 
 use App\Jobs\GenerateLeadAssistant;
 use App\Models\Brand;
+use App\Models\CrmMailConnection;
 use App\Models\Guest;
 use App\Models\Inquiry;
 use App\Services\Crm\AssistantEmailText;
@@ -11,6 +12,7 @@ use App\Services\Crm\CustomerCorrespondence;
 use App\Services\Crm\EmailPriceCheck;
 use App\Services\Crm\EmailPricing;
 use App\Services\Crm\EmailQuestionPlan;
+use App\Services\Crm\MailConnections;
 use App\Services\Integrations\CrmMail;
 use App\Services\KnowledgeService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -129,7 +131,7 @@ class EmailReviewFixesTest extends TestCase
         $this->assertContains(trans('crm_email.check_attachment', [], 'en'), $priced);
 
         // What the reader hands on, and what is settled from it: the other thread's figure is named for staff.
-        $history = app(CrmMail::class)->assistantHistory($guest);
+        $history = app(CrmMail::class)->assistantHistory($guest, $this->mailboxOf(23));
         $this->assertSame('captured', $history['state']);
         $this->assertSame([16, 13, 3], [count($history['messages']), count(array_filter(array_column($history['messages'], 'same_thread'))),
             count(array_filter($history['messages'], fn ($row) => $row['same_thread'] === false))]);
@@ -164,7 +166,7 @@ class EmailReviewFixesTest extends TestCase
         }
         $this->mailbox = $rows;
         $this->fakeMailbox();
-        $history = app(CrmMail::class)->assistantHistory($guest);
+        $history = app(CrmMail::class)->assistantHistory($guest, $this->mailboxOf(23));
         $this->assertSame(['other', 'from_customer', 'to_customer', 'from_customer'], array_column($history['messages'], 'direction'));
         // Their latest message is still the one to answer: the colleague's reply to all answered nothing.
         $this->assertSame('Re: Printed cards', $history['reply_to']);
@@ -180,7 +182,7 @@ class EmailReviewFixesTest extends TestCase
 
         // Before we ever wrote: a colleague's message that also goes outside their company is not ours either.
         $this->mailbox = array_values(array_diff_key($rows, [2 => true]));
-        $this->assertSame(['other', 'from_customer', 'from_customer'], array_column(app(CrmMail::class)->assistantHistory($guest)['messages'], 'direction'));
+        $this->assertSame(['other', 'from_customer', 'from_customer'], array_column(app(CrmMail::class)->assistantHistory($guest, $this->mailboxOf(23))['messages'], 'direction'));
 
         // Who a sender is, case by case.
         $direction = new ReflectionMethod(CrmMail::class, 'direction');
@@ -379,10 +381,20 @@ class EmailReviewFixesTest extends TestCase
             'question' => $question, 'answer' => $answer, 'is_active' => true]);
     }
 
+    /** A second brand with its own mailbox connected (the bridge's default one), as the cards brand has in production. */
     private function brand(int $id): int
     {
-        return DB::table('brands')->insertGetId(['id' => $id, 'organization_id' => $this->org->id, 'name' => 'Cards brand', 'slug' => 'cards-brand',
+        $id = DB::table('brands')->insertGetId(['id' => $id, 'organization_id' => $this->org->id, 'name' => 'Cards brand', 'slug' => 'cards-brand',
             'widget_token' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->connectMailbox($id);
+
+        return $id;
+    }
+
+    /** The brand's mailbox as the reader is handed it: its active connection. */
+    private function mailboxOf(int $brand): ?CrmMailConnection
+    {
+        return app(MailConnections::class)->active((int) $this->org->id, $brand);
     }
 
     private function runLatest(): void
