@@ -152,6 +152,13 @@ final class EmailSettingsTest extends TestCase
             self::assertFalse(EmailPriceCheck::supported($said['list'], $context($policy, $quote)), (string) $policy);
             self::assertFalse(EmailPriceCheck::supported($said['quoted'], $context($policy, $quote)), (string) $policy);
         }
+        // A payment the record holds is acknowledged with its amount, except where only a manager may name one.
+        $paid = fn (?string $policy) => array_replace_recursive($context($policy), ['project_evidence' => ['recorded_fulfillment' => ['payment_status' => 'paid', 'paid_amount' => '100', 'currency' => 'GBP']]]);
+        foreach ([[null, true], ['link_only', true], ['manager_only', false]] as [$policy, $stated]) {
+            self::assertSame($stated, EmailPriceCheck::supported('We have received your payment of GBP 100.', $paid($policy)), (string) $policy);
+            self::assertTrue(EmailPriceCheck::supported('We have received your payment, thank you.', $paid($policy)), (string) $policy);
+        }
+
         // After a quote expired, what we quoted still stands, except where only a manager may name an amount.
         $expired = ['status' => 'expired'] + $quote;
         self::assertSame(['quoted', 'manager', 'none'], $allowed($context(null, $expired)));
@@ -175,6 +182,7 @@ final class EmailSettingsTest extends TestCase
         self::assertSame("Send the artwork. \n", EmailSettings::closed("Send the artwork. \n", EmailSettings::DEFAULTS));
         self::assertSame("Send the artwork. \n", EmailSettings::unclosed("Send the artwork. \n", EmailSettings::DEFAULTS));
         self::assertSame('', EmailSettings::closed('', $settings));
+        self::assertSame("Send the artwork.\n\nLooking forward to your reply.", EmailSettings::closed("Send the artwork. \n", $settings));
         self::assertSame('Looking forward to your reply.', EmailSettings::closed('Looking forward to your reply.', $settings));
     }
 

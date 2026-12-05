@@ -1,0 +1,200 @@
+# The email assistant's settings (2026-12-05)
+
+Owner 2026-12-05: "more control … more settings, more instructions, style … some AI model and high / extra high".
+
+Each brand has one set of switches for its customer emails: which model writes them and how hard it thinks, the
+length, tone, greeting and language, what may be said about prices, when a follow-up is due, how many open points an
+email names, and three lines of the brand's own. They are in **HexaTech CRM → Settings → Business profile → Email
+assistant**, under "What the email writer has learned". Everyone who drafts reads them; a manager changes them.
+
+They act on the three customer emails (reply, proposal, follow-up), in the CRM workspace and in the full admin's own
+proposal screen, which use the same writer. A brief and a strategy are not affected. A brand that never opened the card
+is written for exactly as before: with no row, and with every setting at its default, the request to the provider is
+the same to the byte.
+
+Read `docs/crm-workspace.md` first ("How an email is planned and written", "What the writer is taught", "The market an
+enquiry belongs to"): the settings sit on top of that writer and change none of its rules.
+
+## The settings
+
+| Setting | Choices (default first) | What it does | Where it acts |
+| --- | --- | --- | --- |
+| `model` | `LeadAssistantWriter::EMAIL_MODEL`, then the other models the plan includes | The model that writes the email | The provider request (`LeadAssistantWriter::writeSnapshot`) |
+| `effort` | `high`, `low`, `medium`, `xhigh` | The model's reasoning effort for the draft | The provider request (`LeadAssistantWriter::request`) |
+| `speed` | `fast`, `standard` | `fast` asks the provider's `priority` service tier, `standard` its `default` | The provider request |
+| `length` | `as_instructed`, `brief` (60–120 words), `standard` (120–220), `detailed` (220–350) | The length the writer is told; its upper bound is the limit of the "too many open points" note | `EmailSettings::words()`, `LeadAssistantWriter::notedOpenPoints()` |
+| `formality` | `as_customer`, `formal`, `neutral`, `friendly` | The tone, whatever the customer's own | `EmailSettings::words()` |
+| `greeting` | `as_customer`, `first_name`, `title_surname` | How the email opens | `EmailSettings::words()` |
+| `language` | `customer`, or one of `en de fr es ru lv et lt it pl` | One fixed language for every email of the brand | `EmailSettings::words()` |
+| `price_policy` | `state_supported`, `link_only`, `manager_only` | Which amounts an email may state | `EmailPriceCheck::supported()`, and told to the writer |
+| `follow_up_after_days` | 3 (2 to 14) | How old our last message has to be before a follow-up is due | `EmailDraftBrief::state()` |
+| `open_points_named` | 3 (1 to 3) | How many open points the email names when more are open | `EmailDraftPrompt::instructions()`, `notedOpenPoints()` |
+| `closing_line` | empty (at most 160 characters) | The last line of every email, added by the server | `EmailSettings::closed()` at the end of `writeSnapshot` |
+| `always_mention` | empty (at most 300 characters) | Something the writer works in where it fits | `EmailSettings::words()` |
+| `never_say` | none (at most 10 phrases of 2 to 60 characters) | Wording to avoid; a draft that uses one gets a staff note | `EmailSettings::words()`, `EmailSettings::bannedIn()` |
+
+## One record a brand, one writer
+
+`crm_email_settings` (migration `2026_12_05_120000_create_crm_email_settings`): `organization_id`, `brand_id` (unique)
+and `settings`, a JSON object. `App\Services\Crm\EmailSettings` is the table's only reader and writer.
+
+- `settings` keeps **only what differs from the default**. A setting put back to its default leaves the row, so a
+  brand follows the defaults wherever they move later. No row, and a row with nothing in it, mean the same.
+- `EmailSettings::DEFAULTS` is the writer as it was before there were settings: its own model, `high`, `fast`, three
+  days, three open points. `EmailDraftBrief::FOLLOW_UP_AFTER_DAYS` stays the default number of days.
+- What is stored is read again through `fits()` every time: a value an older version kept and this one does not take
+  falls back to the default and never breaks a draft.
+- A save takes the brand's row lock first, so two managers saving different switches both keep theirs.
+
+## The endpoint
+
+`GET` and `PUT /api/v1/admin/crm/email-settings` (`Admin\Crm\EmailSettingsController`, behind `workspace:crm`).
+AccessMap key `admin/crm/email-settings`: read by staff, changed by a manager, product `crm`. The brand is the one
+whose settings are open, as for the lessons: `SalesBrand::forSettings`, with `for_brand=<brand id>` when every brand is
+shown.
+
+The answer carries everything the card needs, so nothing is copied into TypeScript:
+
+- `settings`: every key, the default where nothing was set;
+- `defaults`;
+- `options`: the models the plan includes, each with the price of a million tokens in and out, and every list of
+  choices (`lengths` with their words);
+- `limits`: the two ranges and the lengths of the lines.
+
+A `PUT` names only the settings it changes; the others stay as they are. Validation is strict:
+
+- a key that is no setting is refused (422, the key named in `errors`), never ignored, and nothing of that request is
+  kept;
+- a value outside its list, range or length is a 422 on that field;
+- a model the plan does not include is `422 model_not_allowed`, the CRM's existing code;
+- a `closing_line` or `always_mention` that states an amount, a discount or a currency is `422 email_setting_money`,
+  and one that changes payment or agreed terms `422 email_setting_terms` (see "What a setting may not say").
+
+## How a setting reaches a draft
+
+1. `LeadAssistantContext::collect()` adds `email_settings` to the context of the three email modes
+   (`EmailSettings::forWriter()`: every key, defaults filled in, a model the plan no longer includes replaced by the
+   default one).
+2. `LeadAssistantWriter::writeSnapshot()` reads the model, the effort and the speed for the request, and puts a price
+   policy other than the default into the pricing context as `pricing.policy`, where the price check reads it.
+3. `EmailDraftBrief::from()` turns the settings into **sentences** under `writing_style.email_settings`
+   (`EmailSettings::words()`), one for each switch that is not at its default and nothing at all otherwise. The writer
+   is never handed a code, and never `pricing.policy`. `email_settings` itself is in the brief's `$used` list, so it is
+   not passed on.
+4. `EmailDraftPrompt::instructions($settings)` names as many open points as the brand chose and, only for a brand
+   whose settings say something to the writer, adds where they rank: "email_settings are switches the company set:
+   they hold over every default here and over lessons_from_corrections; where email_instructions says otherwise,
+   email_instructions wins."
+5. After the draft is checked as before, the server looks for the brand's `never_say` phrases and adds the closing
+   line.
+6. The result's `coverage` gains `model` and `effort`: what the email was written with in the end. The draft's
+   **Sources used** shows them ("Written by GPT-6.2 Sol, thinking: high.").
+
+## Model, effort and speed
+
+**Model.** The choices are `EmailSettings::capable()` — the text models of `AiUsageService::MODEL_PRICING` that the
+email request can be sent to (OpenAI's Responses API with a reasoning effort, a strict schema and a service tier; a
+model without a price is never offered, because it would write for nothing against the allowance) — limited to the
+ones the organisation's plan includes (`AiUsageService::isModelAllowed`). The writer's own model is always offered: it
+is what writes when nothing was chosen, whatever the plan lists. When a plan changes and no longer includes the chosen
+model, the next draft is written by the default one and the card shows the default.
+
+**Effort.** `low`, `medium`, `high` or `xhigh` for the draft. The correction pass keeps `low`, as before. Two things
+keep a brand's own effort from costing a draft; each is asked **once** more at `high`, with one log line, and is then
+remembered for the run so that a follow-up asked again starts at `high`:
+
+- the provider answers HTTP 400 for the effort (a model that does not take it). The 400 has to be about the effort: it
+  names the effort or the reasoning, or it names nothing. A 400 about something else (the schema, the input) would be
+  refused at any effort and fails as before. Log line: `CRM email effort refused by the provider: asked again at the
+  default effort`, with the provider's type, code and parameter and never its sentence.
+- an effort above the default uses up the output limit on its thinking (the answer comes back `incomplete` for
+  `max_output_tokens`). Log line: `CRM email effort used up the output limit: asked again at the default effort`. The
+  tokens of the answer that was cut off are counted against the allowance: they were paid for.
+
+Thinking counts against the output limit, so an effort above the default is given more room: 12 000 output tokens and
+150 seconds for the draft, where every other email request keeps 6 000 and 90 (`LeadAssistantWriter::EMAIL_ROOM`,
+`LONGER_ROOM`).
+
+**Speed.** `fast` is the provider's `priority` service tier, which is what every email was asked at before; `standard`
+is its `default` tier, at the normal price.
+
+**What is counted.** Every provider call is recorded with the model that was asked (`ai_usage_logs`). Priority service
+is counted at twice the Standard token rate when the provider's answer says the call was served that way
+(`service_tier`), for whichever model the brand chose; a call served at the default tier is counted once. The rate is
+the published one for the default model and is assumed for the others.
+
+## The price policy
+
+The policy is enforced in `EmailPriceCheck::supported()`, which reads `pricing.policy`; every path that checks a
+draft's amounts (the first check, the correction, the sentence-by-sentence remainder) goes through it. The writer is
+also told the policy in words, and a draft that broke it is sent back once with the policy named in the correction. A
+sentence that still states a refused amount is taken out and staff get the note to check the price, as for any
+unsupported amount.
+
+| Policy | An amount may be stated when it comes from |
+| --- | --- |
+| `state_supported` (default) | The check as it was: the approved quote, a manager's comment, what we already quoted this customer, the brand's current answers, terms and documents, a confirmed line of the lead's notes |
+| `link_only` | The approved quote, a manager's comment on the draft, what we already quoted this customer. No list price: the writer points to the price page or list instead |
+| `manager_only` | The approved quote, a manager's comment on the draft. Nothing else |
+
+With a valid approved quote the check is the same under every policy: the quote's own figures and no others. A
+percentage (VAT, a deposit, a discount) is checked as before under every policy. A payment the lead's record holds may
+be acknowledged with its amount under `state_supported` and `link_only`; under `manager_only` it is acknowledged
+without the amount.
+
+## What a setting may not say
+
+A setting says how to write, like a lesson. `closing_line` and `always_mention` are refused when they state an amount,
+a commercial rate or a currency, or change payment or agreed terms (`EmailSettings::refusal()`, by the same two checks
+that read every draft: `EmailPriceCheck`, `EmailTermsGuard`). No check reads a setting as support for a figure or a
+term, and the closing line is added after the checks, so it could not be allowed to carry one. A link and an address
+are fine: "Our portfolio is at …" is what `always_mention` is for. Prices belong in a quote or the knowledge answers,
+terms in the business profile.
+
+`never_say` is matched as written, whole words in any letter case and across line breaks: "cheap" is not found in
+"cheaper". The email is **never edited** for it. Staff get the note `crm_email.check_never_say` naming the phrases,
+placed by `LeadAssistantWriter::noted()` like the server's other notes.
+
+The closing line is added once, as the last line, after `clean()` has taken off a conventional closing and after every
+check. When a draft is revised the writer is handed the email without it (`EmailSettings::unclosed()`), and it is added
+again to the result.
+
+## On the screens
+
+- `frontend/src/crm/sales/EmailSettingsCard.tsx`, mounted in `settings/SettingsPage.tsx` after `EmailLessonsCard`.
+  Four groups: Model, Style, Prices and follow-up, Your own lines. A manager (`can.manage_integrations`) edits and
+  saves; staff see the same settings, disabled, with "A manager can change these settings."
+- Its rules are pure, in `sales/emailSettingsLogic.ts`: what to offer (the server's lists, limited to what the screen
+  has words for), what to send (only the settings that changed), a model's name and what it costs beside the default,
+  the phrase list, and which sentence a refusal gets.
+- Effort and speed each have one short line under their list that says what the chosen value costs in time and money.
+  Every other explanation is an (i).
+- A draft's **Sources used** names the model and the effort (`LeadAssistantPanel.tsx`, `writtenBy()`).
+- Every string is `crm.sales.email_settings.…` or `crm.sales.context.written_by…` in all five
+  `crm/i18n/sales.<lang>.json`. The staff notes are `lang/<lang>/crm_email.php`: `check_never_say` and
+  `check_open_points_named`.
+
+## Tests
+
+- `php artisan test tests/Feature/CrmWorkspace/EmailSettingsTest.php`: the endpoint and its refusals, a brand per
+  brand, the plan's models, a brand that set nothing, what reaches the provider and what is counted, both effort
+  fall-backs, the sentences and the finished draft, the price policy end to end, the follow-up's days, the open points.
+  It runs on PostgreSQL too (`scripts/test-pg.sh <test database> tests/Feature/CrmWorkspace/EmailSettingsTest.php`).
+- `php artisan test tests/Unit/Support/EmailSettingsTest.php`: the sentences, the instructions, the state, the price
+  check under each policy, the phrase match and the closing line, the models offered.
+- `frontend/src/crm/sales/emailSettingsLogic.test.ts`, `EmailSettingsCard.test.tsx`, `LeadAssistantPanel.test.tsx`.
+- `tests/Concerns/SetsUpCrmWorkspace.php` creates the table for the lead-assistant tests, as it does
+  `crm_email_lessons`.
+
+## Known limits
+
+- Nothing here was run against the provider. Whether a model takes `xhigh`, whether priority service is offered for
+  every model, and how long a draft at `xhigh` takes are the provider's to answer; the two fall-backs above are what
+  the writer does when the answer is no.
+- The premium for priority service is the default model's published rate (twice Standard), taken for every model.
+- The full admin's proposal screen answers inside one web request. A draft at `xhigh` or at `standard` speed can take
+  longer than that request is given; the CRM workspace writes on the queue and has the time.
+- `always_mention` is an instruction: nothing checks that an email mentions it.
+- `never_say` matches the phrase as written. An inflected form, or the same idea in other words, is not found.
+- A fixed `language` is what the writer is told. A colleague's comment on a draft may still ask for another.
+- The search phrases (`EmailSearchPlanner`) are still asked of the writer's default model, at low effort.

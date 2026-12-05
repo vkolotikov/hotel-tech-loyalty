@@ -299,7 +299,7 @@ final class EmailSettings
         $line = trim((string) ($settings['closing_line'] ?? ''));
         $text = self::unclosed($body, $settings);
 
-        return $line === '' || $text === '' ? $body : $text."\n\n".$line;
+        return $line === '' || trim($text) === '' ? $body : rtrim($text)."\n\n".$line;
     }
 
     /** The body without the brand's closing line at its end: what the writer is handed when a draft is revised. */

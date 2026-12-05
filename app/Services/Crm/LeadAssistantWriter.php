@@ -242,8 +242,9 @@ final class LeadAssistantWriter
             && ($learned = $this->lessons->learn($brand, $user, $lead, $lesson)) !== null) {
             $meta['learned'] = ['id' => $learned['id'], 'text' => $learned['text']];
         }
-        // The brand's own closing line ends every email, added here, after every check has read the writer's words
-        // (a closing the writer copied is taken off in clean()); the mail app adds the signature below it.
+        // The brand's own closing line ends every email, added here, once, after every check has read the writer's
+        // words (clean() took off a "Best regards"; closed() takes off the line itself where the writer wrote it too).
+        // The mail app adds the signature below it.
         if ($email && $result['decision'] === 'draft') {
             $result['body'] = EmailSettings::closed($result['body'], $settings);
         }
