@@ -27,6 +27,14 @@ final class LeadAssistantWriter
 
     private const TERMS_CORRECTION = 'Nobody authorised a change to payment or agreed terms. Remove this sentence and put the suspected mismatch in a review note for staff:';
 
+    /**
+     * An email request's room: its output tokens and its seconds. The thinking counts against the tokens, so an
+     * effort above the default (EmailSettings `effort`: xhigh) gets more of both; every other request keeps the first.
+     */
+    private const EMAIL_ROOM = [6000, 90];
+
+    private const LONGER_ROOM = [12000, 150];
+
     public function __construct(private LeadAssistantContext $context, private AiUsageService $usage, private EmailLessons $lessons) {}
 
     public function generate(Inquiry $lead, Brand $brand, Organization $org, User $user, array $run, array $strategies, string $feature = 'crm_sales_assistant'): array
@@ -98,8 +106,8 @@ final class LeadAssistantWriter
                     'kind' => $row['kind'], 'updated' => $row['updated'] ?? null], [...$knowledge['answers'], ...$knowledge['documents']])];
         }
 
-        // The effort the draft was written at in the end, for "Sources used": the brand's, or the default after a
-        // refusal, which is remembered for the run so that a follow-up asked again is not refused a second time.
+        // The effort the draft was written at in the end, for "Sources used": the brand's, or the default after the
+        // brand's own could not be had, which is remembered for the run so that a follow-up asked again starts there.
         $wrote = ['effort' => null, 'refused' => false];
         $ask = function (string $instructions, array $payload, array $schema, string $effort, int $tokens, int $timeout) use ($org, $user, $brand, $writingModel, $feature, $email, $settings, &$wrote) {
             $model = $writingModel;
@@ -112,37 +120,17 @@ final class LeadAssistantWriter
             $stage = isset($payload['candidate_to_correct']) ? 'correction' : 'draft';
             // An email is served at the brand's speed: `fast` is the provider's priority tier, `standard` its default.
             $tier = $email ? EmailSettings::TIERS[$settings['speed']] : 'default';
-            $post = fn (string $effort) => Http::acceptJson()->withToken((string) config('openai.api_key'))->connectTimeout(6)->timeout($timeout)->withoutRedirecting()
+            $post = fn (string $effort, int $tokens, int $timeout) => Http::acceptJson()->withToken((string) config('openai.api_key'))->connectTimeout(6)->timeout($timeout)->withoutRedirecting()
                 ->post('https://api.openai.com/v1/responses', [
                     'model' => $model, 'service_tier' => $tier, 'store' => false, 'reasoning' => ['effort' => $effort], 'max_output_tokens' => $tokens,
                     'instructions' => $instructions,
                     'input' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
                     'text' => ['format' => ['type' => 'json_schema', 'name' => 'crm_lead_assistant', 'strict' => true, 'schema' => $schema]],
                 ]);
-            if ($wrote['refused'] && $stage === 'draft') {
-                $effort = EmailSettings::DEFAULTS['effort'];
-            }
-            try {
-                $response = $post($effort);
-                // The brand's own effort never costs a draft: a request the provider refuses for it (HTTP 400, as a
-                // model answers an effort it does not take) is asked once more at the default effort, and said in one
-                // line. A correction is asked at low and a refusal at the default is no setting's doing: neither is retried.
-                if ($email && $stage === 'draft' && $effort !== EmailSettings::DEFAULTS['effort'] && $this->effortRefused($response)) {
-                    Log::warning('CRM email effort refused by the provider: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
-                        'model' => $model, 'effort' => $effort, 'provider_type' => $this->text($response->json('error.type'), 60),
-                        'provider_code' => $this->text($response->json('error.code'), 60), 'provider_param' => $this->text($response->json('error.param'), 60)]);
-                    $wrote['refused'] = true;
-                    $effort = EmailSettings::DEFAULTS['effort'];
-                    $response = $post($effort);
+            $spent = function (mixed $data) use ($org, $user, $brand, $model, $feature, $email): void {
+                if (! is_array($data) || ! isset($data['usage'])) {
+                    return;
                 }
-            } catch (ConnectionException) {
-                throw new CrmAssistantGenerationFailed($stage, 'connection_failed');
-            }
-            if ($stage === 'draft') {
-                $wrote['effort'] = $effort;
-            }
-            $data = $response->json();
-            if (isset($data['usage'])) {
                 $inputTokens = (int) ($data['usage']['input_tokens'] ?? 0);
                 $outputTokens = (int) ($data['usage']['output_tokens'] ?? 0);
                 // Priority service is twice the Standard token rate (Sol's published rate, taken for whichever model
@@ -152,7 +140,41 @@ final class LeadAssistantWriter
                 $premium = ($email || $model === self::EMAIL_MODEL) && in_array($data['service_tier'] ?? '', ['fast', 'priority'], true)
                     ? (int) ceil(2 * $standardCents) - (int) ceil($standardCents) : 0;
                 $this->usage->recordUsage((int) $org->id, $model, $inputTokens, $outputTokens, $feature, additionalCents: $premium, userId: (int) $user->id, brandId: (int) $brand->id);
+            };
+            // The brand's own effort is asked for the draft itself (a correction keeps its low effort), and not
+            // again in a run that could not have it.
+            $default = EmailSettings::DEFAULTS['effort'];
+            $own = $email && $stage === 'draft' && $effort !== $default;
+            if ($own && $wrote['refused']) {
+                [$effort, $tokens, $timeout, $own] = [$default, ...self::EMAIL_ROOM, false];
             }
+            try {
+                $response = $post($effort, $tokens, $timeout);
+                // The brand's own effort never costs a draft: a request the provider refuses for it (HTTP 400, as a
+                // model answers an effort it does not take), or one whose thinking used up the output limit, is asked
+                // once more at the default effort, and said in one line. A refusal at the default effort is no
+                // setting's doing and fails as it did.
+                if ($own && ($failed = $this->effortFailed($response, $effort)) !== null) {
+                    $failed === 'refused'
+                        ? Log::warning('CRM email effort refused by the provider: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
+                            'model' => $model, 'effort' => $effort, 'provider_type' => $this->text($response->json('error.type'), 60),
+                            'provider_code' => $this->text($response->json('error.code'), 60), 'provider_param' => $this->text($response->json('error.param'), 60)])
+                        : Log::warning('CRM email effort used up the output limit: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
+                            'model' => $model, 'effort' => $effort, 'max_output_tokens' => $tokens]);
+                    // An answer cut off at the limit was still paid for.
+                    $spent($response->json());
+                    $wrote['refused'] = true;
+                    [$effort, $tokens, $timeout] = [$default, ...self::EMAIL_ROOM];
+                    $response = $post($effort, $tokens, $timeout);
+                }
+            } catch (ConnectionException) {
+                throw new CrmAssistantGenerationFailed($stage, 'connection_failed');
+            }
+            if ($stage === 'draft') {
+                $wrote['effort'] = $effort;
+            }
+            $data = $response->json();
+            $spent($data);
             if (! $response->successful()) {
                 throw new CrmAssistantGenerationFailed($stage, 'http_error', $response->status());
             }
@@ -173,9 +195,6 @@ final class LeadAssistantWriter
 
         $write = fn (array $context, bool $retry = false) => $this->request($ask, $mode, $email, $run['language'], $run['focus'] ?? '', $context, $retry);
         $raw = $write($input);
-        if ($email) {
-            $meta['coverage'] += ['model' => $writingModel, 'effort' => $wrote['effort']];
-        }
         $result = $this->result($raw, $mode, $email, $run['language']);
         if ($mode === 'follow_up' && $result['decision'] === 'wait'
             && (EmailDraftBrief::from($input)['conversation']['state']['follow_up']['due'] ?? false)) {
@@ -193,6 +212,10 @@ final class LeadAssistantWriter
                     throw $error;
                 }
             }
+        }
+        // Which model wrote the email and how hard it thought in the end, shown with "Sources used".
+        if ($email) {
+            $meta['coverage'] += ['model' => $writingModel, 'effort' => $wrote['effort']];
         }
         if ($email && $result['decision'] === 'draft') {
             $result = $this->notedOtherQuote($this->notedOpenPoints($this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand),
@@ -229,18 +252,22 @@ final class LeadAssistantWriter
     }
 
     /**
-     * Whether the provider's HTTP 400 is about the reasoning effort: it names the effort, or it names nothing at
-     * all. A 400 that names something else (the input, the schema, the model) would be refused at any effort.
-     * The provider's sentence is read here and never logged or shown.
+     * Why the brand's own effort gave no draft, or null when it did or the failure is not the effort's doing.
+     * `refused`: the provider's HTTP 400 is about the reasoning effort — it names the effort, or it names nothing
+     * at all; a 400 that names something else (the input, the schema, the model) would be refused at any effort.
+     * `cut_off`: an effort above the default spent the output limit on its thinking, so the answer came back
+     * incomplete for max_output_tokens. The provider's sentence is read here and never logged or shown.
      */
-    private function effortRefused(Response $response): bool
+    private function effortFailed(Response $response, string $effort): ?string
     {
-        if ($response->status() !== 400) {
-            return false;
-        }
-        $named = trim($this->text($response->json('error.param'), 120).' '.$this->text($response->json('error.message'), 600));
+        if ($response->status() === 400) {
+            $named = trim($this->text($response->json('error.param'), 120).' '.$this->text($response->json('error.message'), 600));
 
-        return $named === '' || preg_match('/effort|reasoning/i', $named) === 1;
+            return $named === '' || preg_match('/effort|reasoning/i', $named) === 1 ? 'refused' : null;
+        }
+
+        return $response->successful() && EmailSettings::above($effort) && $response->json('status') === 'incomplete'
+            && $response->json('incomplete_details.reason') === 'max_output_tokens' ? 'cut_off' : null;
     }
 
     private function validatedEmail(array $original, array $input, array $raw, array $run, \Closure $write, Organization $org, Brand $brand): array
@@ -505,8 +532,10 @@ PROMPT;
         // A correction keeps its low effort and a brief its medium; an email is written at the brand's own, high by default.
         $effort = $retry ? 'low' : ($mode === 'brief' ? 'medium' : ($email ? (string) ($settings['effort'] ?? EmailSettings::DEFAULTS['effort']) : 'high'));
 
+        [$tokens, $seconds] = ! $email ? [4000, 65] : (! $retry && EmailSettings::above($effort) ? self::LONGER_ROOM : self::EMAIL_ROOM);
+
         return $ask($instructions."\n".$task, $email ? EmailDraftBrief::from($payload) : $payload,
-            $this->object($fields), $effort, $email ? 6000 : 4000, $email ? 90 : 65);
+            $this->object($fields), $effort, $tokens, $seconds);
     }
     private function result(array $result, string $mode, bool $email, string $language, string $stage = 'draft'): array
     {

@@ -43,6 +43,9 @@ class EmailSettingsTest extends TestCase
 
     private array $refusal = ['code' => 'unsupported_value', 'param' => 'reasoning.effort'];
 
+    /** Efforts whose thinking uses up the output limit: the provider answers them incomplete, and bills the tokens. */
+    private array $cutOff = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -56,9 +59,13 @@ class EmailSettingsTest extends TestCase
         // One stand-in answers every request: it says, as the provider does, which service tier it served.
         Http::fake(['api.openai.com/v1/responses' => function (Request $request) {
             $this->requests[] = ['model' => $request['model'], 'tier' => $request['service_tier'], 'effort' => $request['reasoning']['effort'],
-                'instructions' => $request['instructions'], 'input' => json_decode($request['input'], true), 'raw' => $request['input']];
+                'tokens' => $request['max_output_tokens'], 'instructions' => $request['instructions'], 'input' => json_decode($request['input'], true), 'raw' => $request['input']];
             if (in_array($request['reasoning']['effort'], $this->refused, true)) {
                 return Http::response(['error' => ['type' => 'invalid_request_error', 'message' => 'The provider\'s own sentence about this request.'] + $this->refusal], 400);
+            }
+            if (in_array($request['reasoning']['effort'], $this->cutOff, true)) {
+                return Http::response(['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens'], 'service_tier' => $request['service_tier'],
+                    'usage' => ['input_tokens' => 2040, 'output_tokens' => $request['max_output_tokens']], 'output' => []]);
             }
 
             return Http::response(['status' => 'completed', 'service_tier' => $request['service_tier'], 'usage' => ['input_tokens' => 2040, 'output_tokens' => 230],
@@ -177,7 +184,7 @@ class EmailSettingsTest extends TestCase
         $lead = $this->lead(['notes' => 'What do 100 steel cards cost?']);
         $draft = $this->draft($lead);
         $asked = $this->requests[0];
-        $this->assertSame(['gpt-6.2-sol', 'priority', 'high'], [$asked['model'], $asked['tier'], $asked['effort']]);
+        $this->assertSame(['gpt-6.2-sol', 'priority', 'high', 6000], [$asked['model'], $asked['tier'], $asked['effort'], $asked['tokens']]);
         $this->assertStringContainsString("\n".EmailDraftPrompt::instructions()."\n", $asked['instructions']);
         $this->assertStringNotContainsString('email_settings', $asked['instructions']);
         $this->assertStringNotContainsString('email_settings', $asked['raw']);
@@ -206,13 +213,15 @@ class EmailSettingsTest extends TestCase
         $draft = $this->draft($lead);
         $this->assertSame(['gpt-6.2-astra', 'default', 'xhigh'], [$this->requests[0]['model'], $this->requests[0]['tier'], $this->requests[0]['effort']]);
         $this->assertSame(['gpt-6.2-astra', 'xhigh'], [$draft['coverage']['model'], $draft['coverage']['effort']]);
+        // Thinking counts against the output limit: an effort above the default is given twice the room, no other is.
+        $this->assertSame(12000, $this->requests[0]['tokens']);
         // Standard speed is the Standard rate: 2040 and 230 tokens of Astra are 2.552 cents, counted as 3.
         $this->assertSame([3], DB::table('ai_usage_logs')->where('organization_id', $this->org->id)->where('model', 'gpt-6.2-astra')->pluck('cost_cents')->all());
 
         // Fast is the provider's priority tier, at twice the rate for whichever model the brand chose.
         $this->putJson($path, ['speed' => 'fast', 'effort' => 'medium'])->assertOk();
         $this->draft($lead);
-        $this->assertSame(['gpt-6.2-astra', 'priority', 'medium'], [$this->requests[1]['model'], $this->requests[1]['tier'], $this->requests[1]['effort']]);
+        $this->assertSame(['gpt-6.2-astra', 'priority', 'medium', 6000], [$this->requests[1]['model'], $this->requests[1]['tier'], $this->requests[1]['effort'], $this->requests[1]['tokens']]);
         $this->assertSame([3, 6], DB::table('ai_usage_logs')->where('organization_id', $this->org->id)->where('model', 'gpt-6.2-astra')->orderBy('id')->pluck('cost_cents')->all());
 
         // The settings are for customer emails: a brief and a strategy are asked as they always were.
@@ -294,9 +303,41 @@ class EmailSettingsTest extends TestCase
         $this->answers = [['body' => 'The cards are £111 each.'], ['body' => 'Send the artwork and the price follows with the proof.']];
         $draft = $this->draft($this->lead(['notes' => 'What do 100 steel cards cost?'], 'Grace Hopper'));
         $this->assertSame(['xhigh', 'low'], array_column($this->requests, 'effort'));
-        $this->assertArrayHasKey('candidate_to_correct', $this->requests[1]['input']);
+        $this->assertSame([12000, 6000], array_column($this->requests, 'tokens'));
+        $this->assertArrayHasKey('candidate_to_correct', $this->asked(1)['input']);
         $this->assertSame('Send the artwork and the price follows with the proof.', $draft['body']);
         $this->assertSame('xhigh', $draft['coverage']['effort']);
+    }
+
+    public function test_an_effort_whose_thinking_uses_up_the_output_limit_is_asked_once_more_at_high_and_both_are_counted(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
+            if (str_starts_with($event->message, 'CRM email effort')) {
+                $logged[] = [$event->message, $event->context];
+            }
+        });
+        $this->asManager()->putJson($this->crmApi('email-settings'), ['effort' => 'xhigh', 'speed' => 'standard'])->assertOk();
+        $this->cutOff = ['xhigh'];
+        $draft = $this->draft($this->lead(['notes' => 'What do 100 steel cards cost?']));
+
+        $this->assertSame([['xhigh', 12000], ['high', 6000]], array_map(fn (array $asked) => [$asked['effort'], $asked['tokens']], $this->requests));
+        $this->assertSame([self::BODY, 'high'], [$draft['body'], $draft['coverage']['effort']]);
+        $this->assertSame([['CRM email effort used up the output limit: asked again at the default effort',
+            ['organization_id' => $this->org->id, 'brand_id' => $this->brandId, 'model' => 'gpt-6.2-sol', 'effort' => 'xhigh', 'max_output_tokens' => 12000]]], $logged);
+        // The answer that was cut off was paid for: 2040 and 12000 tokens of Sol are 12.408 cents, the draft's 0.64.
+        $this->assertSame([13, 1], DB::table('ai_usage_logs')->where('organization_id', $this->org->id)->orderBy('id')->pluck('cost_cents')->all());
+
+        // An answer cut off at the default effort is no setting's doing: it fails as it did, asked once.
+        $this->putJson($this->crmApi('email-settings'), ['effort' => 'high'])->assertOk();
+        [$this->requests, $this->cutOff] = [[], ['high']];
+        $lead = $this->lead(['notes' => 'Do you engrave pens?'], 'Grace Hopper');
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('run.error', 'ai_failed')->assertJsonMissingPath('results.reply');
+        $this->assertCount(1, $this->requests);
+        $this->assertCount(1, $logged);
     }
 
     public function test_the_brands_style_reaches_the_writer_in_words_and_the_finished_draft_is_held_to_it(): void
@@ -394,7 +435,7 @@ class EmailSettingsTest extends TestCase
             $this->requests = [];
             $this->draft($lead, 'asManager', 'follow_up');
 
-            return $this->requests[0]['input']['conversation']['state']['follow_up']['due'];
+            return $this->asked(0)['input']['conversation']['state']['follow_up']['due'];
         };
         // Our last message is four days old: due after the default three days, not yet after five, due again after four.
         $this->assertTrue($due());
@@ -443,6 +484,12 @@ class EmailSettingsTest extends TestCase
         }
 
         return $lead;
+    }
+
+    /** The provider's request of that number, as the stand-in recorded it. */
+    private function asked(int $number): array
+    {
+        return $this->requests[$number];
     }
 
     /** What is kept for the brand: only the settings that differ from the default. */

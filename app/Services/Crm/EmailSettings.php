@@ -267,6 +267,14 @@ final class EmailSettings
         };
     }
 
+    /** Whether an effort asks for more thinking than the default one: the writer then gives the request more room. */
+    public static function above(string $effort): bool
+    {
+        $at = array_search($effort, self::EFFORTS, true);
+
+        return $at !== false && $at > array_search(self::DEFAULTS['effort'], self::EFFORTS, true);
+    }
+
     /** The most words an email should have by the brand's own setting, or null where the length is left to the task. */
     public static function wordLimit(array $settings): ?int
     {
