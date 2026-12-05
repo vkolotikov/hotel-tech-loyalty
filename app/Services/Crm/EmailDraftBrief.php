@@ -24,7 +24,10 @@ final class EmailDraftBrief
         'educational' => 'Inform, and let them decide without pressure.',
     ];
 
-    /** Our last message has to be this old before the customer's silence is a reason to write again. */
+    /**
+     * Our last message has to be this old before the customer's silence is a reason to write again. The default:
+     * a brand's own number of days is its email setting `follow_up_after_days` (EmailSettings), handed to state().
+     */
     public const FOLLOW_UP_AFTER_DAYS = 3;
 
     /** The lead's own money fields: never a quotation, and read by the writer only through pricing. */
@@ -46,6 +49,12 @@ final class EmailDraftBrief
             if (filled($business[$field] ?? null)) {
                 $style[$name] = $business[$field];
             }
+        }
+        // The company's switches for its emails as sentences, ranked after its own instructions and before the lessons
+        // (EmailSettings::words). A brand that set none gets no key at all: its writer is handed what it was before.
+        $settings = (array) ($input['email_settings'] ?? []);
+        if ($switches = EmailSettings::words($settings)) {
+            $style['email_settings'] = $switches;
         }
         if (! empty($input['email_lessons'])) {
             $style['lessons_from_corrections'] = array_values($input['email_lessons']);
@@ -94,7 +103,8 @@ final class EmailDraftBrief
                     'whatsapp_history' => $conversation['whatsapp_capture_state'] ?? null]),
                 ...array_diff_key($conversation, array_flip([...self::DROPPED, 'reply_target', 'latest_customer_update'])),
                 'timeline' => $timeline,
-                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now, $target['at'] ?? null),
+                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now, $target['at'] ?? null,
+                    (int) ($settings['follow_up_after_days'] ?? self::FOLLOW_UP_AFTER_DAYS)),
                 'latest_customer_update' => $conversation['latest_customer_update'] ?? null,
                 'reply_target' => $target,
             ],
@@ -110,7 +120,7 @@ final class EmailDraftBrief
         if ($brief['conversation']['captured'] === []) {
             unset($brief['conversation']['captured']);
         }
-        $used = ['our_business', 'content_planner_fields', 'reviewed_profile_evidence', 'customer_sources', 'chatbot_guidance', 'email_lessons',
+        $used = ['our_business', 'content_planner_fields', 'reviewed_profile_evidence', 'customer_sources', 'chatbot_guidance', 'email_lessons', 'email_settings',
             'brand_knowledge', 'project_evidence', 'pricing', 'lead', 'contact', 'customer_account', 'reviewed_customer_business',
             'unreviewed_discovery', 'reviewed_strategies', 'conversation'];
 
@@ -184,9 +194,11 @@ final class EmailDraftBrief
 
     /**
      * Who owes the next message, and for how long. Counted from captured records only: a message sent
-     * outside the CRM's channels is not seen, which the writer is told.
+     * outside the CRM's channels is not seen, which the writer is told. $followUpAfterDays is how old our last
+     * message has to be before a follow-up is due: the brand's own setting, three days where it set none.
      */
-    public static function state(array $timeline, array $verified, ?string $received, int $now, ?string $target = null): array
+    public static function state(array $timeline, array $verified, ?string $received, int $now, ?string $target = null,
+        int $followUpAfterDays = self::FOLLOW_UP_AFTER_DAYS): array
     {
         $last = ['customer' => 0, 'us' => 0];
         $times = [];
@@ -233,7 +245,7 @@ final class EmailDraftBrief
             // Whether a follow-up is due is arithmetic, so it is done here and handed over as a fact: left to the
             // writer's reading of the dates, a follow-up a person asked for was refused five days after our last message.
             'follow_up' => $owed === 'customer'
-                ? ['number' => max(1, $since), 'due' => $days($last['us']) >= self::FOLLOW_UP_AFTER_DAYS] : null,
+                ? ['number' => max(1, $since), 'due' => $days($last['us']) >= $followUpAfterDays] : null,
             'we_have_written_to_this_customer' => $hasUs,
             'enquiry_received_days_ago' => $days($enquiry),
         ], fn ($value) => $value !== null);

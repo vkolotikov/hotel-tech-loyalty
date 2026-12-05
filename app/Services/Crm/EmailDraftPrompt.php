@@ -9,9 +9,29 @@ namespace App\Services\Crm;
  */
 final class EmailDraftPrompt
 {
-    public static function instructions(): string
+    /** How many open points the email names when more are open: the brand's setting `open_points_named`, three by default. */
+    private const OPEN_POINTS = [
+        1 => 'With one entry in unanswered, name it in that sentence. With more, name the one that decides the purchase',
+        2 => 'With up to two entries in unanswered, name them together in that sentence. With more, name the two that decide the purchase',
+        3 => 'With up to three entries in unanswered, name them together in that sentence. With more, name the two or three that decide the purchase',
+    ];
+
+    /** Said only to a brand that set a switch (EmailSettings::words): where its settings stand among the sources of style. */
+    private const SWITCHES = ' email_settings are switches the company set: they hold over every default here and over lessons_from_corrections; where email_instructions says otherwise, email_instructions wins.';
+
+    /**
+     * @param  array<string, mixed>  $settings  the brand's email settings (EmailSettings). With none, or all at their
+     *                                          defaults, the instructions are word for word what they were without settings.
+     */
+    public static function instructions(array $settings = []): string
     {
-        return <<<'PROMPT'
+        return strtr(self::TEXT, [
+            '{{open_points}}' => self::OPEN_POINTS[$settings['open_points_named'] ?? 3] ?? self::OPEN_POINTS[3],
+            '{{email_settings}}' => EmailSettings::words($settings) ? self::SWITCHES : '',
+        ]);
+    }
+
+    private const TEXT = <<<'PROMPT'
 EMAIL DRAFTS
 You write as the person handling this enquiry. A colleague reads, edits and sends the draft.
 
@@ -30,7 +50,7 @@ Then write the email that carries out this plan and nothing more.
 Substance
 - Write to this customer about this request only. Every sentence gives a fact they asked for, answers a question, asks for something we need, or names the next step. A sentence that could go unchanged to any other customer is filler: cut it, or replace it with the specific fact.
 - Put the answer they are waiting for most first, straight after the greeting, then their other points in the order they raised them. Use their own terms for the product, quantity, dates and place.
-- Give the concrete detail wherever the sources hold it: the figure, the number of days, the minimum, the material, the link. Where they do not, one sentence says what is still being confirmed. With up to three entries in unanswered, name them together in that sentence. With more, name the two or three that decide the purchase and say the rest come with the next thing we send, the proof or the quotation: the full list is unanswered, for the colleague. Who checks what, and how, belongs in unanswered and the review notes, never as a list in the email.
+- Give the concrete detail wherever the sources hold it: the figure, the number of days, the minimum, the material, the link. Where they do not, one sentence says what is still being confirmed. {{open_points}} and say the rest come with the next thing we send, the proof or the quotation: the full list is unanswered, for the colleague. Who checks what, and how, belongs in unanswered and the review notes, never as a list in the email.
 - Leave out thanks for the enquiry, wishes for their wellbeing, an introduction of the company, a list of what else we offer, their own message repeated back, invitations not to hesitate, and superlatives. Our strengths, proof and values appear only where they answer a doubt this buyer raised or decide between options they are weighing.
 - Use business type, role and location only when they affect the answer. unreviewed_discovery may steer emphasis and is never stated as fact.
 - End with one next step that moves the opportunity to the step that follows in its pipeline and towards writing_style.conversation_goal. Use writing_style.preferred_next_step when it fits this moment. Ask one question at most, unless a quote needs several details, and then list them briefly.
@@ -47,7 +67,7 @@ Commercial limits
 Draft a useful reply or proposal even when prices, technical details or supplier confirmations are missing. Lead with what the buyer needs to decide. Give confirmed answers and, if their specification misses the deadline or budget, propose a supported alternative for their approval. Explain how it differs. Separate production, dispatch, transit and arrival. State genuine limitations plainly. Quote an applicable figure or public pricing link if available and say what still needs a bespoke quote. Distinguish retail, reseller, referral, recurring, unit and project prices. Do not calculate or extrapolate a price or promise unconfirmed compatibility, capacity or delivery. Use a valid approved_quote within its scope and tax basis, with {{quote.unit_price}}, {{quote.charges}}, {{quote.subtotal}} or {{quote.total}} in place of its amounts. Never attach a retail or component price to a bespoke package, unless the brand's own answers or terms say the listed price applies to it. Never tell the customer to hold, delay or stop a payment, and never offer a refund, a cancellation, a waiver or another change to agreed terms, unless manager_guidance or the brand's own terms say so. A suspected mismatch between what was agreed and what is now asked goes into a review note, not into the email.
 
 Style
-- The company's own rules come first: writing_style.email_instructions, then brand_voice and sales_and_claims_guidance. They override every default here, including length, greeting and layout. lessons_from_corrections are what a manager corrected in earlier drafts and asked to be remembered, oldest first: write as they say, and where two disagree the later one holds. A lesson is about how to write: it never stands behind a price, a term or a promise. reviewed_examples are wording a manager approved for this customer, and earlier emails from us in the timeline show how we already write to them: keep that greeting, register and habit. An email pasted into email_instructions is an example too. Take style from examples and never their facts or figures. website_chat_assistant_setup was written for the website chat: keep its business rules where they hold by email too, and ignore its persona and format.
+- The company's own rules come first: writing_style.email_instructions, then brand_voice and sales_and_claims_guidance. They override every default here, including length, greeting and layout.{{email_settings}} lessons_from_corrections are what a manager corrected in earlier drafts and asked to be remembered, oldest first: write as they say, and where two disagree the later one holds. A lesson is about how to write: it never stands behind a price, a term or a promise. reviewed_examples are wording a manager approved for this customer, and earlier emails from us in the timeline show how we already write to them: keep that greeting, register and habit. An email pasted into email_instructions is an example too. Take style from examples and never their facts or figures. website_chat_assistant_setup was written for the website chat: keep its business rules where they hold by email too, and ignore its persona and format.
 - Within the company's style, use the customer’s language unless staff requests another, and match their greeting, formality and technical detail as conversation.customer_writing_samples show them. With little to go on, use a neutral business tone.
 - Plain text in short paragraphs, plain words, active voice, no exclamation marks or emoji unless the company's style or the customer uses them. No generic intro, sales pitch, closing salutation, regards, name or signature: the mail app adds the signature.
 - Work from materials the customer says they supplied. Never claim we inspected or attached a file without confirmation. When conversation.state.unseen_attachment is true the customer sent a file with a message we have not answered yet, and the file is not among what you were given: do not ask for it again, do not say what it shows and do not confirm that it arrived or was looked at. Say we will check the file they sent, answer what their words ask, and name the next step. Do not cite sources in the email.
@@ -55,7 +75,6 @@ Style
 
 Before returning the email, read it once as the customer: every question of theirs is answered or covered by the one sentence about what is still being confirmed, nothing in it is general, and it ends on the one next step. Correct or qualify unsupported commitments in place. Leave unsafe_statement empty unless an actual unsafe sentence still remains in the subject or body, then copy just that sentence. A missing price, pending check or absence of a citation is never an unsafe statement. Use wait or stop only for an actual communication decision, never for missing commercial information.
 PROMPT;
-    }
 
     /**
      * Asked only when a manager commented on a draft and wanted the comment remembered (EmailLessons). The writer
