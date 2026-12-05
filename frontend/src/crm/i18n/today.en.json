@@ -5,17 +5,107 @@
     "evening": "Good evening, {{name}}"
   },
   "title": "Today",
-  "line": "What needs you now, from the website chat and your pipeline.",
   "add_task": "Add a task",
   "add_lead": "Add a lead",
   "setup_title": "Finish setting up HexaTech CRM",
   "setup_count": "{{done}}/{{total}}",
-  "figures": "The day at a glance",
-  "open_chats": "Open chats",
-  "with_nobody": "{{count}} with nobody",
-  "new_leads": "New leads",
+  "hero_label": "Your day at a glance",
+  "since": "Since your last visit, {{ago}}:",
+  "since_leads": "leads +{{count}}",
+  "since_chats": "chats +{{count}}",
+  "since_won": "won {{count}}",
+  "state_label": "The state of your day",
+  "chip_open": "Show {{name}}",
+  "clock_label": "The time now: {{time}}",
+  "my_day": "Your day",
+  "my_day_none": "No tasks due today",
+  "my_day_complete": "All done: {{total}}",
+  "my_day_open": "{{done}} of {{total}} done",
+  "kpi": {
+    "title": "Your numbers",
+    "line": "Each figure of the period, against the same number of days straight before it.",
+    "period": "Period",
+    "days": "{{days}} days",
+    "leads": "New leads",
+    "won": "Won",
+    "win_rate": "Win rate",
+    "won_value": "Won value",
+    "chats": "Website chats",
+    "ai_resolved": "Closed by the AI",
+    "none": "Nothing to show yet",
+    "by_day": "{{name}}, day by day",
+    "won_lost": "Won {{won}} · lost {{lost}}",
+    "deals": "Deals won: {{count}}",
+    "no_chats": "No chats in the period",
+    "ai_share": "{{share}} % of the chats"
+  },
+  "live": {
+    "title": "Live now",
+    "on": "Live",
+    "quiet": "Quiet",
+    "online": "On the website now",
+    "waiting": "Chats waiting",
+    "unassigned": "Chats with nobody",
+    "new_leads": "New leads, 24 h",
+    "open_leads": "Open leads"
+  },
+  "momentum": {
+    "title": "Momentum",
+    "line": "The period day by day. Point at the chart, or use the arrow keys, to read a day.",
+    "leads": "Leads",
+    "closed": "Won and lost",
+    "chats": "Chats",
+    "lost": "Lost",
+    "chart": "{{name}}, a chart. The arrow keys read a day.",
+    "day": "Day"
+  },
+  "highlight": {
+    "title": "Highlights",
+    "line": "What stands out in your leads, deals and chats right now.",
+    "previous": "Previous highlight",
+    "next": "Next highlight",
+    "none": "Nothing stands out yet",
+    "carousel": "carousel",
+    "go": "Highlight {{n}} of {{total}}",
+    "see_leads": "See the leads",
+    "see_deals": "See the deals",
+    "open_insights": "Open Insights",
+    "wins_week": {
+      "title": "Won in the last 7 days: {{count}}",
+      "latest": "The latest: {{name}}.",
+      "line": "Every one of them is among your deals.",
+      "open": "Open the latest"
+    },
+    "today_vs_usual": {
+      "title": "New leads today: {{count}}",
+      "ahead": "Already ahead of this weekday’s average over the last {{weeks}} weeks: {{usual}}.",
+      "so_far": "This weekday brings {{usual}} on average over the last {{weeks}} weeks, and the day is not over."
+    },
+    "record_day": {
+      "title": "Best day for new leads: {{count}}",
+      "today": "That is today: the most in these {{days}} days.",
+      "line": "{{date}} brought the most in these {{days}} days."
+    },
+    "top_source": {
+      "title": "{{source}}: {{share}} % of new leads",
+      "line": "{{count}} of the {{total}} new leads of these {{days}} days came from this source.",
+      "open": "See these leads"
+    },
+    "busiest_weekday": {
+      "title": "Busiest day: {{weekday}}",
+      "line": "{{count}} of the {{total}} new leads of the last {{weeks}} weeks came in on that day."
+    },
+    "stale_leads": {
+      "title": "Quiet for {{days}} days or more: {{count}}",
+      "line": "Open leads with nothing new for {{days}} days. A short message often brings one back.",
+      "open": "See which"
+    }
+  },
   "last_24h_short": "24 h",
   "pipeline": "Open pipeline",
+  "pipeline_open": "Open the pipeline",
+  "pipeline_value": "Worth",
+  "stages": "Leads by stage",
   "open_short": "{{count}} open",
   "done_follow_up": "Follow-up marked done",
   "done_task": "Task marked done",

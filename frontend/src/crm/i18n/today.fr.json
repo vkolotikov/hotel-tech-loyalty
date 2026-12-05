@@ -5,17 +5,107 @@
     "evening": "Bonsoir, {{name}}"
   },
   "title": "Aujourd'hui",
-  "line": "Ce qui a besoin de vous maintenant, du chat du site et de votre pipeline.",
   "add_task": "Ajouter une tâche",
   "add_lead": "Ajouter un prospect",
   "setup_title": "Terminez la configuration de HexaTech CRM",
   "setup_count": "{{done}}/{{total}}",
-  "figures": "La journée en un coup d’œil",
-  "open_chats": "Chats ouverts",
-  "with_nobody": "{{count}} sans responsable",
-  "new_leads": "Nouveaux prospects",
+  "hero_label": "Votre journée en un coup d’œil",
+  "since": "Depuis votre dernière visite ({{ago}}) :",
+  "since_leads": "prospects +{{count}}",
+  "since_chats": "chats +{{count}}",
+  "since_won": "gagnés {{count}}",
+  "state_label": "L’état de votre journée",
+  "chip_open": "Afficher : {{name}}",
+  "clock_label": "Heure actuelle : {{time}}",
+  "my_day": "Votre journée",
+  "my_day_none": "Aucune tâche prévue aujourd’hui",
+  "my_day_complete": "Tout est fait : {{total}}",
+  "my_day_open": "Fait : {{done}} sur {{total}}",
+  "kpi": {
+    "title": "Vos chiffres",
+    "line": "Chaque chiffre de la période, comparé au même nombre de jours juste avant.",
+    "period": "Période",
+    "days": "{{days}} jours",
+    "leads": "Nouveaux prospects",
+    "won": "Gagnés",
+    "win_rate": "Taux de réussite",
+    "won_value": "Valeur gagnée",
+    "chats": "Chats du site",
+    "ai_resolved": "Clôturés par l’IA",
+    "none": "Rien à afficher pour l’instant",
+    "by_day": "{{name}}, jour par jour",
+    "won_lost": "Gagnés {{won}} · perdus {{lost}}",
+    "deals": "Affaires gagnées : {{count}}",
+    "no_chats": "Aucun chat sur la période",
+    "ai_share": "{{share}} % des chats"
+  },
+  "live": {
+    "title": "En ce moment",
+    "on": "En direct",
+    "quiet": "Calme",
+    "online": "Sur le site en ce moment",
+    "waiting": "Chats en attente",
+    "unassigned": "Chats sans responsable",
+    "new_leads": "Nouveaux prospects, 24 h",
+    "open_leads": "Prospects ouverts"
+  },
+  "momentum": {
+    "title": "Tendance",
+    "line": "La période jour par jour. Pointez le graphique ou utilisez les flèches du clavier pour lire un jour.",
+    "leads": "Prospects",
+    "closed": "Gagnés et perdus",
+    "chats": "Chats",
+    "lost": "Perdus",
+    "chart": "{{name}}, un graphique. Les flèches du clavier lisent un jour.",
+    "day": "Jour"
+  },
+  "highlight": {
+    "title": "À retenir",
+    "line": "Ce qui ressort en ce moment dans vos prospects, vos affaires et vos chats.",
+    "previous": "Carte précédente",
+    "next": "Carte suivante",
+    "none": "Rien ne ressort pour l’instant",
+    "carousel": "carrousel",
+    "go": "Carte {{n}} sur {{total}}",
+    "see_leads": "Voir les prospects",
+    "see_deals": "Voir les affaires",
+    "open_insights": "Ouvrir les analyses",
+    "wins_week": {
+      "title": "Gagnés ces 7 derniers jours : {{count}}",
+      "latest": "Le plus récent : {{name}}.",
+      "line": "Vous les retrouvez tous parmi vos affaires.",
+      "open": "Ouvrir le plus récent"
+    },
+    "today_vs_usual": {
+      "title": "Nouveaux prospects aujourd’hui : {{count}}",
+      "ahead": "Déjà au-dessus de la moyenne de ce jour de la semaine sur les {{weeks}} dernières semaines : {{usual}}.",
+      "so_far": "Ce jour de la semaine en apporte {{usual}} en moyenne sur les {{weeks}} dernières semaines, et la journée n’est pas finie."
+    },
+    "record_day": {
+      "title": "Meilleur jour pour les nouveaux prospects : {{count}}",
+      "today": "C’est aujourd’hui : le plus haut de ces {{days}} jours.",
+      "line": "{{date}} : le plus haut de ces {{days}} jours."
+    },
+    "top_source": {
+      "title": "{{source}} : {{share}} % des nouveaux prospects",
+      "line": "{{count}} des {{total}} nouveaux prospects de ces {{days}} jours viennent de cette source.",
+      "open": "Voir ces prospects"
+    },
+    "busiest_weekday": {
+      "title": "Jour le plus actif : {{weekday}}",
+      "line": "{{count}} des {{total}} nouveaux prospects des {{weeks}} dernières semaines sont arrivés ce jour-là."
+    },
+    "stale_leads": {
+      "title": "Sans nouvelles depuis {{days}} jours ou plus : {{count}}",
+      "line": "Des prospects ouverts sans rien de nouveau depuis {{days}} jours. Un court message en ramène souvent un.",
+      "open": "Voir lesquels"
+    }
+  },
   "last_24h_short": "24 h",
   "pipeline": "Pipeline ouvert",
+  "pipeline_open": "Ouvrir le pipeline",
+  "pipeline_value": "Valeur",
+  "stages": "Prospects par étape",
   "open_short": "{{count}} ouverts",
   "done_follow_up": "Relance marquée comme faite",
   "done_task": "Tâche marquée comme faite",

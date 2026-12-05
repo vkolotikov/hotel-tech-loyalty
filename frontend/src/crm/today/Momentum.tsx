@@ -59,10 +59,10 @@ export function Momentum({ home, loading, error, onRetry, lang }: { home: Home |
 
   return (
     <Card title={title} icon={TrendingUp} tone="accent" fill className={MODULE}
-      description={t('crm.today.momentum.line', 'The period day by day, in the venue’s days. Point at the chart, or use the arrow keys, to read a day.')}
+      description={t('crm.today.momentum.line', 'The period day by day. Point at the chart, or use the arrow keys, to read a day.')}
       hint={home ? t('crm.today.kpi.days', '{{days}} days', { days: home.days }) : undefined}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div role="tablist" aria-label={title} className="inline-flex rounded-full border border-a-border bg-a-surface-2 p-0.5">
+        <div role="tablist" aria-label={title} className="inline-flex max-w-full overflow-x-auto rounded-full border border-a-border bg-a-surface-2 p-0.5">
           {MOMENTUM_TABS.map(key => (
             <button key={key} type="button" role="tab" id={`crm-momentum-${key}`} aria-selected={key === tab} aria-controls="crm-momentum-panel" tabIndex={key === tab ? 0 : -1}
               onClick={() => choose(key)} onKeyDown={onKey}

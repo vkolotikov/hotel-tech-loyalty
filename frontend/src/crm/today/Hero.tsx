@@ -115,7 +115,7 @@ export function Hero({ today, todayLoading, home, homeLoading, pulse, onNeed }: 
           <YourDay home={home} loading={homeLoading} />
           <div className="min-w-0">
             <p className="flex items-baseline gap-1.5 font-a-display leading-none text-a-text">
-              <span className="sr-only">{t('crm.today.clock_label', 'The time at the venue: {{time}}', { time: clock.time })}</span>
+              <span className="sr-only">{t('crm.today.clock_label', 'The time now: {{time}}', { time: clock.time })}</span>
               <span aria-hidden className="text-[44px] tabular-nums @[58rem]:text-[60px]">{clock.time}</span>
               <span aria-hidden key={clock.seconds} className="crm-home-tick crm-home-soft text-lg tabular-nums @[58rem]:text-xl">{clock.seconds}</span>
             </p>
@@ -158,7 +158,7 @@ function YourDay({ home, loading }: { home: Home | undefined; loading: boolean }
   const ring = dayRing(home.my_day)
   const title = t('crm.today.my_day', 'Your day')
   const words = ring.state === 'none' ? t('crm.today.my_day_none', 'No tasks due today')
-    : ring.state === 'complete' ? t('crm.today.my_day_complete', 'All {{total}} done', { total: ring.total })
+    : ring.state === 'complete' ? t('crm.today.my_day_complete', 'All done: {{total}}', { total: ring.total })
     : t('crm.today.my_day_open', '{{done}} of {{total}} done', { done: ring.done, total: ring.total })
   return (
     <div className={box} data-day={ring.state}>

@@ -184,7 +184,7 @@ describe('Today, rendered', () => {
     expect(html).toContain('Add a lead')
     expect(html).toContain('Add a task')
     expect(html).toContain('href="/crm/team"')
-    expect(html).toContain('The time at the venue')
+    expect(html).toContain('The time now')
     // Riga, from the venue's zone, until the pulse names the place.
     expect(html).toContain('Riga')
     expect(html).not.toContain('href="#')
@@ -198,7 +198,7 @@ describe('Today, rendered', () => {
     expect(html).toContain('leads +2 · chats +5 · won 1')
     const allDone = render(<TodayPage />, qc => { seeded(qc); qc.setQueryData(['crm', 'home', 30, null], { ...home, my_day: { done: 4, due: 0 }, since: null }) })
     expect(allDone).toContain('data-day="complete"')
-    expect(allDone).toContain('All 4 done')
+    expect(allDone).toContain('All done: 4')
     expect(allDone).not.toContain('Since your last visit')
   })
 
