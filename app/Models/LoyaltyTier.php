@@ -12,7 +12,11 @@ use Illuminate\Support\Facades\Cache;
 
 class LoyaltyTier extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the tier's value. */
+    public const REQUIRED = ['color_hex', 'icon', 'qualification_window', 'grace_period_days', 'sort_order'];
+
     /**
      * Release 11 (owner 2026-10-26): a deleted tier leaves every list and every ladder; the history that names it (tier
      * assessments, a member's tier) reads it with its name through withTrashed(). Deleted only by

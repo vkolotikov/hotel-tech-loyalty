@@ -61,6 +61,11 @@ trait MakesAdminCaller
                 Schema::table('staff', fn ($table) => $table->boolean($flag)->default(false));
             }
         }
+        // The Team page's last-owner guard reads it (2026-12-04). Without the column SQLite takes the quoted name
+        // for a piece of text, "not null" is then always true, and a test would pass on a rule it never ran.
+        if (!Schema::hasColumn('staff', 'last_login_at')) {
+            Schema::table('staff', fn ($table) => $table->timestamp('last_login_at')->nullable());
+        }
 
         // The admin access map's record (AccessRecorder). Production builds it
         // with the 2026_10_02 migration; every admin call may write to it.

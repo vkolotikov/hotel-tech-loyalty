@@ -229,7 +229,8 @@ final class ProgrammeSetup
 
     private static function lockKey(int $orgId): string
     {
-        return "loyalty-setup:{$orgId}";
+        // The preset's own key: its apply takes the same lock, whoever calls it.
+        return LoyaltyPresetService::lockKey($orgId);
     }
 
     /** Kept per organisation, so one venue's key can never answer another's setup; hashed, whatever its length. */

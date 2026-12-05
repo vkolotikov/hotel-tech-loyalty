@@ -57,6 +57,21 @@ class Organization extends Model
     /** Fallback industry id for orgs that have never picked one. */
     public const DEFAULT_INDUSTRY = 'hotel';
 
+    /**
+     * A slug no organisation has yet, from a business's name: `sunrise-spa`, then `sunrise-spa-2`, `-3`…
+     * (`organizations.slug` is unique; two businesses may share a name).
+     */
+    public static function freeSlug(string $name): string
+    {
+        $base = substr(\Illuminate\Support\Str::slug($name), 0, 200) ?: 'organisation';
+        $slug = $base;
+        for ($n = 2; static::where('slug', $slug)->exists(); $n++) {
+            $slug = $base . '-' . $n;
+        }
+
+        return $slug;
+    }
+
     protected $fillable = [
         'name', 'slug', 'saas_org_id', 'widget_token', 'legal_name', 'tax_id', 'email', 'phone',
         'address', 'country', 'currency', 'timezone', 'logo_url',
@@ -410,13 +425,16 @@ class Organization extends Model
      * says whether the venue has an active service — the full admin shows
      * its way into the workspace only where something can be booked — and
      * `only`: the organisation is on modules (no full admin). The other
-     * workspaces carry `only: true` on modules and no `only` otherwise.
+     * workspaces carry `only: true` on modules and no `only` otherwise. On
+     * modules, in a free trial nobody has paid for yet, each carries
+     * `trial_end` (openTrialEnd).
      *
-     * @return array<string, array{landing: bool, has_services?: bool, only?: bool}>|null
+     * @return array<string, array{landing: bool, has_services?: bool, only?: bool, trial_end?: string}>|null
      */
     public function workspacesPayload(): ?array
     {
         $onModules = $this->planModules() !== null;
+        $trialEnd = $onModules ? $this->openTrialEnd() : null;
         $out = [];
         foreach (array_keys(self::WORKSPACE_DEFAULTS) as $name) {
             $workspace = $this->workspace($name);
@@ -433,9 +451,26 @@ class Organization extends Model
             } elseif ($onModules) {
                 $out[$name]['only'] = true;
             }
+            if ($trialEnd !== null) {
+                $out[$name]['trial_end'] = $trialEnd;
+            }
         }
 
         return $out ?: null;
+    }
+
+    /**
+     * The end of a module customer's free trial while it runs and nothing is paid for yet (owner 2026-12-04): each
+     * workspace says it at its top, with the way to the packages. Null once the trial is over, once a card is saved
+     * (\App\Services\Billing\TrialCard) and for every other state — the local copy only, billing is not asked.
+     */
+    public function openTrialEnd(): ?string
+    {
+        if ($this->subscription_status !== 'TRIALING' || !$this->trial_end || $this->trial_end->isPast()) {
+            return null;
+        }
+
+        return \App\Services\Billing\TrialCard::saved($this) ? null : $this->trial_end->toIso8601String();
     }
 
     // ─── Modules: workspaces bought on their own ───────────────

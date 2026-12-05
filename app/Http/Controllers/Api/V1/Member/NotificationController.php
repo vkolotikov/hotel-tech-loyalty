@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Member;
 
+use App\Http\Controllers\Api\V1\Member\Concerns\RequiresMembership;
 use App\Http\Controllers\Controller;
 use App\Models\PushNotification;
 use Illuminate\Http\JsonResponse;
@@ -9,9 +10,11 @@ use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
+    use RequiresMembership;
+
     public function index(Request $request): JsonResponse
     {
-        $member = $request->user()->loyaltyMember;
+        $member = $this->membershipOf($request);
 
         // Every row is a notification kept for the member's inbox (NotificationService::keep(), release 3 §3). No
         // `is_sent` filter: a row the code before release 3 wrote while the deploy switched over still shows.
@@ -24,7 +27,7 @@ class NotificationController extends Controller
 
     public function markRead(Request $request, int $id): JsonResponse
     {
-        $member = $request->user()->loyaltyMember;
+        $member = $this->membershipOf($request);
 
         $notification = PushNotification::where('member_id', $member->id)
             ->findOrFail($id);
@@ -36,7 +39,7 @@ class NotificationController extends Controller
 
     public function markAllRead(Request $request): JsonResponse
     {
-        $member = $request->user()->loyaltyMember;
+        $member = $this->membershipOf($request);
 
         PushNotification::where('member_id', $member->id)
             ->whereNull('read_at')

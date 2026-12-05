@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Member;
 
+use App\Http\Controllers\Api\V1\Member\Concerns\RequiresMembership;
 use App\Http\Controllers\Controller;
 use App\Models\MemberOffer;
 use App\Models\SpecialOffer;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class OfferController extends Controller
 {
+    use RequiresMembership;
+
     public function index(Request $request): JsonResponse
     {
         $member = $request->user()->loyaltyMember()->with('tier')->firstOrFail();
@@ -63,7 +66,7 @@ class OfferController extends Controller
      */
     public function claim(Request $request, int $offerId): JsonResponse
     {
-        $member = $request->user()->loyaltyMember;
+        $member = $this->membershipOf($request);
         \App\Services\Loyalty\Members\MemberStatus::assertActive($member);
         $offer = SpecialOffer::active()->findOrFail($offerId);
         abort_unless($offer->allowsRecipient($member), 404);

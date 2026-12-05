@@ -280,6 +280,7 @@
     },
     "verify": {
       "back_to_register": "Volver al registro",
+      "not_sent_yet": "Todavía no se ha enviado ningún código. Espere un minuto e inténtelo de nuevo.",
       "no_code": "¿No has recibido el código?",
       "resend": "Reenviar código",
       "resend_in": "Reenviar en {{seconds}}s",
@@ -433,6 +434,25 @@
         "register_title": "Comience su prueba de HexaTech Time Planner",
         "trial_banner": "Su prueba incluye todo HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Iniciar sesión"
+      },
+      "packages": {
+        "see": "Ver paquetes",
+        "hide": "Ocultar paquetes",
+        "title": "{{product}}: paquetes y precios",
+        "from": "Desde {{price}} al mes",
+        "then_from": "Después, desde {{price}} al mes.",
+        "trial_mark": "Su prueba",
+        "trial_note": "Su prueba de {{days}} días usa el paquete Standard. Elija Lite, Standard o Pro al suscribirse; antes no se le cobra nada.",
+        "monthly": "Mensual",
+        "yearly": "Anual",
+        "not_included": "No incluido",
+        "start_trial": "Empezar prueba gratuita",
+        "sign_in": "Iniciar sesión",
+        "all_tools": "Todas las herramientas de HexaTech",
+        "one_tool": "¿Solo necesita una herramienta?",
+        "tools_title": "Herramientas de HexaTech",
+        "tools_heading": "Elija la herramienta que necesita",
+        "tools_sub": "Cada una funciona por sí sola. Empiece una prueba gratuita y suscríbase después solo a esa herramienta. Puede añadir otra en cualquier momento."
       }
     }
   },
@@ -3818,7 +3838,8 @@
         "trial": "Prueba gratuita hasta el {{date}}",
         "active": "Activo",
         "overdue": "Pago vencido: actualice su tarjeta para mantener el acceso",
-        "ended": "Finalizado: reactive su plan para usar su espacio"
+        "ended": "Finalizado: reactive su plan para usar su espacio",
+        "trial_card": "Prueba gratuita hasta el {{date}}. Su tarjeta está guardada: el primer pago se hará entonces."
       },
       "blurb": {
         "appointments": "Agenda, reservas en línea y fichas de clientes",
@@ -3849,7 +3870,21 @@
       "confirm_remove_button": "Quitar {{product}}",
       "more_a_month": "+{{price}} al mes",
       "less_a_month": "−{{price}} al mes",
-      "over_limit_booking": "Este paquete permite {{limit}} miembros del equipo reservables y usted tiene {{count}} activos. Elija un paquete mayor o desactive algunos en Configuración primero."
+      "over_limit_booking": "Este paquete permite {{limit}} miembros del equipo reservables y usted tiene {{count}} activos. Elija un paquete mayor o desactive algunos en Configuración primero.",
+      "subscribe": {
+        "open": "Elegir paquete y suscribirse",
+        "title": "Elija su paquete",
+        "title_view": "Paquetes y precios",
+        "current": "Actual",
+        "legend": "{{product}}: elija un paquete",
+        "not_online": "Esta opción aún no se puede comprar en línea. Elija otra o contacte con HexaTech.",
+        "total_yearly": "{{plan}}: {{price}} al año ({{save}})",
+        "total_monthly": "{{plan}}: {{price}} al mes",
+        "note_trial": "El cargo en su tarjeta se hace cuando termina su prueba gratuita, el {{date}}, no antes. Puede cancelar en cualquier momento.",
+        "note_ended": "Usted paga en la página segura de Stripe. Su espacio se abre de nuevo en cuanto se completa el pago.",
+        "pay": "Continuar al pago"
+      },
+      "confirming": "Confirmando su pago…"
     },
     "team": {
       "manage_partner": "Gestionar acceso de socios",
@@ -3870,6 +3905,9 @@
       "off": "desactivado",
       "resend": "Enviar de nuevo",
       "resent": "Invitación enviada de nuevo.",
+      "waiting_state": "aún no ha iniciado sesión",
+      "unsent": "La invitación para {{email}} está guardada, pero no se pudo enviar el correo. Pulse «Enviar de nuevo».",
+      "resend_failed": "No se pudo enviar el correo. Inténtelo de nuevo en un momento.",
       "make_staff": "Pasar a personal",
       "make_manager": "Pasar a gerente",
       "role_changed": "Rol cambiado.",

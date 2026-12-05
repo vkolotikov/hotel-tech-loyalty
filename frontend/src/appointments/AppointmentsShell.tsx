@@ -18,6 +18,7 @@ import { loadBrand, rememberBrand, useLook } from './lib/look'
 import { onShortcuts } from './lib/shortcuts'
 import { useAppointmentsOnly } from './lib/useAppointmentsOnly'
 import { useModuleLinks } from '../workspace/lib/useModuleLinks'
+import { usePageFocus } from '../workspace/lib/pageFocus'
 import { useVocab } from './lib/vocab'
 import { ChecklistBanner } from './setup/Checklist'
 import { AppointmentsShortcuts } from './ui/AppointmentsShortcuts'
@@ -46,14 +47,10 @@ export function AppointmentsShell({ children }: { children: ReactNode }) {
   const wide = useMedia('(min-width: 1024px)')
   const main = useRef<HTMLElement>(null)
   const findButton = useRef<HTMLButtonElement>(null)
-  const arrived = useRef(false)
 
   // The link that led to a page is gone with the page it was on. Without
   // this the keyboard would start again from the top of the document.
-  useEffect(() => {
-    if (!arrived.current) { arrived.current = true; return }
-    if (document.activeElement === document.body) main.current?.focus()
-  }, [pathname])
+  usePageFocus(main, pathname)
 
   // Hooks stay above the early return below so their order never changes.
   const look = useLook()
@@ -158,8 +155,10 @@ export function AppointmentsShell({ children }: { children: ReactNode }) {
         <div className="p-6 max-w-xl space-y-3">
           <Notice tone="warning">
             {lapsed
-              ? (appointmentsOnly
-                ? t('appointments.shell.subscription_required_plan', 'Your organisation\'s subscription is not active, so the workspace cannot open. Your bookings are unchanged. Contact HexaTech to restore it.')
+              // On modules the plan is started again in Plan & products, by the customer (before 2026-12-04 this said
+              // "Contact HexaTech", above a button that led there).
+              ? (appointmentsOnly || modules.onModules
+                ? t('appointments.shell.subscription_required_plan', 'Your HexaTech plan is not active, so HexaTech Appointments cannot open. Your bookings are unchanged. Start it again in Plan & products.')
                 : t('appointments.shell.subscription_required', 'Your organisation\'s subscription is not active, so the workspace cannot open. Your bookings are unchanged. An administrator can restore access under Billing in the full admin.'))
               : t('appointments.shell.switched_off', 'The appointments workspace has been switched off for your organisation. Your bookings are unchanged and remain in the full admin.')}
           </Notice>

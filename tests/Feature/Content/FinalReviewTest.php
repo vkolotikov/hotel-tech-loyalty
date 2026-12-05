@@ -167,7 +167,7 @@ class FinalReviewTest extends TestCase
             $post = $this->makePost();
             ContentPlannerVisualBrief::create(['post_id' => $post->id, 'scene' => 'Garden']);
             $before = DB::table('ai_usage_logs')->count();
-            $brief = (new ImageGenerationService(app(ContentVisualBriefService::class), null, $transport))->generateForPost($post);
+            $brief = (new ImageGenerationService(app(ContentVisualBriefService::class), $transport))->generateForPost($post);
             $row = DB::table('ai_usage_logs')->latest('id')->first();
             $this->assertSame('ready', $brief->image_status);
             $this->assertSame(1, $transport->calls);

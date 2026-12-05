@@ -111,7 +111,7 @@ class MemberAdminController extends Controller
 
     /**
      * Resend the welcome / set-password email to a member.
-     * Generates a fresh 48h code each time (MemberEnrolment::resendWelcome).
+     * The same code while one is live, with its 48 hours back (MemberEnrolment::resendWelcome).
      */
     public function resendWelcomeEmail(int $id): JsonResponse
     {

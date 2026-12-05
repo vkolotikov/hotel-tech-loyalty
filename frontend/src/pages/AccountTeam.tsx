@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import { moduleHome } from '../workspace/lib/landing'
-import { inviteRoles, memberState, type TeamList } from './accountTeam'
+import { canResend, emailWentOut, inviteRoles, memberState, type TeamList } from './accountTeam'
 
 /**
  * Team (owner 2026-11-02). An organisation that bought HexaTech Loyalty, Content or Appointments on its own has no full
@@ -47,11 +47,13 @@ export function AccountTeam() {
     }
     return response?.data?.error && !/^[a-z_]+$/.test(response.data.error) ? response.data.error : response?.data?.message || t('account.products.failed', 'That did not work. Nothing was changed. Please try again.')
   }
-  const run = async (key: string, call: () => Promise<unknown>, done: string) => {
+  // `unsent` is what to say when the server kept the invitation but could not send its email (`email_sent: false`).
+  const run = async (key: string, call: () => Promise<unknown>, done: string, unsent?: string) => {
     setBusy(key); setError(''); setNotice(''); setLimited(false)
     try {
-      await call()
-      setNotice(done)
+      const answer = await call()
+      if (unsent && !emailWentOut((answer as { data?: unknown } | null | undefined)?.data)) setError(unsent)
+      else setNotice(done)
       await reload()
       return true
     } catch (err) {
@@ -63,7 +65,8 @@ export function AccountTeam() {
   }
   const invite = async (e: React.FormEvent) => {
     e.preventDefault()
-    const sent = await run('invite', () => api.post('/v1/admin/team/invite', { name, email, role }), t('account.team.invited', { email, defaultValue: 'Invitation sent to {{email}}.' }))
+    const sent = await run('invite', () => api.post('/v1/admin/team/invite', { name, email, role }), t('account.team.invited', { email, defaultValue: 'Invitation sent to {{email}}.' }),
+      t('account.team.unsent', { email, defaultValue: 'The invitation for {{email}} is saved, but its email could not be sent. Press “Send again”.' }))
     if (sent) { setName(''); setEmail(''); setRole('staff') }
   }
 
@@ -87,7 +90,7 @@ export function AccountTeam() {
         {notice && <p role="status" className="rounded-lg border border-green-600/30 bg-green-600/10 px-4 py-3 text-sm text-green-800">{notice}</p>}
         {error && (
           <p role="alert" className="rounded-lg border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm text-red-800">
-            {error} {limited && <Link to="/account/products" className="font-medium underline">{t('workspace.shell.plan', 'Plan & products')}</Link>}
+            {error} {limited && <Link to="/account/products" className="font-medium underline">{t('account.products.title', 'Plan & products')}</Link>}
           </p>
         )}
 
@@ -125,12 +128,12 @@ export function AccountTeam() {
                     <div className="min-w-0">
                       <div className="font-medium wrap-break-word">{member.name ?? member.email}{member.is_me && <span className="ml-2 text-xs text-hx-54626e">{t('account.team.you', '(you)')}</span>}</div>
                       {member.loyalty_scan_only && <div className="text-xs text-hx-54626e">{t('account.team.partner', 'Scan-only partner')}</div>}
-                      <div className="text-sm text-hx-54626e wrap-break-word">{member.email} · {roleName(member.role)}{state === 'invited' ? ` · ${t('account.team.invited_state', 'invitation sent')}` : state === 'off' ? ` · ${t('account.team.off', 'switched off')}` : ''}</div>
+                      <div className="text-sm text-hx-54626e wrap-break-word">{member.email} · {roleName(member.role)}{state === 'invited' ? ` · ${t('account.team.invited_state', 'invitation sent')}` : state === 'waiting' ? ` · ${t('account.team.waiting_state', 'has not signed in yet')}` : state === 'off' ? ` · ${t('account.team.off', 'switched off')}` : ''}</div>
                     </div>
                     {canManage && !member.is_me && member.role !== 'super_admin' && (
                       <div className="flex flex-wrap gap-2">
-                        {state === 'invited' && (
-                          <button type="button" className={QUIET} disabled={busy !== null} onClick={() => run(`resend:${member.id}`, () => api.post(`/v1/admin/team/${member.id}/resend`), t('account.team.resent', 'Invitation sent again.'))}>
+                        {canResend(state) && (
+                          <button type="button" className={QUIET} disabled={busy !== null} onClick={() => run(`resend:${member.id}`, () => api.post(`/v1/admin/team/${member.id}/resend`), t('account.team.resent', 'Invitation sent again.'), t('account.team.resend_failed', 'The email could not be sent. Please try again in a moment.'))}>
                             <Mail size={14} aria-hidden="true" />{t('account.team.resend', 'Send again')}
                           </button>
                         )}

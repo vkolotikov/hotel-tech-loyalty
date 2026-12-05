@@ -235,10 +235,10 @@ class ReservationController extends Controller
     public function update(Request $request, Reservation $reservation): JsonResponse
     {
         $v = $request->validate([
-            'property_id'     => ['nullable', 'integer', OwnRows::rule('properties')],
+            'property_id'     => ['filled', 'integer', OwnRows::rule('properties')],
             'confirmation_no' => 'nullable|string|max:50|unique:reservations,confirmation_no,' . $reservation->id,
-            'check_in'        => 'nullable|date',
-            'check_out'       => 'nullable|date',
+            'check_in'        => 'filled|date',
+            'check_out'       => 'filled|date',
             'num_rooms'       => 'nullable|integer|min:1',
             'num_adults'      => 'nullable|integer|min:1',
             'num_children'    => 'nullable|integer|min:0',

@@ -254,6 +254,201 @@ class PlanModulesControllerTest extends TestCase
             && $r['successUrl'] === 'https://app.test/account/products?success=1');
     }
 
+    public function test_plan_and_products_shows_each_package_and_every_choice_that_can_be_paid_for(): void
+    {
+        $state = $this->manager()->getJson('/api/v1/auth/modules')->assertOk()->json();
+
+        $tiers = collect(collect($state['products'])->firstWhere('key', 'loyalty')['tiers'])->keyBy('package');
+        $this->assertSame(['lite', 'standard', 'pro'], $tiers->keys()->all(), 'every package, the one held included');
+        $this->assertSame([4900, 8500, 14900], $tiers->pluck('monthly_amount')->values()->all());
+        $this->assertSame(['500', '2500', '10000'], $tiers->map(fn ($t) => $t['features']['max_loyalty_members'])->values()->all());
+        $this->assertSame([86700, 'eur'], [$tiers['standard']['yearly_amount'], $tiers['standard']['currency']]);
+        $crm = collect(collect($state['products'])->firstWhere('key', 'crm')['tiers'])->keyBy('package');
+        $this->assertSame([4900, '1000'], [$crm['lite']['monthly_amount'], $crm['lite']['features']['ai_monthly_cost_cents']], 'a product not held shows its packages too');
+
+        $this->assertSame(['loyalty_lite', 'loyalty', 'loyalty_pro'], array_column($state['choices'], 'plan_slug'));
+        $this->assertSame([['loyalty' => 'lite'], ['loyalty' => 'standard'], ['loyalty' => 'pro']], array_column($state['choices'], 'packages'));
+        $this->assertSame([4900, 8500, 14900], array_column($state['choices'], 'monthly_amount'));
+        $this->assertSame([true, true, true], array_column($state['choices'], 'available'));
+    }
+
+    public function test_a_plan_of_two_products_lists_all_nine_choices_with_the_pairs_price(): void
+    {
+        $this->org->forceFill(['entitled_products' => ['loyalty', 'crm_chat'], 'plan_slug' => 'loyalty-crm_pro'])->save();
+
+        $state = $this->manager()->getJson('/api/v1/auth/modules')->assertOk()->json();
+        $this->assertSame(['loyalty' => 'standard', 'crm' => 'pro'], $state['packages']);
+        $choices = collect($state['choices'])->keyBy('plan_slug');
+        $this->assertCount(9, $choices);
+        $this->assertSame([9800, ['loyalty' => 'lite', 'crm' => 'lite']], [$choices['loyalty_lite-crm_lite']['monthly_amount'], $choices['loyalty_lite-crm_lite']['packages']]);
+        $this->assertSame(23400, $choices['loyalty-crm_pro']['monthly_amount']);
+        $this->assertSame(29800, $choices['loyalty_pro-crm_pro']['monthly_amount']);
+    }
+
+    public function test_a_full_customer_has_no_choices(): void
+    {
+        $this->org->forceFill(['entitled_products' => ['crm', 'loyalty', 'booking', 'chat'], 'plan_slug' => 'growth'])->save();
+
+        $state = $this->manager()->getJson('/api/v1/auth/modules')->assertOk()->json();
+        $this->assertSame([], $state['choices']);
+        $this->assertArrayNotHasKey('tiers', $state['products'][0]);
+    }
+
+    public function test_a_trial_is_paid_for_in_the_package_chosen(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l', 'price_l_y'), $this->plan('loyalty_pro', 14900, 'price_lp', 'price_lp_y')],
+            [['id' => 'sub-1', 'status' => 'TRIALING']]);
+        Http::fake([self::SAAS . '/billing/activate' => Http::response(['checkoutUrl' => 'https://checkout.stripe.test/c/pro'], 200)]);
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['interval' => 'MONTHLY', 'packages' => ['loyalty' => 'pro']])
+            ->assertOk()->assertJsonPath('checkoutUrl', 'https://checkout.stripe.test/c/pro');
+
+        Http::assertSent(fn (ClientRequest $r) => $r->url() === self::SAAS . '/billing/activate' && $r['planSlug'] === 'loyalty_pro'
+            && $r['interval'] === 'MONTHLY' && !isset($r['amount']) && $r['successUrl'] === 'https://app.test/account/products?success=1');
+        $this->assertSame('loyalty', $this->org->fresh()->plan_slug, 'the plan changes when the payment arrives, not here');
+    }
+
+    public function test_paying_without_naming_a_package_pays_for_the_plan_as_it_stands(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->org->forceFill(['plan_slug' => 'loyalty_lite'])->save();
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l'), $this->plan('loyalty_lite', 4900, 'price_ll')], [['id' => 'sub-1', 'status' => 'TRIALING']]);
+        Http::fake([self::SAAS . '/billing/activate' => Http::response(['checkoutUrl' => 'https://checkout.stripe.test/c/lite'], 200)]);
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', [])->assertOk();
+        Http::assertSent(fn (ClientRequest $r) => $r->url() === self::SAAS . '/billing/activate' && $r['planSlug'] === 'loyalty_lite');
+    }
+
+    public function test_a_plan_that_ended_is_started_again_in_the_package_chosen_and_stripe_returns_here(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->org->forceFill(['subscription_status' => 'EXPIRED', 'trial_end' => now()->subDays(2)])->save();
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l'), $this->plan('loyalty_lite', 4900, 'price_ll', 'price_ll_y')],
+            [['id' => 'sub-1', 'status' => 'EXPIRED']]);
+        Http::fake([self::SAAS . '/billing/subscribe' => Http::response(['checkoutUrl' => 'https://checkout.stripe.test/c/again'], 200)]);
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['interval' => 'YEARLY', 'packages' => ['loyalty' => 'lite']])
+            ->assertOk()->assertJsonPath('checkoutUrl', 'https://checkout.stripe.test/c/again');
+
+        // Before 2026-12-04 neither address was sent, and Stripe returned the customer to the billing application.
+        Http::assertSent(fn (ClientRequest $r) => $r->url() === self::SAAS . '/billing/subscribe' && $r['planId'] === 'plan-loyalty_lite'
+            && $r['interval'] === 'YEARLY' && $r['successUrl'] === 'https://app.test/account/products?success=1'
+            && $r['cancelUrl'] === 'https://app.test/account/products?canceled=1' && !isset($r['amount']));
+        Http::assertNotSent(fn (ClientRequest $r) => str_ends_with($r->url(), '/billing/activate'));
+    }
+
+    public function test_a_plan_that_ended_and_names_no_package_starts_again_as_it_was_with_the_way_back(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->org->forceFill(['subscription_status' => 'EXPIRED', 'trial_end' => now()->subDays(2)])->save();
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')], []);
+        Http::fake([self::SAAS . '/billing/subscribe' => Http::response(['checkoutUrl' => 'https://checkout.stripe.test/c/same'], 200)]);
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['interval' => 'MONTHLY'])->assertOk()->assertJsonPath('checkoutUrl', 'https://checkout.stripe.test/c/same');
+        Http::assertSent(fn (ClientRequest $r) => $r->url() === self::SAAS . '/billing/subscribe' && $r['planId'] === 'plan-loyalty'
+            && $r['successUrl'] === 'https://app.test/account/products?success=1');
+    }
+
+    public function test_paying_for_a_smaller_package_than_the_organisation_fills_is_refused_before_billing_is_asked(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l'), $this->plan('loyalty_lite', 4900, 'price_ll', null, ['max_team_members' => '2'])],
+            [['id' => 'sub-1', 'status' => 'TRIALING']]);
+        foreach (range(1, 3) as $unused) {
+            $this->staffUser($this->org, ['role' => 'staff']);
+        }
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['packages' => ['loyalty' => 'lite']])
+            ->assertStatus(422)->assertJsonPath('error', 'over_limit')->assertJsonPath('limit_key', 'max_team_members')->assertJsonPath('limit', 2);
+        Http::assertNotSent(fn (ClientRequest $r) => str_ends_with($r->url(), '/billing/activate'));
+
+        // The package held is paid for whatever the organisation holds: nobody is locked out of paying.
+        Http::fake([self::SAAS . '/billing/activate' => Http::response(['checkoutUrl' => 'https://checkout.stripe.test/c/std'], 200)]);
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['packages' => ['loyalty' => 'standard']])->assertOk();
+    }
+
+    public function test_a_trial_whose_card_is_saved_is_not_offered_a_second_payment(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')],
+            [['id' => 'sub-1', 'status' => 'TRIALING', 'stripeSubscriptionId' => 'sub_stripe_1', 'billingInterval' => 'MONTHLY']]);
+
+        $this->assertTrue($this->manager()->getJson('/api/v1/auth/modules')->assertOk()->json('subscription.card_on_file'));
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['interval' => 'MONTHLY'])
+            ->assertStatus(422)->assertJsonPath('error', 'card_on_file');
+        Http::assertNotSent(fn (ClientRequest $r) => str_ends_with($r->url(), '/billing/activate'));
+    }
+
+    public function test_a_trial_without_a_card_says_so_and_staff_or_no_billing_are_not_told(): void
+    {
+        $this->assertNull($this->manager()->getJson('/api/v1/auth/modules')->assertOk()->json('subscription.card_on_file'), 'no billing: not known');
+
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')], [['id' => 'sub-1', 'status' => 'TRIALING', 'stripeSubscriptionId' => null]]);
+        $this->assertFalse($this->manager()->getJson('/api/v1/auth/modules')->assertOk()->json('subscription.card_on_file'));
+
+        $staff = $this->staffUser($this->org, ['role' => 'staff']);
+        $this->assertNull($this->actingAs($staff, 'sanctum')->getJson('/api/v1/auth/modules')->assertOk()->json('subscription.card_on_file'), 'only whoever may pay is asked about');
+    }
+
+    public function test_the_sign_in_answer_names_the_trials_end_until_a_card_is_saved(): void
+    {
+        $end = $this->org->fresh()->trial_end->toIso8601String();
+        $this->assertSame($end, $this->manager()->getJson('/api/v1/auth/me')->assertOk()->json('workspaces.loyalty.trial_end'));
+
+        // Plan & products learns from billing that Stripe has the subscription: the notice has nothing left to offer.
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')],
+            [['id' => 'sub-1', 'status' => 'TRIALING', 'stripeSubscriptionId' => 'sub_stripe_1']]);
+        $this->manager()->getJson('/api/v1/auth/modules')->assertOk()->assertJsonPath('subscription.card_on_file', true);
+        $this->assertNull($this->manager()->getJson('/api/v1/auth/me')->assertOk()->json('workspaces.loyalty.trial_end'));
+    }
+
+    public function test_a_card_billing_no_longer_has_brings_the_trials_end_back(): void
+    {
+        \App\Services\Billing\TrialCard::note($this->org, true);
+        $this->assertNull($this->manager()->getJson('/api/v1/auth/me')->assertOk()->json('workspaces.loyalty.trial_end'));
+
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')], [['id' => 'sub-1', 'status' => 'TRIALING', 'stripeSubscriptionId' => null]]);
+        $this->manager()->getJson('/api/v1/auth/modules')->assertOk()->assertJsonPath('subscription.card_on_file', false);
+        $this->assertSame($this->org->fresh()->trial_end->toIso8601String(),
+            $this->manager()->getJson('/api/v1/auth/me')->assertOk()->json('workspaces.loyalty.trial_end'));
+    }
+
+    public function test_no_trial_end_is_named_once_the_trial_is_over_or_the_plan_is_paid(): void
+    {
+        $this->org->forceFill(['subscription_status' => 'TRIALING', 'trial_end' => now()->subHour()])->save();
+        $this->assertNull($this->manager()->getJson('/api/v1/auth/me')->assertOk()->json('workspaces.loyalty.trial_end'));
+
+        $this->org->forceFill(['subscription_status' => 'ACTIVE', 'trial_end' => now()->addDays(3)])->save();
+        $this->assertNull($this->manager()->getJson('/api/v1/auth/me')->assertOk()->json('workspaces.loyalty.trial_end'));
+    }
+
+    public function test_billings_refusal_is_said_in_its_sentence_never_as_its_code(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')], [['id' => 'sub-1', 'status' => 'TRIALING']]);
+        Http::fake([self::SAAS . '/billing/activate' => Http::sequence()
+            ->push(['error' => 'already_subscribed', 'message' => 'A card is already on file for this subscription.'], 409)
+            ->push(['error' => 'already_subscribed'], 409)
+            ->push(['error' => 'Selected plan has no Stripe price configured for this interval'], 400)]);
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', [])->assertStatus(502)->assertJsonPath('message', 'A card is already on file for this subscription.');
+        $this->manager()->postJson('/api/v1/auth/modules/activate', [])->assertStatus(502)->assertJsonPath('message', 'Billing could not start the payment.');
+        $this->manager()->postJson('/api/v1/auth/modules/activate', [])->assertStatus(502)->assertJsonPath('message', 'Selected plan has no Stripe price configured for this interval');
+    }
+
+    public function test_paying_names_only_products_the_plan_holds_in_packages_they_are_sold_in(): void
+    {
+        config(['app.url' => 'https://app.test']);
+        $this->withBilling([$this->plan('loyalty', 8500, 'price_l')], [['id' => 'sub-1', 'status' => 'TRIALING']]);
+
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['packages' => ['content' => 'lite']])->assertStatus(422)->assertJsonPath('error', 'not_held');
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['packages' => ['loyalty' => 'gold']])->assertStatus(422);
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['packages' => 'pro'])->assertStatus(422);
+        $this->manager()->postJson('/api/v1/auth/modules/activate', ['packages' => ['loyalty' => 'pro']])->assertStatus(422)->assertJsonPath('error', 'not_available');
+        Http::assertNotSent(fn (ClientRequest $r) => str_ends_with($r->url(), '/billing/activate'));
+    }
+
     public function test_a_trial_moves_to_the_larger_plan_in_billing(): void
     {
         $this->withBilling([$this->plan('loyalty', 8500), $this->plan('loyalty-content', 17000)],
@@ -312,9 +507,11 @@ class PlanModulesControllerTest extends TestCase
         $response = $this->postJson('/api/v1/auth/trial', ['name' => 'New Owner', 'email' => 'loyalty-owner@example.test', 'phone' => '+12025550123',
             'hotel_name' => 'Loyal Cafe', 'password' => 'NewAccount123!', 'plan' => 'loyalty', 'industry' => 'restaurant'])->assertCreated();
 
-        $response->assertJsonPath('user.workspaces.loyalty', ['landing' => true, 'only' => true]);
+        // The new trial's end rides with it (2026-12-04): the workspace says it at its top.
+        $response->assertJsonPath('user.workspaces.loyalty.landing', true)->assertJsonPath('user.workspaces.loyalty.only', true);
         $this->assertArrayNotHasKey('content', $response->json('user.workspaces'));
         $org = Organization::findOrFail(User::findOrFail($response->json('user.id'))->organization_id);
+        $this->assertSame($org->trial_end->toIso8601String(), $response->json('user.workspaces.loyalty.trial_end'));
         $this->assertSame(['loyalty'], $org->planModules());
         $this->assertSame('loyalty', $org->plan_slug);
         $this->assertSame('TRIALING', $org->subscription_status);

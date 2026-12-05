@@ -77,6 +77,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // tests/Feature/AdminAccess/RouteBindingTenantTest.php
         $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, \App\Http\Middleware\SaasAuthMiddleware::class);
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\TenantMiddleware::class);
+        // An id in the address that cannot be a record's is answered 404 before a binding asks the database for it:
+        // on PostgreSQL `where id = 'undefined'` is an error, a 500 (2026-12-04). After sign-in and the organisation,
+        // so somebody who is not signed in still gets 401. tests/Feature/CrmWorkspace/ContactsTest.php
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ValidateCrmRecordId::class);
+        // The same for every route, asked of the route itself: a piece of the address its code takes as a record's
+        // id (an `int` argument, a model's numeric key) is such a number or the answer is 404 — never a TypeError,
+        // never 22P02, never "7.5" acting on record 7. tests/Feature/Routing/RecordIdsInAddressTest.php
+        $middleware->appendToGroup('api', \App\Http\Middleware\ValidateRecordIds::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\ValidateRecordIds::class);
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ValidateRecordIds::class);
 
         // RFC 8058 one-click unsubscribe. Gmail and Yahoo POST to this URL
         // straight from their own "Unsubscribe" button — there is no

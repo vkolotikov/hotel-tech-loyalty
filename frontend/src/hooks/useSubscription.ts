@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { storedSessionToken } from '../lib/authSession'
 
 export interface SubscriptionData {
   active: boolean
@@ -38,19 +39,28 @@ const ALL_FEATURES: SubscriptionData['features'] = {
 }
 const ALL_PRODUCTS = ['crm', 'chat', 'loyalty', 'education', 'avatar', 'booking']
 
+/**
+ * Whether this browser asks for the subscription at all: only where a staff member is signed in.
+ *
+ * Billing is a staff concern. A signed-in loyalty member 401s on the endpoint, and so does nobody at all: until
+ * 2026-12-04 every signed-out page (sign-in, a tool's sign-up, the list of tools) asked once a minute for as long as
+ * it stayed open, because the full admin's assistant is mounted on every route and asks before it looks for a
+ * session. The session is read as the request itself would send it (`storedSessionToken`): no token, no question.
+ */
+export function asksSubscription(storage: Pick<Storage, 'getItem'>): boolean {
+  if (storedSessionToken(storage) === null) return false
+  try { return JSON.parse(storage.getItem('loyalty-auth') || 'null')?.state?.user?.user_type !== 'member' }
+  catch { return false }
+}
+
 export function useSubscription() {
-  // Billing is a staff concern. A signed-in loyalty member 401s on this
-  // endpoint, and the polling below meant one console error per minute for
-  // as long as the portal stayed open.
-  let isStaff = true
-  try {
-    const raw = typeof window !== 'undefined' ? localStorage.getItem('loyalty-auth') : null
-    if (raw) isStaff = JSON.parse(raw)?.state?.user?.user_type !== 'member'
-  } catch { /* assume staff and let the request decide */ }
+  let asks = true
+  try { if (typeof window !== 'undefined') asks = asksSubscription(localStorage) }
+  catch { /* the storage cannot be read: let the request decide, as before */ }
 
   const { data, isLoading } = useQuery<SubscriptionData>({
     queryKey: ['subscription-status'],
-    enabled: isStaff,
+    enabled: asks,
     // Bounded, not the shared `api` instance's default (none) — this is a
     // per-call timeout, deliberately scoped to just this request rather
     // than a global change to `lib/api.ts` (which every call in the app

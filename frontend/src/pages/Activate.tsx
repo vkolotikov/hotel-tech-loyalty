@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Lock, Eye, EyeOff, Check, AlertCircle, ArrowRight } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import { landingPath } from '../workspace/lib/landing'
+import { ACTIVATION_WORDS, activationError, activationRequest, passwordProblem, readActivationLink } from './activation'
 
 const BRAND_LOGO_URL =
   (import.meta.env.VITE_BRAND_LOGO_URL as string | undefined) ||
@@ -13,63 +14,46 @@ export function Activate() {
   const [params] = useSearchParams()
   const { setAuth } = useAuthStore()
 
-  // Invite emails carry both `email` and `code` (the 6-digit
-  // verification code stored locally in EmailVerificationCode). The old
-  // `token` flow targeted /v1/auth/activate which forwards to SaaS's
-  // reset-password endpoint — but TeamController.invite() doesn't issue
-  // a SaaS token, it stores a local 6-digit code. The correct endpoint
-  // here is /v1/auth/claim which redeems the code via the local
-  // EmailVerificationCode table.
-  const code = params.get('code') || params.get('token') || ''
-  const email = params.get('email') || ''
+  // Two emails lead here: a teammate's invitation (email + six-digit code → /v1/auth/claim) and billing's
+  // "set your password" link (email + long token → /v1/auth/activate). Which one, and what is sent, is decided in
+  // ./activation (tested there); the page used to send both to /v1/auth/claim, which refused every billing link.
+  const link = readActivationLink(params)
+  const ready = link.kind !== 'incomplete'
+  const email = ready ? link.email : params.get('email') || ''
 
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  // A link without its email or its code cannot be used: said from the start, the form stays closed.
+  const [error, setError] = useState(ready ? '' : ACTIVATION_WORDS.incomplete)
   const [done, setDone] = useState(false)
   const [logoFailed, setLogoFailed] = useState(false)
-
-  useEffect(() => {
-    if (!code || !email) {
-      setError('This activation link is missing required information. Please open the link from your invitation email.')
-    }
-  }, [code, email])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
+    if (link.kind === 'incomplete') {
+      setError(ACTIVATION_WORDS.incomplete)
       return
     }
-    if (password !== confirm) {
-      setError('Passwords do not match.')
+    const problem = passwordProblem(password, confirm)
+    if (problem) {
+      setError(problem)
       return
     }
     setLoading(true)
     try {
-      // claimAccount expects `password_confirmation` (Laravel `confirmed` rule)
-      const { data } = await api.post('/v1/auth/claim', {
-        email,
-        code,
-        password,
-        password_confirmation: confirm,
-      })
+      const request = activationRequest(link, password, confirm)
+      const { data } = await api.post(request.url, request.body)
       setDone(true)
-      // claimAccount returns { token, user, member } — no staff payload
-      // since the Staff record is provisioned at invite time. The Layout
-      // will load /v1/auth/me on first navigation and surface the staff
-      // info from there.
+      // Both endpoints answer { token, user } (the claim adds `member`, the activation `staff`); the Layout loads
+      // /v1/auth/me on first navigation and takes the staff record from there.
       setAuth(data.token, data.user)
       // Binding a new identity remounts App/BrowserRouter at AuthSessionBoundary. Do not retain its old navigate closure.
       setTimeout(() => window.location.replace(landingPath(data.user, '/')), 800)
-    } catch (err: any) {
-      const msg = err?.response?.data?.error
-        || err?.response?.data?.message
-        || 'Could not activate your account. The link may be invalid or expired.'
-      setError(msg)
+    } catch (err) {
+      setError(activationError(link, err))
       setLoading(false)
     }
   }
@@ -130,7 +114,7 @@ export function Activate() {
                       className="w-full bg-black/30 border border-white/8 rounded-lg py-2.5 pl-10 pr-10 text-white text-sm focus:border-hx-c9a84c/50 focus:ring-1 focus:ring-hx-c9a84c/30 focus:outline-hidden transition"
                       placeholder="At least 8 characters"
                       autoFocus
-                      disabled={loading || !code || !email}
+                      disabled={loading || !ready}
                     />
                     <button
                       type="button"
@@ -155,7 +139,7 @@ export function Activate() {
                       onChange={(e) => setConfirm(e.target.value)}
                       className="w-full bg-black/30 border border-white/8 rounded-lg py-2.5 pl-10 pr-3 text-white text-sm focus:border-hx-c9a84c/50 focus:ring-1 focus:ring-hx-c9a84c/30 focus:outline-hidden transition"
                       placeholder="Re-enter password"
-                      disabled={loading || !code || !email}
+                      disabled={loading || !ready}
                     />
                   </div>
                 </div>
@@ -169,7 +153,7 @@ export function Activate() {
 
                 <button
                   type="submit"
-                  disabled={loading || !code || !email}
+                  disabled={loading || !ready}
                   className="w-full py-3 rounded-lg font-semibold text-sm text-black bg-linear-to-br from-hx-d4b357 via-hx-c9a84c to-hx-a6883c hover:from-hx-dcbc60 hover:to-hx-b59244 transition shadow-lg shadow-hx-c9a84c/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {loading ? 'Activating…' : <>Activate Account <ArrowRight size={16} /></>}

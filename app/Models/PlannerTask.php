@@ -9,7 +9,10 @@ use App\Traits\BelongsToOrganization;
 
 class PlannerTask extends Model
 {
-    use BelongsToBrand, BelongsToOrganization;
+    use BelongsToBrand, BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the task's value. */
+    public const REQUIRED = ['status', 'priority', 'completed'];
 
     /**
      * Brands in the planner (owner 2026-12-01): a task added while a brand is chosen is that brand's; one without a

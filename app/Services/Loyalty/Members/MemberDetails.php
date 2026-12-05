@@ -27,7 +27,7 @@ final class MemberDetails
 {
     /** The member's own fields this writer takes (`loyalty_members`). */
     public const MEMBER_FIELDS = ['is_active', 'marketing_consent', 'tier_id', 'tier_override_until'];
-    /** The person's fields (`users`); name and email are never cleared, the others may be. */
+    /** The person's fields (`users`); name, email and the language are never cleared, the others may be. */
     public const USER_FIELDS = ['name', 'email', 'phone', 'nationality', 'language', 'date_of_birth'];
     /** The languages the workspace offers for a member (the member portal's and the workspace's five). */
     public const LANGUAGES = ['en', 'ru', 'de', 'fr', 'es'];
@@ -44,6 +44,11 @@ final class MemberDetails
         $target->loadMissing('user');
         $oldMemberValues = $target->only(self::MEMBER_FIELDS);
         $oldUserValues = $target->user?->only(self::USER_FIELDS) ?? [];
+        // An account always has a language (`users.language` is required; User::REQUIRED keeps it): one sent empty
+        // is "not sent", so the rest is saved and the audit names only what was written.
+        if (array_key_exists('language', $user) && $user['language'] === null) {
+            unset($user['language']);
+        }
 
         if (isset($member['tier_id']) && !LoyaltyTier::find($member['tier_id'])) {
             throw new LoyaltyRefused('bad_tier', 'Invalid tier for this organization.', 422);

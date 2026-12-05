@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useSettings } from '../lib/crmSettings'
 import { useVocabulary } from '../lib/vocabulary'
+import { emailWentOut } from '../pages/accountTeam'
 
 /**
  * Settings → Team. Lists every staff member in the org and lets
@@ -82,7 +83,12 @@ export function TeamSettings() {
   })
   const resend = useMutation({
     mutationFn: (id: number) => api.post(`/v1/admin/team/${id}/resend`),
-    onSuccess: () => toast.success('Invite re-sent'),
+    // The server says `email_sent: false` when the invitation stands but its email could not be sent.
+    onSuccess: (res) => {
+      if (emailWentOut(res.data)) toast.success('Invite re-sent (the same link as before still works)')
+      else toast.error(res.data?.message ?? 'The email could not be sent. Please try again in a moment.')
+      qc.invalidateQueries({ queryKey: ['admin-team'] })
+    },
     onError: () => toast.error('Could not resend invite'),
   })
 
@@ -571,7 +577,8 @@ function InviteModal({ availableRoles, availableGroups, onClose, onInvited }: {
   const invite = useMutation({
     mutationFn: () => api.post('/v1/admin/team/invite', form),
     onSuccess: (res) => {
-      toast.success(res.data?.message ?? 'Invite sent')
+      if (emailWentOut(res.data)) toast.success(res.data?.message ?? 'Invite sent')
+      else toast.error(res.data?.message ?? 'The invitation is saved, but its email could not be sent. Press Resend.', { duration: 8000 })
       onInvited()
     },
     onError: (e: any) => toast.error(e?.response?.data?.error ?? 'Could not send invite'),

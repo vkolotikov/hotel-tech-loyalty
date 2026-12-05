@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { landingPath, loginPath, loginPathAfterExpiry, moduleHome, planModules, showsWorkspaceLink } from './landing'
+import { fullAdminLogin, landingPath, loginPath, loginPathAfterExpiry, moduleHome, moduleRedirect, openTrialEnd, planModules, showsWorkspaceLink, SUBSCRIBE_PAGE } from './landing'
 
 const staff = (workspaces: Record<string, unknown> = {}) => ({ user_type: 'staff', workspaces })
 
@@ -106,5 +106,66 @@ describe('HexaTech CRM, the fourth workspace (2026-11-07)', () => {
     expect(loginPathAfterExpiry('/crm/inbox', '')).toBe('/crm/login?redirect=%2Fcrm%2Finbox')
     // The full admin's own CRM pages are not the workspace.
     expect(loginPathAfterExpiry('/crm-settings', '')).toBe('/login')
+  })
+})
+
+describe('the Billing address for an organisation on modules (2026-12-04)', () => {
+  const crmOnly = staff({ crm: { landing: true, only: true } })
+  const both = staff({ content: { landing: false, only: true }, loyalty: { landing: true, only: true } })
+
+  it('is Plan & products, where a tool is paid for; every other full-admin address is still the workspace', () => {
+    expect(moduleRedirect(crmOnly, '/billing')).toBe('/account/products')
+    expect(moduleRedirect(crmOnly, '/billing/')).toBe('/account/products')
+    expect(moduleRedirect(both, '/billing')).toBe('/account/products')
+    expect(moduleRedirect(crmOnly, '/leads')).toBe('/crm')
+    expect(moduleRedirect(crmOnly, '/')).toBe('/crm')
+    expect(moduleRedirect(crmOnly, '/billings')).toBe('/crm')
+    expect(moduleRedirect(both, '/settings')).toBe('/loyalty')
+  })
+
+  it('sends nobody the full admin serves anywhere', () => {
+    expect(moduleRedirect(staff({ crm: { landing: false } }), '/billing')).toBeNull()
+    expect(moduleRedirect({ user_type: 'member' }, '/billing')).toBeNull()
+    expect(moduleRedirect(null, '/billing')).toBeNull()
+  })
+
+  it('is come back to after signing in: the link in the trial reminder ends on the page that takes the payment', () => {
+    expect(fullAdminLogin('/billing')).toBe('/login?redirect=%2Fbilling')
+    expect(fullAdminLogin('/leads')).toBe('/login')
+    expect(fullAdminLogin('/')).toBe('/login')
+    expect(landingPath(crmOnly, '/billing')).toBe('/account/products')
+    expect(landingPath(both, '/billing')).toBe('/account/products')
+    expect(landingPath(crmOnly, '/leads')).toBe('/crm')
+    // A full customer's Billing is the full admin's own page, as before.
+    expect(landingPath(staff({ crm: { landing: false } }), '/billing')).toBe('/billing')
+  })
+})
+
+describe('the free trial of an organisation on modules, said in every workspace (2026-12-04)', () => {
+  const now = new Date('2026-12-04T12:00:00Z')
+  const trial = (end: string) => staff({ loyalty: { landing: true, only: true, trial_end: end } })
+
+  it('is the trial\'s end while it is still ahead', () => {
+    expect(openTrialEnd(trial('2026-12-09T06:00:00+00:00'), now)).toBe('2026-12-09T06:00:00+00:00')
+    // Any workspace of the plan carries it; the first that does is read.
+    expect(openTrialEnd(staff({ content: { landing: false, only: true }, loyalty: { landing: true, only: true, trial_end: '2026-12-09T06:00:00+00:00' } }), now)).toBe('2026-12-09T06:00:00+00:00')
+  })
+
+  it('is nothing once the end has passed (the sign-in answer is kept for days), or when the server named none', () => {
+    expect(openTrialEnd(trial('2026-12-04T11:59:00+00:00'), now)).toBeNull()
+    expect(openTrialEnd(trial('2026-12-04T12:00:00+00:00'), now)).toBeNull()
+    expect(openTrialEnd(trial('not a date'), now)).toBeNull()
+    expect(openTrialEnd(staff({ loyalty: { landing: true, only: true } }), now)).toBeNull()
+  })
+
+  it('is nothing for a full customer, a member or nobody', () => {
+    expect(openTrialEnd(staff({ loyalty: { landing: false, trial_end: '2026-12-09T06:00:00+00:00' } }), now)).toBeNull()
+    expect(openTrialEnd({ user_type: 'member', workspaces: { loyalty: { only: true, trial_end: '2026-12-09T06:00:00+00:00' } } }, now)).toBeNull()
+    expect(openTrialEnd(null, now)).toBeNull()
+  })
+
+  it('leads to Plan & products with the packages open, a page an organisation on modules may reach', () => {
+    expect(SUBSCRIBE_PAGE).toBe('/account/products?subscribe=1')
+    expect(landingPath(trial('2026-12-09T06:00:00+00:00'), SUBSCRIBE_PAGE)).toBe(SUBSCRIBE_PAGE)
   })
 })

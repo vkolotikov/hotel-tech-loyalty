@@ -40,7 +40,9 @@
     },
     "more_areas": "More areas",
     "plan": "Plan & products",
-    "team": "Team"
+    "team": "Team",
+    "trial_until": "Free trial until {{date}}",
+    "trial_packages": "See packages"
   },
   "pulse": {
     "label": "Now at the venue",

@@ -31,7 +31,8 @@ All under `/api/v1/admin/content/`, behind the admin chain, `workspace:content` 
   screen shows, and `code` is `brand_not_allowed`, so the portal can drop a stored brand and ask again without one.
 - Refusals are `{error, message}`. The codes are `no_brand`, `no_profile`, `manager_only`, `not_found`,
   `ai_budget_used_up`, `already_generating`, `changed_elsewhere`, `published_cannot_move`, `slot_not_open`,
-  `no_channels`, `range_in_past`, `ai_failed`, `audience_in_use`, `already_set_up`, `not_ready`,
+  `no_channels`, `range_in_past`, `ai_failed` (and, for a picture, `image_refused`, `image_timeout`, `image_busy`,
+  `image_provider`, `image_setup`), `audience_in_use`, `already_set_up`, `not_ready`,
   `generation_failed`, `already_repeating`, `no_day`, `too_many_snippets`, from release 4b `needs_approval`,
   `approvals_off`, `wrong_status` and `not_yours`, from release 5a `version_exists`, from release 5b `bad_link`,
   `bio_name_invalid`, `bio_name_taken` and `too_many_buttons`, and from release 6 `bad_address`, `already_scanning`,
@@ -106,6 +107,34 @@ All under `/api/v1/admin/content/`, behind the admin chain, `workspace:content` 
   server shares (database or redis — not `file` on several servers).
 - **AI failures are said in our words.** An `ai_failed` answer never carries the provider's text; it is in the log
   (`report()`).
+- **A picture that was not made says why** (2026-12-04, Nightwatch #43). The provider's exception is read once, by
+  `App\Services\ContentPlanner\ImageFailure`, into a kind, and each reader gets its own part:
+
+  | Kind | From | The person's code (`content.ai.error.<code>`) | Reported |
+  | --- | --- | --- | --- |
+  | `refused` | code `moderation_blocked` / `content_policy_violation`, or a 400 whose sentence names the safety system or the content policy | `image_refused` (422): change the guidance or make a new visual brief | **no**: one `info` line |
+  | `timeout` | cURL 28, 408/504, this run's own deadline | `image_timeout` | yes |
+  | `rate_limited` | 429 | `image_busy` | yes |
+  | `billing` | `insufficient_quota` (also a 429), `billing_hard_limit_reached` | `image_setup`: ask an administrator | yes |
+  | `access` | 401/403/404, an unknown model | `image_setup` | yes |
+  | `provider_error`, `network` | 5xx, an answer without a picture or that is no JSON, a failed connection or download | `image_provider` | yes |
+  | `invalid_request`, `unknown` | any other 4xx (a value of ours), anything else | `ai_failed`, as before | yes |
+
+  The report is an `ImageGenerationFailed` whose sentence is `Image generation failed: <kind> (<exception class>; HTTP
+  <status>; type <provider type>; code <provider code>)` — what an error report shows, and only what repeats from one
+  failure of a kind to the next, so a kind stays one issue. One log line beside it (`Content image failed: kind=…
+  seconds=… message="…"`) adds the time the attempt took and the provider's sentence, cut to 200 characters with a key,
+  a token, an email address and the picture's description taken out. Never by the provider's `type` alone:
+  `image_generation_user_error` is also what a wrong size answers. The whole provider sentence stays where it was, in
+  `content_planner_ai_generations.error_message`. `generateForPost()` reports and then answers a `ContentRefused` with
+  the person's code, so the queued work and the synchronous endpoint say the same; "Try again" is not offered after
+  `image_refused` or `image_setup` (`worthRetrying`). Tests: `ImageFailureReportTest` (every shape through the real SDK
+  over the service's HTTP seam, both transports), `ImageFailureTest`.
+- **The image service builds its own client.** `ImageGenerationService` takes no OpenAI client in its constructor: the
+  container fills an optional argument whose class is bound, and the OpenAI package binds `ClientContract` to the
+  shared client with its 30 seconds (`OPENAI_REQUEST_TIMEOUT`). Until 2026-12-04 that client was the one used: no
+  picture could take longer than 30 seconds, whatever the lines below say, and `ImageUsageTransport` was never in the
+  path. A test hands its stand-in over with `withClient()` or as the constructor's `$http`.
 - **Spend needs a price.** Content refuses an unsupported/unpriced text or image model locally with
   `ai_model_unpriced` before any paid call, including missing-image-brief prerequisites and repair/fallback attempts.
 - **A time needs a day.** A post with no day stores no time, however it was saved (`PostsTest`).

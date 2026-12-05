@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\LoyaltyMember;
 use App\Models\LoyaltyTier;
 use App\Services\AnalyticsService;
+use App\Services\Loyalty\Programme\TierNames;
 use App\Services\LoyaltyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -63,7 +64,9 @@ class TierController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name'                 => 'required|string|max:255',
+            // A name another live tier has is refused here, in a sentence (TierNames; Nightwatch #34: it used to
+            // reach the unique index and answer 500).
+            'name'                 => ['required', 'string', 'max:255', TierNames::free(null)],
             'min_points'           => 'required|integer|min:0',
             'max_points'           => 'nullable|integer',
             'earn_rate'            => 'required|numeric|min:0',
@@ -88,7 +91,7 @@ class TierController extends Controller
             $validated['sort_order'] = (int) LoyaltyTier::max('sort_order') + 1;
         }
 
-        $tier = LoyaltyTier::create($validated);
+        $tier = TierNames::writing($validated['name'], null, fn () => LoyaltyTier::create($validated));
 
         AuditLog::record('tier_created', $tier, $validated, [], $request->user(), "Tier '{$tier->name}' created");
         AnalyticsService::clearDashboardCache();
@@ -100,8 +103,11 @@ class TierController extends Controller
     {
         $tier = LoyaltyTier::findOrFail($id);
 
+        // Asked only when the name changes: a tier saved under the name it already has is never refused for it.
+        $renamed = $request->filled('name') && $request->input('name') !== $tier->name;
+
         $validated = $request->validate([
-            'name'                 => 'sometimes|string|max:255',
+            'name'                 => array_merge(['sometimes', 'string', 'max:255'], $renamed ? [TierNames::free($tier->id)] : []),
             'min_points'           => 'sometimes|integer|min:0',
             'max_points'           => 'nullable|integer',
             'earn_rate'            => 'sometimes|numeric|min:0',
@@ -120,7 +126,7 @@ class TierController extends Controller
         ]);
 
         $oldValues = $tier->only(array_keys($validated));
-        $tier->update($validated);
+        TierNames::writing($renamed ? (string) $validated['name'] : null, $tier->id, fn () => $tier->update($validated));
 
         AuditLog::record('tier_updated', $tier, $validated, $oldValues, $request->user(), "Tier '{$tier->name}' updated");
         AnalyticsService::clearDashboardCache();

@@ -280,6 +280,7 @@
     },
     "verify": {
       "back_to_register": "Retour à l'inscription",
+      "not_sent_yet": "Aucun code n’a encore été envoyé. Patientez une minute, puis réessayez.",
       "no_code": "Vous n'avez pas reçu le code ?",
       "resend": "Renvoyer le code",
       "resend_in": "Renvoyer dans {{seconds}} s",
@@ -433,6 +434,25 @@
         "register_title": "Commencez votre essai de HexaTech Time Planner",
         "trial_banner": "Votre essai comprend tout HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Connexion"
+      },
+      "packages": {
+        "see": "Voir les formules",
+        "hide": "Masquer les formules",
+        "title": "{{product}} : formules et tarifs",
+        "from": "À partir de {{price}} par mois",
+        "then_from": "Ensuite, à partir de {{price}} par mois.",
+        "trial_mark": "Votre essai",
+        "trial_note": "Votre essai de {{days}} jours se fait avec la formule Standard. Vous choisissez Lite, Standard ou Pro au moment de vous abonner ; rien n’est débité avant.",
+        "monthly": "Mensuel",
+        "yearly": "Annuel",
+        "not_included": "Non inclus",
+        "start_trial": "Commencer l’essai gratuit",
+        "sign_in": "Se connecter",
+        "all_tools": "Tous les outils HexaTech",
+        "one_tool": "Besoin d’un seul outil ?",
+        "tools_title": "Outils HexaTech",
+        "tools_heading": "Choisissez l’outil qu’il vous faut",
+        "tools_sub": "Chacun fonctionne seul. Commencez un essai gratuit, puis abonnez-vous à cet outil uniquement. Vous pouvez en ajouter un autre à tout moment."
       }
     }
   },
@@ -3818,7 +3838,8 @@
         "trial": "Essai gratuit jusqu’au {{date}}",
         "active": "Active",
         "overdue": "Paiement en retard : mettez à jour votre carte pour garder l’accès",
-        "ended": "Terminée : relancez votre offre pour utiliser votre espace"
+        "ended": "Terminée : relancez votre offre pour utiliser votre espace",
+        "trial_card": "Essai gratuit jusqu’au {{date}}. Votre carte est enregistrée : le premier paiement sera prélevé à cette date."
       },
       "blurb": {
         "appointments": "Agenda, réservation en ligne et fiches clients",
@@ -3849,7 +3870,21 @@
       "confirm_remove_button": "Retirer {{product}}",
       "more_a_month": "+{{price}} par mois",
       "less_a_month": "−{{price}} par mois",
-      "over_limit_booking": "Ce forfait permet {{limit}} membres de l'équipe réservables et vous en avez {{count}} actifs. Choisissez un forfait plus grand, ou désactivez-en d'abord dans la Configuration."
+      "over_limit_booking": "Ce forfait permet {{limit}} membres de l'équipe réservables et vous en avez {{count}} actifs. Choisissez un forfait plus grand, ou désactivez-en d'abord dans la Configuration.",
+      "subscribe": {
+        "open": "Choisir une formule et s’abonner",
+        "title": "Choisissez votre formule",
+        "title_view": "Formules et tarifs",
+        "current": "Actuelle",
+        "legend": "{{product}} : choisissez une formule",
+        "not_online": "Ce choix ne peut pas encore être acheté en ligne. Choisissez-en un autre ou contactez HexaTech.",
+        "total_yearly": "{{plan}} : {{price}} par an ({{save}})",
+        "total_monthly": "{{plan}} : {{price}} par mois",
+        "note_trial": "Votre carte est débitée à la fin de votre essai gratuit, le {{date}}, pas avant. Vous pouvez annuler à tout moment.",
+        "note_ended": "Vous payez sur la page sécurisée de Stripe. Votre espace rouvre dès que le paiement est passé.",
+        "pay": "Continuer vers le paiement"
+      },
+      "confirming": "Confirmation de votre paiement…"
     },
     "team": {
       "manage_partner": "Gérer l’accès partenaires",
@@ -3870,6 +3905,9 @@
       "off": "désactivé",
       "resend": "Renvoyer",
       "resent": "Invitation renvoyée.",
+      "waiting_state": "pas encore de connexion",
+      "unsent": "L’invitation pour {{email}} est enregistrée, mais l’e-mail n’a pas pu être envoyé. Cliquez sur « Renvoyer ».",
+      "resend_failed": "L’e-mail n’a pas pu être envoyé. Réessayez dans un instant.",
       "make_staff": "Passer en personnel",
       "make_manager": "Passer responsable",
       "role_changed": "Rôle modifié.",

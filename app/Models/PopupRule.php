@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class PopupRule extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the rule's value. */
+    public const REQUIRED = ['is_active', 'url_match_type', 'visitor_type', 'priority'];
 
     protected $fillable = [
         'organization_id',

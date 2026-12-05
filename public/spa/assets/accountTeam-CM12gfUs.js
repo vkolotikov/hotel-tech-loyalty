@@ -1,0 +1,1 @@
+function e(e){return e.filter(e=>e===`manager`||e===`staff`)}function t(e){return e.is_active?e.last_login_at||e.is_me?`active`:e.invite_expires_at?`invited`:`waiting`:`off`}function n(e){return e===`invited`||e===`waiting`}function r(e){return(e==null?void 0:e.email_sent)!==!1}export{t as i,r as n,e as r,n as t};

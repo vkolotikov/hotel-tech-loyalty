@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Member;
 
+use App\Http\Controllers\Api\V1\Member\Concerns\RequiresMembership;
 use App\Http\Controllers\Controller;
 use App\Services\Loyalty\Credit\CreditLedger;
 use App\Services\Loyalty\Members\MemberErasure;
@@ -17,6 +18,8 @@ use Illuminate\Validation\ValidationException;
 
 class MemberController extends Controller
 {
+    use RequiresMembership;
+
     public function __construct(
         protected LoyaltyService $loyaltyService,
         protected QrCodeService $qrService,
@@ -90,9 +93,12 @@ class MemberController extends Controller
         ]);
 
         $user = $request->user();
+        // The membership first: this used to save the account's half and only then fail on the missing membership,
+        // so the person was shown an error for a change that had been kept (the class of Nightwatch #22).
+        $member = $this->membershipOf($request);
+
         $user->update(array_filter($validated, fn($k) => in_array($k, ['name', 'phone', 'date_of_birth', 'nationality', 'language']), ARRAY_FILTER_USE_KEY));
 
-        $member = $user->loyaltyMember;
         $memberFields = array_filter($validated, fn($k) => in_array($k, ['email_notifications', 'push_notifications', 'marketing_consent']), ARRAY_FILTER_USE_KEY);
 
         if (array_key_exists('notification_preferences', $validated)) {

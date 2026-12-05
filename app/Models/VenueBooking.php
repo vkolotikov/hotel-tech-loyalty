@@ -8,7 +8,10 @@ use App\Traits\BelongsToOrganization;
 
 class VenueBooking extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the booking's value. */
+    public const REQUIRED = ['catering_required', 'av_required', 'status'];
 
     protected $fillable = [
         'organization_id', 'venue_id', 'guest_id', 'corporate_account_id',

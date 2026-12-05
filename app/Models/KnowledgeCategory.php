@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class KnowledgeCategory extends Model
 {
-    use BelongsToOrganization, BelongsToBrand;
+    use BelongsToOrganization, BelongsToBrand, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the category's value. */
+    public const REQUIRED = ['priority', 'sort_order', 'is_active'];
 
     protected $fillable = [
         'organization_id',

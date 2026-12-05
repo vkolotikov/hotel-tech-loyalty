@@ -13,6 +13,7 @@ import { Button } from '../workspace/ui/Button'
 import { Notice } from '../workspace/ui/Notice'
 import { PageBoundary } from '../workspace/ui/PageBoundary'
 import { ShortcutsSheet } from '../workspace/ui/ShortcutsSheet'
+import { usePageFocus } from '../workspace/lib/pageFocus'
 import { ActionPanels, useTimeActions } from './TimeActions'
 import { useTime } from './TimeProvider'
 import { TimeFind } from './find/TimeFind'
@@ -65,12 +66,8 @@ export function TimeShell({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null)
   const findButton = useRef<HTMLButtonElement>(null)
   const findPhone = useRef<HTMLButtonElement>(null)
-  const arrived = useRef(false)
 
-  useEffect(() => {
-    if (!arrived.current) { arrived.current = true; return }
-    if (document.activeElement === document.body) main.current?.focus()
-  }, [pathname])
+  usePageFocus(main, pathname)
 
   const look = useLook()
   const [remembered] = useState(loadBrandPaint)

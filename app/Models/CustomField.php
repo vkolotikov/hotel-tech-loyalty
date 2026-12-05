@@ -15,7 +15,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CustomField extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, \App\Traits\KeepsRequiredColumns;
+
+    /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the field's value. */
+    public const REQUIRED = ['required', 'is_active', 'show_in_list'];
 
     public const ENTITIES = ['inquiry', 'guest', 'corporate_account', 'task'];
 

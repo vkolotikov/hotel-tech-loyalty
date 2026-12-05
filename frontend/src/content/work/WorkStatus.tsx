@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
-import { errorKey } from '../lib/errors'
+import { errorKey, worthRetrying } from '../lib/errors'
 import type { useContentWork } from './useContentWork'
 
 export function WorkStatus({ state }: { state: ReturnType<typeof useContentWork> }) {
@@ -17,7 +17,7 @@ export function WorkStatus({ state }: { state: ReturnType<typeof useContentWork>
     <div className="flex flex-wrap gap-2">
       {(uncertain || (error && !state.rejected)) && !state.starting && <Button size="sm" variant="secondary" onClick={() => { void state.reconnect() }}>{t('content.launch.reconnect', 'Reconnect')}</Button>}
       {work?.can_cancel && <Button size="sm" variant="secondary" onClick={() => { void state.cancel() }}>{t('content.launch.cancel_work', 'Cancel AI work')}</Button>}
-      {(work?.status === 'failed' || state.rejected) && state.canRetry && code !== 'ai_model_unpriced' && <Button size="sm" variant="secondary" onClick={() => { void state.retry() }}>{t('content.common.retry', 'Try again')}</Button>}
+      {(work?.status === 'failed' || state.rejected) && state.canRetry && worthRetrying(code) && <Button size="sm" variant="secondary" onClick={() => { void state.retry() }}>{t('content.common.retry', 'Try again')}</Button>}
     </div>
   </div>
 }

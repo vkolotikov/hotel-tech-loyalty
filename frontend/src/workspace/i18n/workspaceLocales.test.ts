@@ -24,10 +24,11 @@ const FROM_CONTENT: Record<string, string> = {
   'shell.role.staff': 'shell.role.staff',
 }
 /**
- * Words the shared frame has of its own, from no workspace: the phone menu's "More areas" (Loyalty release 2 §3), and
- * "Plan & products" in Settings for an organisation on modules (owner 2026-11-02).
+ * Words the shared frame has of its own, from no workspace: the phone menu's "More areas" (Loyalty release 2 §3),
+ * "Plan & products" in Settings for an organisation on modules (owner 2026-11-02), and the trial notice of one whose
+ * free trial nobody has paid for yet (owner 2026-12-04).
  */
-const OWN = new Set(['shell.more_areas', 'shell.plan', 'shell.team'])
+const OWN = new Set(['shell.more_areas', 'shell.plan', 'shell.team', 'shell.trial_until', 'shell.trial_packages'])
 /** Words the shared frame has of its own from the start, never moved: the PulseCard's (2026-11-09). */
 const OWN_AREAS = ['pulse.']
 function at(json: unknown, key: string): unknown {

@@ -159,6 +159,8 @@ class SaasAuthMiddleware
             $entitledProducts = $data['entitled_product_slugs'] ?? null;
             $entitledArray = is_array($entitledProducts) ? $entitledProducts : [];
 
+            \App\Services\Billing\SaasBilling::noteLateOrEnded($org, (array) $data);
+
             $subActive = $sub && in_array(($sub['status'] ?? ''), ['ACTIVE', 'TRIALING'], true);
             if (!$subActive || !empty($featuresArray)) {
                 $org->plan_features = $featuresArray;
@@ -387,12 +389,8 @@ class SaasAuthMiddleware
                 if (!$user) throw $e;
             }
 
-            $saasRole = $request->attributes->get('saas_role', 'STAFF');
-            $localRole = match (strtoupper($saasRole)) {
-                'OWNER' => 'super_admin',
-                'ADMIN' => 'manager',
-                default => 'receptionist',
-            };
+            // What billing's role means here is one rule for every door (BillingRole, 2026-12-04).
+            $localRole = \App\Services\Auth\BillingRole::local($request->attributes->get('saas_role'));
 
             // Best-effort staff seed — if it fails, we still have a user to
             // authenticate. A missing staff row is recoverable (the Setup
@@ -403,10 +401,7 @@ class SaasAuthMiddleware
                     'organization_id'   => $org?->id,
                     'role'              => $localRole,
                     'hotel_name'        => $org?->name ?? 'Hotel',
-                    'can_award_points'  => in_array($localRole, ['super_admin', 'manager']),
-                    'can_redeem_points' => true,
-                    'can_manage_offers' => in_array($localRole, ['super_admin', 'manager']),
-                    'can_view_analytics'=> in_array($localRole, ['super_admin', 'manager']),
+                    ...\App\Services\Auth\BillingRole::rights($localRole),
                     'is_active'         => true,
                 ]);
             } catch (\Throwable $e) {
@@ -416,55 +411,51 @@ class SaasAuthMiddleware
             }
         }
 
-        // Reconcile Staff record on EVERY login, not just first-time user
-        // creation. Two real failure modes this catches:
-        //   1. First-time Staff::create() silently failed (best-effort try
-        //      block above) — user has no Staff row and is treated as
-        //      receptionist on every subsequent admin call. Trial owners
-        //      hit the SubscriptionWall non-admin variant after expiry.
-        //   2. User's SaaS role changed (e.g. promoted from STAFF→OWNER)
-        //      but loyalty Staff.role was set at first login and never
-        //      reconciled. They keep the old (lower) role forever.
-        // Both surface as: workspace owner sees "contact your admin" on
-        // an expired-trial wall with no other admin in the org. Dead-end.
-        $saasRoleNow = $request->attributes->get('saas_role', 'STAFF');
-        $expectedLocalRole = match (strtoupper($saasRoleNow)) {
-            'OWNER' => 'super_admin',
-            'ADMIN' => 'manager',
-            default => 'receptionist',
-        };
+        // The Staff row on every request from billing. Two things only:
+        //   1. No row at all (the first-time seed above is best-effort and may have failed): make it now, or the
+        //      person is nobody on every admin call — a trial's owner then meets the expired-trial wall's "contact
+        //      your admin" with no other admin in the organisation.
+        //   2. Billing's OWNER whose row here says less (they were made owner in billing after they first arrived):
+        //      raised to super_admin, for the same dead end.
+        // Nothing else is rewritten (owner 2026-12-04). This used to set the role to billing's on every request,
+        // so a role given on the Team page to somebody who came from billing lasted until their next click, and a
+        // session without a role made them a receptionist. A role is set when somebody arrives; the Team page
+        // decides after that.
+        $billingRole = $request->attributes->get('saas_role');
         try {
             $existingStaff = Staff::withoutGlobalScopes()
                 ->where('user_id', $user->id)
                 ->where('organization_id', $org?->id)
                 ->first();
             if (!$existingStaff) {
-                // Missing-row recovery — first-time seed must have failed.
+                $arrivingRole = \App\Services\Auth\BillingRole::local($billingRole);
                 Staff::withoutGlobalScopes()->create([
                     'user_id'           => $user->id,
                     'organization_id'   => $org?->id,
-                    'role'              => $expectedLocalRole,
+                    'role'              => $arrivingRole,
                     'hotel_name'        => $org?->name ?? 'Hotel',
-                    'can_award_points'  => in_array($expectedLocalRole, ['super_admin', 'manager']),
-                    'can_redeem_points' => true,
-                    'can_manage_offers' => in_array($expectedLocalRole, ['super_admin', 'manager']),
-                    'can_view_analytics'=> in_array($expectedLocalRole, ['super_admin', 'manager']),
+                    ...\App\Services\Auth\BillingRole::rights($arrivingRole),
                     'is_active'         => true,
                 ]);
-            } elseif ($existingStaff->role !== $expectedLocalRole) {
-                // Role promotion (or demotion) — sync from SaaS.
+            } elseif (\App\Services\Auth\BillingRole::keepsOwner($billingRole, $existingStaff->role)) {
+                $oldRole = $existingStaff->role;
                 $existingStaff->forceFill([
-                    'role'              => $expectedLocalRole,
-                    'can_award_points'  => in_array($expectedLocalRole, ['super_admin', 'manager']),
-                    'can_manage_offers' => in_array($expectedLocalRole, ['super_admin', 'manager']),
-                    'can_view_analytics'=> in_array($expectedLocalRole, ['super_admin', 'manager']),
+                    'role' => 'super_admin',
+                    ...\App\Services\Auth\BillingRole::rights('super_admin'),
                 ])->save();
-                \Log::info('Staff role reconciled from SaaS', [
+                \Log::info('Staff role raised to owner from billing', [
                     'user_id'  => $user->id,
                     'org_id'   => $org?->id,
-                    'old_role' => $existingStaff->getOriginal('role'),
-                    'new_role' => $expectedLocalRole,
+                    'old_role' => $oldRole,
                 ]);
+            }
+            // A session from billing is a sign-in: Team lists whoever "never signed in" under Pending invitations
+            // with a Resend button, which is where every owner who arrives this way stood (2026-12-02). Stamped
+            // once, not on every request.
+            if ($existingStaff && $existingStaff->is_active
+                && array_key_exists('last_login_at', $existingStaff->getAttributes())
+                && $existingStaff->last_login_at === null) {
+                $existingStaff->forceFill(['last_login_at' => now()])->save();
             }
         } catch (\Throwable $e) {
             \Log::warning('Staff reconcile failed during SSO — continuing', [

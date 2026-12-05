@@ -1,8 +1,8 @@
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRightLeft, Users, CreditCard, Globe, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react'
-import type { ModuleLink } from './lib/useModuleLinks'
+import { ArrowRightLeft, Users, Clock, CreditCard, Globe, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react'
+import { useTrialNotice, type ModuleLink } from './lib/useModuleLinks'
 import { logoutAndRedirect } from '../lib/logout'
 import { firstLetter } from './lib/firstLetter'
 import { leave } from './lib/leave'
@@ -90,6 +90,9 @@ export function WorkspaceShell({ workspace, look, accent, card, initial, organiz
   children: ReactNode
 }) {
   const { t } = useTranslation()
+  // On modules, in a free trial nobody has paid for yet (owner 2026-12-04): the top bar says until when, with the way
+  // to the packages; below 1024 px the same line opens the menu. Gone once a card is saved or the trial is over.
+  const trial = useTrialNotice()
   // <html data-shell="<workspace>"> keeps the full admin's Branding mood typography out, from the first paint.
   useLayoutEffect(() => markShell(document.documentElement, workspace), [workspace])
   const slim = look.rail === 'slim'
@@ -220,6 +223,14 @@ export function WorkspaceShell({ workspace, look, accent, card, initial, organiz
           </nav>
           {crumbs}
           {header}
+          {trial !== null && (
+            <Link to={trial.to} onClick={toFullAdmin} data-trial-notice="" aria-label={trial.label}
+              className="hidden min-h-9 min-w-0 items-center gap-2 rounded-full border border-a-border bg-a-surface px-3 text-sm text-a-text-2 shadow-a-sm transition-colors hover:text-a-text lg:inline-flex">
+              <Clock size={14} aria-hidden className="shrink-0" />
+              <span className="truncate">{trial.until}</span>
+              <span className="hidden shrink-0 font-medium text-a-accent-text underline underline-offset-2 xl:inline">{trial.packages}</span>
+            </Link>
+          )}
           {/* Below the width of the rail, what the rail's secondary area holds lives here. */}
           <details className="relative lg:hidden">
             <summary className="list-none cursor-pointer rounded-lg p-2 text-a-text-2 hover:text-a-text [&::-webkit-details-marker]:hidden" aria-label={t('workspace.shell.menu', 'Menu')}>
@@ -227,6 +238,12 @@ export function WorkspaceShell({ workspace, look, accent, card, initial, organiz
             </summary>
             {/* As wide as what it holds (the theme switch is longer in Russian), at least 14rem, never past the screen. */}
             <div className="absolute right-0 top-full z-40 mt-2 w-max min-w-56 max-w-[calc(100vw-2rem)] animate-a-pop space-y-1 rounded-lg border border-a-border bg-a-surface p-2 shadow-lg">
+              {trial !== null && (
+                <Link to={trial.to} onClick={toFullAdmin} data-trial-notice="" className="flex items-center gap-3 rounded-lg bg-a-surface-2 px-2 py-2 text-sm text-a-text">
+                  <Clock size={16} aria-hidden className="shrink-0" />
+                  <span>{trial.until} · <span className="font-medium text-a-accent-text underline underline-offset-2">{trial.packages}</span></span>
+                </Link>
+              )}
               {offBar.length > 0 && (
                 <nav data-phone-areas="" aria-label={t('workspace.shell.more_areas', 'More areas')} className="space-y-1 border-b border-a-border pb-1">
                   {offBar.map(({ to, end, icon: Icon, label }) => (

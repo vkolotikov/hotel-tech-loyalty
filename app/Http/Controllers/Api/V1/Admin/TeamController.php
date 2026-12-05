@@ -31,8 +31,11 @@ use Illuminate\Support\Str;
  * Invite flow (does NOT require SaaS):
  *   1. Admin enters email + name + role
  *   2. We create User + Staff locally with a random initial password
- *   3. Generate a 6-digit invite code (EmailVerificationCode, 48h TTL)
- *   4. Email the teammate a link to /activate?email=…
+ *   3. The invitation's 6-digit code (EmailVerificationCode::invitationFor,
+ *      48h): ONE code for as long as the invitation lasts, so a resend
+ *      sends the same link again and every earlier email keeps working
+ *   4. Email the teammate a link to /activate?email=…&code=… (queued,
+ *      TeamInvitationMail)
  *   5. They follow the existing claimAccount() flow to set their
  *      password and log in
  *
@@ -50,6 +53,9 @@ use Illuminate\Support\Str;
 class TeamController extends Controller
 {
     private const ROLES = ['super_admin', 'manager', 'staff'];
+
+    /** How long an invitation lasts; a resend gives it this long again. */
+    private const INVITE_HOURS = 48;
 
     private function partnerRules(): array
     {
@@ -277,10 +283,10 @@ class TeamController extends Controller
                     $staff = Staff::withoutGlobalScopes()->create($payload);
                 }
 
-                // Generate a fresh invite code. Wipe any prior unverified
-                // codes for this email first so re-invitations don't
-                // collide with a stale code.
-                $code = EmailVerificationCode::issueFor($user, 'claim', now()->addHours(48))->code;
+                // The invitation's code: the live one again when there is
+                // one (an invitation sent twice is one invitation), a new one
+                // only when none is live.
+                $code = EmailVerificationCode::invitationFor($user, now()->addHours(self::INVITE_HOURS))->code;
 
                 return ['user' => $user, 'staff' => $staff, 'code' => $code];
             });
@@ -290,9 +296,9 @@ class TeamController extends Controller
         }
         if ($result instanceof JsonResponse) return $result;
 
-        // Send the invite email outside the transaction so an SMTP hiccup
+        // Send the invite email outside the transaction so a mail failure
         // doesn't roll back the user creation. Admin can always Resend.
-        $emailSent = $this->sendInviteEmail($email, $validated['name'], $result['code']);
+        $emailSent = $this->sendInviteEmail($email, $result['user']->name ?: $validated['name'], $result['code']);
 
         AuditLog::create([
             'organization_id' => $orgId,
@@ -305,7 +311,7 @@ class TeamController extends Controller
         ]);
 
         return response()->json([
-            'message'    => 'Invite sent to ' . $email,
+            'message'    => $emailSent ? 'Invite sent to ' . $email : self::unsent($email),
             'staff_id'   => $result['staff']->id,
             'email_sent' => $emailSent,
         ]);
@@ -365,12 +371,8 @@ class TeamController extends Controller
 
         // Don't allow demoting the last super_admin in the org.
         if ($staff->role === 'super_admin' && isset($validated['role']) && $validated['role'] !== 'super_admin') {
-            $remaining = Staff::where('role', 'super_admin')
-                ->where('is_active', true)
-                ->where('id', '!=', $staff->id)
-                ->count();
-            if ($remaining === 0) {
-                return response()->json(['error' => 'Cannot demote the only active super-admin.'], 422);
+            if ($this->otherOwners($staff, $request) === 0) {
+                return response()->json(['error' => 'Cannot demote the only active super-admin.' . $this->invitedOwnersNote($staff)], 422);
             }
         }
 
@@ -418,7 +420,8 @@ class TeamController extends Controller
 
     /**
      * PATCH /v1/admin/team/{id}/deactivate
-     * Soft-deactivate. Same can't-deactivate-last-super-admin guard.
+     * Soft-deactivate. Same can't-deactivate-last-super-admin guard; the
+     * teammate is signed out everywhere (endSessions).
      */
     public function deactivate(Request $request, int $id): JsonResponse
     {
@@ -440,12 +443,8 @@ class TeamController extends Controller
         }
 
         if ($staff->role === 'super_admin') {
-            $remaining = Staff::where('role', 'super_admin')
-                ->where('is_active', true)
-                ->where('id', '!=', $staff->id)
-                ->count();
-            if ($remaining === 0) {
-                return response()->json(['error' => 'Cannot deactivate the only active super-admin.'], 422);
+            if ($this->otherOwners($staff, $request) === 0) {
+                return response()->json(['error' => 'Cannot deactivate the only active super-admin.' . $this->invitedOwnersNote($staff)], 422);
             }
         }
 
@@ -456,6 +455,7 @@ class TeamController extends Controller
             'can_redeem_points','can_manage_offers','can_view_analytics']);
 
         $staff->update(['is_active' => false]);
+        $ended = $this->endSessions($staff);
 
         AuditLog::create([
             'organization_id' => app('current_organization_id'),
@@ -465,7 +465,7 @@ class TeamController extends Controller
             'subject_id'      => $staff->id,
             'description'     => "Deactivated team member (was {$staff->role})",
             'old_values'      => $before,
-            'new_values'      => ['is_active' => false],
+            'new_values'      => ['is_active' => false, ...$ended],
             'ip_address'      => $request->ip(),
         ]);
 
@@ -509,8 +509,10 @@ class TeamController extends Controller
 
     /**
      * POST /v1/admin/team/{id}/resend
-     * Wipe old codes and email a fresh one. Useful when an invite
-     * expires or the recipient lost the email.
+     * Email the invitation again: the same code while it is live (so the
+     * link in an earlier email still works), with its full life back; a
+     * new code once it has expired. Useful when an invite expires or the
+     * recipient lost the email.
      */
     public function resend(Request $request, int $id): JsonResponse
     {
@@ -520,7 +522,7 @@ class TeamController extends Controller
         }
         $email = $staff->user->email;
 
-        $code = EmailVerificationCode::issueFor($staff->user, 'claim', now()->addHours(48))->code;
+        $code = EmailVerificationCode::invitationFor($staff->user, now()->addHours(self::INVITE_HOURS))->code;
 
         $emailSent = $this->sendInviteEmail($email, $staff->user->name ?? $email, $code);
 
@@ -534,17 +536,30 @@ class TeamController extends Controller
             'ip_address'      => $request->ip(),
         ]);
 
-        return response()->json(['ok' => true, 'email_sent' => $emailSent]);
+        return response()->json([
+            'ok' => true,
+            'email_sent' => $emailSent,
+            'message' => $emailSent ? 'Invite sent again to ' . $email : self::unsent($email),
+        ]);
     }
 
     /**
-     * Send a simple invitation email. Uses Mail::raw so we don't
-     * need a Mailable class — keeps the surface area small. The
-     * /activate URL on the admin SPA handles code-based password
+     * Queue the invitation email (TeamInvitationMail: three tries, like the
+     * other account mails) and lift the wrong-code lock for the address —
+     * an administrator sending the invitation is what lets the teammate
+     * try again. Answers false when the email could not even be handed to
+     * the queue; the invitation itself stands and Resend sends it again.
+     * The /activate URL on the admin SPA handles code-based password
      * setup via the existing claimAccount() endpoint.
      */
     private function sendInviteEmail(string $email, string $name, string $code): bool
     {
+        try {
+            \App\Services\Auth\AccountRecovery::forgive($email, 'claim');
+        } catch (\Throwable $e) {
+            // The shared cache out of reach must not cost the teammate their email.
+            report($e);
+        }
         try {
             $org = Organization::find(app('current_organization_id'));
             $orgName = $org?->name ?? 'your team';
@@ -556,22 +571,74 @@ class TeamController extends Controller
             // to) and shows "missing required information".
             $link = $appUrl . '/activate?email=' . urlencode($email) . '&code=' . urlencode($code);
 
-            Mail::raw(
-                "Hi {$name},\n\n" .
-                "You've been invited to join {$orgName} on Hotel Tech.\n\n" .
-                "Your activation code: {$code}\n\n" .
-                "Click here to set your password and log in:\n{$link}\n\n" .
-                "This invitation expires in 48 hours.\n\n" .
-                "— The {$orgName} team",
-                function ($m) use ($email, $orgName) {
-                    $m->to($email)->subject("You're invited to join {$orgName}");
-                }
-            );
+            Mail::to($email)->queue(new \App\Mail\TeamInvitationMail($name, $orgName, $code, $link, self::INVITE_HOURS));
             return true;
         } catch (\Throwable $e) {
             Log::warning('Team invite email failed', ['email' => $email, 'error' => $e->getMessage()]);
             return false;
         }
+    }
+
+    /** What the Team page says when the invitation stands but its email did not go out. */
+    private static function unsent(string $email): string
+    {
+        return "The invitation for {$email} is saved, but the email could not be sent. Press Resend to try again.";
+    }
+
+    /**
+     * The owners left to run the organisation once this one no longer is one: active super-admins who have signed
+     * in (owner 2026-12-04). A super-admin who was invited and never accepted used to count, so the only owner who
+     * could sign in was demoted or switched off with nobody able to take their place. Whoever is asking counts as
+     * signed in — they are, whatever their row's stamp says.
+     */
+    private function otherOwners(Staff $staff, Request $request): int
+    {
+        $me = $request->user()?->id;
+
+        return $this->ownersBeside($staff)
+            ->where(fn ($q) => $q->whereNotNull('last_login_at')->when($me, fn ($or) => $or->orWhere('user_id', $me)))
+            ->count();
+    }
+
+    /** What the refusal adds when a super-admin exists who has only been invited: why they do not count. */
+    private function invitedOwnersNote(Staff $staff): string
+    {
+        return $this->ownersBeside($staff)->whereNull('last_login_at')->exists()
+            ? ' Another super-admin has been invited but has not signed in yet.'
+            : '';
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Builder<Staff> */
+    private function ownersBeside(Staff $staff): \Illuminate\Database\Eloquent\Builder
+    {
+        return Staff::where('role', 'super_admin')->where('is_active', true)->where('id', '!=', $staff->id);
+    }
+
+    /**
+     * A switched-off teammate is signed out everywhere and their open invitation stops working (owner 2026-12-04).
+     *
+     * Their tokens used to stay: every admin route refused them, but `auth/me` and `auth/subscription` still
+     * answered, and a phone with the staff app stayed signed in. An invitation not yet accepted would have signed
+     * them in after the switch-off (the claim answers with a token); Resend makes a new one once they are back.
+     * A session that comes from billing is billing's to end: remove the person there too.
+     *
+     * The account's other staff rows are asked first: an old account that is active in another organisation keeps
+     * its tokens. Runs inside the caller's transaction, so a switch-off that fails ends nothing.
+     *
+     * @return array{tokens_removed: int, invitations_ended: int}
+     */
+    private function endSessions(Staff $staff): array
+    {
+        $user = User::withoutGlobalScopes()->find($staff->user_id);
+        if (!$user || Staff::withoutGlobalScopes()->where('user_id', $user->id)->where('is_active', true)->exists()) {
+            return ['tokens_removed' => 0, 'invitations_ended' => 0];
+        }
+
+        return [
+            'tokens_removed'    => (int) $user->tokens()->delete(),
+            'invitations_ended' => (int) EmailVerificationCode::where('user_id', $user->id)->where('purpose', 'claim')
+                ->whereNull('verified_at')->delete(),
+        ];
     }
 
     private function isCurrentUserSuperAdmin(Request $request): bool

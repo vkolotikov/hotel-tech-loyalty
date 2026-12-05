@@ -150,7 +150,7 @@ class BusinessOutcomeReport
 
     private static function entrySource(string $url, string $referrer = ''): string
     {
-        parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $params);
+        $params = \App\Support\QueryString::parse((string) parse_url($url, PHP_URL_QUERY));
         $source = is_string($params['utm_source'] ?? null) ? strtolower($params['utm_source']) : '';
         $medium = is_string($params['utm_medium'] ?? null) ? strtolower($params['utm_medium']) : '';
         $paid = in_array($medium, ['cpc', 'ppc', 'paid', 'paid_social', 'paidsocial', 'paid_search', 'display', 'cpm'], true);

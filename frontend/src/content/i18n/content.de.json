@@ -258,6 +258,11 @@
       "ai_model_unpriced": "Bitten Sie einen Administrator, die KI-Einrichtung vor einem erneuten Versuch zu prüfen.",
       "ai_budget_used_up": "Das KI-Budget dieses Monats ist aufgebraucht. Von Hand schreiben geht weiterhin.",
       "ai_failed": "Die KI konnte das nicht abschließen. Bitte versuchen Sie es erneut.",
+      "image_refused": "Der Bilddienst hat diese Beschreibung abgelehnt. Ändern Sie die Hinweise oder erstellen Sie ein neues Bildbriefing und versuchen Sie es erneut.",
+      "image_timeout": "Das Erstellen des Bildes hat zu lange gedauert. Bitte versuchen Sie es erneut.",
+      "image_busy": "Der Bilddienst ist gerade ausgelastet. Bitte versuchen Sie es in einer Minute erneut.",
+      "image_provider": "Beim Bilddienst ist ein Problem aufgetreten. Bitte versuchen Sie es in einigen Minuten erneut.",
+      "image_setup": "Bilder können gerade nicht erstellt werden. Bitten Sie einen Administrator, die KI-Einrichtung zu prüfen.",
       "not_found": "Diesen Beitrag gibt es nicht mehr.",
       "unknown": "Die KI konnte das nicht abschließen. Bitte versuchen Sie es erneut."
     }

@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-01-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-04h-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -42,6 +42,24 @@ or add the next dated one, at the end of a session.
   checks still decide: a failing test, a parity difference or a failed content check stops the deploy.
 - Commit messages end with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>` (or the current
   model's name).
+- One job, one session (2026-12-04: two task cards were started as sessions while a third session was asked for the
+  same two jobs, and three wrote the same fixes). Before starting a job a task card describes, and again before a
+  deploy, list the account's sessions and the repository's newest `claude/*` branches. The session already on the
+  job ships it; the other says so (a message between sessions) and stops. `git fetch origin main` straight before
+  the push is the last guard: a `main` that moved means read what came in before anything else.
+- A package upgrade moves what it was asked to move (2026-12-03): `composer update <package> --with-dependencies
+  --minimal-changes` — without the last flag one framework advisory moved 54 packages, Symfony to a new minor among
+  them — written by a Composer no older than the lock's own (`plugin-api-version` at its foot; an older one strips
+  every `published-time`). Read the diff between the two tags, not only the release notes, before it ships.
+  A fix that requires a companion package names that one too, each with its version (billing 2026-12-03:
+  `symfony/http-kernel:8.1.12` needs `symfony/http-foundation:8.1.12`): unnamed, the advisory stays; named without
+  a version, it jumps a minor. CI's audit job stops at its first failing step: after fixing one, run every step.
+  For npm (2026-12-03, `minimatch`): `npm ci`, then `npm audit fix` on CI's Node (24), never `--force`; the diff is the
+  lock alone. Whether the change reaches what ships is shown by a control build — the same machine, both locks, compared
+  byte for byte — and when it does not, no rebuilt SPA is committed.
+- `trustProxies(at: '*')` in `bootstrap/app.php` means "the proxy that called us, and no further" (framework 13.4.0,
+  and again from 13.45.0; 13.20–13.44 trusted every address, so a visitor could name their own). Never widen it to
+  every address; a second proxy in front of Laravel Cloud's would be named by its own networks.
 - `feature/landing-phase-3c` carries unshipped non-landing work (37 source files of email deliverability
   and staff-capability changes; see `docs/landing-page-builder.md` §8). Do not let it ride a landing
   deploy: build deploy file lists from landing paths, never from `git log origin/main..HEAD`.
@@ -61,6 +79,93 @@ or add the next dated one, at the end of a session.
 - An id a staff request names is validated with `OwnRows::rule('<table>')` (this organisation's rows; tiers and
   benefits add `->whereNull('deleted_at')`), never a bare `exists:<table>,id`, which takes another organisation's row;
   `tests/Feature/CrmWorkspace/OwnIdsTest.php` refuses a bare rule anywhere under `app/Http` (2026-11-08).
+
+- A rule that accepts null (`nullable`) for a column the table requires fails the whole save with a 500 on PostgreSQL
+  when a form empties the field (Nightwatch 2026-11-26: a lead's type; 2026-12-03: 135 of the scan's 315 rules, each
+  in `docs/required-columns-probe-2026-12-03.md`). A field a person may leave empty, whose column has a default, is
+  named in its model's `REQUIRED` (`App\Traits\KeepsRequiredColumns`: empty keeps the row's value, a new row gets the
+  table's default) — a list per model on purpose, never every NOT NULL column, and never an identifier, a token, money
+  or ownership. One that cannot be empty (a name, a text, a price, a property, a date) is refused by its rule instead:
+  `filled` on an update, `required` on a create, never `nullable` — a 422 with a sentence.
+  `scripts/required-columns-scan.py` now prints the checked set (306): a new line is a new candidate, confirmed by
+  sending the null on PostgreSQL and replayed in `tests/Feature/Admin/EmptiedFormFieldsTest`;
+  `tests/Feature/Models/KeepsRequiredColumnsTest` holds every list against the migrated schema.
+- A query string somebody else wrote (a referrer, a landing address, a link on a card) is read with
+  `App\Support\QueryString` (`parse`, `text`), never a bare `parse_str()` nor a `(string)` cast of one of its values:
+  PHP warns about a deeply nested key only where `display_errors` is off — production — and every warning here is an
+  exception (Nightwatch #37, 2026-12-03). `tests/Unit/Support/QueryStringTest` refuses a bare call under `app/`.
+- A value handed to Blade's `@json` has no comma inside it: take it into a variable first, then `@json($value)` or
+  `@json($value, $flags)`. Blade splits the argument at commas, so `@json(request('x', ''))` silently loses the HEX
+  escaping (2026-12-04: a link with `<!--<script>` left the public widgets' script unrun) and an inline array no
+  longer compiles (Nightwatch #17, #18). `tests/Feature/Security/WidgetQueryValueScriptTest` refuses one in any view.
+  Flags given by hand for a value a visitor wrote keep `JSON_PARTIAL_OUTPUT_ON_ERROR`: without it bytes that are not
+  UTF-8 write nothing, and the page's script does not parse.
+- An insert that may lose a race to another request (a unique index decides) runs in its own `DB::transaction` — a
+  savepoint — before the winner's row is read again (`TierNames::writing`, `MessengerDispatcher::insertOrWinner`,
+  2026-12-04): on PostgreSQL a refused statement aborts the transaction around it and the re-read fails with
+  SQLSTATE 25P02. SQLite never aborts, so only PostgreSQL shows it; stage the race with real processes
+  (`docs/handoff/2026-12-04b-hexatech-handoff.md`). Answer every unique index the insert can meet, not only the one
+  somebody caught, and pass on a violation the re-read does not explain.
+- An id in the address is checked in one place (2026-12-04): `ValidateRecordIds`, in the `api` and `web` groups and
+  sorted before route bindings (`bootstrap/app.php`), asks each route which pieces of its address reach an argument
+  typed `int` or a model's numeric key (`App\Support\RouteIds\IdParameters`, by the framework's own placing) and
+  answers 404 "Invalid record ID." for whatever `RecordId::fits` refuses — `undefined`, `7.5`, zero, twenty digits —
+  before anything is looked up. Before, each was a 500 (a TypeError; from a binding, 22P02 on PostgreSQL only) and
+  `7.5` acted on record 7. So: type an id `int` or bind its model and it is guarded; an untyped or `string` argument
+  is its controller's own to check. A route outside both groups gets the guard by hand, or says why not, in
+  `tests/Feature/Routing/RecordIdsInAddressTest`. Not `whereNumber` for this: it answers 405 where another verb
+  shares the address, and twenty digits still pass. `ValidateCrmRecordId` stays on the contact routes and the lead
+  update (`CrmUpdateRouteIdTest` lists them); it is the same check, named route by route.
+- A class the container makes takes no optional constructor argument of a class the container has bound (2026-12-04,
+  Nightwatch #43): the container fills it. `ImageGenerationService` had `?ClientContract $client = null` as a test's way
+  in, got the OpenAI package's shared client with its 30 seconds, and never built its own (90 seconds on the queue): a
+  picture that took longer failed. A test's stand-in goes in by a method (`withClient()`) or by an interface nothing
+  binds, and a test makes the service through the container and reads what it was handed (`ImageFailureReportTest`).
+- A provider's failure that is reported says its kind in the report's own sentence — the exception's class, the HTTP
+  status, the provider's type and code — because an error report shows the outer exception and one log line, never the
+  `previous` (#43 read "Image generation failed. Please try again." three times). No provider sentence in it (it
+  changes with every request and would split one fault into many issues): that goes, shortened and cleaned of keys,
+  addresses and what the person wrote, into one log line beside it. What the person did and can change (a description
+  the provider's rules refuse) is answered in a sentence and not reported. For a picture all of it is
+  `ContentPlanner\ImageFailure` (`docs/content-workspace.md`, "A picture that was not made says why").
+
+## Accounts: invitations, sign-up and the billing mirror (owner 2026-12-02, `docs/handoff/2026-12-02-hexatech-handoff.md`)
+
+- A teammate's invitation keeps ONE code for as long as it lasts (`EmailVerificationCode::invitationFor`): a resend
+  sends the same link again and gives it its two days back, never a new code while one is live (five resends in seven
+  minutes once left every email but the last with a dead link). An administrator's resend lifts the wrong-code lock
+  (`AccountRecovery::forgive`). The mail is `TeamInvitationMail` (queued, three tries); `invite` and `resend` answer
+  `email_sent`, and both Team screens say so (`pages/accountTeam.ts` `emailWentOut`).
+- `/activate` is reached by two emails, told apart in `pages/activation.ts` (pure, tested): a six-digit code goes to
+  `auth/claim`, billing's long token to `auth/activate`. Never send one to the other's endpoint. Every answer that signs
+  a staff member in (`login`, `claim`, `activate`, `trial`) carries `workspaces` and stamps `staff.last_login_at`.
+- `AuditLog`: writers name the person as `user_id`; the model turns it into the causer (there is no such column).
+- Sign-up (`auth/trial`): an email is verified unless verification cannot be had (`mailIsDown()`: no real transport, or
+  this application just failed to send that address its code) — never "no code was requested". The organisation's slug
+  is `Organization::freeSlug`. What billing is told of the visitor is `SaasBilling::signupHeaders` (signed); billing's
+  `reason: trial_guard` refusal is said to the person, never worked around with a local trial. A value the form allows
+  must fit every column it is copied into on PostgreSQL (`scripts/test-pg.sh hexa_test tests/Feature/Auth`).
+- A password set here (reset, accepted invitation) is this account's password: it is reported to billing
+  (`SaasBilling::reportPassword`) and `login()` does not fall back to billing for such an account.
+- The local copy of the subscription: every writer of it calls `SaasBilling::noteLateOrEnded` after its own `if ($sub)`.
+  PAST_DUE has `Billing\PaymentGrace::DAYS` days from its first sight (never Stripe's period end, which has already
+  moved on); the "trial ran out" flip is for trials only; a refusal from billing (403, 429, 5xx) is never read as
+  "expired" — what was last mirrored stands. A teammate billing does not know gets the organisation's token through an
+  owner it does know (`SaasBilling::getSaasToken`); who may pay is still the route's admin access rule.
+- The billing application (`vkolotikov/hotel-tech-saas`, deploys from its `main`) answers `subscription_status`, a
+  PAST_DUE plan, `reason` codes and `auth/service-set-password` since its release of the same day; this application
+  must keep working against a billing that does not (every one of those is optional here).
+- What a role in billing means here is `App\Services\Auth\BillingRole`, for every door (a session from billing,
+  sign-in with a password billing confirmed, the activation link): OWNER is `super_admin`, ADMIN and MANAGER are
+  `manager`, anything else `receptionist`, with one set of rights. It is set when somebody arrives; after that the
+  Team page decides (owner 2026-12-04). A session from billing writes a missing staff row and raises billing's OWNER
+  back to `super_admin`, nothing else: never reconcile a role from billing on a request again.
+- Team (owner 2026-12-04): the last-owner guard counts active super-admins who have signed in (`last_login_at`) and
+  whoever is asking, never one who was only invited. Switching a teammate off signs them out
+  (`TeamController::endSessions`: their tokens and open invitation, in the same transaction); a new way to switch
+  somebody off or remove them calls it too. A session that comes from billing is billing's to end. A member's welcome
+  keeps one code as a teammate's invitation does (`MemberEnrolment::codeFor`), and a resend lifts the wrong-code lock.
+  The billing-token breaker's two keys are each organisation's own (`SaasBilling::getSaasToken`).
 
 ## Full admin menu and dashboards (2026-11-09, `docs/dashboards.md`)
 
@@ -314,6 +419,12 @@ or add the next dated one, at the end of a session.
   answers a secret setting (`SettingRegistry::SECRET_KEYS`). A member endpoint never
   matches on a member id that may be null; a switched-off member's own spend and earn requests are refused
   (`MemberStatus::assertActive()`).
+- Nightwatch round (owner 2026-12-03, `docs/handoff/2026-12-03g-hexatech-handoff.md`): the member route group has no
+  member-only middleware, so an endpoint that needs a membership takes it from
+  `Member\Concerns\RequiresMembership::membershipOf()` — a 404 in a sentence, before anything is written — never
+  `$request->user()->loyaltyMember` read and then used. A tier's name is refused by `Loyalty\Programme\TierNames` in
+  both admins (the write through `TierNames::writing`), and every apply of a preset runs under the set-up's advisory
+  lock (`LoyaltyPresetService::lockKey()`): a new caller of `LoyaltyPresetService::apply` needs nothing more.
 - Testing against PostgreSQL (the SQLite schemas miss NOT NULL columns and indexes production has): build a database
   from every migration, then run a test file with `DB_CONNECTION=pgsql DB_DATABASE=<that database>` (and its host and
   credentials) in the environment — phpunit.xml's `<env>` entries are not forced, and the schema traits skip tables
@@ -321,6 +432,9 @@ or add the next dated one, at the end of a session.
   `loyalty_members.qr_code_token`). `scripts/test-pg.sh <test database> [paths…]` runs the suites there (release 6);
   the few tests that still fail on PostgreSQL on purpose are listed in `docs/loyalty-workspace.md` — a new failure
   there is new. New test data gives production's NOT NULL columns and never a state the real schema refuses.
+  A test that commits (two real connections) takes every row out itself — the old tables have no cascading key to
+  the organisation — and ends with the leftover check of `RewardCancellationConcurrencyTest` (2026-12-03: rows it
+  left failed 16 Booking tests on a reused database; a clean one is `CREATE DATABASE … TEMPLATE` of a fresh build).
 
 ## Modules: workspaces sold on their own
 
@@ -347,6 +461,19 @@ or add the next dated one, at the end of a session.
   the subscription check): Plan & products (`auth/modules`) and Team (the full admin's `admin/team`), both AccessMap
   product `account`. A package change never leaves an organisation holding more members or active staff than the new
   package allows (`over_limit`).
+- From trial to subscription (owner 2026-12-04, "easy, logical to get trial and make a subscription … make packages
+  visible"; `docs/plan-modules.md` "From trial to subscription"): the packages are one component wherever they are
+  shown (`pages/PackageCards.tsx`, rules in `pages/productPackages.ts`), and a card's price is the server's — the
+  catalogue's row, or a product's `tiers` of `GET /v1/auth/modules`; a plan's total is its `choices` row. Paying names
+  packages and a period (`modules/activate {interval, packages}`), never an amount, and a trial whose card is saved
+  is not paid for twice (`card_on_file`: `PlanModulesController::cardOnFile()`, kept by `Billing\TrialCard`). What a
+  workspace says about an open trial is the sign-in answer's `workspaces.<name>.trial_end`
+  (`Organization::openTrialEnd()`), drawn only through `useTrialNotice()`: by the shared frame and by Loyalty's own
+  (`loyalty/overview/OverviewShell`). A workspace with a frame of its own draws it too — check each of the five in a
+  browser, not the shared frame alone — and says about a plan that is not active where it is started again (Plan &
+  products), never "no access" nor "contact HexaTech". `/billing` of an organisation on modules is Plan & products;
+  `/tools` lists the five from the catalogue alone. A word used on `/account/*` or a public page comes from
+  `common.json`: the workspaces' bundle is not loaded outside a workspace.
 
 ## CRM-workspace code rules
 
@@ -364,7 +491,10 @@ or add the next dated one, at the end of a session.
   bootstrap's `staff.can` (`CrmAccess`), which only mirrors those rules.
 - The AI never sends anything: a drafted reply (`ReplyDrafter`) goes into the box for a person; its spend is recorded
   (`crm_draft`), the month's allowance stops it before the provider is asked, and a provider failure is said in our
-  words. Teaching the assistant writes only through the inbox's feedback endpoint (`apply_to_training`).
+  words. Teaching the assistant writes only through the inbox's feedback endpoint (`apply_to_training`); a knowledge
+  item's question is at most `KnowledgeItem::QUESTION_LENGTH` (the column's, and the knowledge base's forms'): a
+  writer that takes one from a longer text cuts it. A channel's `handleIncoming` answers NULL for a duplicate
+  delivery, never the other delivery's row — the webhook has the assistant answer whatever it is handed.
 - Chat and task times are instants, shown in the venue's zone (`boot.venue.timezone`); a lead's `next_task_due` is a
   calendar day (`dayLabel`), never `new Date('YYYY-MM-DD')`. Today's figures use the full admin's definitions
   (`CrmToday`'s docblock); the workspace never computes a figure of its own.
@@ -685,3 +815,8 @@ or add the next dated one, at the end of a session.
 ## Secrets
 
 Never echo credential values. `.env` is local; production settings live in Laravel Cloud.
+
+This repository is public (2026-12-04). A handoff, a commit message or a comment here says what was done to this
+application. A fault somebody could use while production does not have the fix, and anything about the state of
+another application's production (the billing application, Card builder), goes into a private place — that
+application's own repository, the Nightwatch issue, the session's closing message — and is only pointed at from here.

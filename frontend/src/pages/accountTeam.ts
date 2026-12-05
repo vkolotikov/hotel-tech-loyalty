@@ -23,9 +23,27 @@ export function inviteRoles(roles: string[]): string[] {
   return roles.filter(r => r === 'manager' || r === 'staff')
 }
 
-/** How a member stands: switched off, invited and not yet signed in, or active. */
-export function memberState(member: Pick<TeamMember, 'is_active' | 'last_login_at' | 'invite_expires_at'>): 'off' | 'invited' | 'active' {
+/**
+ * How a member stands: switched off; invited (never signed in, the invitation still open); waiting (never signed in and
+ * no open invitation: it expired, or the account came from billing) or active. A waiting member read as "active" until
+ * 2026-12-02, which hid "Send again" from the very people who needed a new invitation.
+ */
+export function memberState(member: Pick<TeamMember, 'is_active' | 'last_login_at' | 'invite_expires_at'> & { is_me?: boolean }): 'off' | 'invited' | 'waiting' | 'active' {
   if (!member.is_active) return 'off'
-  if (!member.last_login_at && member.invite_expires_at) return 'invited'
-  return 'active'
+  // Whoever reads this page is signed in, whatever their row says (an owner who registered never "signed in").
+  if (member.last_login_at || member.is_me) return 'active'
+  return member.invite_expires_at ? 'invited' : 'waiting'
+}
+
+/** Whether "Send again" is offered: to anyone who has not signed in yet. */
+export function canResend(state: ReturnType<typeof memberState>): boolean {
+  return state === 'invited' || state === 'waiting'
+}
+
+/**
+ * What an invitation or a resend answered: the server says `email_sent: false` when the invitation is saved but its
+ * email could not be sent. Both Team screens said "sent" whatever the answer was (2026-12-02).
+ */
+export function emailWentOut(answer: unknown): boolean {
+  return (answer as { email_sent?: unknown } | null | undefined)?.email_sent !== false
 }

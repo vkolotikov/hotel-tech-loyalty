@@ -555,7 +555,7 @@ class ReviewController extends Controller
             'subject'     => 'nullable|string|max:200',
         ]);
 
-        $form = $data['form_id']
+        $form = ($data['form_id'] ?? null)
             ? ReviewForm::find($data['form_id'])
             : ReviewForm::where('is_default', true)->where('is_active', true)->first();
 

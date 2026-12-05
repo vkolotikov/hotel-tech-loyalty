@@ -15,8 +15,10 @@ import { landingPath, safeRedirect } from '../appointments/lib/landing'
 import { AccessOffNotice } from '../components/AccessOffNotice'
 import { sessionBoundTask } from '../lib/sessionBoundTask'
 import { IndustryTiles } from './IndustryTiles'
-import { accountStepProblem, authPath, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
+import { accountStepProblem, authPath, emailFromFragment, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
 import { countryName, DIAL_CODES, flagOf, fullPhone, guessCountry } from '../lib/dialCodes'
+import { packageWords, wantsPackages } from './productPackages'
+import { ProductPackages } from './PackageCards'
 
 /**
  * Industry Platform Plan Phase 2 — registration captures industry at
@@ -307,7 +309,10 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const initialHasToken = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('token')
   const [view, setView] = useState<View>(pathToView(location.pathname))
   const [ssoLoading, setSsoLoading] = useState(initialHasToken)
-  const [email, setEmail] = useState('')
+  // A landing page's trial form hands the address over in the fragment (emailFromFragment says why not the query).
+  const [email, setEmail] = useState(() => (typeof window !== 'undefined' && pathToView(location.pathname) === 'trial' ? emailFromFragment(window.location.hash) : ''))
+  // Kept from the first draw: the field that takes the focus must not jump while the person types.
+  const [cameWithEmail] = useState(email !== '')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -349,6 +354,10 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const [resetDone, setResetDone] = useState(false)
 
   const navigate = useNavigate()
+  // The address is in the field now: it leaves the address bar and this history entry with the rest of the fragment.
+  useEffect(() => {
+    if (cameWithEmail && location.hash) navigate(location.pathname + location.search, { replace: true })
+  }, [cameWithEmail, location.hash, location.pathname, location.search, navigate])
   const [searchParams] = useSearchParams()
   const { setAuth } = useAuthStore()
   const { t, i18n } = useTranslation()
@@ -522,10 +531,17 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       }
       if (err.response?.status === 429) {
         // The 1-per-60s resend guard. Reuse the visible countdown instead
-        // of a bare error so the user knows it's a wait, not a failure.
-        setCodeSent(true)
-        setCountdown(err.response?.data?.retry_after ?? 60)
-        setView('verify')
+        // of a bare error so the user knows it's a wait, not a failure —
+        // but only when a code really is on its way: the server says
+        // `code_sent: false` when the earlier request never sent one, and
+        // "enter the code we sent" would then be a wait for nothing.
+        if (signupCodeIsOnItsWay(err.response?.data)) {
+          setCodeSent(true)
+          setCountdown(err.response?.data?.retry_after ?? 60)
+          setView('verify')
+          return
+        }
+        setError(t('auth.verify.not_sent_yet', 'No code has been sent yet. Please wait a minute, then try again.'))
         return
       }
       setError(err.response?.data?.error || 'Could not send verification code.')
@@ -824,8 +840,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
         <div className="relative z-10 w-full max-w-[440px] flex justify-end">
           <InlineLangPicker i18n={i18n} />
         </div>
-        <div className="relative z-10 mt-2 mb-6 flex justify-center">
+        <div className="relative z-10 mt-2 mb-3 flex justify-center">
           <BrandMark onClick={() => navigate(authPath(product, 'login'))} compact brand={productWords.brand} monogram={productWords.monogram} />
+        </div>
+        {/* Which tool this trial is for: the logo is the suite's picture and named the product only to a screen reader. */}
+        <div data-trial-product={product} className="relative z-10 mb-5 text-center">
+          <p className="text-lg font-semibold leading-tight text-white">{productWords.brand}</p>
+          <p className="mt-0.5 text-sm text-slate-400">{productWords.badge}</p>
         </div>
 
         <main className="relative z-10 w-full max-w-[440px] rounded-2xl border border-white/8 bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-8 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)]">
@@ -846,14 +867,14 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
               <form onSubmit={toBusinessStep} noValidate className="space-y-4">
                 <div>
                   <label htmlFor="trial-email" className={label}>{t('auth.login.email', 'Email')}</label>
-                  <input id="trial-email" name="email" type="email" autoComplete="email" inputMode="email" autoFocus
+                  <input id="trial-email" name="email" type="email" autoComplete="email" inputMode="email" autoFocus={!cameWithEmail}
                     value={email} onChange={e => setEmail(e.target.value.trim().toLowerCase())}
                     placeholder={t('auth.common.email_placeholder', 'you@company.com')} className={field} />
                 </div>
                 <div>
                   <label htmlFor="trial-password" className={label}>{t('auth.login.password', 'Password')}</label>
                   <div className="relative">
-                    <input id="trial-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                    <input id="trial-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoFocus={cameWithEmail}
                       value={password} onChange={e => setPassword(e.target.value)} minLength={8}
                       placeholder={t('auth.common.password_placeholder', 'At least 8 characters')} className={field + ' pr-10'} />
                     <button type="button" onClick={() => setShowPassword(s => !s)}
@@ -887,7 +908,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 <div>
                   <label htmlFor="trial-business" className={label}>{signup.businessName}</label>
                   <input id="trial-business" name="organization" type="text" autoComplete="organization" required
-                    value={hotelName} onChange={e => setHotelName(e.target.value)}
+                    value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100}
                     placeholder={signup.businessPlaceholder} className={field} />
                 </div>
                 {askIndustry && (
@@ -929,7 +950,12 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
             </>
           )}
         </main>
+        {!productUnavailable && (
+          <ProductPackages product={product} brand={productWords.brand} plans={modulePlans} trialDays={trialDays} startOpen={wantsPackages(location.search)} />
+        )}
         <p className="relative z-10 mt-6 text-center text-xs text-slate-500">
+          <button onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300">{packageWords(t).allTools}</button>
+          <span aria-hidden="true"> · </span>
           {shared.fullSuite}{' '}
           <button onClick={() => { navigate('/register'); setError('') }} className="text-blue-400 hover:text-blue-300">{shared.seePlans}</button>
         </p>
@@ -1185,7 +1211,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                     <label className="block text-[13px] font-medium text-slate-300 mb-1.5">{industryCopy.orgLabel}</label>
                     <div className="relative">
                       <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input type="text" value={hotelName} onChange={e => setHotelName(e.target.value)} required placeholder={industryCopy.orgPlaceholder}
+                      <input type="text" value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100} required placeholder={industryCopy.orgPlaceholder}
                         className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
                     </div>
                   </div>
@@ -1372,6 +1398,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 <button onClick={() => { navigate(authPath(product, 'login')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.register.sign_in', 'Sign in')}</button>
               </p>
             </>
+          )}
+          {/* The full suite's sign-up names the tools sold on their own (owner 2026-12-04), at the business-type step too. */}
+          {view === 'trial' && !product && (
+            <p data-one-tool="" className="mt-3 text-center text-sm text-slate-400">
+              {packageWords(t).oneTool}{' '}
+              <button type="button" onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{packageWords(t).allTools}</button>
+            </p>
           )}
 
           {/* ── Forgot password ─────────────────────────────── */}

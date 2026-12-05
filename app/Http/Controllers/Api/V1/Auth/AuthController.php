@@ -266,6 +266,16 @@ class AuthController extends Controller
         // provision the local user (or sync the existing one's
         // password) so subsequent logins go straight to the local DB.
         if (!$localOk) {
+            // A staff account whose password was SET HERE (a reset, an accepted invitation) signs in with that
+            // password only. The fallback would otherwise accept the password billing still holds — the one just
+            // replaced — and write it back over the new one (2026-12-02).
+            $staffIds = $candidates->where('user_type', 'staff')->pluck('id');
+            if ($staffIds->isNotEmpty() && EmailVerificationCode::whereIn('user_id', $staffIds)
+                ->whereIn('purpose', ['reset', 'claim'])->whereNotNull('verified_at')->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => ['The provided credentials are incorrect.'],
+                ]);
+            }
             $saasResult = $this->verifyAgainstSaas($validated['email'], $validated['password']);
             if (!$saasResult || ($validated['user_type'] ?? null) === 'member'
                 || strtolower(trim($saasResult['user']['email'] ?? '')) !== $validated['email']
@@ -391,15 +401,8 @@ class AuthController extends Controller
         $name    = $saasData['user']['name'] ?? $email;
         $phone   = $saasData['user']['phone'] ?? null;
         $saasOrg = $saasData['organization'] ?? null;
-        $saasRole = strtoupper((string) ($saasOrg['role'] ?? 'STAFF'));
-
-        // Mirror SaasAuthMiddleware role-mapping so the user lands with
-        // the same admin rights regardless of which door they came in.
-        $localRole = match ($saasRole) {
-            'OWNER' => 'super_admin',
-            'ADMIN' => 'manager',
-            default => 'receptionist',
-        };
+        // One rule for every door somebody billing knows comes in by (BillingRole, 2026-12-04).
+        $localRole = \App\Services\Auth\BillingRole::local($saasOrg['role'] ?? null);
 
         // Find-or-create the local org linked to SaaS.
         $org = null;
@@ -482,10 +485,7 @@ class AuthController extends Controller
                         'organization_id' => $org->id,
                         'user_id'         => $user->id,
                         'role'            => $localRole,
-                        'can_award_points'   => in_array($localRole, ['super_admin', 'manager', 'receptionist'], true),
-                        'can_redeem_points'  => in_array($localRole, ['super_admin', 'manager'], true),
-                        'can_manage_offers'  => in_array($localRole, ['super_admin', 'manager'], true),
-                        'can_view_analytics' => in_array($localRole, ['super_admin', 'manager'], true),
+                        ...\App\Services\Auth\BillingRole::rights($localRole),
                     ]);
                 } catch (\Throwable $e) {
                     \Log::warning('Staff seed failed during SaaS-fallback login', [
@@ -573,7 +573,15 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        // Only a personal access token is a row to delete. A request signed in with billing's own
+        // token (SaasAuthMiddleware) carries none, and a cookie session carries Sanctum's transient
+        // one: neither has anything here to revoke, and signing out of them is not an error
+        // (Nightwatch #41, 2026-11-23: a 500 on every such sign-out).
+        $token = $request->user()?->currentAccessToken();
+        if ($token instanceof \Illuminate\Database\Eloquent\Model) {
+            $token->delete();
+        }
+
         return response()->json(['message' => 'Logged out successfully']);
     }
 
@@ -862,7 +870,13 @@ class AuthController extends Controller
         // Atomic across replicas, including requests for an unknown member.
         // Resends reuse the original proof, so created_at cannot track the last send.
         if (!$store->add($sendKey, true, now()->addMinute())) {
-            return response()->json(['error' => 'Please wait before requesting another code.'], 429);
+            // `code_sent`: whether a code really is on its way (sign-up only). The sign-up page showed "enter the
+            // code we sent" for every 429, also when the request that took this lock had failed before sending
+            // anything — the person then waited for an email that was never sent (2026-12-02).
+            return response()->json([
+                'error' => 'Please wait before requesting another code.',
+                'code_sent' => $purpose === 'verify' && $this->liveSignupCode($validated['email']) !== null,
+            ], 429);
         }
 
         if ($purpose === 'claim') {
@@ -884,7 +898,7 @@ class AuthController extends Controller
             ->exists();
 
         if ($recent) {
-            return response()->json(['error' => 'Please wait before requesting another code.'], 429);
+            return response()->json(['error' => 'Please wait before requesting another code.', 'code_sent' => true], 429);
         }
 
         // SMTP retries and mailbox delivery can reorder messages. Every resend
@@ -933,6 +947,9 @@ class AuthController extends Controller
                 return response()->json(['message' => 'Verification code sent.']);
             }
             \App\Support\SharedCache::store()->forget($sendKey);
+            // Remembered for a quarter of an hour: startTrial lets a sign-up through unverified ONLY for an address
+            // this application itself failed to send a code to (see mailIsDown()).
+            \App\Support\SharedCache::store()->put(self::mailDownKey($validated['email']), true, now()->addMinutes(15));
             return response()->json(['error' => 'Could not send verification email. Please try again.'], 502);
         }
 
@@ -940,6 +957,37 @@ class AuthController extends Controller
             \App\Support\SharedCache::store()->forget('verify_attempts:' . $validated['email']);
         }
         return response()->json(['message' => 'Verification code sent.']);
+    }
+
+    /** The unverified, unexpired sign-up code of an address, or null. */
+    private function liveSignupCode(string $email): ?EmailVerificationCode
+    {
+        return EmailVerificationCode::where('email', $email)
+            ->whereNull('user_id')->where(fn ($q) => $q->where('purpose', 'verify')->orWhereNull('purpose'))
+            ->whereNull('verified_at')->where('expires_at', '>', now())->latest('id')->first();
+    }
+
+    private static function mailDownKey(string $email): string
+    {
+        return 'verification-unavailable:' . sha1(strtolower(trim($email)));
+    }
+
+    /**
+     * Whether a sign-up may go through with no verified email.
+     *
+     * Only when verification cannot be had: no real mail transport is configured (local development, tests), or
+     * this application just failed to send this address its code (queueVerificationCode() remembers that for 15
+     * minutes). The old rule was "no code was ever requested for this address", which anyone met by posting to
+     * /v1/auth/trial directly: an account, and its registration at billing, for an address they did not control
+     * (2026-12-02).
+     */
+    private function mailIsDown(string $email): bool
+    {
+        if (in_array((string) config('mail.default'), ['log', 'array', ''], true)) {
+            return true;
+        }
+
+        return (bool) \App\Support\SharedCache::store()->get(self::mailDownKey($email), false);
     }
 
     /**
@@ -1045,7 +1093,10 @@ class AuthController extends Controller
             'email'      => 'required|email|max:191',
             'phone'      => 'required|string|max:30',
             'password'   => 'required|string|min:8',
-            'hotel_name' => 'required|string|max:191',
+            // 100, not 191: the name is copied into the set-up of the new workspace (the chat widget's company name,
+            // the assistant's name: 180 and 120 characters there). A longer one finished the sign-up with a workspace
+            // half set up; on PostgreSQL staff.hotel_name (100 until 2026-12-02) failed it outright.
+            'hotel_name' => 'required|string|max:100',
             'plan'       => 'nullable|string|max:50',
             // Language preference picked at signup — persisted on the user
             // so they get the right locale on every device the first time
@@ -1070,20 +1121,15 @@ class AuthController extends Controller
 
         $validated['email'] = strtolower(trim($validated['email']));
 
-        // Require verified email (only if a code was actually sent — skip if mail isn't configured)
-        $codeWasSent = EmailVerificationCode::where('email', $validated['email'])
-            ->whereNull('user_id')->where(fn ($q) => $q->where('purpose', 'verify')->orWhereNull('purpose'))->exists();
-        $emailVerified = false;
-        if ($codeWasSent) {
-            $emailVerified = EmailVerificationCode::where('email', $validated['email'])
-                ->whereNull('user_id')->where(fn ($q) => $q->where('purpose', 'verify')->orWhereNull('purpose'))
-                ->whereNotNull('verified_at')
-                ->where('verified_at', '>', now()->subMinutes(30))
-                ->exists();
-
-            if (!$emailVerified) {
-                return response()->json(['error' => 'Email not verified. Please verify your email first.'], 422);
-            }
+        // Require a verified email — unless verification cannot be had at all (see mailIsDown()): then the sign-up
+        // goes through unverified and is recorded as such below.
+        $emailVerified = EmailVerificationCode::where('email', $validated['email'])
+            ->whereNull('user_id')->where(fn ($q) => $q->where('purpose', 'verify')->orWhereNull('purpose'))
+            ->whereNotNull('verified_at')
+            ->where('verified_at', '>', now()->subMinutes(30))
+            ->exists();
+        if (!$emailVerified && !$this->mailIsDown($validated['email'])) {
+            return response()->json(['error' => 'Email not verified. Please verify your email first.'], 422);
         }
 
         // A signup can resume only a credential-verified staff identity. An
@@ -1117,6 +1163,7 @@ class AuthController extends Controller
             // instead: same response shape as the success path.
             if ($this->passwordMatches($validated['password'], $existingUser->password)) {
                 $token = $existingUser->createToken('admin')->plainTextToken;
+                $this->stampSignIn($existingStaff);
                 $resumedUser = $existingUser->fresh()->toArray();
                 $resumedOrg = \App\Models\Organization::find($existingStaff->organization_id);
                 if ($workspaces = $resumedOrg?->workspacesPayload()) {
@@ -1161,7 +1208,9 @@ class AuthController extends Controller
         // SaaS register auto-provisions a trial subscription for the requested plan.
         if ($saasApi) {
             try {
-                $regResponse = Http::timeout(10)->post("{$saasApi}/auth/register", [
+                $regResponse = Http::timeout(10)
+                    ->withHeaders(\App\Services\Billing\SaasBilling::signupHeaders($validated['email'], $request->ip(), $request->userAgent()))
+                    ->post("{$saasApi}/auth/register", [
                     'name'     => $validated['name'],
                     'email'    => $validated['email'],
                     'phone'    => $validated['phone'],
@@ -1186,6 +1235,13 @@ class AuthController extends Controller
                 } else {
                     $body = $regResponse->json();
                     $msg = $body['error'] ?? $body['message'] ?? 'unknown';
+                    // Billing's trial guard refused this person (a disposable address, an alias of an existing
+                    // account, too many trials from their network). That is an answer for them, not a failure to
+                    // work around: going on used to start a trial here with no billing record, which could never
+                    // be paid for (2026-12-02). Nothing has been created yet.
+                    if (($body['reason'] ?? null) === 'trial_guard' && is_string($body['error'] ?? null)) {
+                        return response()->json(['error' => 'not_available', 'message' => $body['error']], 422);
+                    }
                     // Name the fields billing refused (names only, never the values sent).
                     $fields = is_array($body['errors'] ?? null) ? implode(', ', array_keys($body['errors'])) : '';
                     report(new \RuntimeException("SaaS register [{$regResponse->status()}]: {$msg}" . ($fields !== '' ? " ({$fields})" : '')));
@@ -1199,18 +1255,20 @@ class AuthController extends Controller
         try {
             $org = null;
             if ($saasOrgId) {
-                $org = \App\Models\Organization::firstOrCreate(
-                    ['saas_org_id' => $saasOrgId],
-                    [
+                // A slug free among all organisations. This was the business name's bare slug: the second business
+                // called "Sunrise Spa" failed here with a raw SQL error (organizations.slug is unique) AFTER billing
+                // had registered it, and its retry made an organisation billing knew nothing about (2026-12-02).
+                $org = \App\Models\Organization::where('saas_org_id', $saasOrgId)->first()
+                    ?? \App\Models\Organization::create([
+                        'saas_org_id' => $saasOrgId,
                         'name'     => $validated['hotel_name'],
-                        'slug'     => \Illuminate\Support\Str::slug($validated['hotel_name']),
+                        'slug'     => \App\Models\Organization::freeSlug($validated['hotel_name']),
                         // Phase 2 — stamp the canonical industry on the
                         // row at create time so every reader (sidebar,
                         // dashboard, AI prompts in later phases) sees
                         // the right value from the very first request.
                         'industry' => $industry,
-                    ]
-                );
+                    ]);
             }
 
             if (!$org && $existingUser?->organization_id) {
@@ -1303,7 +1361,8 @@ class AuthController extends Controller
             }
         } catch (\Exception $e) {
             report($e);
-            return response()->json(['error' => 'Account creation failed: ' . $e->getMessage()], 500);
+            // The reason is reported, not shown: it was the raw SQL error, table and column names included.
+            return response()->json(['error' => 'We could not create your account just now. Please try again in a moment.'], 500);
         }
 
         // Signup completed WITHOUT a verified email. Only reachable when no
@@ -1436,7 +1495,8 @@ class AuthController extends Controller
             if (!$widget->widget_key) $widget->widget_key = (string) \Illuminate\Support\Str::uuid();
             if (!$widget->api_key)    $widget->api_key    = \Illuminate\Support\Str::random(48);
             if (!$widget->company_name) $widget->company_name = $org->name;
-            if (!$widget->header_title) $widget->header_title = $org->name;
+            // The widget's title holds 80 characters; a business name may be 100.
+            if (!$widget->header_title) $widget->header_title = mb_substr((string) $org->name, 0, 80);
             $widget->save();
 
             // Mark onboarding done — the Setup wizard is for orgs that
@@ -1506,6 +1566,9 @@ class AuthController extends Controller
 
         $sanctumToken = $localUser->createToken('admin')->plainTextToken;
         $staff = Staff::withoutGlobalScopes()->where('user_id', $localUser->id)->first();
+        // Signed in by this answer, as sign-in stamps it: without it the new owner's own row stood under
+        // "Pending invitations" on their Team page until their first sign-in with a password.
+        $this->stampSignIn($staff);
 
         try {
             $planLabel = $signupModules !== null
@@ -1829,10 +1892,7 @@ class AuthController extends Controller
             ]);
 
             if (!$response->successful()) {
-                $body = $response->json();
-                return response()->json([
-                    'error' => $body['error'] ?? 'Checkout failed',
-                ], $response->status());
+                return response()->json(self::billingRefusal($response->json(), 'Checkout failed'), $response->status());
             }
 
             $data = $response->json();
@@ -1918,10 +1978,7 @@ class AuthController extends Controller
             ]);
 
             if (!$response->successful()) {
-                $body = $response->json();
-                return response()->json([
-                    'error' => $body['error'] ?? 'Activation failed',
-                ], $response->status());
+                return response()->json(self::billingRefusal($response->json(), 'Activation failed'), $response->status());
             }
 
             $data = $response->json();
@@ -2027,6 +2084,7 @@ class AuthController extends Controller
                 $org->trial_end           = $sub['trialEnd'] ?? null;
                 $org->period_end          = $sub['currentPeriodEnd'] ?? null;
             }
+            \App\Services\Billing\SaasBilling::noteLateOrEnded($org, (array) $data);
             $org->entitled_products      = $data['entitled_product_slugs'] ?? [];
             $org->plan_features          = (array) ($data['features'] ?? []);
             $org->entitlements_synced_at = now();
@@ -2329,9 +2387,16 @@ class AuthController extends Controller
         $email = strtolower(trim($validated['email']));
         // One separately labelled grant per identity: the submitted code, never row order, chooses the account.
         foreach (User::where('email', $email)->with('organization')->get() as $user) {
-            $record = EmailVerificationCode::issueFor($user, 'reset', now()->addMinutes(15));
+            // The code that is still live is sent again (no new lifetime), as sign-up codes are: asking twice used
+            // to kill the first email's code, and emails arrive late and out of order.
+            $record = EmailVerificationCode::issueFor($user, 'reset', now()->addMinutes(15), reuseUnexpired: true);
             $label = trim(($user->organization?->name ?? '') . ' (' . $user->user_type . ')');
-            Mail::to($email)->queue(new \App\Mail\PasswordResetCodeMail($record->code, $label));
+            try {
+                Mail::to($email)->queue(new \App\Mail\PasswordResetCodeMail($record->code, $label));
+            } catch (\Throwable $e) {
+                // The same answer either way: a queue failure must not say whether the address has an account.
+                report($e);
+            }
         }
 
         return response()->json(['message' => 'If an account exists with that email, a reset code has been sent.']);
@@ -2344,7 +2409,8 @@ class AuthController extends Controller
             'password' => 'required|string|min:8|confirmed',
         ]);
         return \App\Services\Auth\AccountRecovery::consume(strtolower(trim($validated['email'])), trim($validated['code']),
-            $validated['password'], 'reset', function (User $user) use ($request) {
+            $validated['password'], 'reset', function (User $user) use ($request, $validated) {
+                $this->reportPasswordAfterCommit($user, $validated['password']);
                 AuditLog::create([
                     'organization_id' => $user->organization_id, 'user_id' => $user->id,
                     'action' => 'auth.password_reset', 'subject_type' => 'user', 'subject_id' => $user->id,
@@ -2352,6 +2418,62 @@ class AuthController extends Controller
                 ]);
                 return response()->json(['message' => 'Password has been reset successfully.']);
             });
+    }
+
+    /** A staff member's new password is told to billing once the change is saved (SaasBilling::reportPassword). */
+    private function reportPasswordAfterCommit(User $user, string $password): void
+    {
+        if (!$user->isStaff()) {
+            return;
+        }
+        $email = (string) $user->email;
+        \DB::afterCommit(fn () => \App\Services\Billing\SaasBilling::reportPassword($email, $password));
+    }
+
+    /**
+     * Billing's refusal as the Billing page shows it: its sentence, and its code (`already_subscribed`…) as
+     * `reason` when it has one. The code alone used to be shown as the message.
+     *
+     * @return array{error: string, reason?: string}
+     */
+    private static function billingRefusal(mixed $body, string $fallback): array
+    {
+        $error = is_array($body) && is_string($body['error'] ?? null) ? $body['error'] : '';
+        $message = is_array($body) && is_string($body['message'] ?? null) ? $body['message'] : '';
+        if ($message !== '' && preg_match('/^[a-z_]+$/', $error)) {
+            return ['error' => $message, 'reason' => $error];
+        }
+
+        return ['error' => $error !== '' ? $error : $fallback];
+    }
+
+    /** When this answer signs a staff member in. Never fails the answer; schemas without the column are left alone. */
+    private function stampSignIn(?Staff $staff): void
+    {
+        try {
+            if ($staff && \Illuminate\Support\Facades\Schema::hasColumn('staff', 'last_login_at')) {
+                $staff->forceFill(['last_login_at' => now()])->save();
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * The user as an activation answers it: as sign-in does, with the scan-only hint and, for staff, the
+     * organisation's workspaces — so a teammate invited into an organisation on modules (HexaTech Loyalty, CRM, Time
+     * Planner… bought on their own) lands in its workspace, not in a full admin they cannot use (2026-12-02).
+     */
+    private function signedInUser(User $user): array
+    {
+        $data = $user->toArray();
+        $data['loyalty_scan_only'] = \App\Services\Loyalty\Partners\PartnerAccess::authHint($user);
+        if ($user->isStaff() && $user->organization_id
+            && ($workspaces = \App\Models\Organization::find($user->organization_id)?->workspacesPayload())) {
+            $data['workspaces'] = $workspaces;
+        }
+
+        return $data;
     }
 
     /** An invitation grants exactly its identity; the credential, grant, audit and new session commit together. */
@@ -2362,7 +2484,8 @@ class AuthController extends Controller
             'password' => 'required|string|min:8|confirmed',
         ]);
         return \App\Services\Auth\AccountRecovery::consume(strtolower(trim($validated['email'])), trim($validated['code']),
-            $validated['password'], 'claim', function (User $user) use ($request) {
+            $validated['password'], 'claim', function (User $user) use ($request, $validated) {
+                $this->reportPasswordAfterCommit($user, $validated['password']);
                 app()->instance('current_organization_id', $user->organization_id);
                 AuditLog::create([
                     'organization_id' => $user->organization_id, 'user_id' => $user->id,
@@ -2371,8 +2494,7 @@ class AuthController extends Controller
                 ]);
                 $member = LoyaltyMember::withoutGlobalScopes()->where('user_id', $user->id)->with('tier')->first();
                 $token = $user->createToken('mobile-app')->plainTextToken;
-                $userData = $user->toArray();
-                $userData['loyalty_scan_only'] = \App\Services\Loyalty\Partners\PartnerAccess::authHint($user);
+                $userData = $this->signedInUser($user);
                 if ($user->isStaff() && \Illuminate\Support\Facades\Schema::hasColumn('staff', 'last_login_at')) {
                     Staff::where('user_id', $user->id)->where('is_active', true)->update(['last_login_at' => now()]);
                 }
@@ -2496,19 +2618,21 @@ class AuthController extends Controller
 
             $staff = Staff::withoutGlobalScopes()->where('user_id', $localUser->id)->where('organization_id', $org->id)->first();
             if (!$staff) {
+                // The role and what it may do are one rule for every door (BillingRole): everyone awards points;
+                // redeeming, offers and analytics are a manager's. This path gave all four to every role (2026-12-02).
+                $role = \App\Services\Auth\BillingRole::local($saasOrg['role'] ?? null);
                 $staff = Staff::withoutGlobalScopes()->create([
                     'user_id'            => $localUser->id,
                     'organization_id'    => $org->id,
-                    'role'               => match (strtoupper((string) ($saasOrg['role'] ?? 'STAFF'))) {
-                        'OWNER', 'SUPER_ADMIN' => 'super_admin', 'ADMIN', 'MANAGER' => 'manager', default => 'receptionist',
-                    },
+                    'role'               => $role,
                     'hotel_name'         => $org->name,
-                    'can_award_points'   => true,
-                    'can_redeem_points'  => true,
-                    'can_manage_offers'  => true,
-                    'can_view_analytics' => true,
+                    ...\App\Services\Auth\BillingRole::rights($role),
                 ]);
             }
+                // The person is signed in by this answer: the Team page reads "never signed in" as an open invitation.
+                if ($staff->is_active !== false && \Illuminate\Support\Facades\Schema::hasColumn('staff', 'last_login_at')) {
+                    $staff->forceFill(['last_login_at' => now()])->save();
+                }
 
                 // SaaS accepted the account-specific emailed activation grant.
                 $localUser->email_verified_at = now();
@@ -2542,8 +2666,10 @@ class AuthController extends Controller
             }
         } catch (\Throwable $e) {
             report($e);
+            // The password IS set at billing by now and the link is used up: trying the link again can only fail.
+            // Signing in with the new password finishes the set-up (login() provisions the same records).
             return response()->json([
-                'error' => 'Could not finish setting up your account: ' . $e->getMessage(),
+                'error' => 'Your password is set, but we could not finish setting up your account here. Please sign in with your email and the new password.',
             ], 500);
         }
 
@@ -2552,7 +2678,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $sanctumToken,
-            'user'  => $localUser,
+            'user'  => $this->signedInUser($localUser),
             'staff' => $staff,
         ]);
     }
