@@ -16,6 +16,15 @@ export function businessLink(part: BusinessPart = 'profile', brand?: number | nu
   return `/crm/settings?tab=business${part === BUSINESS_PARTS[0] ? '' : `&part=${part}`}${brand ? `&for_brand=${brand}` : ''}`
 }
 
+/**
+ * The dot beside "Mailbox" in the section's list: green while the brand's email is read, amber while its connection is
+ * switched off, grey with none. An organisation that may not use the mail service gets no dot (the part says why).
+ */
+export function mailboxMark(state: 'connected' | 'off' | 'none' | 'unavailable'): { tone: 'success' | 'pending' | 'neutral'; word: 'connected' | 'off' | 'none' } | null {
+  if (state === 'unavailable') return null
+  return { tone: state === 'connected' ? 'success' : state === 'off' ? 'pending' : 'neutral', word: state }
+}
+
 /** The section a `?tab=` names, or the first one when it names none of them. */
 export function pickTab<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   return (allowed as readonly string[]).includes(value ?? '') ? (value as T) : fallback

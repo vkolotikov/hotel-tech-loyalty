@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addFiles, captureMessageKey, draftFields, editedFields, effectiveValue, emptyFills, fieldEvidence, fieldShape, fieldState, hasSource, missingSuggestions,
-  offeredSuggestions, pendingSuggestions, profileKeys, progress, readDismissed, refusedFields, rowsFor, saveBody, shareOffered, sharedChanges, shownKeys,
-  startDraft, unsavedCount, validWebsite, websiteAddress, withFields, withShared, writeDismissed, type Capture, type Profile,
+  addFiles, asksBeforeDismissAll, captureMessageKey, dismissCalls, draftFields, editedFields, effectiveValue, emptyFills, fieldEvidence, fieldShape, fieldState,
+  hasSource, missingSuggestions, offeredSuggestions, pendingSuggestions, profileKeys, progress, refusedFields, rowsFor, saveBody, shareOffered, sharedChanges,
+  shownKeys, startDraft, suggestionOpen, suggestionSummary, takenCalls, unsavedCount, validWebsite, websiteAddress, withFields, withShared, withoutSuggestion,
+  type Capture, type CaptureData, type Profile,
 } from './salesProfile'
 
 const profile: Profile = {
@@ -121,22 +122,93 @@ describe('the business profile editor', () => {
     const offered = offeredSuggestions(ready, true, true)
     // Offerings already holds the suggested text, so it does not wait.
     expect(pendingSuggestions(studio, null, offered).map(([key]) => key)).toEqual(['name', 'markets', 'terms', 'goal'])
-    expect(pendingSuggestions(studio, null, offered, ['terms', 'goal']).map(([key]) => key)).toEqual(['name', 'markets'])
-    // Using one makes the field hold it: it stops waiting.
+    // The same words with a space after them are the same words; what the brand's record already says does not wait either.
+    expect(pendingSuggestions(studio, null, { offerings: { value: ' Engraving\n', sources: [] }, website: { value: 'https://copper.example.org', sources: [] } })).toEqual([])
+    // Using one makes the field hold it: it stops waiting, and stays taken when the person then words it their own way.
     const used = withFields(null, studio, { terms: '30 days net' }, ready.id)
     expect(pendingSuggestions(studio, used, offered).map(([key]) => key)).toEqual(['name', 'markets', 'goal'])
     expect(used.captureId).toBe('c-1')
-    // A later edit by hand keeps the capture the earlier suggestion came from.
-    expect(withFields(used, studio, { markets: 'Latvia' }).captureId).toBe('c-1')
+    expect(used.taken).toEqual(['terms'])
+    const reworded = withFields(used, studio, { terms: '30 days net, ex works', markets: 'Latvia' })
+    expect(pendingSuggestions(studio, reworded, offered).map(([key]) => key)).toEqual(['name', 'markets', 'goal'])
+    // A later edit by hand keeps the capture the earlier suggestion came from, and takes nothing more.
+    expect(reworded.captureId).toBe('c-1')
+    expect(reworded.taken).toEqual(['terms'])
+    // Typing alone takes no suggestion.
+    expect(withFields(null, studio, { terms: 'Typed' }).taken).toEqual([])
   })
 
   it('fills only the fields that hold nothing, never a value a manager, Content Planner or the brand supplies', () => {
     const offered = offeredSuggestions(ready, true, true)
     expect(emptyFills(studio, null, offered)).toEqual({ markets: 'Latvia, Estonia' })
-    expect(emptyFills(studio, null, offered, ['markets'])).toEqual({})
     expect(emptyFills(studio, withFields(null, studio, { markets: 'Typed' }), offered)).toEqual({})
     // A value cleared in this editing is empty again, and may be filled.
     expect(emptyFills(studio, withFields(null, studio, { terms: '' }), offered)).toEqual({ markets: 'Latvia, Estonia', terms: '30 days net' })
+    // Filled once, they are taken: nothing is left to fill.
+    const filled = withFields(null, studio, emptyFills(studio, null, offered), ready.id)
+    expect(emptyFills(studio, filled, offered)).toEqual({})
+    expect(filled.taken).toEqual(['markets'])
+  })
+
+  it('shows a suggestion open under an empty field and folded beside a filled one, and says so quietly when all are beside filled ones', () => {
+    expect(suggestionOpen(studio, null, 'markets')).toBe(true)
+    // Filled by a manager, by Content Planner or by the brand's own record: the suggestion is a chip, their text stays where it is.
+    expect(suggestionOpen(studio, null, 'terms')).toBe(false)
+    expect(suggestionOpen(studio, null, 'usp')).toBe(false)
+    expect(suggestionOpen(studio, null, 'name')).toBe(false)
+    expect(suggestionOpen(studio, withFields(null, studio, { terms: '' }), 'terms')).toBe(true)
+    const offered = offeredSuggestions(ready, true, true)
+    const pending = pendingSuggestions(studio, null, offered)
+    expect(suggestionSummary(pending, emptyFills(studio, null, offered))).toBe('fill')
+    // A profile whose every field is written: suggestions wait, none fills anything — one calm line, no call to act.
+    const complete = { ...studio, manual: { ...studio.manual, markets: 'Latvia', overview: 'A copper studio' } }
+    expect(suggestionSummary(pendingSuggestions(complete, null, offered), emptyFills(complete, null, offered))).toBe('quiet')
+    expect(suggestionSummary([], {})).toBe('none')
+  })
+
+  it('sets suggestions aside on the server: one field, all at once, or one by one while a taken one is not saved', () => {
+    expect(dismissCalls(ready, null, 'terms')).toEqual([{ capture_id: 'c-1', field: 'terms' }])
+    expect(dismissCalls(ready, null, undefined, ['name', 'terms'])).toEqual([{ capture_id: 'c-1' }])
+    expect(dismissCalls(ready, withFields(null, studio, { markets: 'Typed' }), undefined, ['name', 'terms'])).toEqual([{ capture_id: 'c-1' }])
+    // A used suggestion waits for Save: the capture must stay for its sources, so the others go by name.
+    const used = withFields(null, studio, { terms: '30 days net' }, ready.id)
+    expect(dismissCalls(ready, used, undefined, ['name', 'markets'])).toEqual([{ capture_id: 'c-1', field: 'name' }, { capture_id: 'c-1', field: 'markets' }])
+    // A newer capture is not the one the taken suggestion came from.
+    expect(dismissCalls({ ...ready, id: 'c-2' }, used, undefined, ['name'])).toEqual([{ capture_id: 'c-2' }])
+    expect(asksBeforeDismissAll(2)).toBe(false)
+    expect(asksBeforeDismissAll(3)).toBe(true)
+    expect(asksBeforeDismissAll(9)).toBe(true)
+  })
+
+  it('sets a taken suggestion aside once its field is saved, and only then', () => {
+    const used = withFields(withFields(null, studio, { terms: '30 days net', markets: 'Latvia, Estonia' }, ready.id), studio, { terms: '50 % in advance' })
+    const saved = saveBody(studio, used, true)
+    // Terms was taken and then typed back to what is saved: it is not sent, so its suggestion stays.
+    expect('body' in saved && takenCalls(used, saved.body)).toEqual([{ capture_id: 'c-1', field: 'markets' }])
+    const typed = withFields(null, studio, { markets: 'Typed' })
+    const body = saveBody(studio, typed, true)
+    expect('body' in body && takenCalls(typed, body.body)).toEqual([])
+  })
+
+  it('takes a dismissed suggestion out of what the screen holds at once, by the server\'s own rule', () => {
+    const limits = { count: 3, each_bytes: 1, total_bytes: 3, extensions: ['pdf'] }
+    const data: CaptureData = { capture: ready, limits }
+    const one = withoutSuggestion(data, { capture_id: 'c-1', field: 'terms' })
+    expect(Object.keys(one?.capture?.fields ?? {})).toEqual(['offerings', 'markets', 'goal', 'name'])
+    expect(one?.limits).toBe(limits)
+    // Without a field, or with the last one, the capture itself is gone.
+    expect(withoutSuggestion(data, { capture_id: 'c-1' })).toEqual({ capture: null, limits })
+    const last: CaptureData = { capture: { ...ready, fields: { terms: ready.fields!.terms } }, limits }
+    expect(withoutSuggestion(last, { capture_id: 'c-1', field: 'terms' })?.capture).toBeNull()
+    // A failed capture's message goes with "all"; a field it never had changes nothing but an empty capture.
+    expect(withoutSuggestion({ capture: { id: 'c-9', status: 'failed', error: 'capture_empty' }, limits }, { capture_id: 'c-9' })?.capture).toBeNull()
+    // Another capture's id, or one still at work, is never touched.
+    expect(withoutSuggestion(data, { capture_id: 'c-2', field: 'terms' })).toBe(data)
+    const running: CaptureData = { capture: { ...ready, status: 'running' }, limits }
+    expect(withoutSuggestion(running, { capture_id: 'c-1' })).toBe(running)
+    expect(withoutSuggestion(undefined, { capture_id: 'c-1' })).toBeUndefined()
+    // The answer's capture then drives the screen: with none left, nothing is offered.
+    expect(offeredSuggestions(withoutSuggestion(data, { capture_id: 'c-1' })?.capture, true, true)).toEqual({})
   })
 
   it('lists a value\'s sources only while the field still holds that value', () => {
@@ -208,14 +280,5 @@ describe('the business profile editor', () => {
     expect(rowsFor('a\nb\nc\nd\ne')).toBe(5)
     expect(rowsFor('x'.repeat(64 * 6))).toBe(6)
     expect(rowsFor('x'.repeat(5000))).toBe(14)
-  })
-
-  it('remembers dismissed suggestions for their own capture only', () => {
-    const kept = writeDismissed('c-1', ['terms', 'terms', 'goal'])
-    expect(readDismissed(kept, 'c-1')).toEqual(['terms', 'goal'])
-    expect(readDismissed(kept, 'c-2')).toEqual([])
-    expect(readDismissed(kept, undefined)).toEqual([])
-    expect(readDismissed('not json', 'c-1')).toEqual([])
-    expect(readDismissed(null, 'c-1')).toEqual([])
   })
 })

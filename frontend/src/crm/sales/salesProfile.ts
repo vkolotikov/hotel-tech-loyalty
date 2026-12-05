@@ -39,10 +39,11 @@ export type Profile = {
 
 /**
  * What a person changed and has not saved: the fields they touched, which facts the website chat may tell, the
- * revision and the shared goal the editing started from (the server refuses a save over a newer one), and the capture
- * a used suggestion came from (so the server keeps its sources).
+ * revision and the shared goal the editing started from (the server refuses a save over a newer one), the capture
+ * a used suggestion came from (so the server keeps its sources) and the fields whose suggestion was taken (it stops
+ * being offered, also when the person then words it their own way).
  */
-export type Draft = { fields: Fields; revision: number; originalGoal: string; shared: string[]; captureId?: string }
+export type Draft = { fields: Fields; revision: number; originalGoal: string; shared: string[]; captureId?: string; taken: string[] }
 
 export const isCapturing = (capture: Capture | null | undefined) => capture?.status === 'queued' || capture?.status === 'running'
 
@@ -80,13 +81,19 @@ export function missingSuggestions(profile: Profile, draft: Fields, suggestions:
 
 /** The editing as it starts: nothing changed, the saved choice of shared facts. */
 export function startDraft(profile: Profile): Draft {
-  return { fields: {}, revision: profile.revision, originalGoal: profile.manual.goal ?? '', shared: [...(profile.shared_fields ?? [])] }
+  return { fields: {}, revision: profile.revision, originalGoal: profile.manual.goal ?? '', shared: [...(profile.shared_fields ?? [])], taken: [] }
 }
 
-/** The editing after fields were typed or a suggestion was used (`captureId` then names the capture it came from). */
+/**
+ * The editing after fields were typed or a suggestion was used: `captureId` then names the capture it came from, and
+ * those fields' suggestions count as taken.
+ */
 export function withFields(draft: Draft | null, profile: Profile, values: Fields, captureId?: string): Draft {
   const base = draft ?? startDraft(profile)
-  return { ...base, fields: { ...base.fields, ...values }, captureId: captureId ?? base.captureId }
+  return {
+    ...base, fields: { ...base.fields, ...values }, captureId: captureId ?? base.captureId,
+    taken: captureId ? [...new Set([...base.taken, ...Object.keys(values)])] : base.taken,
+  }
 }
 
 /** The editing after a fact was switched on or off for the website chat. */
@@ -149,21 +156,75 @@ export function offeredSuggestions(capture: Capture | null | undefined, canEdit:
 }
 
 /**
- * The suggestions still waiting for a decision, in the profile's order: those that differ from what the field holds
- * now and were not dismissed. Using one makes the field hold it, so it stops waiting.
+ * The suggestions still waiting for a decision, in the profile's order: those that say something else than the field
+ * holds now (the saved text, Content Planner's, or what was typed) and were not taken in this editing. One a manager
+ * dismissed is no longer in the capture at all: that is the server's, for everyone.
  */
-export function pendingSuggestions(profile: Profile, draft: Draft | null, suggestions: Record<string, Suggestion>, dismissed: readonly string[] = []): [string, Suggestion][] {
+export function pendingSuggestions(profile: Profile, draft: Draft | null, suggestions: Record<string, Suggestion>): [string, Suggestion][] {
   const fields = draftFields(profile, draft)
   const order = profileKeys(profile)
   return Object.entries(suggestions)
-    .filter(([key, suggestion]) => !dismissed.includes(key) && suggestion.value !== effectiveValue(profile, fields, key))
+    .filter(([key, suggestion]) => !draft?.taken.includes(key) && suggestion.value.trim() !== effectiveValue(profile, fields, key))
     .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
 }
 
 /** "Fill the empty ones": the waiting suggestions for fields that hold nothing at all. A filled field is never touched. */
-export function emptyFills(profile: Profile, draft: Draft | null, suggestions: Record<string, Suggestion>, dismissed: readonly string[] = []): Fields {
-  const waiting = Object.fromEntries(Object.entries(suggestions).filter(([key]) => !dismissed.includes(key)))
-  return missingSuggestions(profile, draftFields(profile, draft), waiting)
+export function emptyFills(profile: Profile, draft: Draft | null, suggestions: Record<string, Suggestion>): Fields {
+  return missingSuggestions(profile, draftFields(profile, draft), Object.fromEntries(pendingSuggestions(profile, draft, suggestions)))
+}
+
+/**
+ * How a waiting suggestion is first shown: open under a field that holds nothing (it is the way to fill it), folded
+ * into a small chip beside a field somebody already filled — a manager's own text is never pushed down by the AI's.
+ */
+export function suggestionOpen(profile: Profile, draft: Draft | null, key: string): boolean {
+  return !effectiveValue(profile, draftFields(profile, draft), key)
+}
+
+/**
+ * How loudly the waiting suggestions are announced: `fill` while one of them would fill an empty field (the band with
+ * "Fill the empty ones"), `quiet` when every one sits beside a field that is filled (one calm line: the profile is
+ * complete, the suggestions are a second opinion), `none` without any.
+ */
+export function suggestionSummary(pending: readonly (readonly [string, Suggestion])[], fills: Fields): 'none' | 'fill' | 'quiet' {
+  return pending.length === 0 ? 'none' : Object.keys(fills).length > 0 ? 'fill' : 'quiet'
+}
+
+/* ── Setting suggestions aside (DELETE crm/sales-profile/capture: a manager's, for everyone) ────────────────────────── */
+
+export type DismissBody = { capture_id: string; field?: string }
+
+/** "Dismiss all" asks first from this many suggestions on. */
+export const DISMISS_ALL_ASKS = 3
+export const asksBeforeDismissAll = (count: number) => count >= DISMISS_ALL_ASKS
+
+/**
+ * The calls that set suggestions aside: one field's; or all of the capture's in one call (also a failed capture's
+ * message). While a taken suggestion is not saved yet, "all" names the waiting fields one by one instead, so the
+ * capture stays for the save to keep that suggestion's sources.
+ */
+export function dismissCalls(capture: Capture, draft: Draft | null, field?: string, waiting: readonly string[] = []): DismissBody[] {
+  if (field) return [{ capture_id: capture.id, field }]
+  if (draft?.captureId === capture.id && draft.taken.length > 0) return waiting.map(key => ({ capture_id: capture.id, field: key }))
+  return [{ capture_id: capture.id }]
+}
+
+/** After a save: the taken suggestions that were saved are set aside too (they were used; nobody is offered them again). */
+export function takenCalls(draft: Draft, body: SaveBody): DismissBody[] {
+  const id = draft.captureId
+  return id ? draft.taken.filter(key => key in body.fields).map(field => ({ capture_id: id, field })) : []
+}
+
+/**
+ * What the capture's cache holds while a dismissal is on its way — the server's own rule, so the screen need not wait:
+ * only a finished capture with that id is touched, one field's suggestion goes, and without a field or with the last
+ * one the capture itself is gone. The server's answer then replaces it; a refusal puts the old one back.
+ */
+export function withoutSuggestion(data: CaptureData | undefined, call: DismissBody): CaptureData | undefined {
+  const capture = data?.capture
+  if (!data || !capture || capture.id !== call.capture_id || isCapturing(capture)) return data
+  const left = call.field === undefined ? {} : Object.fromEntries(Object.entries(capture.fields ?? {}).filter(([key]) => key !== call.field))
+  return { ...data, capture: Object.keys(left).length === 0 ? null : { ...capture, fields: left } }
 }
 
 /**
@@ -232,23 +293,6 @@ export function fieldShape(key: string): { input: boolean; url: boolean; hint: b
 export function rowsFor(value: string, width = 64): number {
   const lines = value.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / width)), 0)
   return Math.min(14, Math.max(3, lines))
-}
-
-/** The suggestions a person dismissed, kept on the device for the capture they belong to (`crm:profile-dismissed`). */
-export const DISMISSED_KEY = 'crm:profile-dismissed'
-
-export function readDismissed(raw: string | null, captureId: string | undefined): string[] {
-  if (!raw || !captureId) return []
-  try {
-    const kept = JSON.parse(raw) as { id?: unknown; keys?: unknown }
-    return kept.id === captureId && Array.isArray(kept.keys) ? kept.keys.filter((key): key is string => typeof key === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-export function writeDismissed(captureId: string, keys: readonly string[]): string {
-  return JSON.stringify({ id: captureId, keys: [...new Set(keys)] })
 }
 
 /* ── The capture's sources ──────────────────────────────────────────────────────────────────────────────────────── */
