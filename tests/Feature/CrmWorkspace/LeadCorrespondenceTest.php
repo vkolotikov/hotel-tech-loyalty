@@ -38,7 +38,7 @@ class LeadCorrespondenceTest extends TestCase
             (require database_path('migrations/2026_11_25_210000_create_crm_correspondence_syncs.php'))->up();
         }
         // The organisation and brand the WhatsApp number and the FDS currency rules are for; its mailbox is a
-        // connection like any brand's (the constants CrmMail::ORGANIZATION / BRAND are gone), the bridge's default.
+        // connection like any brand's (the mail service names no organisation or brand), the bridge's default.
         $this->org = new Organization(['name' => 'Capture fixtures', 'slug' => 'fds-auto-test']);
         $this->org->forceFill(['id' => CrmWhatsApp::ORGANIZATION])->saveQuietly();
         app()->instance('current_organization_id', $this->org->id);

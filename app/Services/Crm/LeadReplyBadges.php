@@ -28,7 +28,12 @@ final class LeadReplyBadges
     public static function attach(Collection $leads, User $user): void
     {
         $organization = app()->bound('current_organization_id') ? (int) app('current_organization_id') : 0;
-        $channels = self::channels($user);
+        // A list of leads asks this on every page. An organisation with no mailbox answers without a query, and
+        // WhatsApp is asked about only when a lead of the number's brand is on the page.
+        $channels = ['mail' => array_keys(app(CrmMail::class)->readable($user)), 'whatsapp' => null];
+        if ($leads->contains(fn (Inquiry $lead): bool => (int) $lead->brand_id === CrmWhatsApp::BRAND) && app(CrmWhatsApp::class)->available($user)) {
+            $channels['whatsapp'] = CrmWhatsApp::BRAND;
+        }
         $brands = array_values(array_unique(array_filter([...$channels['mail'], $channels['whatsapp']])));
         $eligible = $leads->filter(fn (Inquiry $lead): bool => in_array((int) $lead->brand_id, $brands, true)
             && (int) $lead->organization_id === $organization && $lead->guest !== null);

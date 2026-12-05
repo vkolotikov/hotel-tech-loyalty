@@ -16,7 +16,10 @@ use Throwable;
  * named in `crm_mail.bridge_organizations`; for every other organisation it allows nothing and is never called.
  *
  * A connection that names a mailbox sends it as `mailbox`; one that names none sends nothing and the bridge
- * reads its default mailbox, as it always did.
+ * reads its default mailbox, as it always did. A bridge that does not know `mailbox` would ignore it and answer
+ * from its default, which is why a connection may name only a mailbox the bridge itself listed (`mailboxes`,
+ * MailConnections::save): a bridge that lists none can be given none. A mailbox the bridge no longer allows
+ * (403 `mailbox_not_allowed`) reads as a connection that needs setting up, never as another mailbox.
  */
 final class BridgeMailDriver implements MailDriver
 {
@@ -91,7 +94,7 @@ final class BridgeMailDriver implements MailDriver
         }
         abort_unless($response->successful() && is_array($response->json()), 502, 'mail_unavailable');
 
-        return $this->otherMailbox($connection, $response->json()) ? ['code' => 'mail_setup_required', 'messages' => []] : $response->json();
+        return $response->json();
     }
 
     public function contents(CrmMailConnection $connection, Guest $guest, string $email, array $messageIds, int $timeout): array
@@ -110,7 +113,7 @@ final class BridgeMailDriver implements MailDriver
             $answers[$id] = match (true) {
                 ! $response instanceof Response => null,
                 $response->status() === 409 || $response->json('code') === 'crm_contact_review_required' => ['code' => 'crm_contact_review_required'],
-                $response->successful() && is_array($response->json()) && ! $this->otherMailbox($connection, $response->json()) => $response->json(),
+                $response->successful() && is_array($response->json()) => $response->json(),
                 default => null,
             };
         }
@@ -122,18 +125,6 @@ final class BridgeMailDriver implements MailDriver
     private function body(CrmMailConnection $connection, string $email, array $input): array
     {
         return [...$input, 'email' => $email, ...($connection->mailbox !== null ? ['mailbox' => $connection->mailbox] : [])];
-    }
-
-    /**
-     * Whether an answer says it came from another mailbox than the one this connection names. A bridge that does
-     * not know `mailbox` ignores it and answers from its default: those messages are another brand's, so the
-     * answer is refused. An answer that names no mailbox cannot be checked and is taken as asked.
-     */
-    private function otherMailbox(CrmMailConnection $connection, array $answer): bool
-    {
-        $answered = $answer['mailbox'] ?? null;
-
-        return $connection->mailbox !== null && is_string($answered) && strcasecmp(trim($answered), $connection->mailbox) !== 0;
     }
 
     private function client(int $timeout, int $connect): PendingRequest
