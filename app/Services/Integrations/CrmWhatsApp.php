@@ -2,13 +2,32 @@
 
 namespace App\Services\Integrations;
 
+use App\Models\Brand;
 use App\Models\Guest;
+use App\Models\User;
+use App\Services\Crm\CrmBrands;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
 final class CrmWhatsApp
 {
+    /**
+     * The business number the bridge holds is one brand's, FDS Cards. It was read from the mailbox's constants
+     * while a mailbox was one brand's too; mailboxes are per brand now (MailConnections) and the number is not.
+     */
+    public const ORGANIZATION = FdsBuilderKnowledge::ORGANIZATION;
+    public const BRAND = FdsBuilderKnowledge::BRAND;
+
     private const ENDPOINT = 'https://contacts.hexa-tech.uk/api/integrations/crm-whatsapp/';
+
+    /** Whether this person may read the brand's WhatsApp on this request: the brand is theirs and is the one in view. */
+    public function available(User $user): bool
+    {
+        $selected = app()->bound('current_brand_id') ? app('current_brand_id') : null;
+
+        return Brand::find(self::BRAND) !== null && ($selected === null || (int) $selected === self::BRAND)
+            && in_array(self::BRAND, array_column(CrmBrands::for($user)['brands'], 'id'), true);
+    }
 
     public function status(): array
     {

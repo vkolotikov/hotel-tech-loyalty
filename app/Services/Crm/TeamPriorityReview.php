@@ -87,7 +87,9 @@ final class TeamPriorityReview
         $leads = Inquiry::with('guest')->where('organization_id', $org->id)->whereIntegerInRaw('id', array_column($batch, 'lead_id'))
             ->when(!$access['all'], fn ($q) => $q->whereIntegerInRaw('brand_id', array_column($access['brands'], 'id')))->get()->keyBy('id');
         $mail = app(CrmMail::class);
-        $heads = app(TeamEmailThreads::class)->heads($leads, (int) $org->id, (int) $org->id === CrmMail::ORGANIZATION && $mail->available($user));
+        // Each lead's email is read through its own brand's mailbox; a brand without one has only its logged emails.
+        $mailboxes = $mail->readable($user);
+        $heads = app(TeamEmailThreads::class)->heads($leads, (int) $org->id, LeadReplyBadges::channels($user));
         $items = $targets = $headers = [];
         foreach ($batch as $item) {
             $lead = $leads->get($item['lead_id']);
@@ -105,11 +107,13 @@ final class TeamPriorityReview
                     $text = DB::table('activities')->where('organization_id', $org->id)->where('inquiry_id', $lead->id)->where('id', $head['id'])->value('body');
                 } elseif ($lead->guest && Str::isUuid($head['id'])) {
                     try {
-                        $body = $mail->read($lead->guest, ['action' => 'content', 'message_id' => $head['id']], 5);
+                        $mailbox = $mailboxes[(int) $lead->brand_id] ?? null;
+                        $body = $mail->read($lead->guest, $mailbox, ['action' => 'content', 'message_id' => $head['id']], 5);
                         $text = $body['body'] ?? '';
                         if (!$subject) {
-                            $headers[$lead->guest_id] ??= array_column($mail->read($lead->guest, ['action' => 'list', 'page' => 1], 4)['messages'] ?? [], 'subject', 'id');
-                            $subject = mb_substr((string) ($headers[$lead->guest_id][$head['id']] ?? ''), 0, 180);
+                            $listed = $lead->brand_id.':'.$lead->guest_id;
+                            $headers[$listed] ??= array_column($mail->read($lead->guest, $mailbox, ['action' => 'list', 'page' => 1], 4)['messages'] ?? [], 'subject', 'id');
+                            $subject = mb_substr((string) ($headers[$listed][$head['id']] ?? ''), 0, 180);
                         }
                     } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
                         // An incomplete mailbox read cannot justify treating an email as informational.

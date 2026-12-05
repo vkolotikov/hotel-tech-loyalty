@@ -7,7 +7,7 @@ import { LeadAssistantPanel } from './LeadAssistantPanel'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, args?: { subject?: string }) => args?.subject ?? key,
+    t: (key: string, args?: { subject?: string; files?: string }) => args?.subject ?? (args?.files ? `${key} ${args.files}` : key),
     i18n: { language: 'en' },
   }),
 }))
@@ -109,6 +109,14 @@ describe('response email sources', () => {
     expect(unnamed).not.toContain('crm.sales.context.written_by_effort')
     // A draft made before this was recorded, a brief and a strategy say nothing.
     expect(render(original)).not.toContain('crm.sales.context.written_by')
+  })
+
+  it('names the files that came with the customer\'s unanswered emails, and says nothing when there were none', () => {
+    const html = render({ ...original, attachments: ['Drawing rev B.pdf', 'logo <final>.png'] })
+    // The names are the server's, shown as text beside the other sources.
+    expect(html).toContain('crm.sales.context.attachments Drawing rev B.pdf, logo &lt;final&gt;.png')
+    expect(render(original)).not.toContain('crm.sales.context.attachments')
+    expect(render({ ...original, attachments: [] })).not.toContain('crm.sales.context.attachments')
   })
 
   it('identifies a WhatsApp request, writing samples and incomplete history', () => {

@@ -2,6 +2,7 @@
 
 namespace App\Services\Crm;
 
+use App\Models\CrmMailConnection;
 use App\Models\Guest;
 use App\Models\Inquiry;
 use App\Scopes\BrandScope;
@@ -14,20 +15,21 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class LeadMessageValue
 {
-    /** Read only a verified thread head for a uniquely matched opportunity. */
-    public static function capture(CrmMail $mail, Guest $guest, array $state): array
+    /** Read only a verified thread head for a uniquely matched opportunity of the brand whose mailbox was captured. */
+    public static function capture(CrmMail $mail, CrmMailConnection $connection, Guest $guest, array $state): array
     {
         $threads = $state['threads'] ?? [];
         if (! $threads || ($state['identity'] ?? '') !== LeadCorrespondenceSync::emailIdentity($guest)) {
             return $state;
         }
-        $leads = Inquiry::withoutGlobalScopes([TenantScope::class, BrandScope::class])->where('organization_id', CrmMail::ORGANIZATION)
-            ->where('brand_id', CrmMail::BRAND)->where('guest_id', $guest->id)
+        [$organization, $brand] = [(int) $connection->organization_id, (int) $connection->brand_id];
+        $leads = Inquiry::withoutGlobalScopes([TenantScope::class, BrandScope::class])->where('organization_id', $organization)
+            ->where('brand_id', $brand)->where('guest_id', $guest->id)
             ->get(['id', 'organization_id', 'brand_id', 'guest_id', 'currency', 'total_value', 'rate_offered', 'paid_amount']);
         if ($leads->isEmpty()) {
             return $state;
         }
-        $projects = LeadProjectSubjects::forGuests(CrmMail::ORGANIZATION, [$guest->id])[$guest->id] ?? [];
+        $projects = LeadProjectSubjects::forGuests($organization, [$guest->id])[$guest->id] ?? [];
         foreach ($leads as $lead) {
             $subjects = array_map(fn ($s) => hash('sha256', (string) $s), array_keys($projects[$lead->id] ?? []));
             $matched = count($projects) === 1 ? $threads : array_filter($threads, fn ($t) => in_array($t['subject_key'], $subjects, true));
@@ -43,7 +45,7 @@ final class LeadMessageValue
                 continue;
             }
             try {
-                $result = $mail->read($guest, ['action' => 'content', 'message_id' => $id], 5);
+                $result = $mail->read($guest, $connection, ['action' => 'content', 'message_id' => $id], 5);
             } catch (HttpExceptionInterface) {
                 continue;
             }
@@ -60,8 +62,8 @@ final class LeadMessageValue
             }
             $value = self::total($body);
             if ($value !== null) {
-                DB::table('inquiries')->where('id', $lead->id)->where('guest_id', $guest->id)->where('brand_id', CrmMail::BRAND)
-                    ->where('organization_id', CrmMail::ORGANIZATION)->whereNull('total_value')->whereNull('rate_offered')
+                DB::table('inquiries')->where('id', $lead->id)->where('guest_id', $guest->id)->where('brand_id', $brand)
+                    ->where('organization_id', $organization)->whereNull('total_value')->whereNull('rate_offered')
                     ->where('currency', $lead->currency)->where(fn ($q) => $q->whereNull('paid_amount')->orWhere('paid_amount', 0))
                     ->update($value + ['updated_at' => now()]);
             }

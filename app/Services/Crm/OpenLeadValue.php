@@ -4,7 +4,7 @@ namespace App\Services\Crm;
 
 use App\Models\Inquiry;
 use App\Models\Organization;
-use App\Services\Integrations\CrmMail;
+use App\Services\Integrations\FdsBuilderKnowledge;
 use App\Services\Portal\PortalBootstrap;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -28,7 +28,7 @@ final class OpenLeadValue
     {
         $venue = PortalBootstrap::currency($org);
         $brand = app()->bound('current_brand_id') ? app('current_brand_id') : null;
-        $fds = (int) $org->id === CrmMail::ORGANIZATION && ($brand === null || (int) $brand === CrmMail::BRAND);
+        $fds = (int) $org->id === FdsBuilderKnowledge::ORGANIZATION && ($brand === null || (int) $brand === FdsBuilderKnowledge::BRAND);
         $reporting = $fds ? 'EUR' : $venue;
         $totals = $codes = [];
         foreach ($sets as $key => $groups) {

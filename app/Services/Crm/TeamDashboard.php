@@ -8,7 +8,6 @@ use App\Models\Inquiry;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Appointments\VenueClock;
-use App\Services\Integrations\CrmMail;
 use App\Services\Portal\PortalBootstrap;
 use App\Support\SharedCache;
 use Carbon\CarbonImmutable;
@@ -24,7 +23,8 @@ final class TeamDashboard
         $access = CrmBrands::for($user);
         $selected = app()->bound('current_brand_id') ? app('current_brand_id') : null;
         $visible = $this->visible($orgId, $access);
-        $mail = $orgId === CrmMail::ORGANIZATION && app(CrmMail::class)->available($user);
+        // The brands whose captured email, and WhatsApp, this person may see here: each lead's is its own brand's.
+        $mail = LeadReplyBadges::channels($user);
         $scope = hash('sha256', json_encode([$orgId, $selected, $access['all'], array_column($access['brands'], 'id'), $mail]));
         $now = CarbonImmutable::now(VenueClock::zone($orgId));
         $start = $period === 'month' ? $now->startOfMonth() : $now->startOfWeek(CarbonImmutable::MONDAY);
@@ -83,7 +83,7 @@ final class TeamDashboard
     }
 
     /** @param Builder<Inquiry> $visible */
-    private function queue(Builder $visible, Organization $org, CarbonImmutable $now, bool $mail): array
+    private function queue(Builder $visible, Organization $org, CarbonImmutable $now, array $mail): array
     {
         $rows = $amounts = [];
         $venueCurrency = PortalBootstrap::currency($org);

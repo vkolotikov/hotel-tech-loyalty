@@ -10,14 +10,20 @@ use Illuminate\Support\Facades\DB;
 /** The latest customer or staff message per opportunity and subject, across its verified mailbox and CRM timeline. */
 final class TeamEmailThreads
 {
-    /** @param Collection<int, Inquiry> $leads */
-    public function heads(Collection $leads, int $orgId, bool $mailAvailable): array
+    /**
+     * @param Collection<int, Inquiry> $leads
+     * @param array{mail: list<int>, whatsapp: int|null} $channels LeadReplyBadges::channels(): the brands whose captured mail, and WhatsApp, may be read
+     */
+    public function heads(Collection $leads, int $orgId, array $channels): array
     {
-        return $this->conversations($leads, $orgId, $mailAvailable)['email'];
+        return $this->conversations($leads, $orgId, $channels)['email'];
     }
 
-    /** @param Collection<int, Inquiry> $leads */
-    public function conversations(Collection $leads, int $orgId, bool $mailAvailable): array
+    /**
+     * @param Collection<int, Inquiry> $leads
+     * @param array{mail: list<int>, whatsapp: int|null} $channels
+     */
+    public function conversations(Collection $leads, int $orgId, array $channels): array
     {
         $heads = $other = [];
         $byId = $leads->keyBy('id');
@@ -40,21 +46,23 @@ final class TeamEmailThreads
             ]);
         }
 
-        $eligible = $leads->filter(fn ($lead) => $mailAvailable && (int) $lead->brand_id === CrmMail::BRAND && $lead->guest !== null);
-        if ($eligible->isEmpty() || $orgId !== CrmMail::ORGANIZATION) {
+        $brands = array_values(array_unique(array_filter([...$channels['mail'], $channels['whatsapp']])));
+        $eligible = $leads->filter(fn ($lead) => in_array((int) $lead->brand_id, $brands, true) && $lead->guest !== null);
+        if ($eligible->isEmpty()) {
             return ['email' => $heads, 'other' => $other];
         }
         $guests = $eligible->pluck('guest_id')->unique()->values()->all();
-        $sync = DB::table('crm_correspondence_syncs')->where('organization_id', $orgId)->where('brand_id', CrmMail::BRAND)
-            ->whereIntegerInRaw('guest_id', $guests)->get(['guest_id', 'email', 'whatsapp'])->keyBy('guest_id');
+        $sync = DB::table('crm_correspondence_syncs')->where('organization_id', $orgId)->whereIn('brand_id', $brands)
+            ->whereIntegerInRaw('guest_id', $guests)->get(['brand_id', 'guest_id', 'email', 'whatsapp'])->keyBy(fn ($row) => $row->brand_id.':'.$row->guest_id);
         $projects = LeadProjectSubjects::forGuests($orgId, $guests);
         foreach ($eligible as $lead) {
             $siblings = $projects[$lead->guest_id] ?? [];
             if (!isset($siblings[$lead->id])) {
                 continue;
             }
-            $state = $sync->get($lead->guest_id);
-            $wa = json_decode($state->whatsapp ?? '[]', true);
+            // What was captured for this lead's own brand: its mailbox's threads, and WhatsApp for the one number's brand.
+            $state = $sync->get($lead->brand_id.':'.$lead->guest_id);
+            $wa = (int) $lead->brand_id === $channels['whatsapp'] ? json_decode($state->whatsapp ?? '[]', true) : [];
             if (count($siblings) === 1 && ($wa['identity'] ?? null) === LeadCorrespondenceSync::phoneIdentity($lead->guest)) {
                 foreach ($wa['threads'] ?? [] as $thread) {
                     if (in_array($thread['direction'] ?? null, ['inbound', 'outbound'], true)) {
@@ -62,7 +70,8 @@ final class TeamEmailThreads
                     }
                 }
             }
-            foreach (LeadReplyBadges::mailThreads($state->email ?? null, $lead->guest, count($siblings) === 1 ? null : $siblings[$lead->id]) as $thread) {
+            $captured = in_array((int) $lead->brand_id, $channels['mail'], true) ? ($state->email ?? null) : null;
+            foreach (LeadReplyBadges::mailThreads($captured, $lead->guest, count($siblings) === 1 ? null : $siblings[$lead->id]) as $thread) {
                 $key = $thread['subject_key'] ?? '';
                 if ($key === '' || empty($thread['message_id']) || !in_array($thread['direction'] ?? null, ['inbound', 'outbound'], true)) {
                     continue;

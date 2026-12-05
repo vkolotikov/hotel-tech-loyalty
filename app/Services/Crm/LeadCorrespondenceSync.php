@@ -3,19 +3,35 @@
 namespace App\Services\Crm;
 
 use App\Models\Brand;
+use App\Models\CrmMailConnection;
 use App\Models\Guest;
 use App\Scopes\TenantScope;
 use App\Services\Integrations\CrmMail;
 use App\Services\Integrations\CrmWhatsApp;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
+/**
+ * The background capture behind the reply badges: for every brand with a connected mailbox, its contacts' mail
+ * through that brand's own connection; for the one brand whose WhatsApp number the bridge holds, its chats.
+ */
 final class LeadCorrespondenceSync
 {
-    public function __construct(private readonly CrmMail $mail, private readonly CrmWhatsApp $whatsapp) {}
+    public function __construct(private readonly CrmMail $mail, private readonly CrmWhatsApp $whatsapp, private readonly MailConnections $connections) {}
+
+    /**
+     * What was captured from a brand's mailbox is forgotten when its connection moves to another mailbox or ends:
+     * the threads were that mailbox's. A capture in flight loses its claim, so it cannot write the old mailbox back.
+     */
+    public static function forgetMail(int $organization, int $brand): void
+    {
+        DB::table('crm_correspondence_syncs')->where('organization_id', $organization)->where('brand_id', $brand)
+            ->update(['email' => null, 'claim' => null, 'due_at' => now()]);
+    }
 
     public static function emailIdentity(Guest $guest): string
     {
@@ -29,26 +45,17 @@ final class LeadCorrespondenceSync
 
     public function run(int $limit = 12): int
     {
-        $org = CrmMail::ORGANIZATION;
-        $brand = CrmMail::BRAND;
-        if (strlen((string) config('crm_mail.token')) < 32
-            || ! Brand::withoutGlobalScope(TenantScope::class)->whereKey($brand)->where('organization_id', $org)->exists()) {
-            return 0;
-        }
-        $guests = Guest::withoutGlobalScope(TenantScope::class)->where('guests.organization_id', $org)
-            ->whereExists(fn ($q) => $q->selectRaw('1')->from('inquiries as i')->whereColumn('i.guest_id', 'guests.id')
-                ->where('i.organization_id', $org)->where('i.brand_id', $brand))
-            ->leftJoin('crm_correspondence_syncs as sync', fn ($join) => $join->on('sync.guest_id', '=', 'guests.id')->where('sync.brand_id', $brand))
-            ->where(fn ($q) => $q->whereNull('sync.due_at')->orWhere('sync.due_at', '<=', now()))
-            ->orderByRaw('CASE WHEN sync.due_at IS NULL THEN 0 ELSE 1 END')->orderBy('sync.due_at')->orderByDesc('guests.id')
-            ->limit($limit)->get(['guests.id', 'guests.organization_id', 'guests.email', 'guests.phone', 'guests.mobile']);
+        // The contacts that waited longest come first, whichever brand's they are: a busy brand does not hold up another.
+        $waiting = collect($this->brands())->flatMap(fn (array $brand) => $this->due($brand, $limit))
+            ->sortBy(fn (array $entry) => [$entry['due'] === null ? 0 : 1, $entry['due'] ?? 0, -$entry['guest']->id])->take($limit);
 
         $processed = 0;
         $deadline = microtime(true) + 45;
-        foreach ($guests as $guest) {
+        foreach ($waiting as ['brand' => $target, 'guest' => $guest]) {
             if (microtime(true) >= $deadline) {
                 break;
             }
+            [$org, $brand] = [$target['organization'], $target['brand']];
             $key = ['organization_id' => $org, 'brand_id' => $brand, 'guest_id' => $guest->id];
             $query = DB::table('crm_correspondence_syncs')->where($key);
             DB::table('crm_correspondence_syncs')->insertOrIgnore([...$key, 'due_at' => now()]);
@@ -61,20 +68,73 @@ final class LeadCorrespondenceSync
             if (! $row) {
                 continue;
             }
-            $email = $this->email($guest, json_decode($row->email ?? '[]', true));
-            $email = LeadMessageValue::capture($this->mail, $guest, $email);
-            $wa = $this->whatsapp($guest, json_decode($row->whatsapp ?? '[]', true));
-            $query->where('claim', $claim)->update([
-                'claim' => null, 'due_at' => ! empty($email['cursor']) ? now()->addMinute() : now()->addMinutes(5),
-                'email' => json_encode($email, JSON_THROW_ON_ERROR), 'whatsapp' => json_encode($wa, JSON_THROW_ON_ERROR),
-            ]);
+            // The brand's connection as it is now, read after the claim: one that changed since this run began is
+            // not read as it was, and a change made from here on drops the claim (forgetMail).
+            $connection = $target['mail'] ? $this->connections->active($org, $brand) : null;
+            $update = ['claim' => null, 'due_at' => now()->addMinutes(5)];
+            if ($connection && $this->connections->driver($connection->driver)?->ready()) {
+                $email = $this->email($guest, $connection, json_decode($row->email ?? '[]', true));
+                $email = LeadMessageValue::capture($this->mail, $connection, $guest, $email);
+                $update = ['claim' => null, 'due_at' => ! empty($email['cursor']) ? now()->addMinute() : now()->addMinutes(5),
+                    'email' => json_encode($email, JSON_THROW_ON_ERROR)];
+            }
+            if ($target['whatsapp']) {
+                $update['whatsapp'] = json_encode($this->whatsapp($guest, json_decode($row->whatsapp ?? '[]', true)), JSON_THROW_ON_ERROR);
+            }
+            $query->where('claim', $claim)->update($update);
             $processed++;
         }
 
         return $processed;
     }
 
-    private function email(Guest $guest, array $previous): array
+    /**
+     * The brands whose contacts are captured: each connected mailbox's brand, and the brand of the WhatsApp number
+     * (whether or not its mailbox is connected). A brand that is gone, or is not its organisation's, is left out.
+     *
+     * @return list<array{organization: int, brand: int, mail: bool, whatsapp: bool}>
+     */
+    private function brands(): array
+    {
+        $brands = [];
+        foreach ($this->connections->everyActive() as $connection) {
+            if ($this->connections->driver($connection->driver)?->ready()) {
+                $brands[(int) $connection->brand_id] = ['organization' => (int) $connection->organization_id,
+                    'brand' => (int) $connection->brand_id, 'mail' => true, 'whatsapp' => false];
+            }
+        }
+        if (strlen((string) config('crm_mail.token')) >= 32) {
+            $brands[CrmWhatsApp::BRAND] = [...($brands[CrmWhatsApp::BRAND]
+                ?? ['organization' => CrmWhatsApp::ORGANIZATION, 'brand' => CrmWhatsApp::BRAND, 'mail' => false]), 'whatsapp' => true];
+        }
+        $owners = $brands ? Brand::withoutGlobalScope(TenantScope::class)->whereIn('id', array_keys($brands))->pluck('organization_id', 'id') : collect();
+
+        return array_values(array_filter($brands, fn (array $brand) => (int) ($owners[$brand['brand']] ?? 0) === $brand['organization']));
+    }
+
+    /**
+     * One brand's contacts whose capture is due, never-captured ones first.
+     *
+     * @param array{organization: int, brand: int, mail: bool, whatsapp: bool} $brand
+     * @return Collection<int, array{brand: array{organization: int, brand: int, mail: bool, whatsapp: bool}, guest: Guest, due: int|null}>
+     */
+    private function due(array $brand, int $limit): Collection
+    {
+        [$org, $id] = [$brand['organization'], $brand['brand']];
+
+        return Guest::withoutGlobalScope(TenantScope::class)->where('guests.organization_id', $org)
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('inquiries as i')->whereColumn('i.guest_id', 'guests.id')
+                ->where('i.organization_id', $org)->where('i.brand_id', $id))
+            ->leftJoin('crm_correspondence_syncs as sync', fn ($join) => $join->on('sync.guest_id', '=', 'guests.id')->where('sync.brand_id', $id))
+            ->where(fn ($q) => $q->whereNull('sync.due_at')->orWhere('sync.due_at', '<=', now()))
+            ->orderByRaw('CASE WHEN sync.due_at IS NULL THEN 0 ELSE 1 END')->orderBy('sync.due_at')->orderByDesc('guests.id')
+            ->limit($limit)->get(['guests.id', 'guests.organization_id', 'guests.email', 'guests.phone', 'guests.mobile', 'sync.due_at as capture_due_at'])
+            ->map(fn (Guest $guest) => ['brand' => $brand, 'guest' => $guest,
+                'due' => $guest->getAttribute('capture_due_at') === null ? null : (strtotime((string) $guest->getAttribute('capture_due_at')) ?: 0)])
+            ->toBase();
+    }
+
+    private function email(Guest $guest, CrmMailConnection $connection, array $previous): array
     {
         $identity = self::emailIdentity($guest);
         $empty = ['identity' => $identity, 'threads' => []];
@@ -83,7 +143,7 @@ final class LeadCorrespondenceSync
         try {
             // A large historical backfill must continue to pick up fresh customer replies.
             if ($cursor && now()->timestamp - ($state['head_checked_at'] ?? 0) >= 900) {
-                $head = $this->mail->read($guest, ['action' => 'capture'], 16);
+                $head = $this->mail->read($guest, $connection, ['action' => 'capture'], 16);
                 if (isset($head['code'])) {
                     return $empty;
                 }
@@ -92,7 +152,7 @@ final class LeadCorrespondenceSync
                     $state['head_checked_at'] = now()->timestamp;
                 }
             }
-            $page = $this->mail->read($guest, ['action' => 'capture', 'cursor' => $cursor], 16);
+            $page = $this->mail->read($guest, $connection, ['action' => 'capture', 'cursor' => $cursor], 16);
         } catch (HttpExceptionInterface $error) {
             Log::notice('CRM lead email capture deferred', ['guest_id' => $guest->id, 'status' => $error->getStatusCode()]);
 
