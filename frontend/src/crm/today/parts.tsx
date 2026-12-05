@@ -14,6 +14,12 @@ export const TEXT_LINK = 'inline-flex items-center gap-1 rounded-sm text-sm font
 export const ROW = 'flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-a-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-a-accent sm:px-4'
 /** Every module's card (with the card's `fill`: as tall as its cell): it lifts a little under the pointer. */
 export const MODULE = 'crm-home-lift'
+/**
+ * A figure of the home screen: the workspace's display face. Its size is always given in pixels (`text-[24px]`, never
+ * `text-2xl`): the full admin's mood typography still reaches the named sizes from `text-xl` up inside this workspace
+ * and would set some figures in another face than their neighbours.
+ */
+export const FIGURE = 'font-a-display tabular-nums text-a-text'
 
 /** A row's icon in its tone's chip. */
 export function Chip({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) {

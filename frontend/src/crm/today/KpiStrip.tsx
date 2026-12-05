@@ -12,7 +12,7 @@ import { InfoTip } from '../ui/InfoTip'
 import { CountUp, GrowBar, Rise } from '../ui/motion'
 import { TONE_CHIP, type Tone } from '../ui/tones'
 import { areaPath, curvePath, figureSize, keyIndex, kpiTiles, nearestIndex, plot, type KpiKey, type KpiTile, type SeriesKey } from './homeLogic'
-import { ModuleState } from './parts'
+import { FIGURE, ModuleState } from './parts'
 
 const META: Record<KpiKey, { icon: LucideIcon; tone: Tone; series: SeriesKey }> = {
   leads: { icon: UserPlus, tone: 'accent', series: 'leads' },
@@ -24,11 +24,11 @@ const META: Record<KpiKey, { icon: LucideIcon; tone: Tone; series: SeriesKey }> 
 }
 const BADGE = { good: 'bg-a-st-confirmed/12', bad: 'bg-a-danger/12', plain: 'bg-a-surface-2' } as const
 const GRID = 'grid grid-cols-2 gap-3 @[44rem]:grid-cols-3 @[86rem]:grid-cols-6'
-/** A figure's size by its length (`figureSize`), stepping up with the page's width. */
-const FIGURE = {
+/** A figure's size by its length (`figureSize`), stepping up with the page's width (sizes in pixels: see `FIGURE` in parts). */
+const SIZE = {
   lg: 'text-[28px] @[44rem]:text-[30px]',
-  md: 'text-xl @[30rem]:text-[26px] @[44rem]:text-[28px]',
-  sm: 'text-lg @[30rem]:text-[22px] @[44rem]:text-2xl',
+  md: 'text-[20px] @[30rem]:text-[26px] @[44rem]:text-[28px]',
+  sm: 'text-[18px] @[30rem]:text-[22px] @[44rem]:text-[24px]',
 } as const
 
 /**
@@ -88,7 +88,7 @@ function Tile({ tile, index, home, lang }: { tile: KpiTile; index: number; home:
   const figure: ReactNode = tile.value === null
     ? <span title={t('crm.today.kpi.none', 'Nothing to show yet')}>—</span>
     : <CountUp value={tile.value} format={format} />
-  const size = FIGURE[figureSize(tile.value === null ? '—' : format(tile.value))]
+  const size = SIZE[figureSize(tile.value === null ? '—' : format(tile.value))]
 
   return (
     <Rise index={index} className="min-w-0">
@@ -103,7 +103,7 @@ function Tile({ tile, index, home, lang }: { tile: KpiTile; index: number; home:
           {/* The whole tile is the link: its name carries it, stretched over the tile. */}
           <Link to={tile.to} className="rounded-2xl after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-a-accent">{label}</Link>
         </p>
-        <p className={`break-words font-a-display leading-tight text-a-text ${size}`}>{figure}</p>
+        <p className={`break-words leading-tight ${FIGURE} ${size}`}>{figure}</p>
         <div className="mt-auto pt-2.5">
           {tile.series
             ? <Spark values={tile.series} dates={home.series.dates} series={series} lang={lang} label={t('crm.today.kpi.by_day', '{{name}}, day by day', { name: label })} />

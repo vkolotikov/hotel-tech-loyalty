@@ -15,7 +15,7 @@ import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { CountUp, Ring } from '../ui/motion'
 import { sourceLabel } from '../leads/leadWords'
-import { AllClear, Chip, Lines, MODULE, ROW, ShowAll, TEXT_LINK } from './parts'
+import { AllClear, Chip, FIGURE, Lines, MODULE, ROW, ShowAll, TEXT_LINK } from './parts'
 import { ACTIVITY_PER_PAGE, activityTarget, nextActivityPage, NOW_ROWS, type ActivityPage, type ActivityRow } from './todayLogic'
 import { activityIcon, activityLabel } from './todayWords'
 
@@ -130,18 +130,18 @@ export function ChatWeek({ data, lang }: { data: Today; lang: string }) {
       <div className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-3">
         <div className="flex items-center gap-3" title={hint}>
           <Ring value={aiShare ?? 0} size={84} stroke={8} tone="ai" label={`${t('crm.today.week_ai', 'Closed by the AI')}: ${share}`}>
-            <span className="font-a-display text-lg leading-none text-a-text">{share}</span>
+            <span className={`${FIGURE} text-[18px] leading-none`}>{share}</span>
           </Ring>
           <p className="max-w-[9rem] text-xs font-medium leading-snug crm-ai-text">{t('crm.today.week_ai', 'Closed by the AI')}</p>
         </div>
         <dl className="grid min-w-[10rem] flex-1 grid-cols-2 gap-2">
           <div className="min-w-0 rounded-xl bg-a-surface-2 px-3 py-2">
             <dt className="text-xs leading-tight text-a-text-2">{t('crm.today.week_chats', 'Conversations')}</dt>
-            <dd className="font-a-display text-2xl leading-tight text-a-text"><CountUp value={data.week.conversations} format={n => count(n, lang)} /></dd>
+            <dd className={`${FIGURE} text-[24px] leading-tight`}><CountUp value={data.week.conversations} format={n => count(n, lang)} /></dd>
           </div>
           <div className="min-w-0 rounded-xl bg-a-surface-2 px-3 py-2">
             <dt className="text-xs leading-tight text-a-text-2">{t('crm.today.week_leads', 'Leads from chat')}</dt>
-            <dd className="font-a-display text-2xl leading-tight text-a-text"><CountUp value={data.week.leads_from_chat} format={n => count(n, lang)} /></dd>
+            <dd className={`${FIGURE} text-[24px] leading-tight`}><CountUp value={data.week.leads_from_chat} format={n => count(n, lang)} /></dd>
           </div>
         </dl>
       </div>

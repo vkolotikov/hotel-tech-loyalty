@@ -17,7 +17,7 @@ import { OpenValueTile } from '../ui/OpenValueTile'
 import { CountUp, GrowBar, LiveDot } from '../ui/motion'
 import { TONE_CHIP } from '../ui/tones'
 import { isLive, liveRows, stageBars, type LiveKey } from './homeLogic'
-import { MODULE, ROW } from './parts'
+import { FIGURE, MODULE, ROW } from './parts'
 import { staggerDelay } from '../lib/motion'
 
 const LIVE_ICON: Record<LiveKey, LucideIcon> = { online: Globe, waiting: MessageCircle, unassigned: UserX, new_leads: UserPlus, open_leads: Users }
@@ -61,7 +61,7 @@ export function LiveNow({ data, lang }: { data: Today; lang: string }) {
               <Link to={row.to} data-live={row.key} className={ROW}>
                 <span aria-hidden className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${TONE_CHIP[row.tone]}`}><Icon size={15} /></span>
                 <span className="min-w-0 flex-1 truncate text-sm text-a-text">{labels[row.key]}</span>
-                <span className="shrink-0 font-a-display text-xl leading-none tabular-nums text-a-text"><CountUp value={row.count} format={n => count(n, lang)} /></span>
+                <span className={`shrink-0 ${FIGURE} text-[20px] leading-none`}><CountUp value={row.count} format={n => count(n, lang)} /></span>
                 <ChevronRight size={15} aria-hidden className="shrink-0 text-a-text-2" />
               </Link>
             </li>

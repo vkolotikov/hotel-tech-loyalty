@@ -13,7 +13,7 @@ import {
   areaPath, axisDays, curvePath, keyIndex, MOMENTUM_PARAM, MOMENTUM_TABS, momentumLines, momentumTabOf, nearestIndex, plot, scaleOf,
   type MomentumLine, type MomentumTab, type SeriesKey,
 } from './homeLogic'
-import { MODULE, ModuleState } from './parts'
+import { FIGURE, MODULE, ModuleState } from './parts'
 
 const HEIGHT = 248
 const LEFT = 36
@@ -76,7 +76,7 @@ export function Momentum({ home, loading, error, onRetry, lang }: { home: Home |
             {lines.map(line => (
               <div key={line.key} data-series={line.key} className="flex items-baseline gap-2">
                 <dt className="flex items-center gap-1.5 text-xs text-a-text-2"><span aria-hidden className="crm-home-swatch inline-block h-2 w-2 rounded-full" />{names[line.key]}</dt>
-                <dd className="font-a-display text-2xl leading-none tabular-nums text-a-text"><CountUp value={line.total} format={n => count(n, lang)} /></dd>
+                <dd className={`${FIGURE} text-[24px] leading-none`}><CountUp value={line.total} format={n => count(n, lang)} /></dd>
               </div>
             ))}
           </dl>
