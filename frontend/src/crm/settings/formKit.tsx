@@ -15,9 +15,13 @@ export interface FormPart<T extends string> {
   tone?: Tone
   /** A field in this part would be refused: the list marks it so the person finds it. */
   flagged?: boolean
-  /** A count beside the title (what waits there). */
-  badge?: number
+  /** A count beside the title (what waits there), or a short fact ("16/16", "Default"). */
+  badge?: number | string
+  /** A state said by a dot (round 6: the mailbox is connected or not); its word is read out and is the dot's tooltip. */
+  state?: { tone: 'success' | 'pending' | 'neutral'; label: string }
 }
+
+const STATE_DOT = { success: 'bg-a-st-confirmed', pending: 'bg-a-st-pending', neutral: 'bg-a-text-2/50' } as const
 
 /**
  * A long Set up form in parts (round 5, owner 2026-11-12: "tabs, not long scrolls"): a left list of the parts with their
@@ -66,7 +70,7 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
       <div className="min-w-0 lg:sticky lg:top-4">
         <div ref={strip} role="tablist" aria-label={label}
           className="flex gap-1 overflow-x-auto rounded-xl bg-a-surface-2/60 p-1 [scrollbar-width:none] lg:flex-col lg:overflow-visible lg:rounded-2xl lg:border lg:border-a-border lg:bg-a-surface lg:p-1.5 lg:shadow-a-sm">
-          {parts.map(({ key, icon: Icon, title, tone = 'neutral', flagged, badge }) => {
+          {parts.map(({ key, icon: Icon, title, tone = 'neutral', flagged, badge, state }) => {
             const on = key === value
             return (
               <button key={key} type="button" role="tab" id={`${idPrefix}-${key}`} aria-selected={on} aria-controls={panelId} tabIndex={on ? 0 : -1}
@@ -74,8 +78,14 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
                 className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-a-accent lg:w-full ${on ? 'bg-a-accent/15 text-a-text' : 'text-a-text-2 hover:bg-a-surface-2 hover:text-a-text'}`}>
                 <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${TONE_CHIP[tone]}`}><Icon size={15} /></span>
                 <span className="min-w-0 whitespace-nowrap lg:flex-1 lg:truncate">{title}</span>
-                {badge !== undefined && badge > 0 && (
-                  <span className="shrink-0 rounded-full bg-a-surface-2 px-1.5 text-center text-xs font-semibold leading-5 text-a-text">{badge}</span>
+                {badge !== undefined && badge !== '' && (typeof badge === 'string' || badge > 0) && (
+                  <span className="shrink-0 rounded-full bg-a-surface-2 px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-a-text">{badge}</span>
+                )}
+                {state && (
+                  <span className="shrink-0" title={state.label}>
+                    <span aria-hidden className={`block h-2 w-2 rounded-full ${STATE_DOT[state.tone]}`} />
+                    <span className="sr-only">{state.label}</span>
+                  </span>
                 )}
                 {flagged && (
                   <span className="shrink-0">

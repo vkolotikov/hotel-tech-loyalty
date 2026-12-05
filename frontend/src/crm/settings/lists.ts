@@ -4,6 +4,18 @@
 export const SETTINGS_TABS = ['canned', 'pipelines', 'forms', 'fields', 'templates', 'business', 'account'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
+/**
+ * The business section's parts, as `?part=` names them (round 6, owner 2026-12-05): the brand's profile first, then
+ * how its customer emails are written, what the writer was taught, and the mailbox they are read from.
+ */
+export const BUSINESS_PARTS = ['profile', 'email', 'lessons', 'mailbox'] as const
+export type BusinessPart = (typeof BUSINESS_PARTS)[number]
+
+/** The address of one part of the business section, for a link from elsewhere (a lead's assistant, the knowledge page). */
+export function businessLink(part: BusinessPart = 'profile', brand?: number | null): string {
+  return `/crm/settings?tab=business${part === BUSINESS_PARTS[0] ? '' : `&part=${part}`}${brand ? `&for_brand=${brand}` : ''}`
+}
+
 /** The section a `?tab=` names, or the first one when it names none of them. */
 export function pickTab<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   return (allowed as readonly string[]).includes(value ?? '') ? (value as T) : fallback
