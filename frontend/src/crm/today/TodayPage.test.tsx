@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CrmContext } from '../CrmProvider'
-import type { Bootstrap, SetupProgress, Today } from '../lib/types'
+import type { Bootstrap, Home, SetupProgress, Today } from '../lib/types'
 import { StartPage } from '../start/StartPage'
 import { nextStep, progressShare } from '../start/startLogic'
 import { TodayPage } from './TodayPage'
@@ -147,12 +147,141 @@ describe('Today’s decisions', () => {
   })
 })
 
+const valuation = (amount: string) => ({ currency: 'EUR', amount, converted: false, rate_date: null, missing_currency: 0, missing_rate: 0, groups: [] })
+
+const home: Home = {
+  days: 30, from: '2026-10-09', to: '2026-11-07', before: { from: '2026-09-09', to: '2026-10-08' },
+  series: {
+    dates: ['2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'],
+    leads: [2, 5, 3, 0, 4], won: [0, 1, 0, 2, 0], lost: [1, 0, 0, 0, 1], chats: [9, 12, 7, 4, 10],
+  },
+  totals: {
+    leads: { now: 97, before: 80 }, won: { now: 13, before: 13 }, lost: { now: 7, before: 13 }, chats: { now: 420, before: 500 },
+    ai_resolved: { now: 189, before: 0 }, leads_from_chat: { now: 31, before: 20 },
+  },
+  won_value: { now: valuation('48200.00'), before: valuation('0.00') },
+  my_day: { done: 3, due: 1 },
+  since: { at: '2026-01-01T06:00:00+00:00', leads: 2, chats: 5, won: 1 },
+  highlights: [
+    { code: 'wins_week', count: 3, lead: { id: 9, name: 'Bo Berg' } },
+    { code: 'top_source', source: 'Website', count: 40, total: 97, share: 41 },
+  ],
+}
+
+const seeded = (qc: QueryClient) => {
+  qc.setQueryData(['crm', 'today'], today)
+  qc.setQueryData(['crm', 'home', 30, null], home)
+}
+
 describe('Today, rendered', () => {
-  it('greets, shows the figures, the tabs with their counts, the chats waiting first, the new leads and the week', () => {
+  it('greets in the hero, with the state of the day as chips and the ways to add', () => {
+    const html = render(<TodayPage />, seeded)
+    expect(html).toMatch(/<h1[^>]*>Good (morning|afternoon|evening), Anna<\/h1>/)
+    expect((html.match(/<h1/g) ?? []).length).toBe(1)
+    expect(html).toMatch(/data-need="chats"[^>]*title="Show Chats waiting"/)
+    expect(html).toMatch(/data-need="follow_ups"/)
+    expect(html).toMatch(/data-need="tasks"/)
+    expect(html).toContain('Add a lead')
+    expect(html).toContain('Add a task')
+    expect(html).toContain('href="/crm/team"')
+    expect(html).toContain('The time at the venue')
+    // Riga, from the venue's zone, until the pulse names the place.
+    expect(html).toContain('Riga')
+    expect(html).not.toContain('href="#')
+  })
+
+  it('shows your own day as a ring and what came in since the last visit', () => {
+    const html = render(<TodayPage />, seeded)
+    expect(html).toContain('aria-label="Your day: 3 of 4 done"')
+    expect(html).toContain('75 %')
+    expect(html).toContain('Since your last visit')
+    expect(html).toContain('leads +2 · chats +5 · won 1')
+    const allDone = render(<TodayPage />, qc => { seeded(qc); qc.setQueryData(['crm', 'home', 30, null], { ...home, my_day: { done: 4, due: 0 }, since: null }) })
+    expect(allDone).toContain('data-day="complete"')
+    expect(allDone).toContain('All 4 done')
+    expect(allDone).not.toContain('Since your last visit')
+  })
+
+  it('shows the six figures of the period, each with its move, its days and its way on', () => {
+    const html = render(<TodayPage />, seeded)
+    for (const key of ['leads', 'won', 'win_rate', 'won_value', 'chats', 'ai_resolved']) expect(html).toContain(`data-kpi="${key}"`)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>30 days</)
+    // The element's own text is the server's figure: the count-up only writes over it for a moment.
+    expect(html).toContain('<span>97</span>')
+    expect(html).toContain('21 % more than the 30 days before')
+    expect(html).toContain('<span>65 %</span>')
+    expect(html).toContain('Won 13 · lost 7')
+    expect(html).toContain('€48,200')
+    expect(html).toContain('Deals won: 13')
+    expect(html).toContain('45 % of the chats')
+    expect(html).toContain('aria-label="New leads, day by day"')
+    expect(html).toContain('href="/crm/insights?days=30&amp;tab=pipeline"')
+    expect(html).toContain('href="/crm/deals"')
+  })
+
+  it('keeps the period the address names', () => {
+    const html = render(<TodayPage />, qc => { qc.setQueryData(['crm', 'today'], today); qc.setQueryData(['crm', 'home', 7, null], { ...home, days: 7 }) }, boot(), '/crm?days=7')
+    expect(html).toMatch(/aria-pressed="true"[^>]*>7 days</)
+    expect(html).toContain('21 % more than the 7 days before')
+  })
+
+  it('draws the period day by day, with the same figures as a table', () => {
+    const html = render(<TodayPage />, seeded)
+    expect(html).toMatch(/role="tab" id="crm-momentum-leads" aria-selected="true"/)
+    expect(html).toContain('<caption>Momentum: Leads</caption>')
+    expect(html).toContain('<th scope="row">4 Nov</th><td>5</td>')
+    const closed = render(<TodayPage />, seeded, boot(), '/crm?chart=closed')
+    expect(closed).toMatch(/id="crm-momentum-closed" aria-selected="true"/)
+    expect(closed).toContain('<th scope="row">6 Nov</th><td>2</td><td>0</td>')
+  })
+
+  it('tells what stands out, one at a time, each with its way on', () => {
+    const html = render(<TodayPage />, seeded)
+    expect(html).toContain('data-highlight="wins_week"')
+    expect(html).toContain('Won in the last 7 days: 3')
+    expect(html).toContain('The latest: Bo Berg.')
+    expect(html).toContain('href="/crm?lead=9"')
+    expect(html).toContain('Highlight 2 of 2')
+    expect(html).not.toContain('data-highlight="top_source"')
+    const none = render(<TodayPage />, qc => { seeded(qc); qc.setQueryData(['crm', 'home', 30, null], { ...home, highlights: [] }) })
+    expect(none).toContain('Nothing stands out yet')
+  })
+
+  it('says what is live now, each row its list, and where the pipeline’s leads stand', () => {
+    const html = render(<TodayPage />, qc => {
+      seeded(qc)
+      qc.setQueryData(['crm', 'visitors', 'stats'], { online: 4, offline: 10, leads: 2, total: 14 })
+      qc.setQueryData(['crm', 'insights', 'pipelines'], [{
+        id: 1, name: 'Projects', is_default: true, sort_order: 1, inquiries_count: 9,
+        stages: [
+          { id: 1, name: 'New enquiry', kind: 'open', sort_order: 1, inquiries_count: 6 }, { id: 2, name: 'Proposal sent', kind: 'open', sort_order: 2, inquiries_count: 3 },
+          { id: 3, name: 'Won', kind: 'won', sort_order: 3, inquiries_count: 20 },
+        ],
+      }])
+    })
+    expect(html).toContain('Live now')
+    expect(html).toMatch(/data-live="online"[\s\S]*?On the website now[\s\S]*?<span>4<\/span>/)
+    expect(html).toContain('href="/crm/inbox?unassigned=1"')
+    expect(html).toContain('Chats with nobody')
+    expect(html).toContain('Open pipeline')
+    expect(html).toContain('9 open')
+    expect(html).toContain('New enquiry')
+    expect(html).toContain('Proposal sent')
+    expect(html).not.toMatch(/<li[^>]*>[^<]*<div[^>]*>[^<]*<span[^>]*>Won<\/span>/)
+    // A plan without live visitors leaves the row out, never a nought.
+    const without = render(<TodayPage />, seeded, { ...boot(), features: { chatbot: true, engagement: false, ai_capture: true } })
+    expect(without).not.toContain('data-live="online"')
+  })
+
+  it('stands when the period’s figures cannot be read: what needs you now is still there', () => {
     const html = render(<TodayPage />, qc => qc.setQueryData(['crm', 'today'], today))
     expect(html).toMatch(/Good (morning|afternoon|evening), Anna/)
-    expect(html).toContain('Open chats')
-    expect(html).toContain('1 with nobody')
+    expect(html).toMatch(/role="tab" id="crm-need-chats" aria-selected="true"/)
+    expect(html).not.toContain('data-kpi=')
+  })
+
+  it('shows the tabs with their counts, the chats waiting first, the new leads and the week', () => {
+    const html = render(<TodayPage />, seeded)
     expect(html).toContain('Needs you now')
     expect(html).toMatch(/role="tab" id="crm-need-chats" aria-selected="true"/)
     expect(html).toContain('Chats waiting')
@@ -202,8 +331,9 @@ describe('Today, rendered', () => {
     }
     const html = render(<TodayPage />, qc => qc.setQueryData(['crm', 'today'], quiet))
     expect(html).toContain('Nobody is waiting')
-    expect(html).not.toContain('The day at a glance')
     expect(html).toContain('No new leads today')
+    expect(html).toContain('Quiet')
+    expect(html).not.toMatch(/data-need="chats"[^>]*>[\s\S]{0,400}bg-a-st-pending/)
   })
 
   it('shows the team’s activity: who, what, about which lead, opening it', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Home, OpenLeadValue, Today } from '../lib/types'
 import {
-  areaPath, axisDays, curvePath, dayChips, dayRing, heroClock, highlightsOf, highlightTo, isLive, keyIndex, kpiTiles, liveRows, momentumLines,
+  areaPath, averageWord, axisDays, curvePath, dayChips, dayRing, figureSize, heroClock, highlightsOf, highlightTo, isLive, isoWeekdayName, keyIndex, kpiTiles, liveRows, momentumLines,
   momentumTabOf, nearestIndex, plot, readSeen, rotates, scaleOf, sinceLine, stageBars, turn, usualWord, valueChange, visit,
 } from './homeLogic'
 
@@ -128,6 +128,12 @@ describe('the figures', () => {
     expect(valueChange(value(null), value('50.00'))).toBeNull()
     expect(kpiTiles({ ...home, won_value: { now: value(null), before: value('1.00') } }).find(t => t.key === 'won_value')!.value).toBeNull()
   })
+
+  it('writes a long figure smaller, so an amount stays on one line', () => {
+    expect(['87', '65 %', '€48,200', '—'].map(figureSize)).toEqual(['lg', 'lg', 'lg', 'lg'])
+    expect(['≈ €51,048.28', '€48,200.00'].map(figureSize)).toEqual(['md', 'md'])
+    expect(figureSize('≈ €1,251,048.28')).toBe('sm')
+  })
 })
 
 describe('lines and areas', () => {
@@ -219,6 +225,15 @@ describe('highlights', () => {
     expect(usualWord(5, 3.4)).toBe('ahead')
     expect(usualWord(3, 3.4)).toBe('so_far')
     expect(usualWord(0, 3.4)).toBe('so_far')
+  })
+
+  it('names a weekday from the server’s number and says an average with one decimal at most', () => {
+    expect(isoWeekdayName(1, 'en-GB')).toBe('Monday')
+    expect(isoWeekdayName(7, 'en-GB')).toBe('Sunday')
+    expect(isoWeekdayName(3, 'de')).toBe('Mittwoch')
+    expect(averageWord(3.42, 'en-GB')).toBe('3.4')
+    expect(averageWord(3.4, 'de')).toBe('3,4')
+    expect(averageWord(12, 'en-GB')).toBe('12')
   })
 
   it('leads each highlight to where its figure lives', () => {

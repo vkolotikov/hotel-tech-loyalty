@@ -178,6 +178,15 @@ export function kpiTiles(home: Home): KpiTile[] {
   ]
 }
 
+/**
+ * How large a tile's figure is written, by the length of the finished figure (never of a figure still counting up): a
+ * long amount steps down so it stays on one line in a tile half a phone wide.
+ */
+export function figureSize(text: string): 'lg' | 'md' | 'sm' {
+  const length = [...text].length
+  return length <= 8 ? 'lg' : length <= 12 ? 'md' : 'sm'
+}
+
 /* ─── Lines and areas ────────────────────────────────────────────────────── */
 
 export interface Point { x: number; y: number }
@@ -301,6 +310,18 @@ export function rotates(state: { count: number; paused: boolean; motion: boolean
  */
 export function usualWord(today: number, usual: number): 'ahead' | 'so_far' {
   return today > usual ? 'ahead' : 'so_far'
+}
+
+/** A weekday's full name in the person's language, from the server's number (1 = Monday … 7 = Sunday). */
+export function isoWeekdayName(weekday: number, lang: string): string {
+  // 1 November 2026 was a Sunday: the day `weekday` after it carries that weekday.
+  const day = new Date(Date.UTC(2026, 10, 1 + ((((Math.round(weekday) - 1) % 7) + 7) % 7) + 1))
+  return new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(day)
+}
+
+/** An average as it is said: one decimal at most, in the person's language ("3.4", "3,4", "12"). */
+export function averageWord(value: number, lang: string): string {
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(Number.isFinite(value) ? value : 0)
 }
 
 /** Where a highlight leads; a win's own lead is opened by the page (its record), so that one is not an address here. */

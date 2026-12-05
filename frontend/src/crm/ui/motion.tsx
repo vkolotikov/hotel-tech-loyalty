@@ -73,13 +73,13 @@ export function GrowBar({ pct, tone = 'accent', delay = 0, className = '' }: { p
 }
 
 /** The dot of something live: it pulses (a ring that fades out) unless motion is off. Decoration only. */
-export function LiveDot({ tone = 'success', className = '' }: { tone?: 'success' | 'danger' | 'pending'; className?: string }) {
+export function LiveDot({ tone = 'success', className = '' }: { tone?: 'success' | 'danger' | 'pending' | 'idle'; className?: string }) {
   return <span aria-hidden data-tone={tone} className={`crm-home-live ${className}`} />
 }
 
 /** A block that rises in its turn: the `index`-th of its row waits a little longer. */
-export function Rise({ index = 0, className = '', style, children, ...rest }: {
-  index?: number; className?: string; style?: CSSProperties; children: ReactNode
-} & Record<`data-${string}`, string | undefined>) {
-  return <div {...rest} className={`animate-a-rise ${className}`} style={{ ...style, animationDelay: `${staggerDelay(index)}ms` }}>{children}</div>
+export function Rise({ index = 0, id, className = '', style, children }: {
+  index?: number; id?: string; className?: string; style?: CSSProperties; children: ReactNode
+}) {
+  return <div id={id} className={`animate-a-rise ${className}`} style={{ ...style, animationDelay: `${staggerDelay(index)}ms` }}>{children}</div>
 }
