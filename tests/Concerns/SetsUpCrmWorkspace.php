@@ -513,5 +513,10 @@ trait SetsUpCrmWorkspace
         if (! Schema::hasTable('crm_mail_connections')) {
             (require database_path('migrations/2026_12_05_120000_create_crm_mail_connections.php'))->up();
         }
+        // What the background capture keeps for the reply badges: read for every lead of a brand with a mailbox,
+        // whichever organisation it is (it was read for one organisation's one brand only).
+        if (! Schema::hasTable('crm_correspondence_syncs')) {
+            (require database_path('migrations/2026_11_25_210000_create_crm_correspondence_syncs.php'))->up();
+        }
     }
 }
