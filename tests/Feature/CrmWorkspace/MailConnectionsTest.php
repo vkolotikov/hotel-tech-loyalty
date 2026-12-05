@@ -129,6 +129,13 @@ class MailConnectionsTest extends TestCase
         // Nor can one organisation's manager name another's brand.
         $this->putJson($this->crmApi('mail-connection?brand_id=all&for_brand='.$theirBrand), ['mailbox' => null, 'is_active' => true])->assertNotFound();
         $this->actingAs($theirManager, 'sanctum')->getJson($this->crmApi('mail-connection?brand_id=all&for_brand='.$this->brandId))->assertNotFound();
+
+        // The row that was left behind is theirs to take away: that only narrows, and the bridge is asked nothing for it.
+        $asked = count($this->asked);
+        $this->putJson($settings, ['remove' => true])->assertOk()->assertJsonPath('can_connect', false)->assertJsonPath('connection', null);
+        $this->assertSame(0, DB::table('crm_mail_connections')->where('organization_id', $other->id)->count());
+        $this->assertSame(1, DB::table('crm_mail_connections')->where('organization_id', $this->org->id)->count());
+        $this->assertCount($asked, $this->asked);
     }
 
     public function test_two_brands_of_one_organisation_are_each_read_through_their_own_mailbox(): void
