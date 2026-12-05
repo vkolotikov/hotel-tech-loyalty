@@ -171,7 +171,22 @@ class KnowledgeService
      */
     public function forChatTraining(Builder $library, int $orgId): Collection
     {
-        $use = KnowledgeItem::usableFor($library, KnowledgeItem::USE_CHAT, null, VenueClock::today($orgId));
+        return $this->everyUsable($library, $orgId, KnowledgeItem::USE_CHAT);
+    }
+
+    /**
+     * Every answer of a library the caller scoped that a reader without a question and without a market may use,
+     * by the one rule: for its channel (KnowledgeItem::USE_ALL for a reader that serves them all, such as the
+     * Content planner) and inside its dates on the venue's day. No question is asked here, so there is nothing
+     * for an answer kept for some markets to be the last resort of: it is handed over after the others, with its
+     * markets in its title, and the reader sees whom it is for.
+     *
+     * @param Builder<KnowledgeItem> $library the caller's own scope, order and relations; consumed
+     * @return Collection<int, KnowledgeItem>
+     */
+    public function everyUsable(Builder $library, int $orgId, string $channel): Collection
+    {
+        $use = KnowledgeItem::usableFor($library, $channel, null, VenueClock::today($orgId));
         $items = $use['sure']->get();
 
         return $use['labelled'] ? $items->concat($this->relabelled($use['labelled']->get(), $use['markets']))->values() : $items;
@@ -391,6 +406,38 @@ class KnowledgeService
     }
 
     /**
+     * The answers of one set that the pooled search matches: those naming a model reference exactly, then the ranked ones.
+     *
+     * @param Builder<KnowledgeItem> $base left as it was: read through copies
+     * @param list<string> $ids
+     * @param list<string> $words
+     * @return Collection<int, KnowledgeItem>
+     */
+    private function salesMatches(Builder $base, array $ids, array $words, Brand $brand): Collection
+    {
+        $matched = $words ? $this->rankedItems(clone $base, $words, 12, $brand) : collect();
+        $exact = collect();
+        if ($ids) {
+            $candidates = (clone $base)->where(function ($q) use ($ids) {
+                foreach ($ids as $id) {
+                    $q->orWhereLike('question', "%{$id}%")->orWhereLike('answer', "%{$id}%")->orWhereJsonContains('keywords', $id);
+                }
+            })->orderByDesc('priority')->orderBy('id')->cursor();
+            foreach ($candidates as $item) {
+                $content = $item->question.' '.$item->answer.' '.implode(' ', $item->keywords ?? []);
+                if (array_any($ids, fn ($id) => $this->identifierHit($content, $id))) {
+                    $exact->push($item);
+                    if ($exact->count() >= 12) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $exact->concat($matched)->unique('id');
+    }
+
+    /**
      * Match exact model references first, then rank relevant brand answers and document passages.
      *
      * @param ?string $market the enquiry's market (EmailPricing::market), null when it is not known
@@ -412,45 +459,24 @@ class KnowledgeService
             }
         }
         $use = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_EMAIL, $market);
-        $found = function (Builder $base) use ($ids, $words, $brand): Collection {
-            $matched = $words ? $this->rankedItems(clone $base, $words, 12, $brand) : collect();
-            $exact = collect();
-            if ($ids) {
-                $candidates = (clone $base)->where(function ($q) use ($ids) {
-                    foreach ($ids as $id) {
-                        $q->orWhereLike('question', "%{$id}%")->orWhereLike('answer', "%{$id}%")->orWhereJsonContains('keywords', $id);
-                    }
-                })->orderByDesc('priority')->orderBy('id')->cursor();
-                foreach ($candidates as $item) {
-                    $content = $item->question.' '.$item->answer.' '.implode(' ', $item->keywords ?? []);
-                    if (array_any($ids, fn ($id) => $this->identifierHit($content, $id))) {
-                        $exact->push($item);
-                        if ($exact->count() >= 12) {
-                            break;
-                        }
-                    }
-                }
-            }
-
-            return $exact->concat($matched)->unique('id');
-        };
         $base = $this->salesItems($use['sure'], $brand, $query);
         // The answers that name markets, while this enquiry's is not known: only where nothing else matches.
         $others = $use['labelled'] ? $this->salesItems($use['labelled'], $brand, $query) : null;
-        $items = $found($base);
+        $items = $this->salesMatches($base, $ids, $words, $brand);
         if ($items->isEmpty() && $others) {
-            $items = $this->relabelled($found($others), $use['markets']);
+            $items = $this->salesMatches($others, $ids, $words, $brand);
         }
         if ($items->isEmpty() && ! $ids) {
             $items = $this->rankedItems($base, [], 4);
             if ($items->isEmpty() && $others) {
-                $items = $this->relabelled($this->rankedItems($others, [], 4), $use['markets']);
+                $items = $this->rankedItems($others, [], 4);
             }
         }
         $answers = [];
         $remaining = 22000;
         foreach ($items->take(12) as $item) {
-            $question = mb_substr((string) $item->question, 0, 500);
+            // One that names markets says so after its title, added once the title is cut: a long title never loses it.
+            $question = KnowledgeItem::labelled(mb_substr((string) $item->question, 0, 500), $use['markets'][$item->id] ?? []);
             $answer = mb_substr((string) $item->answer, 0, 4500);
             $length = mb_strlen($question) + mb_strlen($answer);
             if ($remaining < 1) {

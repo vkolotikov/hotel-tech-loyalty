@@ -209,6 +209,26 @@ class KnowledgeControlsTest extends TestCase
         $this->assertEqualsCanonicalizing([$london, $riga], array_column($input['brand_knowledge']['answers'], 'question'));
     }
 
+    public function test_a_title_as_long_as_the_column_still_says_whose_it_is(): void
+    {
+        // The pooled search cuts a title to the column's 500 characters: the markets are added after the cut.
+        $title = str_pad('How much is a private lecture in London', KnowledgeItem::QUESTION_LENGTH - 1, ', Leeds').'?';
+        $this->assertSame(KnowledgeItem::QUESTION_LENGTH, mb_strlen($title));
+        $this->answer($title, 'A private lecture costs £450.', ['markets' => json_encode(['GB', 'IE'])]);
+        $knowledge = app(KnowledgeService::class);
+        $brand = Brand::findOrFail($this->brandId);
+
+        foreach ([
+            $knowledge->forSales('How much is a private lecture?', $brand)['answers'][0]['question'],
+            $knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches('How much is a private lecture?'))['answers'][0]['question'],
+            $knowledge->searchRelevantItems('How much is a private lecture?', $this->org->id, 5, $this->brandId)->first()->question,
+        ] as $handed) {
+            $this->assertSame($title.' (for: GB, IE)', $handed);
+        }
+        // To the market itself it is an answer like any other, under its own title.
+        $this->assertSame($title, $knowledge->forSales('How much is a private lecture?', $brand, 'IE')['answers'][0]['question']);
+    }
+
     public function test_the_market_of_an_enquiry_is_the_customers_country_or_else_the_site_it_came_through(): void
     {
         $market = function (array $lead, array $guest = []): ?string {
@@ -411,9 +431,12 @@ class KnowledgeControlsTest extends TestCase
         ] as $refused) {
             $this->putJson("$api/$id", $refused)->assertStatus(422);
         }
-        // Neither required column takes "nothing": a null is refused before it reaches the table.
+        // Neither required column takes "nothing": a null or an emptied field is refused before it reaches the table.
         $this->putJson("$api/$id", ['use_in' => null])->assertStatus(422)->assertJsonValidationErrors('use_in');
         $this->putJson("$api/$id", ['always_in_emails' => null])->assertStatus(422)->assertJsonValidationErrors('always_in_emails');
+        $this->putJson("$api/$id", ['use_in' => ''])->assertStatus(422)->assertJsonValidationErrors('use_in');
+        $this->putJson("$api/$id", ['always_in_emails' => ''])->assertStatus(422)->assertJsonValidationErrors('always_in_emails');
+        $this->putJson("$api/$id", ['always_in_emails' => 'yes'])->assertStatus(422)->assertJsonValidationErrors('always_in_emails');
         $this->postJson($api, ['question' => 'Q', 'answer' => 'A', 'use_in' => null])->assertStatus(422);
         $this->postJson($api, ['question' => 'Q', 'answer' => 'A', 'always_in_emails' => null])->assertStatus(422);
         $this->assertSame(['Riga prices 2027', ...$kept], [$row()['question'], $row()['use_in'], (bool) $row()['always_in_emails'],
@@ -436,6 +459,34 @@ class KnowledgeControlsTest extends TestCase
         // A staff member reads the list and changes nothing (admin/knowledge: a manager's).
         $this->asStaffMember()->getJson($api)->assertOk();
         $this->asStaffMember()->putJson("$api/$id", ['use_in' => 'all'])->assertForbidden();
+
+        // A row whose controls contradict each other (written by hand, or before the form refused it) still takes
+        // what the full admin's page sends: a check between two controls is asked only of a request that names one.
+        DB::table('knowledge_items')->where('id', $id)->update(['always_in_emails' => true, 'valid_from' => '2026-12-10', 'valid_until' => '2026-12-01']);
+        $this->asManager()->putJson("$api/$id", ['question' => 'Renamed', 'answer' => 'Still here.', 'keywords' => [], 'priority' => 0, 'is_active' => true, 'category_id' => null])
+            ->assertOk()->assertJsonPath('question', 'Renamed')->assertJsonPath('use_in', 'chat')->assertJsonPath('always_in_emails', true);
+        $this->putJson("$api/$id", ['always_in_emails' => true])->assertStatus(422)->assertJsonValidationErrors('always_in_emails');
+        $this->putJson("$api/$id", ['valid_from' => '2026-12-11'])->assertStatus(422)->assertJsonValidationErrors('valid_until');
+    }
+
+    public function test_the_model_refuses_a_market_that_is_no_country_whoever_writes_it(): void
+    {
+        $item = new KnowledgeItem(['markets' => [' lv ', 'LV', 'gb']]);
+        $this->assertSame(['LV', 'GB'], $item->marketList());
+        $this->assertNull((new KnowledgeItem(['markets' => []]))->getAttributes()['markets']);
+        foreach ([['Latvia'], ['XK'], [42], [...array_slice(KnowledgeItem::MARKETS, 0, KnowledgeItem::MARKETS_MAX), 'ZW']] as $markets) {
+            try {
+                new KnowledgeItem(['markets' => $markets]);
+                $this->fail('A market that is no ISO 3166-1 code, or a forty-first one, was taken.');
+            } catch (\InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        // A day is a plain date whatever it is written from, and anything else is no day.
+        $dated = new KnowledgeItem(['valid_from' => CarbonImmutable::parse('2026-12-24 23:30:00', 'Europe/Riga'), 'valid_until' => '2026-12-31 00:00:00']);
+        $this->assertSame(['2026-12-24', '2026-12-31'], [$dated->valid_from, $dated->valid_until]);
+        $this->assertNull((new KnowledgeItem(['valid_from' => 'soon']))->valid_from);
+        $this->assertSame(['upcoming', 'current', 'current', 'expired'], array_map($dated->validityOn(...), ['2026-12-23', '2026-12-24', '2026-12-31', '2027-01-01']));
     }
 
     /** The live case: a UK and a Latvian price answer, each kept for its market, and two answers that hold everywhere. */

@@ -120,7 +120,8 @@ class KnowledgeItem extends Model
     {
         $answers->usableOn($channel, $day);
         $scoped = [];
-        foreach ((clone $answers)->whereNotNull($answers->qualifyColumn('markets'))->get(['id', 'markets']) as $row) {
+        // Only the two columns are read: whatever relations and order the reader asked for are its own business.
+        foreach ((clone $answers)->setEagerLoads([])->reorder()->whereNotNull($answers->qualifyColumn('markets'))->get(['id', 'markets']) as $row) {
             if ($codes = $row->marketList()) {
                 $scoped[(int) $row->id] = $codes;
             }

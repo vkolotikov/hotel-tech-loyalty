@@ -134,6 +134,24 @@ class FdsBuilderKnowledgeTest extends TestCase
         $this->assertSame('Customer-approved manual policy.', $manual->fresh()->answer);
     }
 
+    public function test_the_refresh_writes_answers_for_every_market_and_channel_and_keeps_what_a_manager_set_on_one(): void
+    {
+        $this->sync();
+        $managed = fn () => KnowledgeItem::withoutGlobalScopes()->where('source_key', 'like', FdsBuilderKnowledge::PREFIX.'%');
+        // The builder's rows carry none of the controls of 2026-12-05: every market, every channel, not pinned, no dates.
+        $this->assertGreaterThan(0, $managed()->count());
+        $this->assertSame(0, $managed()->where(fn ($q) => $q->whereNotNull('markets')->orWhere('use_in', '<>', KnowledgeItem::USE_ALL)
+            ->orWhere('always_in_emails', true)->orWhereNotNull('valid_from')->orWhereNotNull('valid_until'))->count());
+        // What a manager set on one of them is the manager's: a refresh that rewrites the row's prices keeps it.
+        $item = $managed()->where('source_key', 'fds-builder.metal.metal.standard')->sole();
+        $item->update(['markets' => ['GB', 'IE'], 'use_in' => KnowledgeItem::USE_EMAIL, 'valid_until' => '2027-06-30']);
+        $this->feeds['v2/config']['pricing']['anchors']['metal']['standard'][1][1] = 25900;
+        $this->assertSame(1, $this->sync()['changed']);
+        $item->refresh();
+        $this->assertStringContainsString('GBP 259.00', $item->answer);
+        $this->assertSame([['GB', 'IE'], KnowledgeItem::USE_EMAIL, '2027-06-30'], [$item->marketList(), $item->use_in, $item->valid_until]);
+    }
+
     public function test_invalid_feed_keeps_the_previous_complete_snapshot_until_expiry(): void
     {
         $this->sync();

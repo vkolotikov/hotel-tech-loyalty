@@ -159,16 +159,17 @@ class KnowledgeBaseController extends Controller
      * sent, so a form that does not know them (the full admin's) leaves them as they are.
      *
      * `use_in` and `always_in_emails` are required columns with a default: there is no "empty" for either, so a
-     * null is refused here with a sentence and never reaches the table (no `nullable`, and not in the model's
-     * REQUIRED). The markets and the two dates may be emptied: null is every market, and no first or last day.
+     * null or an empty text is refused here with a sentence and never reaches the table (`filled`, never
+     * `nullable`, and not in the model's REQUIRED: a choice of three and a switch are not fields a form empties).
+     * The markets and the two dates may be emptied: null is every market, and no first or last day.
      */
     private function controlRules(): array
     {
         return [
             'markets'          => 'nullable|array|max:' . KnowledgeItem::MARKETS_MAX,
             'markets.*'        => ['string', Rule::in(KnowledgeItem::MARKETS)],
-            'use_in'           => ['sometimes', 'string', Rule::in(KnowledgeItem::USE_IN)],
-            'always_in_emails' => 'sometimes|boolean',
+            'use_in'           => ['filled', 'string', Rule::in(KnowledgeItem::USE_IN)],
+            'always_in_emails' => 'filled|boolean',
             'valid_from'       => 'nullable|date_format:Y-m-d',
             'valid_until'      => 'nullable|date_format:Y-m-d',
         ];
@@ -193,16 +194,20 @@ class KnowledgeBaseController extends Controller
 
     /**
      * What one field cannot say alone, judged on the answer as it will be saved: the last day is not before the
-     * first, and an answer for the website's assistant alone is not also pinned to every email.
+     * first, and an answer for the website's assistant alone is not also pinned to every email. Each is asked
+     * only of a request that sends one of the two fields it is about, so a form that knows none of them (the
+     * full admin's) saves its own fields whatever the controls hold.
      */
     private function checkControls(array $validated, ?KnowledgeItem $item): void
     {
+        $sent = fn (string ...$keys) => array_intersect_key($validated, array_flip($keys)) !== [];
         $will = fn (string $key, mixed $new) => array_key_exists($key, $validated) ? $validated[$key] : ($item ? $item->{$key} : $new);
         [$from, $until] = [$will('valid_from', null), $will('valid_until', null)];
-        if ($from !== null && $until !== null && $until < $from) {
+        if ($sent('valid_from', 'valid_until') && $from !== null && $until !== null && $until < $from) {
             throw ValidationException::withMessages(['valid_until' => ['The last day cannot be before the first day.']]);
         }
-        if ($will('use_in', KnowledgeItem::USE_ALL) === KnowledgeItem::USE_CHAT && filter_var($will('always_in_emails', false), FILTER_VALIDATE_BOOLEAN)) {
+        if ($sent('use_in', 'always_in_emails') && $will('use_in', KnowledgeItem::USE_ALL) === KnowledgeItem::USE_CHAT
+            && filter_var($will('always_in_emails', false), FILTER_VALIDATE_BOOLEAN)) {
             throw ValidationException::withMessages(['always_in_emails' => ['An answer for the website chat only cannot be included in every email.']]);
         }
     }
