@@ -263,7 +263,7 @@ class EmailSettingsTest extends TestCase
     {
         $logged = [];
         Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
-            if (str_starts_with($event->message, 'CRM email effort refused')) {
+            if ($event->level === 'error' && str_starts_with($event->message, 'CRM email effort refused')) {
                 $logged[] = $event->context;
             }
         });
@@ -307,7 +307,7 @@ class EmailSettingsTest extends TestCase
     {
         $logged = 0;
         Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
-            $logged += (int) str_starts_with($event->message, 'CRM email effort refused');
+            $logged += (int) ($event->level === 'error' && str_starts_with($event->message, 'CRM email effort refused'));
         });
         $this->asManager()->putJson($this->crmApi('email-settings'), ['effort' => 'xhigh'])->assertOk();
 
@@ -334,7 +334,7 @@ class EmailSettingsTest extends TestCase
     {
         $logged = [];
         Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
-            if (str_starts_with($event->message, 'CRM email effort')) {
+            if ($event->level === 'error' && str_starts_with($event->message, 'CRM email effort')) {
                 $logged[] = [$event->message, $event->context];
             }
         });

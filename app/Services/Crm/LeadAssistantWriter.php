@@ -157,13 +157,15 @@ final class LeadAssistantWriter
                 // The brand's own effort never costs a draft: a request the provider refuses for it (HTTP 400, as a
                 // model answers an effort it does not take), or one whose thinking used up the output limit, is asked
                 // once more at the default effort, and said in one line. A refusal at the default effort is no
-                // setting's doing and fails as it did.
+                // setting's doing and fails as it did. The line is an error, not a warning: a log level of `error`
+                // (.env.example's, and CI's) drops a warning before it is written, and this one says that a brand's
+                // setting pays for a request it cannot have on every draft until somebody changes it.
                 if ($own && ($failed = $this->effortFailed($response, $effort)) !== null) {
                     $failed === 'refused'
-                        ? Log::warning('CRM email effort refused by the provider: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
+                        ? Log::error('CRM email effort refused by the provider: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
                             'model' => $model, 'effort' => $effort, 'provider_type' => $this->text($response->json('error.type'), 60),
                             'provider_code' => $this->text($response->json('error.code'), 60), 'provider_param' => $this->text($response->json('error.param'), 60)])
-                        : Log::warning('CRM email effort used up the output limit: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
+                        : Log::error('CRM email effort used up the output limit: asked again at the default effort', ['organization_id' => $org->id, 'brand_id' => $brand->id,
                             'model' => $model, 'effort' => $effort, 'max_output_tokens' => $tokens]);
                     // An answer cut off at the limit was still paid for.
                     $spent($response->json());
