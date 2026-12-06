@@ -1,1 +1,0 @@
-import{fr as e}from"./index-ChKZRXEE.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
