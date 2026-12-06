@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowRightLeft, BriefcaseBusiness, CheckSquare, ChevronDown, Globe2, History, LayoutDashboard, ListPlus, Mail, MessageCircle, MessagesSquare, Paperclip,
+  ArrowRightLeft, Ban, BriefcaseBusiness, CheckSquare, ChevronDown, CircleCheckBig, Globe2, History, LayoutDashboard, ListPlus, Mail, MessageCircle, MessagesSquare, Paperclip,
   MessageSquare, Pencil, Phone, Send, Sparkles, Trash2, Trophy, UserRound, Wand2, XCircle, type LucideIcon,
 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
@@ -23,6 +23,10 @@ import { RecordFrame, RecordPanel, type RecordHostProps, type RecordTab } from '
 import { useToast } from '../ui/Toast'
 import { WhatsAppHistory } from '../whatsapp/WhatsAppHistory'
 import { TaskForm } from '../tasks/TaskForm'
+import { CancelDealDialog } from '../deals/CancelDeal'
+import { dealActions, dealState } from '../deals/dealLogic'
+import { dealStateLabel } from '../deals/dealWords'
+import { useStep } from '../deals/useStep'
 import { DealTab } from './LeadDeal'
 import { LostDialog, WonDialog } from './LeadClose'
 import { LeadEditPanel } from './LeadFacts'
@@ -35,7 +39,7 @@ import { LeadTasks } from './LeadTasks'
 import { LeadTimeline, type ComposerSeed } from './LeadTimeline'
 import { contactLinks, priorityTone } from './listLogic'
 import { FreshChip, ReplyBadges, StagePill } from './parts'
-import { fullPagePath, headerActions, leadSections, leadTabs, tabShown, type LeadSection, type LeadTab } from './recordLogic'
+import { dealOf, fullPagePath, headerActions, leadSections, leadTabs, tabShown, type LeadSection, type LeadTab } from './recordLogic'
 import { useLeadActivities, useLeadChats, useLeadDetail, useLeadFiles } from './recordData'
 import { SendTemplate } from './SendTemplate'
 import type { LeadDetail, Stage } from './leadTypes'
@@ -112,6 +116,8 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   const [mailing, setMailing] = useState(false)
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const step = useStep()
   const [assistantMode, setAssistantMode] = useState<Mode>('reply')
   const [seed, setSeed] = useState<ComposerSeed | null>(null)
   const openAssistant = (mode: Mode) => { setAssistantMode(mode); onTab('assistant') }
@@ -122,6 +128,10 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   const name = leadName(lead, t('crm.common.no_name', 'No name'))
   const can = headerActions(kind, boot.staff.can.delete_records, lead.guest_id)
   const tone = priorityTone(lead.priority, settings.priorities)
+  // A won lead is a deal (owner 2026-12-06): its state beside the stage, Completed and Cancel in its "…".
+  const deal = kind === 'won' || lead.fulfillment_stage ? dealOf(lead) : null
+  const dealCan = deal ? dealActions(deal) : null
+  const dealNow = deal ? dealState(deal) : null
 
   const move = useMutation({
     mutationFn: (status: string) => send('put', `inquiries/${lead.id}`, { status }),
@@ -135,7 +145,8 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   }
 
   const tabs = leadTabs({
-    won: kind === 'won',
+    // A deal keeps its tab when its lead is marked lost after the win (Deals' Closed view opens it there).
+    won: deal !== null,
     chats: chats.data?.conversations?.length ?? 0,
     activities: activities.data?.meta.total,
     openTasks: lead.open_tasks?.length,
@@ -194,6 +205,8 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   const more: (MenuItem | 'divider')[] = [
     { key: 'edit', label: t('crm.leads.edit', 'Edit the lead'), icon: Pencil, onSelect: () => setEditing(true) },
     { key: 'task', label: t('crm.leads.task_add_short', 'Add a task'), icon: ListPlus, onSelect: () => setAddingTask(true) },
+    ...(dealCan?.complete ? [{ key: 'deal-complete', label: t('crm.deals.complete', 'Mark completed'), icon: CircleCheckBig, disabled: step.busy(lead.id), onSelect: () => step.set(lead.id, 'completed') }] : []),
+    ...(dealCan?.cancel ? [{ key: 'deal-cancel', label: t('crm.deals.cancel', 'Cancel the deal'), icon: Ban, onSelect: () => setCancelling(true) }] : []),
     ...(can.contact ? [{ key: 'contact', label: t('crm.leads.open_contact', 'Open the contact'), icon: UserRound, onSelect: () => records.open('contact', lead.guest_id as number) }] : []),
     'divider',
     { key: 'brief', label: t('crm.sales.modes.brief'), icon: Sparkles, onSelect: () => openAssistant('brief') },
@@ -211,6 +224,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
         badges={(
           <span className="flex flex-wrap items-center gap-1.5">
             <StagePill stage={stage} fallback={lead.status} />
+            {deal && dealNow !== 'active' && <Pill tone={dealNow === 'completed' ? 'success' : 'danger'}>{dealStateLabel(t, deal)}</Pill>}
             {lead.priority && tone && <Pill tone={tone}>{lead.priority}</Pill>}
             <FreshChip lead={lead} closed={kind !== 'open'} now={now} />
             <ReplyBadges status={lead.reply_status} onOpen={onTab} />
@@ -240,7 +254,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
             onBrief={() => openAssistant('brief')}
             onEdit={() => setEditing(true)} onDeal={() => onTab('deal')} />
         )}
-        {shown === 'deal' && <DealTab lead={lead} />}
+        {shown === 'deal' && <DealTab lead={lead} onAddTask={() => setAddingTask(true)} onTasks={() => onTab('tasks')} />}
         {shown === 'assistant' && (
           <LeadAssistantPanel leadId={lead.id} recipient={lead.guest?.email} mode={assistantMode} onMode={setAssistantMode} query={assistant}
             onEmails={() => onTab('emails')}
@@ -271,6 +285,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
       {deleting && <DeleteLead leadId={lead.id} name={name} back={back} onDeleted={onDeleted} onClose={() => setDeleting(false)} />}
       {mailing && <SendTemplate lead={lead} name={name} onClose={() => setMailing(false)} />}
       {editing && <LeadEditPanel lead={lead} onClose={() => setEditing(false)} />}
+      {cancelling && <CancelDealDialog dealId={lead.id} name={name} onClose={() => setCancelling(false)} />}
       {addingTask && <TaskForm task={null} inquiryId={lead.id} leadName={name} onClose={() => setAddingTask(false)} />}
     </>
   )

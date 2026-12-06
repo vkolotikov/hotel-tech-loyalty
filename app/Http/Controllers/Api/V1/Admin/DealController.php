@@ -33,6 +33,8 @@ class DealController extends Controller
         'in_production',
         'ready_to_ship',
         'completed',
+        // Called off after the win (owner 2026-12-06): the deal leaves the active list, the lead stays won.
+        'cancelled',
     ];
 
     public const PAYMENT_STATUSES = [
@@ -74,7 +76,9 @@ class DealController extends Controller
         $organization = Organization::findOrFail(app('current_organization_id'));
         $total = DealListQuery::active(clone $base)->count();
 
+        // A lead marked lost after its win is a cancelled deal, whatever step it had reached.
         $byStage = (clone $base)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'Lost'))
             ->whereNotNull('fulfillment_stage')
             ->selectRaw('fulfillment_stage, count(*) as cnt, coalesce(sum(total_value), 0) as total')
             ->groupBy('fulfillment_stage')
@@ -108,6 +112,9 @@ class DealController extends Controller
                 'valuation' => $valuation->summary((clone $base)->where('fulfillment_stage', 'ready_to_ship'), $organization),
             ],
             'completed_month'    => $figure($completedThisMonth),
+            // Since 2026-12-06: the deals that are over, and those called off (the CRM's Closed view).
+            'closed'             => ['count' => DealListQuery::closed(clone $base)->count()],
+            'cancelled'          => ['count' => DealListQuery::cancelled(clone $base)->count()],
         ]);
     }
 
@@ -198,8 +205,7 @@ class DealController extends Controller
         // (8 occurrences in Nightwatch). Grouping by the expression
         // itself sidesteps the ambiguity and works on every supported
         // engine.
-        $paymentRows = $base()
-            ->where(fn ($q) => $q->whereNull('fulfillment_stage')->orWhere('fulfillment_stage', '!=', 'completed'))
+        $paymentRows = DealListQuery::active($base())
             ->selectRaw("COALESCE(payment_status, 'unset') as status, COUNT(*) as cnt")
             ->groupBy(DB::raw("COALESCE(payment_status, 'unset')"))
             ->get()
@@ -233,8 +239,7 @@ class DealController extends Controller
             ]);
 
         // Stuck deals — open, with an overdue next_task_due
-        $stuckDeals = $base()
-            ->where(fn ($q) => $q->whereNull('fulfillment_stage')->orWhere('fulfillment_stage', '!=', 'completed'))
+        $stuckDeals = DealListQuery::active($base())
             ->where('next_task_completed', false)
             ->whereNotNull('next_task_due')
             ->where('next_task_due', '<', \App\Services\Appointments\VenueClock::today((int) app('current_organization_id')))
@@ -261,6 +266,7 @@ class DealController extends Controller
     {
         $validated = $request->validate([
             'stage' => 'required|string|in:' . implode(',', self::STAGES),
+            'note'  => 'nullable|string|max:1000',
         ]);
 
         $inquiry = DealListQuery::deals(Inquiry::withoutGlobalScope(\App\Scopes\BrandScope::class))->findOrFail($id);
@@ -278,13 +284,46 @@ class DealController extends Controller
             $inquiry->fulfillment_completed_at = null;
         }
 
-        $inquiry->save();
+        DB::transaction(function () use ($inquiry, $oldStage, $validated, $request) {
+            $inquiry->save();
+            $this->recordClosing($inquiry, $oldStage, $validated['note'] ?? null, $request->user()?->id);
+        });
 
         return response()->json([
             'success' => true,
             'fulfillment_stage' => $inquiry->fulfillment_stage,
             'fulfillment_started_at' => $inquiry->fulfillment_started_at,
             'fulfillment_completed_at' => $inquiry->fulfillment_completed_at,
+        ]);
+    }
+
+    /**
+     * A line on the lead's timeline when a deal is completed, cancelled or opened again from either (2026-12-06), with
+     * the person's note; a move between the working steps writes none, as before.
+     */
+    private function recordClosing(Inquiry $inquiry, ?string $from, ?string $note, ?int $userId): void
+    {
+        $to = $inquiry->fulfillment_stage;
+        $closed = DealListQuery::CLOSED_STAGES;
+        $kind = match (true) {
+            $to === 'cancelled' && $from !== 'cancelled' => 'deal_cancelled',
+            $to === 'completed' && $from !== 'completed' => 'deal_completed',
+            in_array($from, $closed, true) && ! in_array($to, $closed, true) => 'deal_reopened',
+            default => null,
+        };
+        if ($kind === null) return;
+        $subject = ['deal_cancelled' => 'Deal cancelled', 'deal_completed' => 'Deal completed', 'deal_reopened' => 'Deal reopened'][$kind];
+        \App\Models\Activity::create([
+            'organization_id' => $inquiry->organization_id,
+            'brand_id'    => $inquiry->brand_id,
+            'inquiry_id'  => $inquiry->id,
+            'guest_id'    => $inquiry->guest_id,
+            'type'        => 'status_change',
+            'subject'     => $subject,
+            'body'        => trim('Step: ' . ($from ?? '—') . ' → ' . $to . (filled($note) ? "\n\n" . trim((string) $note) : '')),
+            'created_by'  => $userId,
+            'occurred_at' => now(),
+            'metadata'    => ['kind' => $kind, 'from' => $from, 'to' => $to],
         ]);
     }
 

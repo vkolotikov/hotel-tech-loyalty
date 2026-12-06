@@ -10,7 +10,7 @@ import type { LeadRow } from '../leads/leadTypes'
  * owed and which columns show. The figures are the server's (`deals/kpis`).
  */
 
-/** A row of `GET deals`: the lead with its fulfilment and payment. */
+/** A row of `GET deals`: the lead with its fulfilment and payment (its `status` "Lost" once marked lost after the win). */
 export interface DealRow extends LeadRow {
   fulfillment_stage: string | null
   payment_status: string | null
@@ -37,17 +37,39 @@ export interface DealKpis {
   in_production: StageFigure
   ready_to_ship: StageFigure
   completed_month: StageFigure
+  /** Since 2026-12-06: the deals that are over (completed, cancelled, or the lead marked lost) and those called off. */
+  closed?: { count: number }
+  cancelled?: { count: number }
 }
 
+/** The steps a deal is walked through, in order, completed last. */
 export const FULFILMENT = ['payment_pending', 'design_needed', 'design_sent', 'in_production', 'ready_to_ship', 'completed'] as const
 export type Fulfilment = (typeof FULFILMENT)[number]
+/** The steps of a deal still being worked on (every step before completed). */
+export const WORKING = FULFILMENT.slice(0, -1) as readonly Fulfilment[]
+/** The step of a deal called off after the win (owner 2026-12-06); no step comes after it. */
+export const CANCELLED = 'cancelled'
 
 export const PAYMENTS = ['pending', 'invoice_sent', 'partial', 'paid', 'refunded'] as const
 export type Payment = (typeof PAYMENTS)[number]
 
-/** The quick filters (the full admin's Deals pills, with the Ready step the server filters too). */
-export const DEAL_FILTERS = ['all', ...FULFILMENT, 'overdue', 'high_value', 'active', 'unpaid', 'completed_month'] as const
+/**
+ * The quick filters. Owner 2026-12-06 ("when deal canceled or finished, dont show it in main screen, in main screen lets
+ * focus only on active deals"): the page opens on the active deals, its pills are the working steps; what is over is the
+ * Closed view — completed, cancelled (the step, or the lead marked lost after the win), and completed this month.
+ */
+export const DEAL_FILTERS = ['active', ...WORKING, 'overdue', 'high_value', 'unpaid', 'closed', 'completed', 'cancelled', 'completed_month'] as const
 export type DealFilter = (typeof DEAL_FILTERS)[number]
+
+/** The two views of the page: what is being worked on, and what is over. */
+export type DealScope = 'active' | 'closed'
+const CLOSED_FILTERS: readonly DealFilter[] = ['closed', 'completed', 'cancelled', 'completed_month']
+export const scopeOf = (filter: DealFilter): DealScope => (CLOSED_FILTERS.includes(filter) ? 'closed' : 'active')
+/** Each view's pills; the tiles' own filters (unpaid, completed this month) show as a pill only while chosen. */
+export function scopePills(scope: DealScope, current: DealFilter): DealFilter[] {
+  const pills: DealFilter[] = scope === 'active' ? ['active', ...WORKING, 'overdue', 'high_value'] : ['closed', 'completed', 'cancelled']
+  return pills.includes(current) || scopeOf(current) !== scope ? pills : [...pills, current]
+}
 
 export const DEAL_SORTS = ['due_date', 'amount', 'created'] as const
 export type DealSort = (typeof DEAL_SORTS)[number]
@@ -63,7 +85,7 @@ export interface DealView {
   owner: string
 }
 
-export const NO_DEAL_VIEW: DealView = { filter: 'all', sort: 'due_date', page: 1, q: '', payment: '', owner: '' }
+export const NO_DEAL_VIEW: DealView = { filter: 'active', sort: 'due_date', page: 1, q: '', payment: '', owner: '' }
 
 const read = (sp: URLSearchParams, key: string): string => sp.get(key) ?? ''
 
@@ -76,7 +98,8 @@ export function readDealView(sp: URLSearchParams): DealView {
   const sort = read(sp, 'sort') || read(sp, 'dsort')
   const page = Number(read(sp, 'page') || read(sp, 'dpage'))
   return {
-    filter: (DEAL_FILTERS as readonly string[]).includes(filter) ? (filter as DealFilter) : 'all',
+    // Before 2026-12-06 the page opened on every deal (`all`); it opens on the active ones now.
+    filter: (DEAL_FILTERS as readonly string[]).includes(filter) ? (filter as DealFilter) : 'active',
     sort: (DEAL_SORTS as readonly string[]).includes(sort) ? (sort as DealSort) : 'due_date',
     page: Number.isInteger(page) && page > 1 ? page : 1,
     q: read(sp, 'q'),
@@ -90,7 +113,7 @@ export function writeDealView(view: DealView, current: URLSearchParams = new URL
   const next = new URLSearchParams(current)
   for (const key of ['deal', 'dsort', 'dpage']) next.delete(key)
   const set = (key: string, value: string) => { if (value) next.set(key, value); else next.delete(key) }
-  set('filter', view.filter === 'all' ? '' : view.filter)
+  set('filter', view.filter === 'active' ? '' : view.filter)
   set('sort', view.sort === 'due_date' ? '' : view.sort)
   set('page', view.page > 1 ? String(view.page) : '')
   set('q', view.q.trim())
@@ -111,8 +134,9 @@ export function dealsQuery(filter: DealFilter, page: number, sort: DealSort = 'd
 
 function dealFilters(filter: DealFilter, sort: DealSort, extra: Partial<Pick<DealView, 'q' | 'payment' | 'owner'>>): Record<string, string> {
   const q: Record<string, string> = { sort }
-  if (isFulfilment(filter)) q.stage = filter
-  else if (filter !== 'all') q.focus = filter
+  // A working step is asked of the active deals only: a lead marked lost keeps the step it had reached.
+  if (filter === 'completed') q.stage = filter
+  else if (isFulfilment(filter)) { q.stage = filter; q.focus = 'active' } else q.focus = filter
   if (extra.q?.trim()) q.search = extra.q.trim()
   if (extra.payment) q.payment = extra.payment
   if (extra.owner) q.owner = extra.owner
@@ -135,17 +159,53 @@ export function filterCount(filter: DealFilter, kpis: DealKpis | null | undefine
   if (isFulfilment(filter) || filter === 'completed_month') return kpis[filter]?.count
   if (filter === 'active') return kpis.total
   if (filter === 'unpaid') return kpis.awaiting_payment?.count
+  if (filter === 'closed' || filter === 'cancelled') return kpis[filter]?.count
   return undefined
 }
 
-/** The next fulfilment step after the current one (the first for a deal that has none), none after completed. */
+/** Where a deal is: being worked on, completed, or cancelled (the step, or its lead marked lost after the win). */
+export type DealState = 'active' | 'completed' | 'cancelled'
+export function dealState(deal: Pick<DealRow, 'fulfillment_stage' | 'status'>): DealState {
+  if (deal.fulfillment_stage === CANCELLED || deal.status === 'Lost') return 'cancelled'
+  return deal.fulfillment_stage === 'completed' ? 'completed' : 'active'
+}
+
+/**
+ * What a deal's menus offer (the list's "…", the panel's actions), by its state: move on and the steps while active,
+ * complete and cancel while active, reopen once completed or cancelled — never a lead marked lost, which is the lead's
+ * own stage to change. Paid in full while a known value is not paid; the next step done while one is open.
+ */
+export function dealActions(deal: Pick<DealRow, 'fulfillment_stage' | 'status' | 'payment_status' | 'total_value'>): {
+  next: Fulfilment | null; complete: boolean; cancel: boolean; reopen: boolean; paidInFull: boolean; steps: boolean
+} {
+  const state = dealState(deal)
+  const lost = deal.status === 'Lost'
+  const next = state === 'active' ? nextFulfilment(deal.fulfillment_stage) : null
+  return {
+    next: next === 'completed' ? null : next,
+    complete: state === 'active',
+    cancel: state === 'active',
+    reopen: state !== 'active' && !lost,
+    paidInFull: state !== 'cancelled' && amount(deal.total_value) !== null && deal.payment_status !== 'paid',
+    steps: !lost,
+  }
+}
+
+/** `PATCH deals/{id}/stage` to call a deal off, with the person's reason when one is written (at most 1000 letters). */
+export function cancelBody(note: string): { stage: typeof CANCELLED; note?: string } {
+  const clean = note.trim().slice(0, 1000)
+  return clean ? { stage: CANCELLED, note: clean } : { stage: CANCELLED }
+}
+
+/** The next fulfilment step after the current one (the first for a deal that has none), none after completed or cancelled. */
 export function nextFulfilment(current: string | null | undefined): Fulfilment | null {
+  if (current === CANCELLED) return null
   if (!isFulfilment(current)) return FULFILMENT[0]
   const i = FULFILMENT.indexOf(current)
   return i < FULFILMENT.length - 1 ? FULFILMENT[i + 1] : null
 }
 
-/** How far a deal is: steps done of the five before completed (all five once completed). */
+/** How far a deal is: steps done of the five before completed (all five once completed; none for a cancelled one). */
 export function fulfilmentProgress(current: string | null | undefined): { done: number; total: number } {
   const total = FULFILMENT.length - 1
   if (current === 'completed') return { done: total, total }

@@ -416,6 +416,41 @@ class LeadsAndDealsTest extends TestCase
         $this->getJson($this->adminApi('deals?focus=active'))->assertOk()->assertJsonPath('total', 2);
     }
 
+    public function test_a_cancelled_or_lost_deal_leaves_the_active_list_and_its_figures(): void
+    {
+        // Owner 2026-12-06: "when deal canceled or finished, dont show it in main screen". A cancelled step and a lead
+        // marked lost after its win are both called off; completed is done; the three are the Closed view.
+        $working = $this->lead(['status' => 'Confirmed', 'fulfillment_stage' => 'in_production']);
+        $cancelled = $this->lead(['status' => 'Confirmed', 'fulfillment_stage' => 'in_production']);
+        $lost = $this->lead(['status' => 'Lost', 'fulfillment_stage' => 'design_needed', 'next_task_due' => '2026-11-01']);
+        $done = $this->lead(['status' => 'Confirmed', 'fulfillment_stage' => 'completed', 'fulfillment_completed_at' => now()]);
+        $this->asStaffMember()->patchJson($this->adminApi('deals/'.$cancelled.'/stage'), ['stage' => 'cancelled', 'note' => 'The client went elsewhere'])
+            ->assertOk()->assertJsonPath('fulfillment_stage', 'cancelled')->assertJsonPath('fulfillment_completed_at', null);
+
+        $ids = fn (string $query) => collect($this->getJson($this->adminApi('deals?'.$query))->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
+        $this->assertSame([$working], $ids('focus=active'));
+        $this->assertSame([$working], $ids('focus=active&stage=in_production'));
+        $this->assertSame([], $ids('focus=overdue'));
+        $this->assertSame(collect([$cancelled, $lost, $done])->sort()->values()->all(), $ids('focus=closed'));
+        $this->assertSame(collect([$cancelled, $lost])->sort()->values()->all(), $ids('focus=cancelled'));
+        $this->getJson($this->adminApi('deals/kpis'))->assertOk()->assertJsonPath('total', 1)->assertJsonPath('closed.count', 3)
+            ->assertJsonPath('cancelled.count', 2)->assertJsonPath('in_production.count', 1)->assertJsonPath('design_needed.count', 0)
+            ->assertJsonPath('awaiting_payment.count', 1);
+
+        // The lead's timeline says so, with the note; a step between the working ones writes nothing.
+        $line = DB::table('activities')->where('inquiry_id', $cancelled)->latest('id')->first();
+        $this->assertSame('Deal cancelled', $line->subject);
+        $this->assertStringContainsString('The client went elsewhere', $line->body);
+        $this->patchJson($this->adminApi('deals/'.$working.'/stage'), ['stage' => 'ready_to_ship'])->assertOk();
+        $this->assertSame(0, DB::table('activities')->where('inquiry_id', $working)->count());
+
+        // Opened again, it is active again.
+        $this->patchJson($this->adminApi('deals/'.$cancelled.'/stage'), ['stage' => 'design_needed'])->assertOk();
+        $this->assertSame('Deal reopened', DB::table('activities')->where('inquiry_id', $cancelled)->latest('id')->value('subject'));
+        $this->assertSame(collect([$working, $cancelled])->sort()->values()->all(), $ids('focus=active'));
+        $this->patchJson($this->adminApi('deals/'.$working.'/stage'), ['stage' => 'shipped'])->assertUnprocessable();
+    }
+
     public function test_due_now_export_uses_the_venue_day_and_ignores_finished_tasks(): void
     {
         $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-04 23:30:00 UTC'));

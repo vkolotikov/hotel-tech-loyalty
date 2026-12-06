@@ -93,7 +93,7 @@ export function NextCell({ lead, today, lang, onAdd }: { lead: LeadRow; today: s
   if (!next) {
     if (lead.next_task_completed && lead.next_task_type) return <span className="text-xs text-a-st-confirmed">{t('crm.leads.next_was_done', 'Done')}</span>
     return onAdd ? (
-      <button type="button" onClick={onAdd} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-a-text-2 hover:bg-a-surface-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent">
+      <button type="button" onClick={onAdd} className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium text-a-text-2 hover:bg-a-surface-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent">
         <Plus size={13} aria-hidden />{t('crm.leads.task_add_short', 'Add a task')}
       </button>
     ) : <span className="text-xs text-a-text-2">{t('crm.leads.no_next', 'No next step')}</span>

@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06c-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06d-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -633,6 +633,13 @@ or add the next dated one, at the end of a session.
   moves keeps its old address through `shell/setupMoves.ts`, and a link from elsewhere names its place through
   `businessLink()`. Every page is full width (`ui/Page`); a Set up page's sections are `SectionNav board` tiles whose
   state is the section's own cached read (colour `ui/setupFacts.ts`), never a figure of the page's own.
+- Deals, active and closed (owner 2026-12-06, "when deal canceled or finished, dont show it in main screen";
+  `docs/crm-workspace.md` "Deals: active and closed, tasks, cancelling"): which deal is active, closed or cancelled is
+  `Crm\DealListQuery::active()` / `closed()` / `cancelled()` only (a lead lost after its win counts as cancelled), for the
+  list, its figures and the analytics alike; a new deal figure or filter of working deals goes through `active()`. A deal
+  is called off by the step `cancelled` through `PATCH deals/{id}/stage` (with an optional `note`); completing, cancelling
+  and opening again write the lead's timeline line there, never in the workspace. The page opens on active deals; what a
+  deal allows is `dealActions()` / `dealState()` (pure). The full admin's Deals page stays as it is.
 
 ## Time-Planner-workspace code rules
 
