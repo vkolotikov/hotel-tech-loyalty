@@ -15,8 +15,7 @@ import { Card } from '../ui/Card'
 import { IconButton } from '../ui/IconButton'
 import { OpenValueTile } from '../ui/OpenValueTile'
 import { CountUp, GrowBar, LiveDot } from '../ui/motion'
-import { TONE_CHIP } from '../ui/tones'
-import { isLive, liveRows, stageBars, type LiveKey } from './homeLogic'
+import { hueAt, isLive, LIVE_HUE, liveRows, stageBars, type LiveKey } from './homeLogic'
 import { FIGURE, MODULE, ROW } from './parts'
 import { staggerDelay } from '../lib/motion'
 
@@ -50,7 +49,7 @@ export function LiveNow({ data, lang }: { data: Today; lang: string }) {
   }
 
   return (
-    <Card title={t('crm.today.live.title', 'Live now')} icon={Radio} tone={live ? 'success' : 'neutral'} padded={false} fill className={MODULE}
+    <Card title={t('crm.today.live.title', 'Live now')} icon={Radio} hue="green" padded={false} fill className={MODULE}
       hint={<span className="inline-flex items-center gap-1.5 align-middle"><LiveDot tone={live ? 'success' : 'idle'} />{live ? t('crm.today.live.on', 'Live') : t('crm.today.live.quiet', 'Quiet')}</span>}>
       {/* The rows share the card's height, so the card never ends in an empty half. */}
       <ul className="flex flex-1 flex-col divide-y divide-a-border overflow-hidden rounded-b-2xl">
@@ -58,8 +57,8 @@ export function LiveNow({ data, lang }: { data: Today; lang: string }) {
           const Icon = LIVE_ICON[row.key]
           return (
             <li key={row.key} className="flex min-h-[3.25rem] flex-1">
-              <Link to={row.to} data-live={row.key} className={ROW}>
-                <span aria-hidden className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${TONE_CHIP[row.tone]}`}><Icon size={15} /></span>
+              <Link to={row.to} data-live={row.key} data-hue={LIVE_HUE[row.key]} className={ROW}>
+                <span aria-hidden className="crm-home-chip grid h-8 w-8 shrink-0 place-items-center rounded-lg"><Icon size={15} /></span>
                 <span className="min-w-0 flex-1 truncate text-sm text-a-text">{labels[row.key]}</span>
                 <span className={`shrink-0 ${FIGURE} text-[20px] leading-none`}><CountUp value={row.count} format={n => count(n, lang)} /></span>
                 <ChevronRight size={15} aria-hidden className="shrink-0 text-a-text-2" />
@@ -85,7 +84,7 @@ export function PipelineCard({ data, lang, currency }: { data: Today; lang: stri
   const bars = pipeline ? stageBars(stageRows(pipeline)) : []
 
   return (
-    <Card title={t('crm.today.pipeline', 'Open pipeline')} icon={KanbanSquare} tone="success" fill className={MODULE}
+    <Card title={t('crm.today.pipeline', 'Open pipeline')} icon={KanbanSquare} hue="cyan" fill className={MODULE}
       hint={list.length > 1 && pipeline ? pipeline.name : undefined}
       action={<IconButton icon={ArrowRight} size="sm" label={t('crm.today.pipeline_open', 'Open the pipeline')} to="/crm/pipeline" />}>
       <div className="space-y-4">
@@ -95,9 +94,9 @@ export function PipelineCard({ data, lang, currency }: { data: Today; lang: stri
         {bars.length > 0 && (
           <ol aria-label={t('crm.today.stages', 'Leads by stage')} className="space-y-2">
             {bars.map((stage, i) => (
-              <li key={stage.id} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+              <li key={stage.id} data-hue={hueAt(i)} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
                 <span className="truncate text-a-text" title={stage.name}>{stage.name}</span>
-                <GrowBar pct={stage.share} tone={stage.count > 0 ? 'accent' : 'muted'} delay={staggerDelay(i, 80)} />
+                <GrowBar pct={stage.share} tone={stage.count > 0 ? 'hue' : 'muted'} delay={staggerDelay(i, 80)} />
                 <span className="min-w-6 text-right font-semibold tabular-nums text-a-text">{count(stage.count, lang)}</span>
               </li>
             ))}

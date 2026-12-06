@@ -60,6 +60,16 @@
     "chart": "{{name}}, un graphique. Les flèches du clavier lisent un jour.",
     "day": "Jour"
   },
+  "sources": {
+    "title": "Sources des leads",
+    "line": "D’où viennent les nouveaux leads de la période. « Autres » regroupe les petites sources et les leads sans source.",
+    "other": "Autres",
+    "empty": "Aucun nouveau lead sur la période"
+  },
+  "weekdays": {
+    "title": "Jours les plus actifs",
+    "line": "Nouveaux leads par jour de la semaine, sur les semaines entières de la période qui se terminent aujourd’hui."
+  },
   "highlight": {
     "title": "À retenir",
     "line": "Ce qui ressort en ce moment dans vos prospects, vos affaires et vos chats.",

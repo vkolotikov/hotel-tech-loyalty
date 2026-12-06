@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06b-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -612,7 +612,11 @@ or add the next dated one, at the end of a session.
   counts. The page lays itself out on its own width (`@container`, never `lg:`/`xl:`); its rules and keyframes are
   `crm/today/home.css` (`crm-home-*`, under `[data-crm]`); motion made in script asks `motionOk()` (`crm/lib/motion.ts`,
   `crm/ui/motion.tsx`) and a figure that counts up keeps the finished figure as its own text. "Since your last visit"
-  is the device's (`crm:home-seen`): nothing of it is stored on the server.
+  is the device's (`crm:home-seen`): nothing of it is stored on the server. Colour (owner 2026-12-06, "more colorful … more
+  icons, graphs, minimal copy"): seven hues in `home.css` (`--crm-hue-*`, a fill and an ink each, per theme) taken by
+  `data-hue` — which thing takes which is `homeLogic` (`KPI_HUE`, `LIVE_HUE`, `activityHue`, `hueAt`), never a colour
+  written in a component; `homeStyles.test.ts` decides a changed value. The ring of sources and the weekday columns
+  (`today/Graphs.tsx`) draw `crm/home`'s `sources` and `weekdays`.
 - Round 6, Settings (owner 2026-12-05, "design of settings and logic how details filled … full width"; the runbook's
   "Round 6: Settings and the business profile editor"): Settings is `<Page wide>` with each section's measure in
   `MEASURE` (never a table or an input stretched across a 2000-pixel screen); Business & email is four parts in

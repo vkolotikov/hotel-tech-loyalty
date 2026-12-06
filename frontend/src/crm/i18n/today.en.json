@@ -60,6 +60,16 @@
     "chart": "{{name}}, a chart. The arrow keys read a day.",
     "day": "Day"
   },
+  "sources": {
+    "title": "Lead sources",
+    "line": "Where the period’s new leads came from. “Other” holds the smaller sources and the leads that name none.",
+    "other": "Other",
+    "empty": "No new leads in the period"
+  },
+  "weekdays": {
+    "title": "Busiest days",
+    "line": "New leads by weekday, over the whole weeks of the period that end today."
+  },
   "highlight": {
     "title": "Highlights",
     "line": "What stands out in your leads, deals and chats right now.",

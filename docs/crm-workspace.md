@@ -991,6 +991,32 @@ bundles. An answer with a code the page has no words for is left out (`highlight
 `crm/lib/motion.test.ts`, `crm/today/homeStyles.test.ts`, `crm/today/TodayPage.test.tsx`; `crmLocales.test.ts` holds
 the five bundles together and `tokens.test.ts` the workspace's classes and paths.
 
+### Colour, two more graphs and less copy (owner 2026-12-06)
+
+The owner, looking at the live page: "can we try to make more colorful or animated home screen of crm, more icons,
+graphs, minimal copy".
+
+- **Seven hues** in `today/home.css` (`--crm-hue-<name>` a fill for a drawing, `--crm-hue-<name>-ink` for words: blue,
+  green, pink, amber, cyan, violet, rose, each for Light and Dark). An element names its hue with `data-hue` and what
+  is inside draws in it: a figure's tile (`crm-home-tile`: a wash of the hue, its border, a filled icon
+  `crm-home-icon`, its line), a row's chip (`crm-home-chip`), a bar (`GrowBar tone="hue"`), an arc, a column.
+  `Card`'s `hue` gives a module a filled icon and a line of its colour along the top. Which thing takes which hue is
+  `homeLogic` (`KPI_HUE`, `LIVE_HUE`, `activityHue`, `hueAt` for a list of like things); the chart's series take the
+  same hues (leads blue, won green, lost rose, chats cyan). `homeStyles.test.ts` holds every fill at 3:1 on a card,
+  the icon on it at 3:1, every ink at 4.5:1 on the surfaces, on its chip and on a tile's wash: change a value and the
+  test decides.
+- **Lead sources** and **Busiest days** (`today/Graphs.tsx`), from two new parts of `GET crm/home`: `sources`
+  (`total`, the five named sources with the most leads, `other` — the smaller ones and the leads that name none) and
+  `weekdays` (`counts` Monday first over `weeks` whole weeks ending today, `today`). The ring's arcs and the columns'
+  heights are a share of the server's counts (`sourceArcs`, `weekdayBars`); both are optional in the answer's type, so
+  a page that meets an older server draws an empty ring and no columns.
+- **Less copy**: the team's activity is one line a row, its kind said by a coloured icon (named for a pointer and a
+  screen reader); the two new cards say their sentence in the (i).
+- **Motion**: arcs are drawn in their turn (`crm-home-arc`), columns rise (`crm-home-col`), a tile's icon pops in and
+  tilts under the pointer; all of it elements' own animations, which the frame's rule stops for reduced motion.
+- **Layout**: from 62rem highlights, sources and weekdays share a row; from 94rem sources, weekdays and the chat's
+  week do, with the activity and the new leads below.
+
 ## Round 6: Settings and the business profile editor (owner 2026-12-05)
 
 The owner: "Improv design of settings and logic how details filled, make full width easier to understand for users,

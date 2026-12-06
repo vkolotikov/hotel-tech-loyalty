@@ -60,6 +60,16 @@
     "chart": "{{name}}, un gráfico. Las flechas del teclado leen un día.",
     "day": "Día"
   },
+  "sources": {
+    "title": "Origen de los leads",
+    "line": "De dónde llegaron los nuevos leads del periodo. «Otros» reúne los orígenes menores y los leads sin origen.",
+    "other": "Otros",
+    "empty": "No hay leads nuevos en el periodo"
+  },
+  "weekdays": {
+    "title": "Días más activos",
+    "line": "Leads nuevos por día de la semana, en las semanas completas del periodo que terminan hoy."
+  },
   "highlight": {
     "title": "Lo destacado",
     "line": "Lo que destaca ahora mismo en sus clientes potenciales, negocios y chats.",

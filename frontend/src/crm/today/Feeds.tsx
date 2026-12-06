@@ -15,8 +15,9 @@ import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { CountUp, Ring } from '../ui/motion'
 import { sourceLabel } from '../leads/leadWords'
-import { AllClear, Chip, FIGURE, Lines, MODULE, ROW, ShowAll, TEXT_LINK } from './parts'
+import { AllClear, FIGURE, Lines, MODULE, ROW, ShowAll, TEXT_LINK } from './parts'
 import { ACTIVITY_PER_PAGE, activityTarget, nextActivityPage, NOW_ROWS, type ActivityPage, type ActivityRow } from './todayLogic'
+import { activityHue } from './homeLogic'
 import { activityIcon, activityLabel } from './todayWords'
 
 /** The home screen's bottom row (round 6): the team's activity, the new leads, and the website chat's week. */
@@ -42,7 +43,7 @@ export function TeamActivity({ lang }: { lang: string }) {
   }
 
   return (
-    <Card title={t('crm.today.activity_title', 'Team activity')} icon={Activity} tone="accent" padded={false} fill className={MODULE}
+    <Card title={t('crm.today.activity_title', 'Team activity')} icon={Activity} hue="blue" padded={false} fill className={MODULE}
       hint={total > 0 ? count(total, lang) : undefined}>
       <div className={feed.data ? '' : 'p-4'}>
         <QueryState loading={feed.isLoading} error={feed.error} onRetry={() => { void feed.refetch() }} rows={3}>
@@ -54,21 +55,20 @@ export function TeamActivity({ lang }: { lang: string }) {
                   const to = where(row)
                   const what = row.subject ?? row.excerpt ?? activityLabel(t, row.type)
                   const about = row.lead?.name ?? row.contact?.name ?? null
+                  const Kind = activityIcon(row.type)
+                  // One line a row: the kind is its icon (named for a pointer and a screen reader), then who and what.
                   const body: ReactNode = (
                     <>
-                      <Chip icon={activityIcon(row.type)} tone="neutral" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-a-text">
-                          <span className="font-medium">{row.by?.name ?? t('crm.today.by_system', 'System')}</span>
-                          <span className="text-a-text-2"> · {activityLabel(t, row.type)}</span>
-                        </span>
-                        <span className="block truncate text-xs text-a-text-2">{[about, what].filter(Boolean).join(' — ')}</span>
+                      <span role="img" aria-label={activityLabel(t, row.type)} title={activityLabel(t, row.type)} className="crm-home-chip grid h-8 w-8 shrink-0 place-items-center rounded-lg"><Kind size={15} aria-hidden /></span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-a-text">
+                        <span className="font-medium">{row.by?.name ?? t('crm.today.by_system', 'System')}</span>
+                        <span className="text-a-text-2"> · {[about, what].filter(Boolean).join(' — ')}</span>
                       </span>
                       <span className="shrink-0 text-xs tabular-nums text-a-text-2">{timeAgo(row.occurred_at, lang)}</span>
                     </>
                   )
                   return (
-                    <li key={row.id} className="flex">
+                    <li key={row.id} data-hue={activityHue(row.type)} className="flex">
                       {to ? <Link to={to} className={ROW}>{body}</Link> : <div className={ROW.replace('hover:bg-a-surface-2', '')}>{body}</div>}
                     </li>
                   )
@@ -94,7 +94,7 @@ export function NewLeads({ data, lang, currency }: { data: Today; lang: string; 
   const records = useRecords()
   const rows = data.leads.new_list.slice(0, NOW_ROWS)
   return (
-    <Card title={t('crm.today.new_title', 'New leads')} icon={UserPlus} tone="accent" padded={false} hint={t('crm.today.last_24h_short', '24 h')} fill className={MODULE}
+    <Card title={t('crm.today.new_title', 'New leads')} icon={UserPlus} hue="green" padded={false} hint={t('crm.today.last_24h_short', '24 h')} fill className={MODULE}
       action={<IconButton icon={ArrowRight} size="sm" label={t('crm.today.all_leads', 'All leads')} to="/crm/leads" />}>
       {rows.length === 0
         ? (
@@ -129,7 +129,7 @@ export function ChatWeek({ data, lang }: { data: Today; lang: string }) {
   const share = aiShare === null ? '—' : `${aiShare} %`
   const hint = t('crm.today.week_hint', 'Chats the assistant closed with nobody from your team stepping in.')
   return (
-    <Card title={t('crm.today.week_title', 'The website chat this week')} icon={MessageCircle} tone="ai" fill className={MODULE}
+    <Card title={t('crm.today.week_title', 'The website chat this week')} icon={MessageCircle} hue="violet" fill className={MODULE}
       action={<IconButton icon={BarChart3} size="sm" label={t('crm.today.week_more', 'Insights')} to="/crm/insights?days=7" />}>
       <div className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-3">
         <div className="flex items-center gap-3" title={hint}>
@@ -139,11 +139,11 @@ export function ChatWeek({ data, lang }: { data: Today; lang: string }) {
           <p className="max-w-[9rem] text-xs font-medium leading-snug crm-ai-text">{t('crm.today.week_ai', 'Closed by the AI')}</p>
         </div>
         <dl className="grid min-w-[10rem] flex-1 grid-cols-2 gap-2">
-          <div className="min-w-0 rounded-xl bg-a-surface-2 px-3 py-2">
+          <div data-hue="cyan" className="crm-home-tile min-w-0 rounded-xl border px-3 py-2">
             <dt className="text-xs leading-tight text-a-text-2">{t('crm.today.week_chats', 'Conversations')}</dt>
             <dd className={`${FIGURE} text-[24px] leading-tight`}><CountUp value={data.week.conversations} format={n => count(n, lang)} /></dd>
           </div>
-          <div className="min-w-0 rounded-xl bg-a-surface-2 px-3 py-2">
+          <div data-hue="blue" className="crm-home-tile min-w-0 rounded-xl border px-3 py-2">
             <dt className="text-xs leading-tight text-a-text-2">{t('crm.today.week_leads', 'Leads from chat')}</dt>
             <dd className={`${FIGURE} text-[24px] leading-tight`}><CountUp value={data.week.leads_from_chat} format={n => count(n, lang)} /></dd>
           </div>

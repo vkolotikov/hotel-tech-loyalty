@@ -60,7 +60,7 @@ export function Ring({ value, size = 72, stroke = 7, label, tone = 'accent', chi
   )
 }
 
-const BAR_TONE = { accent: 'crm-home-bar-accent', ai: 'crm-home-bar-ai', success: 'crm-home-bar-success', danger: 'crm-home-bar-danger', muted: 'crm-home-bar-muted' } as const
+const BAR_TONE = { accent: 'crm-home-bar-accent', ai: 'crm-home-bar-ai', success: 'crm-home-bar-success', danger: 'crm-home-bar-danger', muted: 'crm-home-bar-muted', hue: 'crm-home-bar-hue' } as const
 export type BarTone = keyof typeof BAR_TONE
 
 /** A track with its fill growing from nothing to `pct` per cent. Decoration: the figure is said in words beside it. */
