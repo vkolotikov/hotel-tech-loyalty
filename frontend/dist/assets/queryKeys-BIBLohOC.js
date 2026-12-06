@@ -1,0 +1,1 @@
+var e=[`crm`,`settings`,`pipelines`],t=[`crm`,`settings`,`custom-fields`],n=[`crm`,`settings`,`canned`],r=[`crm`,`settings`,`lead-forms`];export{e as i,t as n,r,n as t};

@@ -1,0 +1,1 @@
+import{fr as e}from"./index-C34V7Y5a.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
