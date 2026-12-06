@@ -14,7 +14,7 @@ import type { Home, Today } from '../lib/types'
 import { useRecords } from '../lib/useRecords'
 import { Ring } from '../ui/motion'
 import { TONE_CHIP, type Tone } from '../ui/tones'
-import { dayChips, dayRing, heroClock, sinceLine, type DayChip } from './homeLogic'
+import { clockZone, dayChips, dayRing, heroClock, sinceLine, type DayChip } from './homeLogic'
 import { firstName, greetingOf, venueClock, type NeedTab } from './todayLogic'
 
 const CHIP_ICON: Record<NeedTab, LucideIcon> = { chats: MessageCircle, follow_ups: CalendarClock, tasks: CheckSquare }
@@ -22,25 +22,28 @@ const CHIP_TONE: Record<DayChip['tone'], Tone> = { clear: 'success', pending: 'p
 const PILL = 'inline-flex min-h-10 items-center gap-2 rounded-full border border-a-border bg-a-surface px-3 text-sm font-semibold text-a-text shadow-a-sm transition-colors hover:bg-a-surface-2 focus-visible:outline-2 focus-visible:outline-a-accent'
 
 /**
- * The home screen's first panel (round 6, owner 2026-12-05): the venue's day and a clock that ticks in its zone, good
+ * The home screen's first panel (round 6, owner 2026-12-05): the venue's day and a clock that ticks in the pulse's zone
+ * (`clockZone`: the place's own for a venue that named none, the bootstrap's until the pulse answers), good
  * morning by that clock, what came in since the last visit, the state of the day as chips that open their tab of
  * "Needs you now", the ring of your own day, and the ways to add. Behind it a slow aurora of the accent and the AI's
  * violet (still for a device that asked for less motion). The counts are CrmToday's and CrmHome's; the place and the
  * weather are the pulse's, and the panel stands without them.
  */
-export function Hero({ today, todayLoading, home, homeLoading, pulse, onNeed }: {
+export function Hero({ today, todayLoading, home, homeLoading, pulse, pulseLoading = false, onNeed }: {
   today: Today | undefined
   todayLoading: boolean
   home: Home | undefined
   homeLoading: boolean
   pulse: Pulse | undefined
+  /** The pulse is being asked and has never answered or failed: the clock waits for its zone rather than show another's time first. */
+  pulseLoading?: boolean
   onNeed: (tab: NeedTab) => void
 }) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const records = useRecords()
   const lang = i18n.language
-  const zone = boot.venue.timezone
+  const zone = clockZone(pulse, boot.venue.timezone)
   const now = useNow(1000)
   const clock = heroClock(now, zone, lang)
   // A phone greets without the name and leaves adding to the frame's New button, so the greeting is never cut.
@@ -114,11 +117,15 @@ export function Hero({ today, todayLoading, home, homeLoading, pulse, onNeed }: 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 @[58rem]:flex-nowrap @[58rem]:gap-8">
           <YourDay home={home} loading={homeLoading} />
           <div className="min-w-0">
-            <p className="flex items-baseline gap-1.5 font-a-display leading-none text-a-text">
-              <span className="sr-only">{t('crm.today.clock_label', 'The time now: {{time}}', { time: clock.time })}</span>
-              <span aria-hidden className="text-[44px] tabular-nums @[58rem]:text-[60px]">{clock.time}</span>
-              <span aria-hidden key={clock.seconds} className="crm-home-tick crm-home-soft text-[18px] tabular-nums @[58rem]:text-[20px]">{clock.seconds}</span>
-            </p>
+            {pulseLoading && !pulse
+              ? <Skeleton className="h-[44px] w-44 rounded-xl @[58rem]:h-[60px] @[58rem]:w-60" />
+              : (
+                <p className="flex items-baseline gap-1.5 font-a-display leading-none text-a-text">
+                  <span className="sr-only">{t('crm.today.clock_label', 'The time now: {{time}}', { time: clock.time })}</span>
+                  <span aria-hidden className="text-[44px] tabular-nums @[58rem]:text-[60px]">{clock.time}</span>
+                  <span aria-hidden key={clock.seconds} className="crm-home-tick crm-home-soft text-[18px] tabular-nums @[58rem]:text-[20px]">{clock.seconds}</span>
+                </p>
+              )}
             <Place pulse={pulse} zone={zone} />
           </div>
         </div>

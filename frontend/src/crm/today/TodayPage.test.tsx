@@ -187,10 +187,34 @@ describe('Today, rendered', () => {
     expect(html).toContain('Add a lead')
     expect(html).toContain('Add a task')
     expect(html).toContain('href="/crm/team"')
-    expect(html).toContain('The time now')
-    // Riga, from the venue's zone, until the pulse names the place.
+    // The clock waits for the pulse's zone (its own case below); the place is the venue's zone's city until then.
+    expect(html).not.toContain('The time now')
     expect(html).toContain('Riga')
     expect(html).not.toContain('href="#')
+  })
+
+  it('reads the hero’s clock and day in the pulse’s zone once the pulse is known', () => {
+    // A venue that named no zone (the bootstrap's UTC) whose place is thirteen hours ahead: on its side of midnight.
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T11:30:00Z'))
+    try {
+      const unnamed = { ...boot(), venue: { ...boot().venue, timezone: 'UTC' } }
+      // A pulse that could not be read: the bootstrap's zone, and the page stands.
+      const failed = render(<TodayPage />, qc => {
+        seeded(qc)
+        qc.getQueryCache().build(qc, { queryKey: ['crm', 'pulse'] }).setState({ status: 'error', error: new Error('down'), errorUpdateCount: 1, fetchStatus: 'idle' })
+      }, unnamed)
+      expect(failed).toContain('The time now: 11:30')
+      expect(failed).toContain('Saturday 5 December')
+      const pulse = { timezone: 'Pacific/Auckland', timezone_source: 'place', now: '2026-12-06T00:30:00+13:00', today: '2026-12-06', place: { name: 'Auckland', country: 'NZ', source: 'location' }, weather: null }
+      const after = render(<TodayPage />, qc => { seeded(qc); qc.setQueryData(['crm', 'pulse'], pulse) }, unnamed)
+      expect(after).toContain('The time now: 00:30')
+      expect(after).toContain('Sunday 6 December')
+      expect(after).toContain('Auckland')
+      expect(after).not.toContain('The time now: 11:30')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows your own day as a ring and what came in since the last visit', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Home, OpenLeadValue, Today } from '../lib/types'
 import {
-  areaPath, averageWord, axisDays, curvePath, dayChips, dayRing, figureSize, heroClock, highlightsOf, highlightTo, isLive, isoWeekdayName, keyIndex, kpiTiles, liveRows, momentumLines,
+  areaPath, averageWord, axisDays, clockZone, curvePath, dayChips, dayRing, figureSize, heroClock, highlightsOf, highlightTo, isLive, isoWeekdayName, keyIndex, kpiTiles, liveRows, momentumLines,
   momentumTabOf, nearestIndex, plot, readSeen, rotates, saidAsNotLoaded, scaleOf, sinceLine, stageBars, turn, usualWord, valueChange, visit,
 } from './homeLogic'
 
@@ -87,6 +87,17 @@ describe('the hero', () => {
     const clock = heroClock(new Date('2026-12-05T22:30:07Z'), 'Europe/Riga', 'en-GB')
     expect(clock).toEqual({ time: '00:30', seconds: '07', date: 'Sunday 6 December' })
     expect(heroClock(new Date('2026-12-05T22:30:07Z'), 'Nowhere/Else', 'en-GB').seconds).toBe('07')
+  })
+
+  it('ticks in the pulse’s zone, so the place never stands beside another zone’s time', () => {
+    // A venue that named no zone: the bootstrap says UTC, the pulse reads the clock by its place.
+    expect(clockZone({ timezone: 'Europe/Riga' }, 'UTC')).toBe('Europe/Riga')
+    // Until the pulse answers, and when it cannot: the bootstrap's.
+    expect(clockZone(undefined, 'UTC')).toBe('UTC')
+    expect(clockZone({ timezone: null }, 'Europe/London')).toBe('Europe/London')
+    expect(clockZone({ timezone: '' }, 'Europe/London')).toBe('Europe/London')
+    // A venue that named its zone gets the same from both.
+    expect(clockZone({ timezone: 'Europe/London' }, 'Europe/London')).toBe('Europe/London')
   })
 })
 
