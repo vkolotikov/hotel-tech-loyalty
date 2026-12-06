@@ -1,6 +1,6 @@
 import { api } from '../../lib/api'
 import { brandParam } from './brand'
-import type { Bootstrap, BotGap, SetupProgress, Today } from './types'
+import type { Bootstrap, BotGap, Home, SetupProgress, Today } from './types'
 import type { Pulse } from '../../lib/venuePulse'
 
 /**
@@ -115,6 +115,8 @@ export function send<T>(method: 'post' | 'put' | 'patch' | 'delete', path: strin
 export const crmApi = {
   bootstrap: () => api.get<Bootstrap>(crmUrl('crm/bootstrap')).then(r => r.data),
   today: () => get<Today>('crm/today'),
+  /** The home screen's figures for a period of 7, 30 or 90 days, and what came in after `since` (an ISO instant). */
+  home: (days: number, since?: string | null) => get<Home>(`crm/home${params({ days, since })}`),
   /** The venue's clock, place and weather (VenuePulse), for Today's card. */
   pulse: () => get<Pulse>('crm/pulse'),
   start: () => get<SetupProgress>('crm/start'),

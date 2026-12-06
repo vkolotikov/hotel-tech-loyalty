@@ -11,6 +11,7 @@ use App\Models\Task;
 use App\Services\AiUsageService;
 use App\Services\Appointments\VenueClock;
 use App\Services\Crm\CrmAccess;
+use App\Services\Crm\CrmHome;
 use App\Services\Crm\CrmSetupProgress;
 use App\Services\Crm\CrmToday;
 use App\Services\Crm\TeamCustomers;
@@ -98,6 +99,20 @@ class WorkspaceController extends Controller
     public function today(Request $request, CrmToday $today): JsonResponse
     {
         return response()->json($today->for((int) $request->attributes->get('workspace_org')->id, $request->user()));
+    }
+
+    /**
+     * The home screen's figures (CrmHome, 2026-12-05): a period of 7, 30 or 90 days (30 unless named), and what came in
+     * after `since` when the request names an instant. A `since` that is no instant is ignored, never refused.
+     */
+    public function home(Request $request, CrmHome $home): JsonResponse
+    {
+        $args = $request->validate(['days' => 'sometimes|integer|in:7,30,90']);
+        $since = $request->query('since');
+
+        return response()->json($home->for($request->attributes->get('workspace_org'), $request->user(),
+            (int) ($args['days'] ?? CrmHome::DEFAULT_DAYS), is_string($since) ? $since : null))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function start(Request $request, CrmSetupProgress $setup): JsonResponse
