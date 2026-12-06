@@ -139,7 +139,8 @@
       "contact": "A rule carries no address, link or phone number.",
       "full": "The list is full. Remove a rule before adding another.",
       "known": "This rule is already in the list."
-    }
+    },
+    "part": "What the writer learned"
   },
   "email_settings": {
     "title": "Email assistant",
@@ -148,7 +149,6 @@
     "all_default": "Default settings",
     "read_only": "A manager can change these settings.",
     "saved": "Email assistant settings saved",
-    "discard": "Discard changes",
     "default_mark": "{{name}} · default",
     "groups": {
       "model": "Model",
@@ -239,6 +239,30 @@
       "terms": "A setting says how to write. Payment and cancellation terms belong in the business profile.",
       "phrase_known": "This phrase is already in the list.",
       "phrase_full": "The list is full. Remove a phrase before adding another."
+    },
+    "default_badge": "Default",
+    "reset": "Reset to defaults",
+    "length_hint": {
+      "as_instructed": "No fixed length: the task and your email instructions decide.",
+      "brief": "Short and direct. Never more than {{to}} words.",
+      "standard": "A full answer with its next step. Never more than {{to}} words.",
+      "detailed": "Room for a proposal or several questions. Never more than {{to}} words."
+    },
+    "formality_hint": {
+      "as_customer": "Follows the customer’s own tone.",
+      "formal": "Full sentences, no colloquial words, the polite form of address.",
+      "neutral": "Businesslike: neither stiff nor chatty.",
+      "friendly": "Warm and personal, still professional."
+    },
+    "greeting_hint": {
+      "as_customer": "Follows how the customer addresses you.",
+      "first_name": "“Hello Anna,” With no first name on record, no name.",
+      "title_surname": "“Dear Ms Smith,” A title is never guessed."
+    },
+    "price_policy_hint": {
+      "state_supported": "Amounts from an approved quote, a manager’s comment, what you already quoted this customer, or your current answers, terms and documents.",
+      "link_only": "No list price: the email points to your price page or list. A quote, a manager’s comment and what you already quoted still count.",
+      "manager_only": "No amount unless an approved quote or a manager’s comment gives it: the email says the price follows."
     }
   },
   "quote": {
@@ -258,18 +282,12 @@
     "remove": "Remove quote"
   },
   "profile": {
-    "title": "Our business",
-    "caption": "Add the business details the AI should use. Empty fields can use this brand’s Content Planner data.",
+    "title": "Business profile",
+    "caption": "The AI reads this profile when it drafts emails, briefs, proposals and strategies for this brand. A field left empty uses the brand’s Content Planner text where there is one.",
     "read_only": "A manager can update these business details.",
     "planner": "Content Planner",
-    "crm_value": "CRM override",
-    "view_planner": "View Content Planner value",
     "saved": "Business profile saved",
     "changed": "The profile changed. Reload the latest version before saving.",
-    "groups": {
-      "business": "Business identity",
-      "selling": "Services and sales"
-    },
     "fields": {
       "name": "Business name",
       "website": "Website",
@@ -287,7 +305,54 @@
       "goal": "Shared conversation goal",
       "email_instructions": "Email writing instructions",
       "next_step": "Preferred next step"
-    }
+    },
+    "state": {
+      "edited": "Edited, not saved",
+      "filled": "Filled in",
+      "planner": "From Content Planner",
+      "brand": "From the brand’s own details",
+      "empty": "Empty"
+    },
+    "state_short": {
+      "edited": "Not saved",
+      "brand": "Brand details"
+    },
+    "refused": "This value was not accepted. Check it and save again.",
+    "share": "Also tell the website chat",
+    "share_tip": "When on, the website chat’s assistant may tell visitors this fact. The choice is saved with the profile.",
+    "dismiss": "Dismiss",
+    "dismiss_field": "Dismiss the suggestion for {{field}}",
+    "use_it": "Use",
+    "suggestion_show": "Show the AI suggestion for {{field}}",
+    "suggestion_hide": "Hide the AI suggestion for {{field}}",
+    "suggestions_tip": "Found by Fill with AI. A suggestion never changes a field by itself: use it, or dismiss it. A dismissed suggestion is gone for the whole team.",
+    "fill_ai": "Fill with AI",
+    "capturing_line": "You can keep editing. Suggestions will appear under their fields.",
+    "open_sources": "Open the sources",
+    "sources_line": "Choose what the AI may read. It suggests a value for each field it finds something for. Nothing changes until you use a suggestion and save.",
+    "show_all": "Show all fields",
+    "dismiss_all": "Dismiss all",
+    "dismiss_all_title": "Dismiss all suggestions?",
+    "dismiss_all_body": "Every waiting suggestion ({{n}}) is set aside for the whole team. What is saved in the profile stays as it is.",
+    "use": {
+      "name": "How the AI names your business in everything it writes. Fill with AI also searches the web for this name.",
+      "website": "Your public site. Fill with AI can read it, and the AI knows it as your address.",
+      "overview": "The AI’s picture of what your business is. It grounds briefs, proposals and email drafts; the Time Planner’s AI reads it too.",
+      "values": "What you stand for. The AI draws on it when it presents your business.",
+      "usp": "Why customers choose you. The AI uses it to say why a customer should.",
+      "audiences": "Who you sell to. The AI fits briefs and strategies to these customers; the Time Planner’s AI reads it too.",
+      "markets": "Where you sell and deliver. Part of what the AI knows about your business; the Time Planner’s AI reads it too.",
+      "positioning": "How you differ from the alternatives. The AI uses it in proposals and strategies.",
+      "offerings": "What you sell. The AI describes your products and services from this in emails and proposals; the Time Planner’s AI reads it too.",
+      "proof": "Results, clients and case studies the AI may refer to in proposals and replies.",
+      "terms": "Prices, minimums, payment and delivery terms. A price or a term in an email draft passes the server’s check when this text supports it; the Time Planner’s AI reads it too.",
+      "voice": "How you sound. Email drafts follow it, after your email writing instructions.",
+      "guidelines": "What may and may not be claimed when selling. Email drafts follow it, after your email writing instructions.",
+      "next_step": "What you usually ask a customer to do next. An email draft ends with it when it fits.",
+      "goal": "What a good customer conversation should achieve. Shared with the website chat’s assistant; email drafts steer their closing step towards it.",
+      "email_instructions": "Your first rule for email drafts: length, greeting, layout. It wins over the writer’s defaults and over the email assistant’s settings."
+    },
+    "first_empty": "First empty field"
   },
   "errors": {
     "draft_revision_failed": "The revision still needs verification. Your previous draft is available.",

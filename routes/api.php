@@ -1694,6 +1694,7 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::get('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture']);
                 Route::post('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture'])
                     ->middleware('throttle:8,15,crm-sales-capture');
+                Route::delete('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture']);
                 Route::match(['get', 'put'], 'leads/{inquiry}/assistant', \App\Http\Controllers\Api\V1\Admin\Crm\LeadAssistantController::class)
                     ->whereNumber('inquiry');
                 Route::post('leads/{inquiry}/assistant', \App\Http\Controllers\Api\V1\Admin\Crm\LeadAssistantController::class)
@@ -1713,6 +1714,8 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
                 Route::get('bootstrap', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'bootstrap']);
                 Route::get('pulse', [\App\Http\Controllers\Api\V1\Admin\PulseController::class, 'show']);
                 Route::get('today', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'today']);
+                // The home screen's period figures, the asker's day and the highlights (CrmHome, 2026-12-05); reads only.
+                Route::get('home', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'home']);
                 Route::get('team-day-plan', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'teamDayPlan']);
                 Route::get('team-dashboard', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'teamDashboard']);
                 Route::get('team-customers', [\App\Http\Controllers\Api\V1\Admin\Crm\WorkspaceController::class, 'teamCustomers']);

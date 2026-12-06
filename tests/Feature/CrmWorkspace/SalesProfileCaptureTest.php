@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\Concerns\SetsUpCrmWorkspace;
 use Tests\TestCase;
 
@@ -210,6 +211,62 @@ class SalesProfileCaptureTest extends TestCase
         $this->app->call([Queue::pushed(CaptureSalesProfile::class)->last(), 'handle']);
         $this->assertDatabaseHas('crm_sales_profile_captures', ['brand_id' => $this->brandId, 'status' => 'failed', 'input' => null]);
         Http::assertNothingSent();
+    }
+
+    public function test_a_manager_sets_a_suggestion_aside_for_everyone_and_only_of_the_run_they_saw(): void
+    {
+        $run = $this->finishedCapture(['terms' => 'A custom sample costs 80', 'usp' => 'Fast production']);
+        $this->asStaffMember()->deleteJson($this->path(), ['capture_id' => $run, 'field' => 'terms'])->assertForbidden();
+
+        // Another run's id touches nothing: a newer capture keeps what it found.
+        $this->asManager()->deleteJson($this->path(), ['capture_id' => (string) Str::uuid(), 'field' => 'terms'])->assertOk()
+            ->assertJsonPath('capture.fields.terms.value', 'A custom sample costs 80');
+        $this->deleteJson($this->path(), ['capture_id' => $run, 'field' => 'revision'])->assertUnprocessable()->assertJsonValidationErrors('field');
+        $this->deleteJson($this->path(), ['field' => 'terms'])->assertUnprocessable()->assertJsonValidationErrors('capture_id');
+
+        $this->deleteJson($this->path(), ['capture_id' => $run, 'field' => 'terms'])->assertOk()
+            ->assertJsonMissingPath('capture.fields.terms')
+            ->assertJsonPath('capture.fields.usp.value', 'Fast production')
+            ->assertJsonPath('capture.pages.0.title', 'Home');
+        // Whoever opens the profile next is not offered it again.
+        $this->getJson($this->path())->assertOk()->assertJsonMissingPath('capture.fields.terms')->assertJsonPath('capture.status', 'ready');
+
+        // The last suggestion takes the capture with it, and the saved profile is as it was.
+        $this->deleteJson($this->path(), ['capture_id' => $run, 'field' => 'usp'])->assertOk()->assertJsonPath('capture', null);
+        $this->assertDatabaseMissing('crm_sales_profile_captures', ['brand_id' => $this->brandId]);
+        $this->getJson($this->profile())->assertOk()->assertJsonMissingPath('fields.terms')->assertJsonMissingPath('fields.usp');
+    }
+
+    public function test_all_suggestions_are_set_aside_at_once_but_never_a_capture_still_at_work(): void
+    {
+        $run = $this->finishedCapture(['terms' => 'A custom sample costs 80', 'usp' => 'Fast production']);
+        DB::table('crm_sales_profile_captures')->where('brand_id', $this->brandId)->update(['status' => 'running']);
+        $this->asManager()->deleteJson($this->path(), ['capture_id' => $run])->assertOk()->assertJsonPath('capture.status', 'running');
+        $this->assertDatabaseHas('crm_sales_profile_captures', ['brand_id' => $this->brandId, 'run_id' => $run]);
+
+        DB::table('crm_sales_profile_captures')->where('brand_id', $this->brandId)->update(['status' => 'ready']);
+        $this->deleteJson($this->path(), ['capture_id' => $run])->assertOk()->assertJsonPath('capture', null);
+
+        // A capture that failed is cleared the same way: its message is not shown to the next person.
+        $failed = (string) Str::uuid();
+        DB::table('crm_sales_profile_captures')->insert(['brand_id' => $this->brandId, 'run_id' => $failed, 'status' => 'failed',
+            'queued_at' => now(), 'outcome' => '{"error":"ai_failed"}', 'created_at' => now(), 'updated_at' => now()]);
+        $this->getJson($this->path())->assertOk()->assertJsonPath('capture.error', 'ai_failed');
+        $this->deleteJson($this->path(), ['capture_id' => $failed])->assertOk()->assertJsonPath('capture', null);
+    }
+
+    /** A capture that finished with these suggestions, as the job leaves it. */
+    private function finishedCapture(array $suggestions): string
+    {
+        $run = (string) Str::uuid();
+        DB::table('crm_sales_profile_captures')->insert(['brand_id' => $this->brandId, 'run_id' => $run, 'status' => 'ready', 'queued_at' => now(),
+            'outcome' => json_encode([
+                'fields' => array_map(fn (string $value) => ['value' => $value, 'sources' => [['type' => 'website', 'title' => 'Home']]], $suggestions),
+                'pages' => [['title' => 'Home', 'url' => 'https://studio.example.com/']], 'warnings' => [],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $run;
     }
 
     private function profile(): string

@@ -117,7 +117,7 @@ processed document), `reply` (a person answered a chat), `pipeline` (a pipeline 
 | AI assistant | `/crm/assistant` (`?tab=behaviour|knowledge|teach|try|popups`, `?part=`) | `chatbot-config/*` (with the model: `model`, `probe-model`; a model outside the plan is marked and cannot be picked), `chatbot-onboarding`, `knowledge/*`, `popup-rules`, `crm/bot-gaps`; long forms in parts (a left list on a wide screen, tabs on a phone) with one save bar |
 | Chat widget | `/crm/widget` (`?tab=look|behaviour|install`, `?part=`) | `widget-config*`: the look in six parts with the preview kept in view, behaviour in four, the embed code |
 | Insights | `/crm/insights` (`?tab=chat|pipeline|deals|reports`, `?days=7|30|90`, `?months=3|6|12`) | `chatbot/analytics` (with intent, weekday and length), `inquiries/*`, `pipelines`, `deals/analytics` (revenue and new deals by day, steps, payments, cycle time, stuck deals, best customers), `crm/reports/*` (funnel, forecast, lost reasons, sources, owners, companies; the tab only with the Analytics right) |
-| Settings | `/crm/settings` (`?tab=canned|pipelines|forms|fields|templates|account`, `?template=<id>|new`) | `chat-inbox-canned`, `pipelines`, `pipeline-stages`, `inquiry-lost-reasons*`, `lead-forms`, `custom-fields` (and `presets`, `apply-preset`), `email-templates*` (the editor: blocks or HTML, merge tags at the cursor, the server's preview; changes a manager's, `staff.can.manage_templates`); Team and Plan & products |
+| Settings | `/crm/settings` (`?tab=canned|pipelines|forms|fields|templates|business|account`, `?template=<id>|new`; Business & email in parts, `?tab=business&part=profile|email|lessons|mailbox`, see "Round 6") | `chat-inbox-canned`, `pipelines`, `pipeline-stages`, `inquiry-lost-reasons*`, `lead-forms`, `custom-fields` (and `presets`, `apply-preset`), `email-templates*` (the editor: blocks or HTML, merge tags at the cursor, the server's preview; changes a manager's, `staff.can.manage_templates`); Team and Plan & products |
 | Integrations | `/crm/integrations` (`?tab=leads|email|ai|channels`) | `crm/intake-tokens`, `crm/mail-settings`, `crm/ai-usage`, `integrations/messenger*`: lead-intake tokens and the guide; the sender name and reply-to; AI usage against the allowance; Messenger pages (connect, check, reconnect, test, disconnect). Staff see Email only (`staff.can.manage_integrations`) |
 
 Left out on purpose (round 5 re-checked each against the full admin): chatbot fine-tuning (Training: no code reads the
@@ -421,7 +421,7 @@ Review the subject, message and verification notes before using an email draft. 
 lead's activity form, and **Open in email** starts a compose window in the user's email client. Open the original
 email from **Emails** to reply in its thread.
 
-In **Settings → Our business**, managers can add the brand's offers, unique selling proposition, audiences, markets,
+In **Settings → Business & email → Business profile**, managers can add the brand's offers, unique selling proposition, audiences, markets,
 proof, terms, voice and guidance. A brand with Content Planner uses its existing profile, active audience and
 voice information, and saved text snippets. The CRM values take precedence field by field. Clear a CRM value to
 use the Planner's value again. The brand record supplies its name, website and description where both profiles have a blank.
@@ -451,7 +451,7 @@ The writer reads the current customer message, relevant email and WhatsApp histo
 
 For ordinary enquiries, retrieval ranks exact model references and searches active brand answers and indexed documents. For multi-part enquiries it searches individual topics locally, in one pass over the selected brand’s library to count term frequencies and a second to rank passages. Reseller searches can include public prices when the buyer explicitly asks about retail pricing. Retrieved source titles remain available under **Sources used**. The database retains matching identifiers and search scores for diagnosis.
 
-**Focus** and **Comment for AI** accept opportunity-specific guidance. An authorised sales manager can supply prices, materials, facilities, production dates or delivery estimates. The writer can use those facts immediately. A binding agreement or policy takes precedence over a conflicting instruction. Guidance stays with the relevant draft and its revisions. Changing global company policy is a separate edit in **Settings → Our business**.
+**Focus** and **Comment for AI** accept opportunity-specific guidance. An authorised sales manager can supply prices, materials, facilities, production dates or delivery estimates. The writer can use those facts immediately. A binding agreement or policy takes precedence over a conflicting instruction. Guidance stays with the relevant draft and its revisions. Changing global company policy is a separate edit in **Settings → Business & email**.
 
 A reply or proposal takes one short request that plans the knowledge search and one that writes the email; a follow-up takes the writing request alone. The writer answers confirmed points, offers relevant alternatives for the buyer to approve and keeps outstanding checks in up to three optional staff notes. An urgent reply leads with deadline feasibility and groups the practical options and next decision. A reply is as long as the questions need: one to three sentences for one question, about 100–150 words for a multi-part enquiry, 70–150 for proposals and 40–100 for follow-ups. The company's own email instructions override these lengths. The email ends before the signature.
 
@@ -487,7 +487,7 @@ live amounts in an external invoicing or order system require separate verificat
 
 After editing an email, a manager can select **Save reviewed wording**. The CRM keeps the original and reviewed text
 for the most recently reviewed email of each type on this lead and uses it as a writing example in future drafts
-for the same contact and opportunity. Update approved terms in the quote or **Settings → Our business** when a
+for the same contact and opportunity. Update approved terms in the quote or **Settings → Business & email** when a
 correction changes a fact. Copying, opening an email or composing an activity leaves delivery with the staff member.
 
 ### How an email is planned and written (2026-12-01)
@@ -535,7 +535,7 @@ customer who waited more than three days says so in a few words. `lead.pipeline_
 message should lead to. Briefs and strategies keep the context as it was.
 
 **Sources used** counts the saved style fields (brand voice, email instructions, sales guidance). With none saved the
-draft says so and links to **Our business**: without them a draft can only be neutral.
+draft says so and links to the **Business profile**: without them a draft can only be neutral.
 
 Tests: `tests/Unit/Support/EmailDraftBriefTest.php` (the timeline, the state, style apart from facts, the limits kept in
 the instructions) and `LeadAssistantTest` (the plan fields and their order, the search phrases, a failed search plan).
@@ -631,7 +631,7 @@ on a draft can be kept as a rule for every later email of the brand.
   (`EmailPriceCheck`, `EmailTermsGuard`) reads a lesson. `coverage.lessons` is how many a draft was written with.
 - **In sight, and taken back.** The draft that taught a rule shows it ("Remembered for future emails: …") with **Undo**
   for a manager; `LeadAssistant::data()` stops reporting it once it is removed or switched off. The whole list is in
-  **Settings → Business profile → What the email writer has learned** (`sales/EmailLessonsCard.tsx`,
+  **Settings → Business & email → What the writer learned** (`?tab=business&part=lessons`, `sales/EmailLessonsCard.tsx`,
   `admin/crm/email-lessons`: everyone reads, a manager adds a rule by hand, rewords, switches off, removes).
 - **Not learned from.** A staff member's comment, a comment without the tick, the email a manager edits by hand and
   approves (that stays an example for the same customer), and the full admin's proposal screen.
@@ -744,7 +744,7 @@ then the Mailbox card in the brand's settings.)
 The owner, the same day: "more control of knowledge, more settings, more instructions, style … some AI model and
 high / extra high". Two things, each with its own runbook:
 
-- **Email assistant settings**, one set a brand (`docs/crm-email-settings.md`; Settings → Business profile → Email
+- **Email assistant settings**, one set a brand (`docs/crm-email-settings.md`; Settings → Business & email → Email
   assistant): the model, its effort (`low` to `xhigh`) and speed, length, tone, greeting, a fixed language, what may
   be said about prices, the days before a follow-up is due, how many open points an email names, a closing line,
   something always to mention and wording never to use. One reader and writer, `Crm\EmailSettings`; a brand that set
@@ -778,7 +778,7 @@ supply visitor chat, CRM replies and proposals. Hourly at minute 17, `crm:sync-f
 metal and digital builder, the plastic card builder, school lunch cards and engraved pens. Only the configured FDS
 organization and brand receive these rows. A complete refresh updates existing source entries, preserves staff
 deactivations and removes withdrawn offers. Prices older than 48 hours drop out of AI retrieval until the next
-successful refresh. The business setup wizard leaves these changing prices in the live knowledge library.
+successful refresh. The business profile's AI capture leaves these changing prices in the live knowledge library.
 
 Business card tables give the net total for a listed quantity, service and currency. Packaging is separate and
 digital plans are recurring per profile. Use the product builder for an unlisted quantity or an approved quote for
@@ -786,26 +786,307 @@ bespoke specifications. Each answer links to its own builder.
 
 ### Business profile setup
 
-**Settings → Our business** guides a manager through **Sources**, **Company**, **Market**, **Sales**, and **Review**.
-Use **Enter manually** or select sources for **Capture with AI**. Existing active chatbot answers and indexed documents
+**Settings → Business & email → Business profile** is one editor with every field in sight, in three groups:
+**Company**, **Market** and **Sales** (since round 6, 2026-12-05; until then it was a five-step wizard — how the screen
+works is "Round 6" at the end of this runbook). A manager types into a field, or opens **Fill with AI** and chooses
+what the AI may read before **Capture with AI**. Existing active chatbot answers and indexed documents
 can supply suggestions on their own or alongside a website, public search or uploaded PDF, Word, Excel, PowerPoint,
 CSV, Markdown and text files. Website capture follows the site's sitemap and links on successive pages. It reads up
 to 24 public pages, respects robots rules and lists the pages it read. An unreadable or very thin site can use indexed
 results from its own domain. GPT-6.2 Astra runs with high reasoning for both extraction and research.
 
-The review shows the proposed value and the page or file it came from. **Fill empty fields** respects existing CRM and
-Content Planner values. Use individual suggestions or edit any field before **Save profile**. Staff can read the
-saved profile. The assistant uses the current reviewed profile for strategies and email drafts. Captured fields are
-reviewed snapshots and keep their references until edited. Active chatbot answers and relevant document passages are
-retrieved afresh for each draft, including when the business profile is empty.
+A suggestion shows the proposed value and the page or file it came from, under the field it is for. **Fill empty
+fields** respects existing CRM and Content Planner values. Use individual suggestions or edit any field, then **Save**.
+Staff can read the saved profile. The assistant uses the current reviewed profile for strategies and email drafts.
+Captured fields are reviewed snapshots and keep their references until edited. Active chatbot answers and relevant
+document passages are retrieved afresh for each draft, including when the business profile is empty.
 
 **Sales → Shared conversation goal** writes the same goal used in **AI assistant → Behaviour**. **Email writing
-instructions** guide proposals and email responses. Under **Review → Company facts for the public chatbot**, select
-individual fields that visitors may receive. Selected facts follow the current profile and Content Planner values.
-Internal style instructions stay in the CRM. **AI assistant → Knowledge** links to the same wizard and offers a
-brand picker. A new draft's **Sources used** lists the number of answers and documents supplied.
+instructions** guide proposals and email responses. Each field a visitor may be told carries its own switch, **Also
+tell the website chat** (what was the wizard's "Company facts for the public chatbot" list). Selected facts follow the
+current profile and Content Planner values. Internal style instructions stay in the CRM. **AI assistant → Knowledge**
+links to the same editor and offers a brand picker. A new draft's **Sources used** lists the number of answers and
+documents supplied.
 
 The manager-only `sales-profile/capture` endpoint starts work on the `ai` queue for the selected brand. Public research
 receives only the public business identity. Document extraction uses a tool-free request. Uploaded input is encrypted
 until claimed and is cleared on claim, failure, or expiry. The app keeps the findings and their references. Metered use
 appears under `crm_sales_capture`. Reported update conflicts retain the existing profile until the manager reloads it.
+
+## Round 6: the home screen (owner 2026-12-05)
+
+The owner: "need much modern, animated, interesting, interactive valuable home screen of crm, full width, make
+something what makes users open it more often to see nice design and some animations or smth., KPI and usefull info.
+Some modules can be like in main app home screen or smth."
+
+The page keeps its address (`/crm`), its name in the menu (Today) and everything it did: the three tabs of "Needs you
+now" with their done ticks and the task's form, the team's activity a page at a time, the new leads, the set-up banner.
+Around them it gained a hero, the period's figures, what is live, the pipeline's stages, a chart and the highlights.
+
+### The modules, in reading order
+
+| Module | File (`frontend/src/crm/today/`) | Its read | What it shows |
+| --- | --- | --- | --- |
+| Hero | `Hero.tsx` | `crm/today`, `crm/home`, `crm/pulse` | The day and a clock that ticks in the venue's zone, the greeting (the page's `h1`), "since your last visit", the state of the day as three chips, the ring of your own day, Add a lead, Add a task, Team dashboard; the place and the weather when the pulse knows them |
+| Your numbers | `KpiStrip.tsx` | `crm/home` | Six tiles for 7, 30 or 90 days (`?days=`, 30 when absent): New leads, Won, Win rate, Won value, Website chats, Closed by the AI |
+| Needs you now | `NeedsNow.tsx` | `crm/today` | As before: chats waiting, follow-ups, your tasks (`?need=`) |
+| Live now | `LiveNow.tsx` | `crm/today`, `visitors?status=online` | On the website now (only where the plan has live visitors and the read answered), chats waiting, chats with nobody, new leads of 24 hours, open leads; every row is a link to its list |
+| Open pipeline | `LiveNow.tsx` (`PipelineCard`) | `crm/today`, `pipelines` | What the open leads are worth (`OpenValueTile` over the server's valuation) and the default pipeline's open stages as bars with their counts |
+| Momentum | `Momentum.tsx` | `crm/home` | The period day by day: Leads, Won and lost, or Chats (`?chart=`) |
+| Highlights | `Highlights.tsx` | `crm/home` | What the server found worth telling, one card at a time |
+| Team activity, New leads, the chat's week | `Feeds.tsx` | `crm/activity`, `crm/today` | As before; the AI's share of the week's chats is a ring |
+
+`TodayPage.tsx` only reads and places them. Each module has its own loading shape and its own failed state
+(`parts.tsx` `ModuleState`): a quiet mark, one sentence and "Try again" in the middle of the module's room. When
+`crm/home` fails, "Your numbers" (inside a dashed frame, with the period still to choose), Momentum (without its views)
+and Highlights each say so, and "Needs you now" with the rest of today's read stands; and the other way round.
+`crm/today` is read again every minute and `crm/home` every five; a period chosen keeps the figures on screen while the
+next ones arrive.
+
+**A page one release ahead of its server.** While a release goes out a browser can hold the new page against a server
+that does not answer `crm/home` yet (a 404). That is the same failed state, said as "This could not be loaded just
+now." (`crm.today.not_loaded`): `homeLogic.saidAsNotLoaded` gives that sentence to a read that is missing or broke,
+because "it may have been deleted" is a record's sentence, and keeps the sentences a person can act on (no connection,
+no right, too many requests, a plan without it). The state is a polite `status`, never an alert: three modules read one
+endpoint and fail together.
+
+**Nothing in a list** is `parts.tsx` `AllClear`: its mark and a short word in the middle of the card's room, and the
+one thing to do about it where there is one (no new leads today offers "Add a lead").
+
+**Layout.** The page is `Page`'s new `bare` and `wide` (no header of its own: the hero holds the heading) and lays
+itself out on its own width with container queries (`TodayPage.tsx` `LAYOUT`), so the side panel never has to be
+counted: one column on a phone; from 44rem the small cards in pairs; from 62rem two columns, the wide one changing
+sides so that cards of like height share a row; from 94rem three. The order in the page is the reading order at every
+width. Cards in one row are equally tall through `Card`'s new `fill`. A dialog (the task's form) is drawn outside the
+sized container: an element with a container type holds `position: fixed` descendants inside itself. For the same
+reason a card lifts under the pointer by `top`, never by a transform.
+
+**The pipeline's stages** come from `pipelines` (the list Insights' "Where your leads are" reads, open to every staff
+member), not from `crm/reports/funnel`: that report's stages are fixed and cumulative, and it needs the analytics
+right.
+
+### `GET /v1/admin/crm/home`
+
+`App\Services\Crm\CrmHome` through `WorkspaceController::home()`, behind `workspace:crm` under the AccessMap key
+`admin/crm`. It only reads, under the request's organisation and brand. `days` is 7, 30 or 90 (30 when absent; any
+other value is refused with a 422, and the page only ever sends one of the three); `since` is an instant: one that
+does not parse is ignored, and one older than 30 days counts from 30 days ago.
+
+```json
+{
+  "days": 30, "from": "2026-11-06", "to": "2026-12-05",
+  "before": { "from": "2026-10-07", "to": "2026-11-05" },
+  "series": { "dates": ["2026-11-06", "2026-11-07"], "leads": [4, 0], "won": [0, 0], "lost": [0, 0], "chats": [19, 9] },
+  "totals": {
+    "leads": { "now": 87, "before": 78 }, "won": { "now": 13, "before": 7 }, "lost": { "now": 7, "before": 9 },
+    "chats": { "now": 433, "before": 466 }, "ai_resolved": { "now": 188, "before": 207 },
+    "leads_from_chat": { "now": 29, "before": 45 }
+  },
+  "won_value": {
+    "now": { "currency": "EUR", "amount": "51048.28", "rate_date": "2026-12-04", "converted": true,
+             "missing_currency": 0, "missing_rate": 0, "groups": [{ "currency": "EUR", "amount": "42600", "count": 10, "included": true }] },
+    "before": { "currency": "EUR", "amount": "28049.00", "rate_date": "2026-12-04", "converted": false,
+                "missing_currency": 0, "missing_rate": 0, "groups": [] }
+  },
+  "my_day": { "done": 3, "due": 1 },
+  "since": { "at": "2026-12-05T18:32:16+00:00", "leads": 1, "chats": 5, "won": 1 },
+  "highlights": [{ "code": "wins_week", "count": 6, "lead": { "id": 231, "name": "A lead's name" } }]
+}
+```
+
+(`series` has one entry per day of the period, shortened here to two; `since` is `null` without a usable instant;
+`amount` is `null` when leads were won and none of them could be valued, `"0.00"` when none was won.)
+
+No figure is new; each follows a definition the CRM already has, so the home screen, Today, Insights and the Team
+dashboard agree:
+
+- the **period** is the venue's today and the `days - 1` days before it, **before** the same number of days straight
+  before that; a day is the venue's calendar day (every instant is put on the venue's clock in PHP);
+- a **lead** counts on the day it came in; it is **won** at its first "Marked Won" line of the timeline
+  (`TeamPerformance::firstWins`, the Team dashboard's clock) and **lost** on the day it last changed while `Lost`;
+- a **chat** is a conversation a visitor wrote in, on the day it started; **closed by the AI** is such a chat now
+  resolved with nobody assigned; **leads from chat** are conversations that left a lead;
+- **won value** is `OpenLeadValue::summary()` over the leads won in the period: one reporting currency, the leads
+  without a currency or a rate counted apart, never a sum of raw amounts. There is no amount per day;
+- **my day** is the asker's tasks completed during the venue's day, and those still due before its end (today's and
+  overdue alike);
+- **since** counts the leads that came in, the chats that started and the leads won after that instant; `null` when
+  no usable instant was sent.
+
+What the workspace works out from two of the server's counts, and nothing else: a tile's change against the period
+before (`insightsMath` `countChange`, `rateChange`), the win rate (won of won and lost) and the AI's share of the
+chats. The won value is compared only when both valuations are whole and in one currency (`homeLogic.valueChange`);
+otherwise the tile says nothing about its change.
+
+### The highlights
+
+A highlight is in the answer only when its figures can carry it; the workspace words it (`highlight.<code>.*` in the
+five `today.<lang>.json`) and leads to where the figure lives (`homeLogic.highlightTo`).
+
+| Code | In the answer when | Fields | Leads to |
+| --- | --- | --- | --- |
+| `wins_week` | a lead was won in the venue's last 7 days | `count`, `lead` (the latest: `id`, `name`) | that lead's panel, else Deals |
+| `today_vs_usual` | the same weekday of the last 8 weeks brought 4 leads or more together | `today`, `usual` (one decimal), `weekday`, `weeks` | Leads |
+| `record_day` | one day of the period stands alone at the top with 3 leads or more | `date`, `count`, `is_today` | Leads |
+| `top_source` | the period has 5 leads or more and one named source is strictly ahead | `source`, `count`, `total`, `share` | Leads of that source (`?source=`) |
+| `busiest_weekday` | `days` is 30 or 90, the whole weeks ending today (4 or 12) hold 10 leads or more and one weekday is strictly ahead | `weekday` (1 Monday … 7 Sunday), `count`, `total`, `weeks` | Insights, the pipeline tab |
+| `stale_leads` | an open lead was not changed for 14 days | `count`, `days` | Insights, the pipeline tab |
+
+A day that is not over is never called slow: `today_vs_usual` says "already ahead" or "the day is not over"
+(`homeLogic.usualWord`). The cards take turns every 7 seconds (`ROTATE_MS`), never for a device that asked for less
+motion and not while a pointer is over them or the focus is inside; the dots and the arrows always work.
+
+### Since your last visit
+
+The device keeps `crm:home-seen` (`{ since, last }`, every read and write in a try: a device that keeps nothing simply
+has nothing to compare with). Opening the page within 30 minutes of the last look continues the same sitting and keeps
+its `since`; later a new sitting starts, whose `since` is that last look (`homeLogic.visit`). The page sends `since`
+with `crm/home` and writes `last` when it opens and each time the figures are read again. The line is shown only when
+that visit is at least an hour old and something came in (`sinceLine`). Nothing of it is stored on the server.
+
+### Motion
+
+- The arithmetic is `crm/lib/motion.ts` (`motionOk`, `easeOut`, `countAt`, `staggerDelay`, pure and tested), the
+  components `crm/ui/motion.tsx`: `CountUp` (800 ms, the finished figure is always the element's own text), `Ring`,
+  `GrowBar`, `LiveDot`, `Rise` (the shared `animate-a-rise` with a delay per card).
+- Every rule and keyframe of the page is in `crm/today/home.css`, under `[data-crm]`, named `crm-home-*`
+  (`homeStyles.test.ts` holds both). The frame's rule stops every element's animation under reduced motion; the
+  stylesheet's own block stops the ones on pseudo-elements and the aurora, and takes the highlights' timer away.
+- Motion made in script (counting up, the highlights taking turns, a smooth scroll to "Needs you now") asks
+  `motionOk()` first. Under reduced motion every figure, bar, ring and line stands in its final state.
+- The hero's text holds 4.5:1 over the worst overlap of the aurora's three lights, for a set of brand colours in both
+  themes (`homeStyles.test.ts`): change `--crm-home-glow` or the third light's share there and in the test together.
+- The weather beside the clock is the shared drawing (`components/WeatherIcon`), made for a dark sky. On the light
+  panel `home.css` gives its pale parts (a cloud, snow, the moon, fog, rain) the second line's ink and its warm ones the
+  palette's amber; the shared stylesheet and the other dashboards are untouched.
+- A figure of the page is `parts.tsx` `FIGURE` with its size in pixels (`text-[24px]`, never `text-2xl`): the full
+  admin's mood typography still reaches the named sizes from `text-xl` up inside this workspace (`index.css`'s mood
+  rules exclude Appointments, Content and Loyalty, not the CRM) and would set some figures in another face.
+
+### Adding a figure or a highlight
+
+A KPI tile: the count (and its series, when it has days) in `CrmHome` with a test in
+`tests/Feature/CrmWorkspace/HomeTest.php`; its type in `crm/lib/types.ts` `Home`; a key in `homeLogic.KPI_KEYS` and
+its line in `kpiTiles()` (unit, change, series or the aside under the figure, where it leads) with its test; its icon
+and tone in `KpiStrip.tsx` `META` and its label in all five bundles (`kpi.<key>`). Six tiles fill the grid at every
+width: a seventh needs the grid looked at again. Money goes through `OpenLeadValue::summary()` on the server and the
+valuation's own fields on the page, never a raw sum.
+
+A highlight: a method in `CrmHome` that answers `null` unless its figures carry it (the thresholds are constants
+there), with its test; its shape in `HomeHighlight`; its code in `homeLogic.HIGHLIGHT_CODES` and its address in
+`highlightTo()`; its icon and tone in `Highlights.tsx` `LOOK`, its words in the `switch` of `Slide` and in all five
+bundles. An answer with a code the page has no words for is left out (`highlightsOf`), so the server may ship first.
+
+### Tests
+
+`tests/Feature/CrmWorkspace/HomeTest.php` (the endpoint, on SQLite and PostgreSQL); `crm/today/homeLogic.test.ts`,
+`crm/lib/motion.test.ts`, `crm/today/homeStyles.test.ts`, `crm/today/TodayPage.test.tsx`; `crmLocales.test.ts` holds
+the five bundles together and `tokens.test.ts` the workspace's classes and paths.
+
+## Round 6: Settings and the business profile editor (owner 2026-12-05)
+
+The owner: "Improv design of settings and logic how details filled, make full width easier to understand for users,
+modernize." A frontend round: no PHP, no route and no API contract changed. The one new call is the server's own
+`DELETE crm/sales-profile/capture` (below), which the workspace only uses.
+
+### Where things are
+
+- **Settings is the page's whole width** (`<Page wide>`), its seven sections still `?tab=`. How wide a section is on
+  a wide screen is `MEASURE` in `settings/SettingsPage.tsx`: the business section takes all of it; a list (canned
+  replies, lead forms, custom fields, templates, account) keeps the 72rem it was drawn for, from the same left edge;
+  the pipelines take the width from 1800 pixels, where "Why leads are lost" stands beside them. Nothing is a table
+  or an input stretched from one edge of a 2000-pixel screen to the other. A new section gets its line there.
+- The section that was "Business profile" is **Business & email** (`?tab=business`) in four parts, kept in `?part=`
+  (`settings/BusinessSection.tsx` over `SectionedForm`; the names are `BUSINESS_PARTS` in `settings/lists.ts`):
+
+  | Part | Address | Beside its name |
+  |---|---|---|
+  | Business profile | `?tab=business` (`part=profile` is the default and is left out) | filled of all, "16/16" |
+  | Email assistant | `?tab=business&part=email` | "Default", or how many settings differ from the default |
+  | What the writer learned | `?tab=business&part=lessons` | how many rules |
+  | Mailbox | `?tab=business&part=mailbox` | a dot: green connected, amber switched off, grey none (`mailboxMark`) |
+
+  The figures are the parts' own reads, shared through the query cache (`sales/profileQueries.ts`); a part without an
+  answer yet shows no figure. `&for_brand=<brand id>` opens a brand's set-up from **All brands**, as before.
+- A link from elsewhere names the part: `businessLink(part, brand)` (the lead's assistant to the profile and to the
+  rules, the knowledge page to the profile). Never write the address by hand.
+
+### The business profile is an editor
+
+`sales/ProfileEditor.tsx` (the screen), `ProfileField.tsx` (one field), `ProfileSources.tsx` (what Fill with AI may
+read), `profileParts.tsx` (the ring, the bars, the marks, the list of sources); every decision is pure in
+`sales/salesProfile.ts`. The five-step wizard and its files are gone.
+
+- **Every field in sight**, in three cards: Company, Market, Sales — each with its own "4/4" and a bar. Two stacks
+  beside each other from 66rem of the editor's own width, four columns from 94rem (`@container`, never `lg:`/`xl:`).
+  A summary band on top holds the ring ("16 of 16 fields filled"), the brand, **Open chatbot knowledge** and
+  **Fill with AI**; while a field is empty it offers **First empty field**, which scrolls to it.
+- **What is counted** is what is shown: `countedKeys()` leaves the shared goal out for an organisation without the
+  chat, so its profile can still reach "all filled". A field read from Content Planner or the brand's own record
+  counts as filled and says where it comes from (`fieldState`: edited, filled, planner, brand, empty).
+- **A field** carries its state mark, an (i) with what it is for, the pages or files its value came from, its own
+  **Also tell the website chat** switch where a visitor may be told it (`shareOffered`), **Use Content Planner
+  value** where the CRM's own text stands over the Planner's, and a text area as tall as what it holds. A refused
+  value is marked, said in a sentence and scrolled to.
+- **Saving.** Nothing is saved until **Save** in the sticky bar (`settings/parts.tsx` `SaveBar`: "2 unsaved changes ·
+  Discard · Save"; it appears only while something is unsaved). `saveBody()` sends the brand, the revision the editing
+  started from and **only the fields that changed**, the capture a used suggestion came from, the shared facts when
+  the chat is on and `expected_goal` when the goal changed. A website that is no public address is refused before
+  anything is sent. `409 sales_profile_changed` keeps what was typed and offers **Reload**.
+- **A typed value is never lost silently** (`settings/unsaved.tsx`): an editor reports its unsaved state
+  (`useUnsaved`), and another section, another part, another brand or a link away asks first (`useLeaveGuard`); the
+  browser asks before the tab is closed. The email assistant's settings use the same bar and the same guard.
+- **Read-only** for someone who may not edit (`can.manage_integrations`): the same fields, disabled, no Fill with AI,
+  no suggestions, a line saying a manager can change them.
+
+### How a suggestion gets into a field
+
+- **Fill with AI** opens a panel over the page with the sources (the saved website or another address, public search,
+  the chatbot's knowledge, files) and **Capture with AI**. While it reads, a band says so and the editor stays usable.
+- A suggestion **never changes a field by itself**. It waits under its field: open under a field that holds nothing,
+  folded into a small **AI suggestion** chip beside a field somebody already filled (`suggestionOpen`). **Use** puts
+  it into the field as an unsaved edit like any typing; **Fill empty fields** does that for the empty ones only
+  (`emptyFills`). A filled field is touched only by the button on that field.
+- A suggestion that says what the field already holds is not shown, nor one taken in this editing
+  (`pendingSuggestions`). How loudly the rest are announced is `suggestionSummary`: a band with **Fill empty fields**
+  while one would fill an empty field; one quiet line ("9 suggestions ready to review") beside a profile that is
+  already written. **Review suggestions** shows only the fields one waits under.
+- **Dismiss is the server's, for everyone**: `DELETE crm/sales-profile/capture` with `{capture_id, field}` sets one
+  suggestion aside, without `field` all of them (and a failed capture's message); a manager's action, hidden like
+  Fill with AI. It answers the capture as the GET does, which replaces the cache; nothing is kept on the device.
+  **Dismiss all** asks first from three on (`asksBeforeDismissAll`). After a save, the suggestions that were used
+  and saved are set aside the same way (`takenCalls`), so nobody is offered them again; while one is used and not
+  yet saved, "all" names the others one by one, so the capture stays for the save to keep that suggestion's sources
+  (`dismissCalls`). The screen shows the result at once by the server's own rule (`withoutSuggestion`) and puts it
+  back with a sentence when the server refuses.
+
+### The email assistant, the rules and the mailbox
+
+- **Email assistant** (`sales/EmailSettingsCard.tsx`; rules unchanged in `emailSettingsLogic.ts`): four cards in two
+  stacks. A setting with up to five choices shows them all as option cards (radios underneath), each with one line on
+  what it does and a **Default** badge on the default; the numbers are a segmented row; the long lists (model,
+  language, follow-up days) stay selects. The top line says "Default settings" or "Changed from the default: N" with
+  **Reset to defaults**, which only fills the form — Save sends it. Details: `docs/crm-email-settings.md`.
+- **What the writer learned** and **Mailbox** are their own parts with the behaviour they had.
+
+### Look and motion
+
+- Settings' own rules are `settings/settings.css`, every one under `[data-crm]`, classes and keyframes named
+  `crm-set-*`: the ring and the bars grow when a part opens, the capture's band sweeps. The frame's rule ends every
+  element's animation under reduced motion; the sweep, which never ends, has its own block there.
+- An explanation is an (i); what stays in sight is a state, a figure or a button. The part list and the section strip
+  scroll the open one into view where they do not fit (a phone, a narrow window).
+
+### Adding to it
+
+- **A profile field** is the server's (`steps` of `GET crm/sales-profile` name the fields of each group). The screen
+  needs its words in all five `sales.<lang>.json` (its name `profile.fields.<key>` and its (i) `profile.use.<key>`)
+  and, for a one-line or a hinted field, its line in `fieldShape()`.
+- **An email setting** follows `docs/crm-email-settings.md`; on the screen a short list becomes option cards by
+  giving each option its `<list>_hint.<option>` line in all five bundles.
+- **A part** is a name in `BUSINESS_PARTS`, its row in `BusinessSection.tsx` and, when it holds a form, `useUnsaved`.
+
+Tests: `sales/salesProfile.test.ts` (states, progress, suggestions, the save's body, the dismiss calls),
+`sales/ProfileEditor.test.tsx`, `settings/BusinessSection.test.tsx` (the parts, the links, the guard, the save bar,
+the stylesheet), `sales/EmailSettingsCard.test.tsx`, `settings/SettingsPage.test.tsx`; `i18n/crmLocales.test.ts`
+holds the five bundles together and `tokens.test.ts` the classes, the text sizes and the API paths.

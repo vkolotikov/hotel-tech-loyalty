@@ -10,6 +10,7 @@ use App\Services\Crm\SalesProfileCapture;
 use App\Services\KnowledgeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SalesProfileController extends Controller
 {
@@ -43,6 +44,14 @@ class SalesProfileController extends Controller
                 'attachments.*' => 'required|file|max:4096',
             ]);
             $captures->start($request->attributes->get('workspace_org'), $brand, $input, $request->file('attachments', []), $request->user()->id);
+        }
+        // DELETE {capture_id, field?}: a manager sets one suggestion aside, or all of that capture's, for everyone.
+        if ($request->isMethod('DELETE')) {
+            $input = $request->validate([
+                'capture_id' => 'required|uuid',
+                'field' => ['sometimes', 'string', Rule::in(SalesProfile::keys())],
+            ]);
+            $captures->dismiss($brand, $input['capture_id'], $input['field'] ?? null);
         }
 
         return response()->json($captures->data($brand), $request->isMethod('POST') ? 202 : 200)->header('Cache-Control', 'private, no-store');

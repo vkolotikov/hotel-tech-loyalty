@@ -1,6 +1,5 @@
 {
   "brand": "Marca",
-  "discard_edits": "¿Descartar los cambios sin guardar de esta marca?",
   "open_knowledge": "Abrir la base de conocimientos del chatbot",
   "open_profile": "Abrir el perfil de empresa",
   "choose_knowledge_brand": "Seleccione la marca cuyas respuestas y documentos desea gestionar.",
@@ -8,11 +7,8 @@
   "knowledge_count": "Respuestas activas ({{answers}}) · Documentos indexados ({{documents}})",
   "website_depth": "Lee hasta 24 páginas públicas siguiendo enlaces de productos y el mapa del sitio.",
   "pages_read": "Páginas web leídas ({{total}})",
-  "visitor_facts": "Datos de empresa para el chatbot público",
-  "visitor_hint": "Elija qué datos pueden recibir los visitantes en el chat. Al guardar el perfil, los cambios posteriores en estos datos también llegarán al chatbot.",
   "goal_hint": "Se comparte con el chatbot de esta marca. ¿Qué debería conseguir una buena conversación con un cliente?",
   "email_instructions_hint": "Se aplica a propuestas y respuestas por correo. Por ejemplo, comience con la respuesta y haga una pregunta si falta el diseño. También puede pegar un correo que le haya gustado: los borradores siguen su estilo, nunca sus datos. Su aplicación de correo añade la firma.",
-  "steps_label": "Pasos del perfil de empresa",
   "progress": "{{filled}} de {{total}} campos completos",
   "website": "Sitio web público",
   "use_website": "Usar el sitio web guardado",
@@ -28,37 +24,22 @@
   "review_suggestions": "Revisar sugerencias",
   "fill_empty": "Completar campos vacíos",
   "ai_suggestion": "Sugerencia de IA",
-  "use_suggestion": "Usar sugerencia",
   "use_field": "Usar sugerencia para {{field}}",
-  "full_value": "Ver texto completo",
-  "blank": "Vacío",
-  "edit_section": "Editar {{section}}",
   "restore_planner": "Usar el valor de Content Planner",
-  "back": "Atrás",
-  "enter_manually": "Introducir manualmente",
-  "continue": "Continuar",
-  "review_profile": "Revisar perfil",
-  "profile_summary": "Perfil para guardar",
-  "current_value": "Valor actual",
-  "save_profile": "Guardar perfil",
   "suggestion_count": "{{count}} sugerencias listas para revisar",
   "suggestion_count_one": "{{count}} sugerencia lista para revisar",
   "suggestion_count_few": "{{count}} sugerencias listas para revisar",
   "suggestion_count_many": "{{count}} sugerencias listas para revisar",
   "suggestion_count_other": "{{count}} sugerencias listas para revisar",
   "steps": {
-    "sources": "Fuentes",
     "company": "Empresa",
     "market": "Mercado",
-    "services": "Ventas",
-    "review": "Revisar"
+    "services": "Ventas"
   },
   "intro": {
-    "sources": "Complete el perfil con los conocimientos del chatbot, un sitio web, una búsqueda pública o archivos. También puede introducir los datos manualmente.",
     "company": "Describa la empresa y qué valores representa.",
     "market": "Indique a quién atiende, en qué mercados trabaja y qué diferencia su oferta.",
-    "services": "Indique qué vende y qué detalles debe usar la IA en las propuestas.",
-    "review": "Revise el perfil y guarde los datos que usará el CRM."
+    "services": "Indique qué vende y qué detalles debe usar la IA en las propuestas."
   },
   "errors": {
     "capture_bad_website": "Introduzca la dirección de un sitio web público.",

@@ -122,9 +122,11 @@ describe('the mailbox card', () => {
     expect(render(false)).toContain('crm.mail.connection.none_line')
   })
 
-  it('sits after the email cards on the business profile, a manager\'s to change, and calls only its own endpoint', () => {
+  it('is the last part of the business section, a manager\'s to change, and calls only its own endpoint', () => {
+    const section = fs.readFileSync(path.resolve(__dirname, '../settings/BusinessSection.tsx'), 'utf8')
+    expect(section).toMatch(/\{part === 'email' && <EmailSettingsCard[^\n]*\n[^\n]*EmailLessonsCard[^\n]*\n\s*\{part === 'mailbox' && <MailConnectionCard canEdit=\{canEdit\} zone=\{zone\} \/>\}/)
     const page = fs.readFileSync(path.resolve(__dirname, '../settings/SettingsPage.tsx'), 'utf8')
-    expect(page).toMatch(/<EmailSettingsCard canEdit=\{can\.manage_integrations === true\} \/>\s*<MailConnectionCard canEdit=\{can\.manage_integrations === true\} zone=\{boot\.venue\.timezone\} \/>/)
+    expect(page).toMatch(/<BusinessSection canEdit=\{can\.manage_integrations === true\} zone=\{boot\.venue\.timezone\} \/>/)
     const card = fs.readFileSync(path.resolve(__dirname, 'MailConnectionCard.tsx'), 'utf8')
     expect([...card.matchAll(/(?:get|send)<MailConnection>\((?:'put', )?`([^`$]+)/g)].map(match => match[1])).toEqual(['crm/mail-connection', 'crm/mail-connection', 'crm/mail-connection'])
   })

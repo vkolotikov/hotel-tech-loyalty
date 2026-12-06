@@ -5,7 +5,9 @@ Until now the CRM read customer email for one brand of one organisation, named b
 mailbox its customers' email is read from. A brand without one has no email history, no reply badges and no
 captured email in its drafts, and nothing reads another brand's mailbox in its place.
 
-It is set in **HexaTech CRM → Settings → Business profile → Mailbox**, after the email assistant's cards.
+It is set in **HexaTech CRM → Settings → Business & email → Mailbox** (`/crm/settings?tab=business&part=mailbox`; a
+part of its own since round 6, 2026-12-05). A dot beside "Mailbox" in the part list says the state before the part is
+opened: green while the brand's email is read, amber while the connection is switched off, grey with none.
 
 Read `docs/crm-workspace.md` first ("How an email is planned and written", "The owner's facts, and a file the
 assistant cannot see"): the connection only decides *which mailbox* is read. What is done with the mail has not changed.
@@ -157,9 +159,11 @@ enabled, and null when that cannot be told (the list could not be read, or the c
   (`LeadCorrespondenceSync::forgetMail`): the threads were that mailbox's;
 - every save and removal is audited (`crm.mail_connection.saved`, `crm.mail_connection.removed`).
 
-The card is `frontend/src/crm/mail/MailConnectionCard.tsx`; its decisions (the state's word, the choices offered, what
-is sent, which refusal gets which sentence) are pure functions in `mail/mailConnectionLogic.ts`. Staff see the state;
-a manager sees the list, the switch, Save and Disconnect. Its words are `crm.mail.connection.*` in the five
+The card is `frontend/src/crm/mail/MailConnectionCard.tsx`, mounted as the Mailbox part by
+`settings/BusinessSection.tsx`; its decisions (the state's word, the choices offered, what
+is sent, which refusal gets which sentence) are pure functions in `mail/mailConnectionLogic.ts`, and the dot in the
+part list is `mailboxMark()` in `settings/lists.ts` (an organisation that may not use the mail service gets none).
+Staff see the state; a manager sees the list, the switch, Save and Disconnect. Its words are `crm.mail.connection.*` in the five
 `crm/i18n/mail.<lang>.json`.
 
 ## The background capture
@@ -200,7 +204,7 @@ does not read. On any other database it writes nothing.
 
 After a deploy:
 
-1. CRM → Settings → Business profile → Mailbox, with that brand in view, shows "Connected" and the default mailbox.
+1. CRM → Settings → Business & email → Mailbox, with that brand in view, shows "Connected" and the default mailbox.
 2. A lead of that brand still shows its email history, and its reply badges keep arriving.
 3. Another brand of the same organisation shows "Not connected" until a manager connects it. Before, such a brand's
    leads had no email either (the constant named one brand).

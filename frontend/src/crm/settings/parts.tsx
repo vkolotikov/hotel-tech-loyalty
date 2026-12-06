@@ -62,16 +62,31 @@ export function ListHead({ columns, cols }: { columns: { label: string; align?: 
  * The one save bar of a list edited as one form (round 2): it shows only while something changed — "Unsaved changes ·
  * Discard · Save" — and sticks to the foot of the screen.
  */
-export function SaveBar({ dirty, valid, busy, onSave, onDiscard }: { dirty: boolean; valid: boolean; busy: boolean; onSave: () => void; onDiscard: () => void }) {
+export function SaveBar({ dirty, valid, busy, count, submit = false, blocked = false, onSave, onDiscard }: {
+  dirty: boolean
+  valid: boolean
+  busy: boolean
+  /** Round 6: how many changes wait ("3 unsaved changes"); without it the bar says only that there are some. */
+  count?: number
+  /** The bar sits inside its form: Save submits it (so Enter in a field saves too) instead of calling `onSave`. */
+  submit?: boolean
+  /** Saving is not possible right now for a reason said above the bar (the profile changed elsewhere): Discard stays. */
+  blocked?: boolean
+  onSave?: () => void
+  onDiscard: () => void
+}) {
   const { t } = useTranslation()
   if (!dirty) return null
+  const words = !valid ? t('crm.settings.fix_first', 'Fix the marked fields to save.')
+    : count !== undefined ? t('crm.settings.unsaved_count', { count, defaultValue: '{{count}} unsaved changes' })
+    : t('crm.settings.unsaved', 'Unsaved changes')
   return (
-    <div role="region" aria-label={t('crm.settings.unsaved', 'Unsaved changes')} className="sticky bottom-3 z-20 animate-a-pop">
+    <div role="region" aria-label={t('crm.settings.unsaved', 'Unsaved changes')} data-save-bar className="sticky bottom-3 z-20 animate-a-pop">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-a-accent/40 bg-a-surface px-4 py-3 shadow-a-lg">
         <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${valid ? 'bg-a-st-pending' : 'bg-a-danger'}`} />
-        <span className="min-w-0 flex-1 text-sm font-medium text-a-text">{valid ? t('crm.settings.unsaved', 'Unsaved changes') : t('crm.settings.fix_first', 'Fix the marked fields to save.')}</span>
+        <span role="status" className="min-w-0 flex-1 text-sm font-medium text-a-text">{words}</span>
         <Button type="button" variant="secondary" size="sm" onClick={onDiscard} disabled={busy}>{t('crm.settings.discard', 'Discard')}</Button>
-        <Button type="button" size="sm" onClick={onSave} disabled={!valid} loading={busy}>{t('crm.common.save', 'Save')}</Button>
+        <Button type={submit ? 'submit' : 'button'} size="sm" onClick={submit ? undefined : onSave} disabled={!valid || blocked} loading={busy}>{t('crm.common.save', 'Save')}</Button>
       </div>
     </div>
   )

@@ -102,7 +102,33 @@ export interface Today {
   week: { conversations: number; ai_resolved: number; leads_from_chat: number }
 }
 
-export type SetupStepKey = 'widget' | 'assistant' | 'knowledge' | 'reply' | 'pipeline' | 'team'
+/** A figure of the chosen period beside the same figure of the period straight before it. */
+export interface HomePair { now: number; before: number }
+
+/** One thing worth telling on the home screen; each code carries its own numbers (CrmHome's docblock). */
+export type HomeHighlight =
+  | { code: 'wins_week'; count: number; lead: { id: number; name: string | null } | null }
+  | { code: 'today_vs_usual'; today: number; usual: number; weekday: number; weeks: number }
+  | { code: 'record_day'; date: string; count: number; is_today: boolean }
+  | { code: 'top_source'; source: string; count: number; total: number; share: number }
+  | { code: 'busiest_weekday'; weekday: number; count: number; total: number; weeks: number }
+  | { code: 'stale_leads'; count: number; days: number }
+
+/** What `GET /v1/admin/crm/home` answers (App\Services\Crm\CrmHome): the home screen's figures, the venue's days. */
+export interface Home {
+  days: number
+  from: string
+  to: string
+  before: { from: string; to: string }
+  series: { dates: string[]; leads: number[]; won: number[]; lost: number[]; chats: number[] }
+  totals: { leads: HomePair; won: HomePair; lost: HomePair; chats: HomePair; ai_resolved: HomePair; leads_from_chat: HomePair }
+  won_value: { now: OpenLeadValue; before: OpenLeadValue }
+  my_day: { done: number; due: number }
+  since: { at: string; leads: number; chats: number; won: number } | null
+  highlights: HomeHighlight[]
+}
+
+export type SetupStepKey ='widget' | 'assistant' | 'knowledge' | 'reply' | 'pipeline' | 'team'
 
 /** What `GET /v1/admin/crm/start` answers (App\Services\Crm\CrmSetupProgress). */
 export interface SetupProgress {

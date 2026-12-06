@@ -139,7 +139,8 @@
       "contact": "Une règle ne contient ni adresse, ni lien, ni numéro de téléphone.",
       "full": "La liste est pleine. Supprimez une règle avant d’en ajouter une autre.",
       "known": "Cette règle figure déjà dans la liste."
-    }
+    },
+    "part": "Règles apprises"
   },
   "email_settings": {
     "title": "Assistant e-mail",
@@ -148,7 +149,6 @@
     "all_default": "Réglages par défaut",
     "read_only": "Un responsable peut modifier ces réglages.",
     "saved": "Réglages de l’assistant e-mail enregistrés",
-    "discard": "Annuler les modifications",
     "default_mark": "{{name}} · par défaut",
     "groups": {
       "model": "Modèle",
@@ -239,6 +239,30 @@
       "terms": "Un réglage indique comment écrire. Les conditions de paiement et d’annulation ont leur place dans le profil de l’entreprise.",
       "phrase_known": "Cette formulation figure déjà dans la liste.",
       "phrase_full": "La liste est pleine. Retirez une formulation avant d’en ajouter une autre."
+    },
+    "default_badge": "Par défaut",
+    "reset": "Rétablir les réglages par défaut",
+    "length_hint": {
+      "as_instructed": "Pas de longueur fixe : la tâche et vos consignes de rédaction décident.",
+      "brief": "Court et direct. Jamais plus de {{to}} mots.",
+      "standard": "Une réponse complète et l’étape suivante. Jamais plus de {{to}} mots.",
+      "detailed": "De la place pour une proposition ou plusieurs questions. Jamais plus de {{to}} mots."
+    },
+    "formality_hint": {
+      "as_customer": "Suit le ton du client.",
+      "formal": "Phrases complètes, pas de mots familiers, le vouvoiement.",
+      "neutral": "Professionnel : ni raide ni bavard.",
+      "friendly": "Chaleureux et personnel, tout en restant professionnel."
+    },
+    "greeting_hint": {
+      "as_customer": "Comme le client s’adresse à vous.",
+      "first_name": "« Bonjour Anna, » Sans prénom connu, sans nom.",
+      "title_surname": "« Chère Madame Smith, » Une civilité n’est jamais devinée."
+    },
+    "price_policy_hint": {
+      "state_supported": "Montants issus d’un devis validé, du commentaire d’un responsable, de ce que vous avez déjà annoncé à ce client, ou de vos réponses, conditions et documents en vigueur.",
+      "link_only": "Pas de prix catalogue : l’e-mail renvoie à votre page ou liste de prix. Un devis, le commentaire d’un responsable et ce que vous avez déjà annoncé comptent toujours.",
+      "manager_only": "Aucun montant, sauf s’il vient d’un devis validé ou du commentaire d’un responsable : l’e-mail indique que le prix suivra."
     }
   },
   "quote": {
@@ -258,18 +282,12 @@
     "remove": "Retirer le devis"
   },
   "profile": {
-    "title": "Notre entreprise",
-    "caption": "Ajoutez les informations que l’IA doit utiliser. Les champs vides peuvent reprendre les données de cette marque dans Content Planner.",
+    "title": "Profil de l’entreprise",
+    "caption": "L’IA lit ce profil quand elle prépare des e-mails, des briefs, des propositions et des stratégies pour cette marque. Un champ laissé vide reprend le texte de la marque dans Content Planner, s’il y en a un.",
     "read_only": "Un responsable peut modifier les informations de l’entreprise.",
     "planner": "Content Planner",
-    "crm_value": "Valeur CRM",
-    "view_planner": "Voir la valeur de Content Planner",
     "saved": "Profil de l’entreprise enregistré",
     "changed": "Le profil a changé. Chargez la dernière version avant d’enregistrer.",
-    "groups": {
-      "business": "Identité de l’entreprise",
-      "selling": "Services et vente"
-    },
     "fields": {
       "name": "Nom de l’entreprise",
       "website": "Site web",
@@ -287,7 +305,54 @@
       "goal": "Objectif commun des échanges",
       "email_instructions": "Consignes de rédaction des e-mails",
       "next_step": "Prochaine étape privilégiée"
-    }
+    },
+    "state": {
+      "edited": "Modifié, non enregistré",
+      "filled": "Rempli",
+      "planner": "Repris de Content Planner",
+      "brand": "Repris de la fiche de la marque",
+      "empty": "Vide"
+    },
+    "state_short": {
+      "edited": "Non enregistré",
+      "brand": "Fiche de la marque"
+    },
+    "refused": "Cette valeur n’a pas été acceptée. Vérifiez-la, puis enregistrez de nouveau.",
+    "share": "Le dire aussi dans le chat du site",
+    "share_tip": "Activé, l’assistant du chat du site peut donner cette information aux visiteurs. Ce choix est enregistré avec le profil.",
+    "dismiss": "Écarter",
+    "dismiss_field": "Écarter la suggestion pour {{field}}",
+    "use_it": "Utiliser",
+    "suggestion_show": "Afficher la suggestion de l’IA pour {{field}}",
+    "suggestion_hide": "Masquer la suggestion de l’IA pour {{field}}",
+    "suggestions_tip": "Trouvées par « Remplir avec l’IA ». Une suggestion ne modifie jamais un champ d’elle-même : utilisez-la ou écartez-la. Une suggestion écartée disparaît pour toute l’équipe.",
+    "fill_ai": "Remplir avec l’IA",
+    "capturing_line": "Vous pouvez continuer à modifier. Les suggestions apparaîtront sous leurs champs.",
+    "open_sources": "Ouvrir les sources",
+    "sources_line": "Choisissez ce que l’IA peut lire. Elle propose une valeur pour chaque champ sur lequel elle trouve quelque chose. Rien ne change tant que vous n’utilisez pas une suggestion et n’enregistrez pas.",
+    "show_all": "Afficher tous les champs",
+    "dismiss_all": "Tout écarter",
+    "dismiss_all_title": "Écarter toutes les suggestions ?",
+    "dismiss_all_body": "Toutes les suggestions en attente ({{n}}) sont écartées pour toute l’équipe. Ce qui est enregistré dans le profil ne change pas.",
+    "use": {
+      "name": "C’est ainsi que l’IA nomme votre entreprise dans tout ce qu’elle écrit. « Remplir avec l’IA » recherche aussi ce nom sur le web.",
+      "website": "Votre site public. « Remplir avec l’IA » peut le lire, et l’IA le connaît comme votre adresse.",
+      "overview": "L’image que l’IA a de votre entreprise. Les briefs, les propositions et les brouillons d’e-mail s’y appuient ; l’IA de Time Planner la lit aussi.",
+      "values": "Ce que vous défendez. L’IA s’en sert quand elle présente votre entreprise.",
+      "usp": "Pourquoi les clients vous choisissent. L’IA s’en sert pour dire à un client pourquoi le faire.",
+      "audiences": "À qui vous vendez. L’IA adapte les briefs et les stratégies à ces clients ; l’IA de Time Planner le lit aussi.",
+      "markets": "Où vous vendez et livrez. Cela fait partie de ce que l’IA sait de votre entreprise ; l’IA de Time Planner le lit aussi.",
+      "positioning": "Ce qui vous distingue des autres solutions. L’IA s’en sert dans les propositions et les stratégies.",
+      "offerings": "Ce que vous vendez. L’IA décrit vos produits et services d’après ce texte dans les e-mails et les propositions ; l’IA de Time Planner le lit aussi.",
+      "proof": "Résultats, clients et études de cas auxquels l’IA peut se référer dans les propositions et les réponses.",
+      "terms": "Prix, minimums, conditions de paiement et de livraison. Un prix ou une condition dans un brouillon d’e-mail passe le contrôle du serveur quand ce texte les confirme ; l’IA de Time Planner le lit aussi.",
+      "voice": "Votre ton. Les brouillons d’e-mail le suivent, après vos consignes de rédaction des e-mails.",
+      "guidelines": "Ce qui peut être affirmé ou non lors d’une vente. Les brouillons d’e-mail le respectent, après vos consignes de rédaction des e-mails.",
+      "next_step": "Ce que vous demandez d’habitude au client de faire ensuite. Un brouillon d’e-mail se termine ainsi quand cela convient.",
+      "goal": "Ce qu’un bon échange avec un client doit obtenir. Partagé avec l’assistant du chat du site ; les brouillons d’e-mail orientent leur dernière étape vers cet objectif.",
+      "email_instructions": "Votre première règle pour les brouillons d’e-mail : longueur, formule d’appel, mise en page. Elle l’emporte sur les réglages par défaut du rédacteur et sur ceux de l’assistant e-mail."
+    },
+    "first_empty": "Premier champ vide"
   },
   "errors": {
     "draft_revision_failed": "La révision nécessite une vérification. Le brouillon précédent reste disponible.",

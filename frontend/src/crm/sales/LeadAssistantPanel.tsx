@@ -15,6 +15,7 @@ import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { SectionNav } from '../ui/SectionNav'
 import { useToast } from '../ui/Toast'
+import { businessLink } from '../settings/lists'
 import { assistantKey, MODES, SALES_FIELD, strategyMode, working, type Assistant, type Mode, type Result, type Strategy, type useAssistant } from './assistantData'
 import { writtenBy } from './emailSettingsLogic'
 import { keep, LEARN_KEY, learnChoice, learnFlag, stored } from './lessonLogic'
@@ -96,7 +97,7 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
               placeholder={t(`crm.sales.examples.${mode}`)} />
           </label>}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link to={`/crm/settings?tab=business&for_brand=${data.brand.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-a-accent-text hover:underline">
+            <Link to={businessLink('profile', data.brand.id)} className="inline-flex items-center gap-1.5 text-sm font-medium text-a-accent-text hover:underline">
               <ArrowUpRight size={15} aria-hidden />{t('crm.sales.profile.title')}
             </Link>
             {(!emailMode || !result || held) && <Button size="sm" className="crm-ai-fill" loading={generate.isPending || (generating && data.run?.mode === mode)}
@@ -122,7 +123,7 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
           </Card>
           {emailMode && !held && result.coverage.style_fields === 0 && <Notice tone="info">
             {t('crm.sales.email.no_style', { brand: data.brand.name })}{' '}
-            <Link to={`/crm/settings?tab=business&for_brand=${data.brand.id}`} className="font-medium text-a-accent-text hover:underline">{t('crm.sales.profile.title')}</Link>
+            <Link to={businessLink('profile', data.brand.id)} className="font-medium text-a-accent-text hover:underline">{t('crm.sales.profile.title')}</Link>
           </Notice>}
           {notes.length > 0 && <Card title={t(emailMode ? 'crm.sales.email.recommendations' : 'crm.sales.review')} icon={Clipboard} tone="pending">
             <ul className="list-disc space-y-1 pl-4 text-sm text-a-text">{notes.map(note => <li key={note} className="[overflow-wrap:anywhere]">{note}</li>)}</ul>
@@ -134,7 +135,7 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
               {Boolean(result.knowledge_trace?.sources.length) && <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-a-text-2">
                 {result.knowledge_trace?.sources.map(s => <li key={s.id}>{s.title}</li>)}
               </ul>}
-              <Link to={`/crm/settings?tab=business&for_brand=${data.brand.id}`} className="mt-2 inline-flex items-center gap-1 text-a-accent-text hover:underline">
+              <Link to={businessLink('profile', data.brand.id)} className="mt-2 inline-flex items-center gap-1 text-a-accent-text hover:underline">
                 <ArrowUpRight size={14} aria-hidden />{t('crm.sales.profile.title')}
               </Link>
             </details>
@@ -366,7 +367,7 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
           <span className="font-medium">{t('crm.sales.lessons.learned')}</span> “{learned.text}”
           <span className="mt-1.5 flex flex-wrap items-center gap-3">
             {data.can_review && <button type="button" className="font-medium underline" disabled={forget.isPending} onClick={() => forget.mutate(learned.id)}>{t('crm.sales.lessons.undo')}</button>}
-            <Link to={`/crm/settings?tab=business&for_brand=${data.brand.id}`} className="font-medium underline">{t('crm.sales.lessons.all')}</Link>
+            <Link to={businessLink('lessons', data.brand.id)} className="font-medium underline">{t('crm.sales.lessons.all')}</Link>
           </span>
         </Notice>}
       </div>

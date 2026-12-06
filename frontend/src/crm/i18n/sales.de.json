@@ -139,7 +139,8 @@
       "contact": "Eine Regel enthält keine Adresse, keinen Link und keine Telefonnummer.",
       "full": "Die Liste ist voll. Entfernen Sie eine Regel, bevor Sie eine weitere hinzufügen.",
       "known": "Diese Regel steht bereits in der Liste."
-    }
+    },
+    "part": "Gelernte Regeln"
   },
   "email_settings": {
     "title": "E-Mail-Assistent",
@@ -148,7 +149,6 @@
     "all_default": "Standardeinstellungen",
     "read_only": "Diese Einstellungen kann ein Manager ändern.",
     "saved": "Einstellungen des E-Mail-Assistenten gespeichert",
-    "discard": "Änderungen verwerfen",
     "default_mark": "{{name}} · Standard",
     "groups": {
       "model": "Modell",
@@ -239,6 +239,30 @@
       "terms": "Eine Einstellung sagt, wie geschrieben wird. Zahlungs- und Stornobedingungen gehören ins Unternehmensprofil.",
       "phrase_known": "Diese Formulierung steht bereits in der Liste.",
       "phrase_full": "Die Liste ist voll. Entfernen Sie eine Formulierung, bevor Sie eine weitere hinzufügen."
+    },
+    "default_badge": "Standard",
+    "reset": "Auf Standard zurücksetzen",
+    "length_hint": {
+      "as_instructed": "Keine feste Länge: Aufgabe und Ihre Schreibregeln entscheiden.",
+      "brief": "Kurz und direkt. Nie mehr als {{to}} Wörter.",
+      "standard": "Eine vollständige Antwort mit dem nächsten Schritt. Nie mehr als {{to}} Wörter.",
+      "detailed": "Raum für ein Angebot oder mehrere Fragen. Nie mehr als {{to}} Wörter."
+    },
+    "formality_hint": {
+      "as_customer": "Folgt dem Ton des Kunden.",
+      "formal": "Ganze Sätze, keine Umgangssprache, die Höflichkeitsform.",
+      "neutral": "Sachlich: weder steif noch plaudernd.",
+      "friendly": "Warm und persönlich, dennoch professionell."
+    },
+    "greeting_hint": {
+      "as_customer": "So, wie der Kunde Sie anspricht.",
+      "first_name": "„Hallo Anna,“ Ohne hinterlegten Vornamen ohne Namen.",
+      "title_surname": "„Sehr geehrte Frau Smith,“ Eine Anrede wird nie geraten."
+    },
+    "price_policy_hint": {
+      "state_supported": "Beträge aus einem freigegebenen Angebot, dem Kommentar eines Managers, dem, was Sie diesem Kunden bereits genannt haben, oder Ihren aktuellen Antworten, Konditionen und Dokumenten.",
+      "link_only": "Kein Listenpreis: Die E-Mail verweist auf Ihre Preisseite oder Preisliste. Ein Angebot, der Kommentar eines Managers und bereits genannte Preise zählen weiterhin.",
+      "manager_only": "Kein Betrag, außer ein freigegebenes Angebot oder der Kommentar eines Managers nennt ihn: Die E-Mail sagt, dass der Preis folgt."
     }
   },
   "quote": {
@@ -258,18 +282,12 @@
     "remove": "Angebot entfernen"
   },
   "profile": {
-    "title": "Unser Unternehmen",
-    "caption": "Hinterlegen Sie die Unternehmensdaten für die KI. Leere Felder können Daten dieser Marke aus dem Content Planner übernehmen.",
+    "title": "Unternehmensprofil",
+    "caption": "Die KI liest dieses Profil, wenn sie E-Mails, Briefings, Angebote und Strategien für diese Marke entwirft. Ein leeres Feld übernimmt den Text der Marke aus dem Content Planner, sofern es dort einen gibt.",
     "read_only": "Ein Manager kann diese Unternehmensdaten ändern.",
     "planner": "Content Planner",
-    "crm_value": "CRM-Wert",
-    "view_planner": "Wert aus dem Content Planner ansehen",
     "saved": "Unternehmensprofil gespeichert",
     "changed": "Das Profil wurde geändert. Laden Sie vor dem Speichern die aktuelle Version.",
-    "groups": {
-      "business": "Unternehmensprofil",
-      "selling": "Leistungen und Vertrieb"
-    },
     "fields": {
       "name": "Unternehmensname",
       "website": "Website",
@@ -287,7 +305,54 @@
       "goal": "Gemeinsames Gesprächsziel",
       "email_instructions": "Schreibregeln für E-Mails",
       "next_step": "Bevorzugter nächster Schritt"
-    }
+    },
+    "state": {
+      "edited": "Geändert, nicht gespeichert",
+      "filled": "Ausgefüllt",
+      "planner": "Aus dem Content Planner",
+      "brand": "Aus den Angaben der Marke",
+      "empty": "Leer"
+    },
+    "state_short": {
+      "edited": "Nicht gespeichert",
+      "brand": "Markenangaben"
+    },
+    "refused": "Dieser Wert wurde nicht angenommen. Prüfen Sie ihn und speichern Sie erneut.",
+    "share": "Auch im Website-Chat nennen",
+    "share_tip": "Ist das eingeschaltet, darf der Assistent im Website-Chat Besuchern diese Angabe nennen. Die Auswahl wird mit dem Profil gespeichert.",
+    "dismiss": "Verwerfen",
+    "dismiss_field": "Vorschlag für {{field}} verwerfen",
+    "use_it": "Übernehmen",
+    "suggestion_show": "KI-Vorschlag für {{field}} anzeigen",
+    "suggestion_hide": "KI-Vorschlag für {{field}} ausblenden",
+    "suggestions_tip": "Gefunden von „Mit KI ausfüllen“. Ein Vorschlag ändert ein Feld nie von selbst: Übernehmen Sie ihn oder verwerfen Sie ihn. Ein verworfener Vorschlag ist für das ganze Team weg.",
+    "fill_ai": "Mit KI ausfüllen",
+    "capturing_line": "Sie können weiter bearbeiten. Vorschläge erscheinen unter ihren Feldern.",
+    "open_sources": "Quellen öffnen",
+    "sources_line": "Wählen Sie, was die KI lesen darf. Sie schlägt für jedes Feld, zu dem sie etwas findet, einen Wert vor. Nichts ändert sich, bis Sie einen Vorschlag übernehmen und speichern.",
+    "show_all": "Alle Felder anzeigen",
+    "dismiss_all": "Alle verwerfen",
+    "dismiss_all_title": "Alle Vorschläge verwerfen?",
+    "dismiss_all_body": "Alle offenen Vorschläge ({{n}}) werden für das ganze Team verworfen. Was im Profil gespeichert ist, bleibt unverändert.",
+    "use": {
+      "name": "So nennt die KI Ihr Unternehmen in allem, was sie schreibt. „Mit KI ausfüllen“ sucht auch im Web nach diesem Namen.",
+      "website": "Ihre öffentliche Website. „Mit KI ausfüllen“ kann sie lesen, und die KI kennt sie als Ihre Adresse.",
+      "overview": "Das Bild der KI von Ihrem Unternehmen. Darauf stützen sich Briefings, Angebote und E-Mail-Entwürfe; auch die KI des Time Planner liest es.",
+      "values": "Wofür Sie stehen. Die KI greift darauf zurück, wenn sie Ihr Unternehmen vorstellt.",
+      "usp": "Warum Kunden sich für Sie entscheiden. Die KI nutzt es, um einem Kunden zu sagen, warum er es tun sollte.",
+      "audiences": "An wen Sie verkaufen. Die KI richtet Briefings und Strategien auf diese Kunden aus; auch die KI des Time Planner liest es.",
+      "markets": "Wo Sie verkaufen und liefern. Teil dessen, was die KI über Ihr Unternehmen weiß; auch die KI des Time Planner liest es.",
+      "positioning": "Worin Sie sich von den Alternativen unterscheiden. Die KI nutzt es in Angeboten und Strategien.",
+      "offerings": "Was Sie verkaufen. Danach beschreibt die KI Ihre Produkte und Leistungen in E-Mails und Angeboten; auch die KI des Time Planner liest es.",
+      "proof": "Ergebnisse, Kunden und Fallstudien, auf die sich die KI in Angeboten und Antworten beziehen darf.",
+      "terms": "Preise, Mindestmengen, Zahlungs- und Lieferbedingungen. Ein Preis oder eine Kondition in einem E-Mail-Entwurf besteht die Prüfung des Servers, wenn dieser Text sie stützt; auch die KI des Time Planner liest ihn.",
+      "voice": "Wie Sie klingen. E-Mail-Entwürfe halten sich daran, nach Ihren Schreibregeln für E-Mails.",
+      "guidelines": "Was im Vertrieb behauptet werden darf und was nicht. E-Mail-Entwürfe halten sich daran, nach Ihren Schreibregeln für E-Mails.",
+      "next_step": "Worum Sie einen Kunden üblicherweise als Nächstes bitten. Ein E-Mail-Entwurf endet damit, wenn es passt.",
+      "goal": "Was ein gutes Kundengespräch erreichen soll. Gilt auch für den Assistenten im Website-Chat; E-Mail-Entwürfe richten ihren abschließenden Schritt darauf aus.",
+      "email_instructions": "Ihre erste Regel für E-Mail-Entwürfe: Länge, Anrede, Aufbau. Sie geht den Standards des Assistenten und den Einstellungen des E-Mail-Assistenten vor."
+    },
+    "first_empty": "Erstes leeres Feld"
   },
   "errors": {
     "draft_revision_failed": "Die Überarbeitung muss geprüft werden. Der bisherige Entwurf ist weiterhin verfügbar.",

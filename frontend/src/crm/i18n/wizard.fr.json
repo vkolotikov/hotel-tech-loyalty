@@ -1,6 +1,5 @@
 {
   "brand": "Marque",
-  "discard_edits": "Abandonner les modifications non enregistrées pour cette marque ?",
   "open_knowledge": "Ouvrir les connaissances du chatbot",
   "open_profile": "Ouvrir la fiche entreprise",
   "choose_knowledge_brand": "Choisissez la marque dont vous souhaitez gérer les réponses et les documents.",
@@ -8,11 +7,8 @@
   "knowledge_count": "Réponses actives ({{answers}}) · Documents indexés ({{documents}})",
   "website_depth": "Lit jusqu’à 24 pages publiques en suivant les liens produits et le plan du site.",
   "pages_read": "Pages web lues ({{total}})",
-  "visitor_facts": "Informations de l’entreprise pour le chatbot public",
-  "visitor_hint": "Sélectionnez les informations que les visiteurs peuvent recevoir dans le chat. Une fois la fiche enregistrée, les modifications de ces valeurs sont aussi accessibles au chatbot.",
   "goal_hint": "Cet objectif est partagé avec le chatbot de la marque. À quoi doit aboutir un échange réussi avec un client ?",
   "email_instructions_hint": "Pour les propositions et les réponses par e-mail. Par exemple, commencez par la réponse et posez une question si le visuel manque. Vous pouvez aussi coller un e-mail dont vous étiez satisfait : les brouillons en reprennent le style, jamais les faits. Votre messagerie ajoute la signature.",
-  "steps_label": "Étapes du profil de l’entreprise",
   "progress": "{{filled}} champs remplis sur {{total}}",
   "website": "Site web public",
   "use_website": "Utiliser le site enregistré",
@@ -28,37 +24,22 @@
   "review_suggestions": "Vérifier les suggestions",
   "fill_empty": "Remplir les champs vides",
   "ai_suggestion": "Suggestion de l’IA",
-  "use_suggestion": "Utiliser la suggestion",
   "use_field": "Utiliser la suggestion pour {{field}}",
-  "full_value": "Voir le texte complet",
-  "blank": "Vide",
-  "edit_section": "Modifier {{section}}",
   "restore_planner": "Utiliser la valeur de Content Planner",
-  "back": "Retour",
-  "enter_manually": "Saisir manuellement",
-  "continue": "Continuer",
-  "review_profile": "Vérifier le profil",
-  "profile_summary": "Profil à enregistrer",
-  "current_value": "Valeur actuelle",
-  "save_profile": "Enregistrer le profil",
   "suggestion_count": "{{count}} suggestions à vérifier",
   "suggestion_count_one": "{{count}} suggestion à vérifier",
   "suggestion_count_few": "{{count}} suggestions à vérifier",
   "suggestion_count_many": "{{count}} suggestions à vérifier",
   "suggestion_count_other": "{{count}} suggestions à vérifier",
   "steps": {
-    "sources": "Sources",
     "company": "Entreprise",
     "market": "Marché",
-    "services": "Vente",
-    "review": "Vérifier"
+    "services": "Vente"
   },
   "intro": {
-    "sources": "Complétez la fiche de la marque avec les connaissances du chatbot, un site, une recherche publique ou des fichiers. Vous pouvez aussi saisir les informations vous-même.",
     "company": "Décrivez l’entreprise et ses valeurs.",
     "market": "Indiquez vos clients, vos marchés et ce qui distingue votre offre.",
-    "services": "Indiquez ce que vous vendez et les détails à reprendre dans les propositions.",
-    "review": "Vérifiez le profil et enregistrez les informations à utiliser dans le CRM."
+    "services": "Indiquez ce que vous vendez et les détails à reprendre dans les propositions."
   },
   "errors": {
     "capture_bad_website": "Saisissez l’adresse d’un site web public.",

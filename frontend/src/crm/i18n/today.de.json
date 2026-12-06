@@ -5,17 +5,108 @@
     "evening": "Guten Abend, {{name}}"
   },
   "title": "Heute",
-  "line": "Was Sie jetzt brauchen, aus dem Website-Chat und Ihrer Pipeline.",
   "add_task": "Aufgabe hinzufügen",
   "add_lead": "Lead hinzufügen",
   "setup_title": "Richten Sie HexaTech CRM fertig ein",
   "setup_count": "{{done}}/{{total}}",
-  "figures": "Der Tag auf einen Blick",
-  "open_chats": "Offene Chats",
-  "with_nobody": "{{count}} ohne Zuständige",
-  "new_leads": "Neue Leads",
+  "hero_label": "Ihr Tag auf einen Blick",
+  "since": "Seit Ihrem letzten Besuch ({{ago}}):",
+  "since_leads": "Leads +{{count}}",
+  "since_chats": "Chats +{{count}}",
+  "since_won": "gewonnen {{count}}",
+  "state_label": "Der Stand Ihres Tages",
+  "chip_open": "{{name}} anzeigen",
+  "clock_label": "Aktuelle Uhrzeit: {{time}}",
+  "my_day": "Ihr Tag",
+  "my_day_none": "Heute keine Aufgaben fällig",
+  "my_day_complete": "Alles erledigt: {{total}}",
+  "my_day_open": "{{done}} von {{total}} erledigt",
+  "not_loaded": "Das ließ sich gerade nicht laden.",
+  "kpi": {
+    "title": "Ihre Zahlen",
+    "line": "Jede Zahl des Zeitraums im Vergleich zu ebenso vielen Tagen direkt davor.",
+    "period": "Zeitraum",
+    "days": "{{days}} Tage",
+    "leads": "Neue Leads",
+    "won": "Gewonnen",
+    "win_rate": "Gewinnquote",
+    "won_value": "Gewonnener Wert",
+    "chats": "Website-Chats",
+    "ai_resolved": "Von der KI abgeschlossen",
+    "none": "Noch nichts zu zeigen",
+    "by_day": "{{name}}, Tag für Tag",
+    "won_lost": "Gewonnen {{won}} · verloren {{lost}}",
+    "deals": "Gewonnene Deals: {{count}}",
+    "no_chats": "Keine Chats im Zeitraum",
+    "ai_share": "{{share}} % der Chats"
+  },
+  "live": {
+    "title": "Gerade jetzt",
+    "on": "Live",
+    "quiet": "Ruhig",
+    "online": "Jetzt auf der Website",
+    "waiting": "Wartende Chats",
+    "unassigned": "Chats ohne Zuständige",
+    "new_leads": "Neue Leads, 24 Std.",
+    "open_leads": "Offene Leads"
+  },
+  "momentum": {
+    "title": "Verlauf",
+    "line": "Der Zeitraum Tag für Tag. Zeigen Sie auf das Diagramm oder nutzen Sie die Pfeiltasten, um einen Tag abzulesen.",
+    "leads": "Leads",
+    "closed": "Gewonnen und verloren",
+    "chats": "Chats",
+    "lost": "Verloren",
+    "chart": "{{name}}, ein Diagramm. Mit den Pfeiltasten lesen Sie einen Tag ab.",
+    "day": "Tag"
+  },
+  "highlight": {
+    "title": "Highlights",
+    "line": "Was bei Ihren Leads, Deals und Chats gerade auffällt.",
+    "previous": "Vorherige Karte",
+    "next": "Nächste Karte",
+    "none": "Noch fällt nichts auf",
+    "carousel": "Karussell",
+    "go": "Karte {{n}} von {{total}}",
+    "see_leads": "Leads ansehen",
+    "see_deals": "Deals ansehen",
+    "open_insights": "Einblicke öffnen",
+    "wins_week": {
+      "title": "Gewonnen in den letzten 7 Tagen: {{count}}",
+      "latest": "Zuletzt: {{name}}.",
+      "line": "Sie finden alle unter Ihren Deals.",
+      "open": "Den neuesten öffnen"
+    },
+    "today_vs_usual": {
+      "title": "Neue Leads heute: {{count}}",
+      "ahead": "Schon über dem Schnitt dieses Wochentags der letzten {{weeks}} Wochen: {{usual}}.",
+      "so_far": "Dieser Wochentag bringt im Schnitt der letzten {{weeks}} Wochen {{usual}}, und der Tag ist noch nicht vorbei."
+    },
+    "record_day": {
+      "title": "Bester Tag für neue Leads: {{count}}",
+      "today": "Das ist heute: der höchste Wert dieser {{days}} Tage.",
+      "line": "{{date}}: der höchste Wert dieser {{days}} Tage."
+    },
+    "top_source": {
+      "title": "{{share}} % der neuen Leads: {{source}}",
+      "line": "{{count}} der {{total}} neuen Leads dieser {{days}} Tage kamen aus dieser Quelle.",
+      "open": "Diese Leads ansehen"
+    },
+    "busiest_weekday": {
+      "title": "Stärkster Tag: {{weekday}}",
+      "line": "{{count}} der {{total}} neuen Leads der letzten {{weeks}} Wochen kamen an diesem Tag."
+    },
+    "stale_leads": {
+      "title": "Seit {{days}} Tagen oder länger still: {{count}}",
+      "line": "Offene Leads, bei denen sich seit {{days}} Tagen nichts getan hat. Eine kurze Nachricht holt oft einen zurück.",
+      "open": "Ansehen, welche"
+    }
+  },
   "last_24h_short": "24 Std.",
   "pipeline": "Offene Pipeline",
+  "pipeline_open": "Pipeline öffnen",
+  "pipeline_value": "Wert",
+  "stages": "Leads nach Phase",
   "open_short": "{{count}} offen",
   "done_follow_up": "Nachfassen als erledigt markiert",
   "done_task": "Aufgabe als erledigt markiert",
