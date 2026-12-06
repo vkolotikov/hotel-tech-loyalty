@@ -351,7 +351,8 @@
       "next_step": "Worum Sie einen Kunden üblicherweise als Nächstes bitten. Ein E-Mail-Entwurf endet damit, wenn es passt.",
       "goal": "Was ein gutes Kundengespräch erreichen soll. Gilt auch für den Assistenten im Website-Chat; E-Mail-Entwürfe richten ihren abschließenden Schritt darauf aus.",
       "email_instructions": "Ihre erste Regel für E-Mail-Entwürfe: Länge, Anrede, Aufbau. Sie geht den Standards des Assistenten und den Einstellungen des E-Mail-Assistenten vor."
-    }
+    },
+    "first_empty": "Erstes leeres Feld"
   },
   "errors": {
     "draft_revision_failed": "Die Überarbeitung muss geprüft werden. Der bisherige Entwurf ist weiterhin verfügbar.",

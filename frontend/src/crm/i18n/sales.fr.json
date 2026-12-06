@@ -351,7 +351,8 @@
       "next_step": "Ce que vous demandez d’habitude au client de faire ensuite. Un brouillon d’e-mail se termine ainsi quand cela convient.",
       "goal": "Ce qu’un bon échange avec un client doit obtenir. Partagé avec l’assistant du chat du site ; les brouillons d’e-mail orientent leur dernière étape vers cet objectif.",
       "email_instructions": "Votre première règle pour les brouillons d’e-mail : longueur, formule d’appel, mise en page. Elle l’emporte sur les réglages par défaut du rédacteur et sur ceux de l’assistant e-mail."
-    }
+    },
+    "first_empty": "Premier champ vide"
   },
   "errors": {
     "draft_revision_failed": "La révision nécessite une vérification. Le brouillon précédent reste disponible.",

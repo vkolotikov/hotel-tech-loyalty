@@ -57,13 +57,15 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
   }
   const strip = useRef<HTMLDivElement>(null)
   // On a phone the list is a strip that scrolls sideways: keep the open part in view (one opened from the address too).
+  // Asked again when a part's badge or mark arrives: they come with the data and push the later parts to the right.
+  const widths = parts.map(part => `${part.key}:${part.badge ?? ''}:${part.state?.tone ?? ''}:${part.flagged ? 1 : 0}`).join('|')
   useEffect(() => {
     const el = strip.current
     const tab = el?.querySelector<HTMLElement>(`[data-part="${value}"]`)
     if (!el || !tab || el.scrollWidth <= el.clientWidth) return
     const offset = tab.getBoundingClientRect().left - el.getBoundingClientRect().left
     if (offset < 0 || offset + tab.offsetWidth > el.clientWidth) el.scrollLeft += offset - 8
-  }, [value])
+  }, [value, widths])
   const after = neighbours(keys, value).next
   const nextPart = offerNext ? parts.find(p => p.key === after) : undefined
 
@@ -83,14 +85,16 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
                 {badge !== undefined && badge !== '' && (typeof badge === 'string' || badge > 0) && (
                   <span className="shrink-0 rounded-full bg-a-surface-2 px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-a-text">{badge}</span>
                 )}
+                {/* `relative`: the read-out word is positioned inside its mark, so the strip clips it with the tab (left to the
+                    page, it widened a phone's screen from wherever the strip had scrolled it to). */}
                 {state && (
-                  <span className="shrink-0" title={state.label}>
+                  <span className="relative shrink-0" title={state.label}>
                     <span aria-hidden className={`block h-2 w-2 rounded-full ${STATE_DOT[state.tone]}`} />
                     <span className="sr-only">{state.label}</span>
                   </span>
                 )}
                 {flagged && (
-                  <span className="shrink-0">
+                  <span className="relative shrink-0">
                     <span aria-hidden className="block h-2 w-2 rounded-full bg-a-danger" />
                     <span className="sr-only">{t('crm.settings.form.flagged', 'needs a fix')}</span>
                   </span>
@@ -155,7 +159,8 @@ export function TipToggle({ label, tip, checked, onChange, disabled = false }: {
   return (
     <div className="flex items-start gap-1">
       <Toggle label={label} checked={checked} onChange={onChange} disabled={disabled} />
-      {tip && <span className="mt-0.5"><InfoTip text={tip} /></span>}
+      {/* A flex box, not a line of text: a line would set the (i) on its baseline, below the switch it belongs to. */}
+      {tip && <span className="mt-0.5 flex"><InfoTip text={tip} /></span>}
     </div>
   )
 }

@@ -351,7 +351,8 @@
       "next_step": "What you usually ask a customer to do next. An email draft ends with it when it fits.",
       "goal": "What a good customer conversation should achieve. Shared with the website chat’s assistant; email drafts steer their closing step towards it.",
       "email_instructions": "Your first rule for email drafts: length, greeting, layout. It wins over the writer’s defaults and over the email assistant’s settings."
-    }
+    },
+    "first_empty": "First empty field"
   },
   "errors": {
     "draft_revision_failed": "The revision still needs verification. Your previous draft is available.",

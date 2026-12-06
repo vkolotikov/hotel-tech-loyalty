@@ -351,7 +351,8 @@
       "next_step": "Lo que suele pedir al cliente como siguiente paso. Un borrador de correo termina con ello cuando encaja.",
       "goal": "Lo que debe lograr una buena conversación con un cliente. Se comparte con el asistente del chat del sitio web; los borradores de correo orientan su paso final hacia él.",
       "email_instructions": "Su primera regla para los borradores de correo: extensión, saludo, formato. Prevalece sobre los valores predeterminados del redactor y sobre los ajustes del asistente de correo."
-    }
+    },
+    "first_empty": "Primer campo vacío"
   },
   "errors": {
     "draft_revision_failed": "La revisión requiere verificación. El borrador anterior sigue disponible.",

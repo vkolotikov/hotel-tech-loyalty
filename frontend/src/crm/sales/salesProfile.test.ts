@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addFiles, asksBeforeDismissAll, captureMessageKey, countedKeys, dismissCalls, draftFields, editedFields, effectiveValue, emptyFills, fieldEvidence, fieldShape, fieldState,
+  addFiles, asksBeforeDismissAll, captureMessageKey, countedKeys, dismissCalls, draftFields, editedFields, effectiveValue, emptyFills, fieldEvidence, fieldShape, fieldState, firstEmpty,
   hasSource, missingSuggestions, offeredSuggestions, pendingSuggestions, profileKeys, progress, refusedFields, rowsFor, saveBody, shareOffered, sharedChanges,
   shownKeys, startDraft, suggestionOpen, suggestionSummary, takenCalls, unsavedCount, validWebsite, websiteAddress, withFields, withShared, withoutSuggestion,
   type Capture, type CaptureData, type Profile,
@@ -116,6 +116,12 @@ describe('the business profile editor', () => {
     expect(countedKeys(studio, true)).toEqual(profileKeys(studio))
     expect(countedKeys(studio, false)).toEqual(['name', 'website', 'overview', 'usp', 'markets', 'offerings', 'terms'])
     expect(progress(studio, null, countedKeys(studio, false)).total).toBe(7)
+    // What is missing leads to the first field that holds nothing, in the editor's order; typing into it moves on.
+    expect(firstEmpty(studio, null, countedKeys(studio, true))).toBe('overview')
+    expect(firstEmpty(studio, withFields(null, studio, { overview: 'We engrave.' }), countedKeys(studio, true))).toBe('markets')
+    const filledIn = Object.fromEntries(countedKeys(studio, true).map(key => [key, 'x']))
+    expect(firstEmpty(studio, withFields(null, studio, filledIn), countedKeys(studio, true))).toBeNull()
+    expect(firstEmpty(studio, null, [])).toBeNull()
   })
 
   it('offers a finished capture\'s suggestions to a manager only, and lists those still waiting in the profile\'s order', () => {

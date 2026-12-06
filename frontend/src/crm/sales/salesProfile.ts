@@ -154,6 +154,12 @@ export function progress(profile: Profile, draft: Draft | null, keys: readonly s
   return { filled, total: keys.length, percent: keys.length ? Math.round((filled / keys.length) * 100) : 0 }
 }
 
+/** The first field, in the editor's order, that holds nothing the assistant can use: where "what is missing" leads. */
+export function firstEmpty(profile: Profile, draft: Draft | null, keys: readonly string[]): string | null {
+  const fields = draftFields(profile, draft)
+  return keys.find(key => !effectiveValue(profile, fields, key)) ?? null
+}
+
 /** The suggestions of a finished capture a person may use: none while it runs, none for a reader, no goal without the chat. */
 export function offeredSuggestions(capture: Capture | null | undefined, canEdit: boolean, chatbot: boolean): Record<string, Suggestion> {
   if (!canEdit || capture?.status !== 'ready') return {}

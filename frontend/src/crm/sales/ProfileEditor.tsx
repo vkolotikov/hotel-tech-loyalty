@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { BookOpen, Building2, Compass, Eye, Package, RotateCw, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, BookOpen, Building2, Compass, Eye, Package, RotateCw, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
 import { failureOf, get, send } from '../lib/api'
@@ -24,7 +24,7 @@ import { ProgressBar, ProgressRing } from './profileParts'
 import { useSalesProfile } from './profileQueries'
 import { ProfileSources } from './ProfileSources'
 import {
-  GROUPS, asksBeforeDismissAll, captureMessageKey, countedKeys, dismissCalls, draftFields, effectiveValue, emptyFills, fieldEvidence, fieldState, hasSource, isCapturing,
+  GROUPS, asksBeforeDismissAll, captureMessageKey, countedKeys, dismissCalls, draftFields, effectiveValue, emptyFills, fieldEvidence, fieldState, firstEmpty, hasSource, isCapturing,
   offeredSuggestions, pendingSuggestions, progress, refusedFields, saveBody, shareOffered, shownKeys, suggestionOpen, suggestionSummary, takenCalls,
   unsavedCount, validWebsite, websiteAddress, withFields, withShared, withoutSuggestion,
   type CaptureData, type DismissBody, type Draft, type Fields, type Group, type Profile, type SaveBody, type Sources,
@@ -71,6 +71,7 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
 
   const fields = draftFields(profile, draft)
   const total = progress(profile, draft, countedKeys(profile, chatbot))
+  const missing = firstEmpty(profile, draft, countedKeys(profile, chatbot))
   const count = unsavedCount(profile, draft)
   const dirty = count > 0
   useUnsaved('profile', dirty)
@@ -210,6 +211,8 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
     const shown = shownKeys(profile, group, chatbot)
     return { group, keys: review ? shown.filter(key => key in waiting) : shown, done: progress(profile, draft, shown) }
   }).filter(item => item.keys.length > 0)
+  const beside = groups.filter(item => item.group !== 'services')
+  const sales = groups.filter(item => item.group === 'services')
   const field = (key: string) => {
     const share = shareOffered(profile, draft, key, chatbot)
     return (
@@ -246,15 +249,22 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
       {!canEdit && <ReadOnlyNote>{t('crm.sales.profile.read_only')}</ReadOnlyNote>}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-a-border bg-a-surface px-4 py-3 shadow-a-sm">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        {/* A width of its own to start from: in a narrow column the actions go under it, and never squeeze it to a sliver. */}
+        <div className="flex min-w-0 flex-[1_1_17rem] items-center gap-3">
           <ProgressRing percent={total.percent} complete={total.filled === total.total}>{total.filled}/{total.total}</ProgressRing>
           <div className="min-w-0 space-y-1">
             {(boot.brands?.length ?? 0) > 1
               ? <KnowledgeBrandPicker value={profile.brand.id} disabled={save.isPending || start.isPending} beforeChange={guard} />
               : <h2 className="break-words text-lg font-semibold text-a-text">{profile.brand.name}</h2>}
-            <p className="flex items-center gap-1 text-sm tabular-nums text-a-text-2">
+            <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm tabular-nums text-a-text-2">
               {t('crm.wizard.progress', { filled: total.filled, total: total.total })}
               <InfoTip text={t('crm.sales.profile.caption')} />
+              {canEdit && missing && !review && (
+                <button type="button" onClick={() => reveal(missing)}
+                  className="ml-1.5 inline-flex min-h-6 items-center gap-1 rounded-sm font-medium text-a-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-a-accent">
+                  <ArrowDown size={13} aria-hidden />{t('crm.sales.profile.first_empty')}
+                </button>
+              )}
             </p>
           </div>
         </div>
@@ -300,7 +310,7 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
         <div data-capture="ready" data-weight={summary} className={summary === 'fill'
           ? 'crm-ai-border flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-a-surface px-4 py-2.5 shadow-a-sm animate-a-fade'
           : 'flex flex-wrap items-center gap-x-3 gap-y-1 px-1 animate-a-fade'}>
-          <p role="status" className={`flex min-w-0 flex-1 items-center gap-2 ${summary === 'fill' ? 'text-sm font-medium text-a-text' : 'text-xs text-a-text-2'}`}>
+          <p role="status" className={`flex min-w-0 flex-[1_1_14rem] items-center gap-2 ${summary === 'fill' ? 'text-sm font-medium text-a-text' : 'text-xs text-a-text-2'}`}>
             {summary === 'fill'
               ? <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg crm-ai-soft"><Sparkles size={15} /></span>
               : <Sparkles size={14} aria-hidden className="crm-ai-text shrink-0" />}
@@ -324,15 +334,13 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
         <Notice tone="warning">{capture.warnings.map(code => say(code)).join(' ')}</Notice>
       )}
 
-      {review
-        ? <div data-profile-grid="review" className="grid items-start gap-4 @[66rem]:grid-cols-2 animate-a-fade">{groups.map(item => card(item))}</div>
-        : (
-          <div data-profile-grid="all" className="grid items-start gap-4 @[66rem]:grid-cols-2 @[94rem]:grid-cols-4">
-            {/* Company over Market beside Sales, which holds as many fields as both; four across where there is room. */}
-            <div className="grid min-w-0 gap-4 @[94rem]:contents">{groups.filter(item => item.group !== 'services').map(item => card(item))}</div>
-            {groups.filter(item => item.group === 'services').map(item => card(item, true))}
-          </div>
-        )}
+      {/* Company over Market beside Sales, which holds as many fields as both; four across where there is room. A review
+          keeps the two stacks (a group with nothing waiting is left out, and one stack alone takes the width). */}
+      <div key={review ? 'review' : 'all'} data-profile-grid={review ? 'review' : 'all'}
+        className={`grid items-start gap-4 animate-a-fade ${beside.length > 0 && sales.length > 0 ? '@[66rem]:grid-cols-2' : ''} ${review ? '' : '@[94rem]:grid-cols-4'}`}>
+        {beside.length > 0 && <div className={`grid min-w-0 gap-4 ${review ? '' : '@[94rem]:contents'}`}>{beside.map(item => card(item))}</div>}
+        {sales.map(item => card(item, !review))}
+      </div>
 
       {save.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2">

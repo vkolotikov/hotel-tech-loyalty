@@ -97,9 +97,10 @@ function ConnectionForm({ answer, state, canEdit, zone, scope, queryKey }: {
     <div className="max-w-3xl space-y-4">
       <div data-mail-state={state} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-a-border bg-a-surface-2/50 p-3.5">
         <span aria-hidden className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${TONE_CHIP[tone]}`}><StateIcon size={20} /></span>
-        <div className="min-w-0 flex-1 space-y-0.5">
+        {/* A name breaks between its words; only an address too long for the line breaks inside itself. */}
+        <div className="min-w-0 flex-[1_1_11rem] space-y-0.5">
           {connection
-            ? <span className="block min-w-0 break-all text-base font-semibold text-a-text">{connection.address ?? name(connection.mailbox ?? '')}</span>
+            ? <span className="block min-w-0 [overflow-wrap:anywhere] text-base font-semibold text-a-text">{connection.address ?? name(connection.mailbox ?? '')}</span>
             : <span className="block text-sm text-a-text-2">{t('crm.mail.connection.none_line')}</span>}
           {when && <span className="flex items-center gap-1.5 text-xs text-a-text-2"><RefreshCw size={12} aria-hidden className="shrink-0" />{t('crm.mail.connection.last_sync', { when })}</span>}
         </div>
