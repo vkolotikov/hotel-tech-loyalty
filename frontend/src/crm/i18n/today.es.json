@@ -21,6 +21,7 @@
   "my_day_none": "Hoy no vence ninguna tarea",
   "my_day_complete": "Todo hecho: {{total}}",
   "my_day_open": "Hechas: {{done}} de {{total}}",
+  "not_loaded": "No se ha podido cargar en este momento.",
   "kpi": {
     "title": "Sus cifras",
     "line": "Cada cifra del periodo, frente al mismo número de días inmediatamente anteriores.",

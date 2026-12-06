@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, PartyPopper, RotateCw } from 'lucide-react'
+import { ArrowRight, CloudOff, PartyPopper, RotateCw } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Skeleton } from '../../workspace/ui/Skeleton'
 import { errorKey } from '../lib/errors'
+import { saidAsNotLoaded } from './homeLogic'
 import { hasMore } from './todayLogic'
 import { TONE_CHIP, type Tone } from '../ui/tones'
 
@@ -36,12 +37,17 @@ export function Lines({ title, line }: { title: string; line?: string | null }) 
   )
 }
 
-/** Nothing in a list: a short word, and none of the other lists' figures. */
-export function AllClear({ title }: { title: string }) {
+/**
+ * Nothing in a list: its mark, a short word and none of the other lists' figures — in the middle of whatever room the
+ * card has. `children` is the one thing to do about it, where there is one (an empty "New leads" offers adding one).
+ */
+export function AllClear({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <p className="flex flex-1 items-center justify-center gap-2 px-4 py-8 text-sm text-a-text-2">
-      <PartyPopper size={16} aria-hidden className="text-a-st-confirmed" />{title}
-    </p>
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
+      <span aria-hidden className={`grid h-10 w-10 place-items-center rounded-full ${TONE_CHIP.success}`}><PartyPopper size={18} /></span>
+      <p className="text-sm text-a-text-2">{title}</p>
+      {children}
+    </div>
   )
 }
 
@@ -58,19 +64,27 @@ export function ShowAll({ to, total, shown }: { to: string; total: number; shown
 
 /**
  * One module's own three states, so that a read that fails takes only its module down: `skeleton` (the module's final
- * shape, quiet) while it loads, one line with "Try again" when it failed, else what it shows.
+ * shape, quiet) while it loads; when it failed a quiet mark, one sentence and "Try again" in the middle of the module's
+ * room (`boxed`: inside a dashed frame, for a module that has no card of its own); else what it shows. The sentence is
+ * "could not be loaded" unless the failure is one the person can act on (`saidAsNotLoaded`). Several modules may read
+ * one endpoint and fail together, so the state is a polite status, never three alerts at once.
  */
-export function ModuleState({ loading, error, onRetry, skeleton, children }: {
-  loading: boolean; error: unknown; onRetry: () => void; skeleton: ReactNode; children: ReactNode
+export function ModuleState({ loading, error, onRetry, skeleton, boxed = false, children }: {
+  loading: boolean; error: unknown; onRetry: () => void; skeleton: ReactNode; boxed?: boolean; children: ReactNode
 }) {
   const { t } = useTranslation()
   if (loading) return <div role="status" aria-label={t('crm.common.loading', 'Loading…')}>{skeleton}</div>
   if (error) {
+    const key = errorKey(error)
+    const sentence = saidAsNotLoaded(key)
+      ? t('crm.today.not_loaded', 'This could not be loaded just now.')
+      : t(key, t('crm.errors.unknown', 'Something went wrong. Please try again.'))
     return (
-      <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-a-text-2">
-        <span>{t(errorKey(error), t('crm.errors.unknown', 'Something went wrong. Please try again.'))}</span>
+      <div role="status" data-module-failed className={`flex flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center ${boxed ? 'rounded-2xl border border-dashed border-a-border' : ''}`}>
+        <span aria-hidden className={`grid h-10 w-10 place-items-center rounded-full ${TONE_CHIP.neutral}`}><CloudOff size={18} /></span>
+        <p className="text-sm text-a-text-2">{sentence}</p>
         <button type="button" onClick={onRetry} className={TEXT_LINK}><RotateCw size={13} aria-hidden />{t('crm.common.retry', 'Try again')}</button>
-      </p>
+      </div>
     )
   }
   return <>{children}</>

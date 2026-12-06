@@ -56,12 +56,14 @@ export function Momentum({ home, loading, error, onRetry, lang }: { home: Home |
   }
   const title = t('crm.today.momentum.title', 'Momentum')
   const lines = home ? momentumLines(home.series, tab) : []
+  const failed = !home && !loading && !!error
 
   return (
     <Card title={title} icon={TrendingUp} tone="accent" fill className={MODULE}
       description={t('crm.today.momentum.line', 'The period day by day. Point at the chart, or use the arrow keys, to read a day.')}
       hint={home ? t('crm.today.kpi.days', '{{days}} days', { days: home.days }) : undefined}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      {/* The views are offered while there is something to view: a read that failed leaves only its own word. */}
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${failed ? 'hidden' : ''}`}>
         <div role="tablist" aria-label={title} className="inline-flex max-w-full overflow-x-auto rounded-full border border-a-border bg-a-surface-2 p-0.5">
           {MOMENTUM_TABS.map(key => (
             <button key={key} type="button" role="tab" id={`crm-momentum-${key}`} aria-selected={key === tab} aria-controls="crm-momentum-panel" tabIndex={key === tab ? 0 : -1}
@@ -82,7 +84,7 @@ export function Momentum({ home, loading, error, onRetry, lang }: { home: Home |
           </dl>
         )}
       </div>
-      <div id="crm-momentum-panel" role="tabpanel" aria-labelledby={`crm-momentum-${tab}`} className="mt-3">
+      <div id="crm-momentum-panel" role="tabpanel" aria-labelledby={`crm-momentum-${tab}`} className={`flex flex-1 flex-col ${failed ? '' : 'mt-3'}`}>
         <ModuleState loading={loading} error={home ? null : error} onRetry={onRetry} skeleton={<Skeleton className="h-[248px] w-full rounded-xl" />}>
           {home && <Chart key={`${tab}-${home.days}`} lines={lines} dates={home.series.dates} names={names} lang={lang} label={`${title}: ${tabs[tab]}`} />}
         </ModuleState>

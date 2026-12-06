@@ -58,7 +58,7 @@ export function KpiStrip({ home, loading, error, onRetry, days, onDays, lang }: 
           ))}
         </div>
       </div>
-      <ModuleState loading={loading} error={home ? null : error} onRetry={onRetry}
+      <ModuleState loading={loading} error={home ? null : error} onRetry={onRetry} boxed
         skeleton={<div className={GRID}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[9.75rem] rounded-2xl" />)}</div>}>
         {home && (
           <div className={GRID}>

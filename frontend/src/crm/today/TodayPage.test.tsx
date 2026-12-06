@@ -7,6 +7,9 @@ import { CrmContext } from '../CrmProvider'
 import type { Bootstrap, Home, SetupProgress, Today } from '../lib/types'
 import { StartPage } from '../start/StartPage'
 import { nextStep, progressShare } from '../start/startLogic'
+import { Highlights } from './Highlights'
+import { KpiStrip } from './KpiStrip'
+import { Momentum } from './Momentum'
 import { TodayPage } from './TodayPage'
 import {
   activityTarget, chatRows, figuresOf, firstName, followUpRows, greetingOf, hasMore, needCounts, needTabOf, nextActivityPage, taskRows, venueClock,
@@ -278,6 +281,33 @@ describe('Today, rendered', () => {
     expect(html).toMatch(/Good (morning|afternoon|evening), Anna/)
     expect(html).toMatch(/role="tab" id="crm-need-chats" aria-selected="true"/)
     expect(html).not.toContain('data-kpi=')
+  })
+
+  it('says so quietly where the period’s figures failed: one sentence and a way to try again, never "deleted"', () => {
+    // The endpoint is not there (a server one release behind the page): each of its three modules says the same.
+    const state = (status: number) => ({ home: undefined, loading: false, error: { response: { status, data: {} } }, onRetry: () => {}, lang: 'en-GB' })
+    const html = render(<><KpiStrip {...state(404)} days={30} onDays={() => {}} /><Momentum {...state(404)} /><Highlights {...state(404)} /></>, () => {})
+    expect(html.match(/data-module-failed/g)).toHaveLength(3)
+    expect(html.match(/This could not be loaded just now\./g)).toHaveLength(3)
+    expect(html.match(/Try again/g)).toHaveLength(3)
+    expect(html).not.toContain('deleted')
+    expect(html).not.toContain('role="alert"')
+    expect(html).not.toContain('data-kpi=')
+    // The period can still be chosen; the chart's views are not offered with nothing to view.
+    expect(html).toMatch(/aria-pressed="true"[^>]*>30 days/)
+    expect(html).toMatch(/class="[^"]*\bhidden\b[^"]*"><div role="tablist"/)
+    // What a person can act on keeps its own sentence.
+    const refused = render(<KpiStrip {...state(403)} days={30} onDays={() => {}} />, () => {})
+    expect(refused).toContain('data-module-failed')
+    expect(refused).not.toContain('This could not be loaded just now.')
+    // While it loads, and once it is there, the views are offered.
+    const loading = render(<Momentum {...state(404)} error={null} loading />, () => {})
+    expect(loading).not.toMatch(/class="[^"]*\bhidden\b[^"]*"><div role="tablist"/)
+  })
+
+  it('offers adding a lead where no new lead came in', () => {
+    const html = render(<TodayPage />, qc => qc.setQueryData(['crm', 'today'], { ...today, leads: { ...today.leads, new: 0, new_list: [] } }))
+    expect(html).toMatch(/No new leads today<\/p><button type="button"[^>]*>(<svg[\s\S]*?<\/svg>)?Add a lead<\/button>/)
   })
 
   it('shows the tabs with their counts, the chats waiting first, the new leads and the week', () => {

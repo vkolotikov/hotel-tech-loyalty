@@ -21,6 +21,7 @@
   "my_day_none": "Aucune tâche prévue aujourd’hui",
   "my_day_complete": "Tout est fait : {{total}}",
   "my_day_open": "Fait : {{done}} sur {{total}}",
+  "not_loaded": "Le chargement n’a pas abouti pour l’instant.",
   "kpi": {
     "title": "Vos chiffres",
     "line": "Chaque chiffre de la période, comparé au même nombre de jours juste avant.",

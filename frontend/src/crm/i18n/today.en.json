@@ -21,6 +21,7 @@
   "my_day_none": "No tasks due today",
   "my_day_complete": "All done: {{total}}",
   "my_day_open": "{{done}} of {{total}} done",
+  "not_loaded": "This could not be loaded just now.",
   "kpi": {
     "title": "Your numbers",
     "line": "Each figure of the period, against the same number of days straight before it.",

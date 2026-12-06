@@ -21,6 +21,7 @@
   "my_day_none": "Heute keine Aufgaben fällig",
   "my_day_complete": "Alles erledigt: {{total}}",
   "my_day_open": "{{done}} von {{total}} erledigt",
+  "not_loaded": "Das ließ sich gerade nicht laden.",
   "kpi": {
     "title": "Ihre Zahlen",
     "line": "Jede Zahl des Zeitraums im Vergleich zu ebenso vielen Tagen direkt davor.",

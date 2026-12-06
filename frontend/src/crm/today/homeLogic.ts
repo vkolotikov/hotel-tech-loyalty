@@ -367,3 +367,15 @@ export function stageBars(rows: readonly { id: number; name: string; kind: strin
   const max = Math.max(0, ...open.map(r => r.count))
   return open.map(r => ({ id: r.id, name: r.name, count: r.count, share: barShare(r.count, max) }))
 }
+
+/* ─── A module that could not be read ────────────────────────────────────── */
+
+/**
+ * Whether a module's failure is said as "could not be loaded", by the key of the sentence it would otherwise get
+ * (`errorKey`). A read that is not there (a server that does not answer the endpoint yet, as while a release goes out)
+ * or that broke gets that one quiet sentence: "it may have been deleted" is a record's sentence, never a figure's. What
+ * a person can act on (no connection, no right, too many requests, a plan without it) keeps its own sentence.
+ */
+export function saidAsNotLoaded(key: string): boolean {
+  return key === 'crm.errors.not_found' || key === 'crm.errors.unknown' || key === 'crm.errors.invalid'
+}

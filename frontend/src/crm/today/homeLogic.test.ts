@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Home, OpenLeadValue, Today } from '../lib/types'
 import {
   areaPath, averageWord, axisDays, curvePath, dayChips, dayRing, figureSize, heroClock, highlightsOf, highlightTo, isLive, isoWeekdayName, keyIndex, kpiTiles, liveRows, momentumLines,
-  momentumTabOf, nearestIndex, plot, readSeen, rotates, scaleOf, sinceLine, stageBars, turn, usualWord, valueChange, visit,
+  momentumTabOf, nearestIndex, plot, readSeen, rotates, saidAsNotLoaded, scaleOf, sinceLine, stageBars, turn, usualWord, valueChange, visit,
 } from './homeLogic'
 
 const value = (amount: string | null, more: Partial<OpenLeadValue> = {}): OpenLeadValue =>
@@ -270,5 +270,12 @@ describe('live now and the pipeline', () => {
       { id: 1, name: 'New enquiry', count: 33, share: 78.6 }, { id: 2, name: 'Proposal sent', count: 42, share: 100 }, { id: 3, name: '2nd reminder', count: 0, share: 0 },
     ])
     expect(stageBars([])).toEqual([])
+  })
+
+  it('says a module that is missing or broke as "could not be loaded", and keeps what a person can act on', () => {
+    for (const key of ['crm.errors.not_found', 'crm.errors.unknown', 'crm.errors.invalid']) expect(saidAsNotLoaded(key), key).toBe(true)
+    for (const key of ['crm.errors.network', 'crm.errors.not_allowed', 'crm.errors.too_many', 'crm.errors.subscription_required', 'crm.errors.not_in_plan']) {
+      expect(saidAsNotLoaded(key), key).toBe(false)
+    }
   })
 })

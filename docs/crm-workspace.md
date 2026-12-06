@@ -833,10 +833,22 @@ Around them it gained a hero, the period's figures, what is live, the pipeline's
 | Highlights | `Highlights.tsx` | `crm/home` | What the server found worth telling, one card at a time |
 | Team activity, New leads, the chat's week | `Feeds.tsx` | `crm/activity`, `crm/today` | As before; the AI's share of the week's chats is a ring |
 
-`TodayPage.tsx` only reads and places them. Each module has its own loading shape and its own failure line with "Try
-again" (`parts.tsx` `ModuleState`): when `crm/home` fails, "Needs you now" and the rest of today's read stand, and the
-other way round. `crm/today` is read again every minute and `crm/home` every five; a period chosen keeps the figures
-on screen while the next ones arrive.
+`TodayPage.tsx` only reads and places them. Each module has its own loading shape and its own failed state
+(`parts.tsx` `ModuleState`): a quiet mark, one sentence and "Try again" in the middle of the module's room. When
+`crm/home` fails, "Your numbers" (inside a dashed frame, with the period still to choose), Momentum (without its views)
+and Highlights each say so, and "Needs you now" with the rest of today's read stands; and the other way round.
+`crm/today` is read again every minute and `crm/home` every five; a period chosen keeps the figures on screen while the
+next ones arrive.
+
+**A page one release ahead of its server.** While a release goes out a browser can hold the new page against a server
+that does not answer `crm/home` yet (a 404). That is the same failed state, said as "This could not be loaded just
+now." (`crm.today.not_loaded`): `homeLogic.saidAsNotLoaded` gives that sentence to a read that is missing or broke,
+because "it may have been deleted" is a record's sentence, and keeps the sentences a person can act on (no connection,
+no right, too many requests, a plan without it). The state is a polite `status`, never an alert: three modules read one
+endpoint and fail together.
+
+**Nothing in a list** is `parts.tsx` `AllClear`: its mark and a short word in the middle of the card's room, and the
+one thing to do about it where there is one (no new leads today offers "Add a lead").
 
 **Layout.** The page is `Page`'s new `bare` and `wide` (no header of its own: the hero holds the heading) and lays
 itself out on its own width with container queries (`TodayPage.tsx` `LAYOUT`), so the side panel never has to be
@@ -940,6 +952,9 @@ that visit is at least an hour old and something came in (`sinceLine`). Nothing 
   `motionOk()` first. Under reduced motion every figure, bar, ring and line stands in its final state.
 - The hero's text holds 4.5:1 over the worst overlap of the aurora's three lights, for a set of brand colours in both
   themes (`homeStyles.test.ts`): change `--crm-home-glow` or the third light's share there and in the test together.
+- The weather beside the clock is the shared drawing (`components/WeatherIcon`), made for a dark sky. On the light
+  panel `home.css` gives its pale parts (a cloud, snow, the moon, fog, rain) the second line's ink and its warm ones the
+  palette's amber; the shared stylesheet and the other dashboards are untouched.
 - A figure of the page is `parts.tsx` `FIGURE` with its size in pixels (`text-[24px]`, never `text-2xl`): the full
   admin's mood typography still reaches the named sizes from `text-xl` up inside this workspace (`index.css`'s mood
   rules exclude Appointments, Content and Loyalty, not the CRM) and would set some figures in another face.

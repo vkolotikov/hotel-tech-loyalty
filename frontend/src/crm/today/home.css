@@ -49,6 +49,17 @@
 }
 [data-crm] .crm-home-soft { color: rgb(var(--crm-home-soft)); }
 [data-crm] .crm-home-tick { display: inline-block; animation: crm-home-tick 0.32s ease-out; }
+/* The shared weather drawing was made for a dark sky. On the light panel its pale parts (a cloud, snow, the moon, fog,
+   rain) take the second line's ink and its warm ones the palette's amber, so that a cloud does not vanish into the page. */
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-cloud-light,
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-flake,
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-moon { fill: rgb(var(--crm-home-soft) / 0.55); }
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-cloud-dark { fill: rgb(var(--crm-home-soft) / 0.8); }
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-fogline,
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-drop { stroke: rgb(var(--crm-home-soft) / 0.7); }
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-sun-disc,
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-bolt { fill: rgb(var(--a-st-pending)); }
+[data-crm]:not([data-theme="dark"]) .crm-home-hero .hx-wx-ray { stroke: rgb(var(--a-st-pending)); }
 
 /* ── Cards: a small lift under the pointer (by position, never a transform: a card may hold a dialog) ── */
 [data-crm] .crm-home-lift { position: relative; top: 0; transition: top 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, border-color 0.18s ease; }

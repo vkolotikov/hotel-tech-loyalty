@@ -97,7 +97,11 @@ export function NewLeads({ data, lang, currency }: { data: Today; lang: string; 
     <Card title={t('crm.today.new_title', 'New leads')} icon={UserPlus} tone="accent" padded={false} hint={t('crm.today.last_24h_short', '24 h')} fill className={MODULE}
       action={<IconButton icon={ArrowRight} size="sm" label={t('crm.today.all_leads', 'All leads')} to="/crm/leads" />}>
       {rows.length === 0
-        ? <AllClear title={t('crm.today.no_new', 'No new leads today')} />
+        ? (
+          <AllClear title={t('crm.today.no_new', 'No new leads today')}>
+            <button type="button" onClick={() => records.create('lead')} className={TEXT_LINK}><UserPlus size={14} aria-hidden />{t('crm.today.add_lead', 'Add a lead')}</button>
+          </AllClear>
+        )
         : (
           <ul className="divide-y divide-a-border">
             {rows.map(lead => (
