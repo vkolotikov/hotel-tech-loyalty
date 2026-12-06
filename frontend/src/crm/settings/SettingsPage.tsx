@@ -20,6 +20,21 @@ const ID_PREFIX = 'settings-section'
 const PANEL_ID = 'settings-panel'
 
 /**
+ * How wide a section is on a wide screen (round 6). The business section is laid out for the whole width; a list keeps
+ * the measure it was drawn for (the page's own before round 6), from the same left edge, so a table is never stretched
+ * from one edge of a 2000-pixel screen to the other. The pipelines take the width once the reasons fit beside them.
+ */
+const MEASURE: Record<SettingsTab, string> = {
+  canned: 'max-w-6xl',
+  pipelines: 'max-w-6xl min-[1800px]:max-w-none',
+  forms: 'max-w-6xl',
+  fields: 'max-w-6xl',
+  templates: 'max-w-6xl',
+  business: '',
+  account: 'max-w-6xl',
+}
+
+/**
  * Settings (HexaTech CRM; round 2 "structured sections"): the inbox's canned replies, the pipelines and why leads are
  * lost, the lead forms for the website, the venue's own fields, the email templates (round 5: a CRM-only organisation
  * has no full admin to make them in), the brand's business and email set-up and the account's pages in `?tab=` (Get
@@ -62,7 +77,7 @@ function Sections() {
   return (
     <Page wide icon={Settings2} title={t('crm.nav.settings', 'Settings')} line={t('crm.settings.line', 'Replies, pipelines, forms and fields: how HexaTech CRM works for your team.')}>
       <SectionNav label={t('crm.settings.sections', 'Sections')} idPrefix={ID_PREFIX} panelId={PANEL_ID} sections={sections} value={tab} onChange={choose} />
-      <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${ID_PREFIX}-${tab}`} className="min-w-0 animate-a-fade" key={tab}>
+      <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${ID_PREFIX}-${tab}`} className={`min-w-0 animate-a-fade ${MEASURE[tab]}`} key={tab}>
         {tab === 'canned' && <CannedTab canManage={can.manage_canned} />}
         {tab === 'pipelines' && <PipelinesTab canManage={can.manage_pipelines} />}
         {tab === 'forms' && <LeadFormsTab />}

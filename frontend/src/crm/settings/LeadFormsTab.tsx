@@ -44,13 +44,16 @@ export function LeadFormsTab() {
 
   const newButton = <Button onClick={() => setCreating(true)}><Plus size={15} aria-hidden />{t('crm.settings.forms.add', 'New form')}</Button>
 
+  const line = t('crm.settings.forms.line', 'Forms for your website. Each one that is sent becomes a contact and a new lead.')
+
   return (
     <div className="space-y-4">
-      <SectionIntro line={t('crm.settings.forms.line', 'Forms for your website. Each one that is sent becomes a contact and a new lead.')}
-        action={list.length > 0 ? newButton : undefined} />
+      {/* With no form yet the card holds the one action, and the section's sentence is the card's own (i): no row of
+          its own for a lone (i) above an empty card. */}
+      {list.length > 0 && <SectionIntro line={line} action={newButton} />}
       <QueryState loading={forms.isLoading} error={forms.error} onRetry={() => { void forms.refetch() }}>
         <Card padded={false} title={t('crm.settings.tab.forms', 'Lead forms')} icon={ClipboardList} tone="success"
-          description={list.length > 0 ? t('crm.settings.forms.count', '{{live}} of {{total}} live', { live: list.filter(f => f.is_active).length, total: list.length }) : undefined}>
+          description={list.length > 0 ? t('crm.settings.forms.count', '{{live}} of {{total}} live', { live: list.filter(f => f.is_active).length, total: list.length }) : line}>
           {list.length === 0 ? (
             <EmptyState icon={ClipboardList} title={t('crm.settings.forms.empty', 'No lead forms yet')}
               line={t('crm.settings.forms.empty_line', 'A contact or enquiry form for your website, sending leads straight here.')}

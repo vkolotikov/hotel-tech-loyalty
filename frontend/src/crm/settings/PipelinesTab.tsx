@@ -46,20 +46,26 @@ export function PipelinesTab({ canManage }: { canManage: boolean }) {
       <SectionIntro line={t('crm.settings.pipelines.line', 'The stages a lead goes through, from first contact to won or lost.')}
         action={canManage && list.length > 0 ? <Button onClick={() => setCreating(true)}><Plus size={15} aria-hidden />{t('crm.settings.pipelines.add', 'Add a pipeline')}</Button> : undefined} />
       {!canManage && <ReadOnlyNote />}
-      <QueryState loading={pipelines.isLoading} error={pipelines.error} onRetry={() => { void pipelines.refetch() }}>
-        {list.length === 0 ? (
-          <Card>
-            <EmptyState icon={Columns3} title={t('crm.settings.pipelines.empty', 'No pipeline yet')}
-              line={t('crm.settings.pipelines.empty_line', 'A new pipeline starts with eight stages you can rename, reorder or delete.')}
-              action={canManage ? <Button onClick={() => setCreating(true)}><Plus size={15} aria-hidden />{t('crm.settings.pipelines.add', 'Add a pipeline')}</Button> : undefined} />
-          </Card>
-        ) : (
-          <div className="space-y-5">
-            {list.map(p => <PipelineCard key={p.id} pipeline={p} canManage={canManage} />)}
-          </div>
-        )}
-      </QueryState>
-      <LostReasonsCard canManage={canManage} />
+      {/* Round 6, Settings at the screen's width: on a wide screen the reasons stand beside the pipelines instead of
+          under a table stretched from edge to edge. */}
+      <div className="grid items-start gap-5 min-[1800px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0">
+          <QueryState loading={pipelines.isLoading} error={pipelines.error} onRetry={() => { void pipelines.refetch() }}>
+            {list.length === 0 ? (
+              <Card>
+                <EmptyState icon={Columns3} title={t('crm.settings.pipelines.empty', 'No pipeline yet')}
+                  line={t('crm.settings.pipelines.empty_line', 'A new pipeline starts with eight stages you can rename, reorder or delete.')}
+                  action={canManage ? <Button onClick={() => setCreating(true)}><Plus size={15} aria-hidden />{t('crm.settings.pipelines.add', 'Add a pipeline')}</Button> : undefined} />
+              </Card>
+            ) : (
+              <div className="space-y-5">
+                {list.map(p => <PipelineCard key={p.id} pipeline={p} canManage={canManage} />)}
+              </div>
+            )}
+          </QueryState>
+        </div>
+        <div className="min-w-0"><LostReasonsCard canManage={canManage} /></div>
+      </div>
       {creating && <PipelineDialog pipeline={null} onClose={() => setCreating(false)} />}
     </div>
   )

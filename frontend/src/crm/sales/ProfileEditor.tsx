@@ -254,7 +254,7 @@ function Editor({ scope, profile, queryKey, canEdit }: { scope: string; profile:
           <ProgressRing percent={total.percent} complete={total.filled === total.total}>{total.filled}/{total.total}</ProgressRing>
           <div className="min-w-0 space-y-1">
             {(boot.brands?.length ?? 0) > 1
-              ? <KnowledgeBrandPicker value={profile.brand.id} disabled={save.isPending || start.isPending} beforeChange={guard} />
+              ? <div className="w-fit max-w-full"><KnowledgeBrandPicker value={profile.brand.id} disabled={save.isPending || start.isPending} beforeChange={guard} /></div>
               : <h2 className="break-words text-lg font-semibold text-a-text">{profile.brand.name}</h2>}
             <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm tabular-nums text-a-text-2">
               {t('crm.wizard.progress', { filled: total.filled, total: total.total })}

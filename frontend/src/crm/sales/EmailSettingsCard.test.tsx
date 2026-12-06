@@ -98,6 +98,15 @@ describe('the email assistant card', () => {
       expect(chosen(html, `crm.sales.email_settings.${label}_label`)).toBe(values[0])
     }
     expect(html).toContain('crm.sales.email_settings.length_hint.brief 60/120')
+    // The cards stand by their count, on their own group's width: three as a list until three fit, four as two pairs
+    // until four fit — never a row with a hole in it.
+    const row = (label: string) => new RegExp(`<span id="([^"]+)"[^>]*>crm\\.sales\\.email_settings\\.${label}_label</span>`).exec(html)?.[1]
+    const columns = (label: string) => new RegExp(`<div role="radiogroup" aria-labelledby="${row(label)}" class="([^"]*)"`).exec(html)?.[1] ?? ''
+    expect(columns('speed')).toContain('grid-cols-2')
+    expect(columns('greeting')).toContain('grid-cols-1 @[36rem]:grid-cols-3')
+    expect(columns('price_policy')).toContain('grid-cols-1 @[36rem]:grid-cols-3')
+    expect(columns('effort')).toContain('grid-cols-2 @[46rem]:grid-cols-4')
+    expect(columns('length')).toContain('grid-cols-2 @[46rem]:grid-cols-4')
     // Nothing differs from the defaults: nothing to put back, nothing to save.
     expect(html).toContain('data-settings-state="default"')
     expect(html).not.toContain('crm.sales.email_settings.reset')

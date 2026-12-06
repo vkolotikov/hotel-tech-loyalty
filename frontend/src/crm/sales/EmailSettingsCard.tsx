@@ -55,9 +55,9 @@ type Choice<T> = { value: T; name: string; hint?: string; isDefault: boolean }
  */
 const CHOICE_COLUMNS: Record<number, string> = {
   2: 'grid-cols-2',
-  3: 'grid-cols-1 @[32rem]:grid-cols-3',
-  4: 'grid-cols-2 @[40rem]:grid-cols-4',
-  5: 'grid-cols-1 @[50rem]:grid-cols-5',
+  3: 'grid-cols-1 @[36rem]:grid-cols-3',
+  4: 'grid-cols-2 @[46rem]:grid-cols-4',
+  5: 'grid-cols-1 @[56rem]:grid-cols-5',
 }
 
 /**

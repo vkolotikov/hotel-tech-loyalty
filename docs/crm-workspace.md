@@ -821,8 +821,11 @@ modernize." A frontend round: no PHP, no route and no API contract changed. The 
 
 ### Where things are
 
-- **Settings is the page's whole width** (`<Page wide>`), its seven sections still `?tab=`. A list keeps a readable
-  measure of its own; nothing is a 1 800-pixel input.
+- **Settings is the page's whole width** (`<Page wide>`), its seven sections still `?tab=`. How wide a section is on
+  a wide screen is `MEASURE` in `settings/SettingsPage.tsx`: the business section takes all of it; a list (canned
+  replies, lead forms, custom fields, templates, account) keeps the 72rem it was drawn for, from the same left edge;
+  the pipelines take the width from 1800 pixels, where "Why leads are lost" stands beside them. Nothing is a table
+  or an input stretched from one edge of a 2000-pixel screen to the other. A new section gets its line there.
 - The section that was "Business profile" is **Business & email** (`?tab=business`) in four parts, kept in `?part=`
   (`settings/BusinessSection.tsx` over `SectionedForm`; the names are `BUSINESS_PARTS` in `settings/lists.ts`):
 

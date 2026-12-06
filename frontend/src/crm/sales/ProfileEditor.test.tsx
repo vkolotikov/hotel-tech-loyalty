@@ -123,6 +123,8 @@ describe('the business profile editor', () => {
     // A suggestion that says what the field already holds is not offered at all.
     expect(fieldOf(html, 'overview')).not.toContain('data-suggestion')
     expect(html).not.toContain('data-save-bar')
+    // Nothing is missing, so nothing offers the way to what is.
+    expect(html).not.toContain('crm.sales.profile.first_empty')
   })
 
   it('puts a suggestion open under an empty field, to use or to dismiss, and offers to fill the empty ones', () => {
@@ -132,6 +134,8 @@ describe('the business profile editor', () => {
     } }
     const html = render(bare(), capture)
     expect(html).toContain('crm.wizard.progress 1/16')
+    // While a field is empty the summary offers the way to the first one.
+    expect(html).toContain('crm.sales.profile.first_empty')
     expect(html).toContain('data-capture="ready" data-weight="fill"')
     expect(html).toMatch(/crm\.wizard\.fill_empty<span[^>]*>1<\/span>/)
     expect(html).toContain('crm.wizard.errors.capture_web_unverified')
@@ -171,7 +175,7 @@ describe('the business profile editor', () => {
     expect(html).toContain('crm.sales.profile.read_only')
     expect(html).toContain('Our own terms.')
     expect(html).toMatch(/<textarea[^>]*readOnly=""/)
-    for (const control of ['crm.sales.profile.fill_ai', 'data-suggestion', 'data-capture', 'crm.sales.profile.dismiss', 'data-save-bar', 'crm.wizard.restore_planner']) {
+    for (const control of ['crm.sales.profile.fill_ai', 'data-suggestion', 'data-capture', 'crm.sales.profile.dismiss', 'data-save-bar', 'crm.wizard.restore_planner', 'crm.sales.profile.first_empty']) {
       expect(html, control).not.toContain(control)
     }
     expect(fieldOf(html, 'overview')).toMatch(/<input[^>]*disabled=""[^>]*>|<button[^>]*disabled=""/)

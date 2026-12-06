@@ -157,10 +157,11 @@ export function TipField({ label, tip, children }: { label: string; tip?: string
 /** A switch with its explanation as an (i). */
 export function TipToggle({ label, tip, checked, onChange, disabled = false }: { label: string; tip?: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <div className="flex items-start gap-1">
+    // Centred on each other: on a phone every button is at least 36px tall, and an (i) set at the top would stand
+    // below the switch it belongs to. A flex box, not a line of text, for the same reason (no baseline to sit on).
+    <div className="flex items-center gap-1">
       <Toggle label={label} checked={checked} onChange={onChange} disabled={disabled} />
-      {/* A flex box, not a line of text: a line would set the (i) on its baseline, below the switch it belongs to. */}
-      {tip && <span className="mt-0.5 flex"><InfoTip text={tip} /></span>}
+      {tip && <span className="flex"><InfoTip text={tip} /></span>}
     </div>
   )
 }
