@@ -602,6 +602,26 @@ or add the next dated one, at the end of a session.
   is `EmailPricing::market()`; pinned answers are `KnowledgeService::withPinned()` (five, by priority) and are read
   by the price and terms checks like any other answer. The forms take each control only when sent, so the full
   admin's knowledge page and `FdsBuilderKnowledge` leave them as they are.
+- Round 6, the home screen (owner 2026-12-05, "modern, animated … full width … KPI and useful info";
+  `docs/crm-workspace.md` "Round 6: the home screen"): Today (`/crm`) is modules in `crm/today/` that `TodayPage.tsx`
+  only reads and places, each with its own loading and failure state — `crm/home` failing never takes "Needs you now"
+  with it. The period's figures are `GET crm/home` (`Crm\CrmHome`, reads only): every figure follows a definition the
+  CRM already has (Today, Insights, `TeamPerformance::firstWins`, `OpenLeadValue::summary`), a day is the venue's, and
+  a highlight is answered only when its figures can carry it. A new figure or highlight goes there with its
+  condition, never worked out in the page, which derives only a change, a share and a rate from two of the server's
+  counts. The page lays itself out on its own width (`@container`, never `lg:`/`xl:`); its rules and keyframes are
+  `crm/today/home.css` (`crm-home-*`, under `[data-crm]`); motion made in script asks `motionOk()` (`crm/lib/motion.ts`,
+  `crm/ui/motion.tsx`) and a figure that counts up keeps the finished figure as its own text. "Since your last visit"
+  is the device's (`crm:home-seen`): nothing of it is stored on the server.
+- Round 6, Settings (owner 2026-12-05, "design of settings and logic how details filled … full width"; the runbook's
+  "Round 6: Settings and the business profile editor"): Settings is `<Page wide>` with each section's measure in
+  `MEASURE` (never a table or an input stretched across a 2000-pixel screen); Business & email is four parts in
+  `?part=` (`BUSINESS_PARTS`), and a link from elsewhere names its part through `businessLink()`. The business profile
+  is one editor (`sales/ProfileEditor.tsx`, every decision pure in `sales/salesProfile.ts`): nothing is saved until
+  Save, which sends only the fields that changed with the revision they started from; a form reports its unsaved state
+  (`useUnsaved`) and leaving asks first (`useLeaveGuard`). A suggestion never changes a field by itself, and setting
+  one aside is the server's, for everyone (`DELETE crm/sales-profile/capture`, `SalesProfileCapture::dismiss`: only
+  the run the manager saw, never one still at work) — never kept on the device.
 
 ## Time-Planner-workspace code rules
 
