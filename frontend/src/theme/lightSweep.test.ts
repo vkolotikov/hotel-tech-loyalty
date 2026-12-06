@@ -201,9 +201,13 @@ export const DATA_COLOURS: Record<string, string[]> = {
   ],
   'pages/Deals.tsx': [
     '#f59e0b', '#a855f7', '#3b82f6', '#0ea5e9', '#10b981', '#22c55e', '#74c895', '#666', '#a0a0a0', '#666', '#666', '#a0a0a0', '#666',
+    // The cancelled step (owner 2026-12-06), a status colour like the others.
+    '#ef4444',
   ],
   'pages/hubs/DealsHub.tsx': [
     '#c9a84c', '#f87171', '#60a5fa', '#22d3ee', '#fb923c', '#34d399', '#c9a84c', '#f87171', '#38bdf8', '#34d399',
+    // The Closed tile (2026-12-06).
+    '#94a3b8',
   ],
   'pages/Inquiries.tsx': [
     '#74c895', '#5ab4b2', '#03050a', '#ef4444', '#3b82f6', 'rgba(0,0,0,0.2)', 'rgba(116,200,149,0.2)', 'rgba(0,0,0,0.5)',

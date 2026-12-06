@@ -1153,10 +1153,25 @@ active deals".
   completed (Mark completed does that), paid in full only with a value still to pay.
 - **Tasks on a deal**: the row's Next step cell, the row menu and the panel's Deal tab add a task through the one task
   form (`TaskForm` with the lead). The Deal tab lists up to five open tasks and links to the Tasks tab.
-- The full admin's Deals page is unchanged: it shows a cancelled deal's step as blank (its `STAGE_META` has no
-  `cancelled`), which is safe and left as it is.
+- **The full admin's Deals page follows the same rules** (owner 2026-12-06, "also update the full admin deals page the
+  same way"; `frontend/src/pages/Deals.tsx`). It opens on the active deals, has the Active / Closed switch with the
+  server's counts, a search, and a working "…" menu on every row: open, add a task (the full admin's `TaskDrawer`), next
+  step done, move on, mark completed, paid in full, open the customer, open it again, cancel. Its step menu adds Cancel
+  the deal, and a cancelled deal offers its steps to open it again (`CancelDealModal` asks for the reason). A row
+  without a next step offers Add a task; the expanded row ends with the deal's actions. Its decisions are
+  `pages/dealsAdmin.ts` (pure, tested) over the CRM's own `crm/deals/dealLogic.ts`, so both admins decide alike.
+  - The view lives in `?view=` (the Deals hub's tiles land on it; an old `all` reads as active). The hub gains a Closed
+    tile, and its "Awaiting payment" tile counts the step it opens.
+  - Export sends the list as shown (`inquiries/export?list=deals` with the view and the search); before, it exported
+    every confirmed lead.
+  - A next step's day is read on the calendar (`dueWord`, `formatDayKey`), never parsed as an instant.
+  - Its words are `deals.*` in all five `i18n/locales/<lang>/common.json`, which the locale test now scans. They had
+    been English in every language.
+  - The disabled Import button is gone.
+  - The full admin's analytics name the `cancelled` step in its chart.
 - Tests: `LeadsAndDealsTest::test_a_cancelled_or_lost_deal_leaves_the_active_list_and_its_figures`,
-  `dealLogic.test.ts` ("active and closed deals"), `DealsPage.test.tsx`.
+  `dealLogic.test.ts` ("active and closed deals"), `DealsPage.test.tsx`; for the full admin, `pages/dealsAdmin.test.ts`
+  and `pages/Deals.test.tsx`.
 
 ## Set up, sorted by what it configures (owner 2026-12-06)
 

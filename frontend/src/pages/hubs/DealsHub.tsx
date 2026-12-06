@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import {
   Package, AlertTriangle, CreditCard, Star, Wrench, Truck,
-  ArrowLeft, Search, TrendingUp,
+  ArrowLeft, Search, TrendingUp, Archive,
 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { hx, hxWhite, useDataInk, useIsLight } from '../../theme/hx'
@@ -24,7 +24,7 @@ import { hx, hxWhite, useDataInk, useIsLight } from '../../theme/hx'
 
 const Deals = lazy(() => import('../Deals').then(m => ({ default: m.Deals })))
 
-type ViewKey = 'all' | 'overdue' | 'design_needed' | 'in_production' | 'payment_pending' | 'high_value'
+type ViewKey = 'all' | 'overdue' | 'design_needed' | 'in_production' | 'payment_pending' | 'high_value' | 'closed'
 
 interface TileDef {
   key: ViewKey
@@ -40,8 +40,9 @@ const TILES: TileDef[] = [
   { key: 'overdue',         label: 'Overdue',          desc: 'Past due date — needs attention',                   icon: AlertTriangle,  accent: '#f87171', countOf: (k) => k?.overdue?.count ?? null },
   { key: 'design_needed',   label: 'Preparation',      desc: 'Design / spec / scoping stage',                     icon: Wrench,         accent: '#60a5fa', countOf: (k) => k?.design_needed?.count ?? null },
   { key: 'in_production',   label: 'In progress',      desc: 'Being delivered or produced',                       icon: Truck,          accent: '#22d3ee', countOf: (k) => k?.in_production?.count ?? null },
-  { key: 'payment_pending', label: 'Awaiting payment', desc: 'Closed deals waiting on the customer',              icon: CreditCard,     accent: '#fb923c', countOf: (k) => k?.awaiting_payment?.count ?? null },
+  { key: 'payment_pending', label: 'Awaiting payment', desc: 'Closed deals waiting on the customer',              icon: CreditCard,     accent: '#fb923c', countOf: (k) => k?.payment_pending?.count ?? k?.awaiting_payment?.count ?? null },
   { key: 'high_value',      label: 'High value',       desc: 'Premium deals — don\'t let them slip',              icon: Star,           accent: '#34d399', countOf: (k) => k?.high_value?.count ?? null },
+  { key: 'closed',          label: 'Closed',           desc: 'Completed and cancelled deals',                     icon: Archive,        accent: '#94a3b8', countOf: (k) => k?.closed?.count ?? null },
 ]
 
 const fallback = <div className="text-center text-t-muted py-8 text-sm">Loading…</div>
@@ -71,7 +72,9 @@ export function DealsHub() {
   }
   const currentView: ViewKey = ((): ViewKey => {
     const v = searchParams.get('view') as ViewKey | null
-    return (v && TILES.some(t => t.key === v)) ? v : 'all'
+    if (v && TILES.some(t => t.key === v)) return v
+    // A view chosen inside the list (a closed one, or a step without a tile) keeps the header on its side.
+    return v && ['completed', 'cancelled', 'completed_month'].includes(v) ? 'closed' : 'all'
   })()
   const activeTile = TILES.find(t => t.key === currentView) ?? TILES[0]
 

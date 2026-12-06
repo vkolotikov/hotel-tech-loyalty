@@ -63,9 +63,12 @@ const SCAN_TARGETS = [
   path.join(SRC_DIR, 'pages/Dashboard.tsx'),
   path.join(SRC_DIR, 'pages/dashboard'),
   path.join(SRC_DIR, 'components/Layout.tsx'),
+  // The full admin's Deals page, redesigned on 2026-12-06 (its words had been in English in every language).
+  path.join(SRC_DIR, 'pages/Deals.tsx'),
+  path.join(SRC_DIR, 'components/CancelDealModal.tsx'),
 ]
 
-const KEY_PREFIXES = ['landing_pages.', 'reviews.', 'nav.groups.landing_pages', 'nav.items.landing_', 'nav.items.appointments_', 'portal.', 'appointments.', 'workspace.', 'content.', 'loyalty.', 'nav.items.loyalty_', 'auth.product.', 'account.products.', 'account.team.', 'taskDrawer.', 'tasks.types.', 'dashboard.', 'nav.find_', 'nav.menu_label']
+const KEY_PREFIXES = ['landing_pages.', 'reviews.', 'nav.groups.landing_pages', 'nav.items.landing_', 'nav.items.appointments_', 'portal.', 'appointments.', 'workspace.', 'content.', 'loyalty.', 'nav.items.loyalty_', 'auth.product.', 'account.products.', 'account.team.', 'taskDrawer.', 'tasks.types.', 'dashboard.', 'nav.find_', 'nav.menu_label', 'deals.']
 
 function listSourceFiles(target: string): string[] {
   const stat = fs.statSync(target)
