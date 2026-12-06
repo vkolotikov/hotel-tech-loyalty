@@ -4,8 +4,9 @@ Owner 2026-12-05: "more control … more settings, more instructions, style … 
 
 Each brand has one set of switches for its customer emails: which model writes them and how hard it thinks, the
 length, tone, greeting and language, what may be said about prices, when a follow-up is due, how many open points an
-email names, and three lines of the brand's own. They are in **HexaTech CRM → Settings → Business profile → Email
-assistant**, under "What the email writer has learned". Everyone who drafts reads them; a manager changes them.
+email names, and three lines of the brand's own. They are in **HexaTech CRM → Settings → Business & email → Email
+assistant** (`/crm/settings?tab=business&part=email`; a part of its own since round 6, 2026-12-05). Everyone who
+drafts reads them; a manager changes them.
 
 They act on the three customer emails (reply, proposal, follow-up), in the CRM workspace and in the full admin's own
 proposal screen, which use the same writer. A brief and a strategy are not affected. A brand that never opened the card
@@ -162,14 +163,23 @@ again to the result.
 
 ## On the screens
 
-- `frontend/src/crm/sales/EmailSettingsCard.tsx`, mounted in `settings/SettingsPage.tsx` after `EmailLessonsCard`.
-  Four groups: Model, Style, Prices and follow-up, Your own lines. A manager (`can.manage_integrations`) edits and
-  saves; staff see the same settings, disabled, with "A manager can change these settings."
+- `frontend/src/crm/sales/EmailSettingsCard.tsx`, the **Email assistant** part of Settings → Business & email
+  (`settings/BusinessSection.tsx`, `?part=email`; beside its name in the part list: "Default", or how many settings
+  differ from the default). Four cards in two stacks: Model and Prices and follow-up, then Style and Your own lines.
+  A manager (`can.manage_integrations`) edits and saves; staff see the same settings, disabled, with "A manager can
+  change these settings."
+- A top line says **Default settings** or **Changed from the default: N**, with **Reset to defaults** beside it.
+  Reset only fills the form with the defaults: it is an unsaved change like any other, and Save sends it.
+- Saving is the section's sticky bar ("N unsaved changes · Discard · Save", `settings/parts.tsx` `SaveBar`), and
+  leaving unsaved changes — another part, another section, another brand — asks first (`settings/unsaved.tsx`).
 - Its rules are pure, in `sales/emailSettingsLogic.ts`: what to offer (the server's lists, limited to what the screen
   has words for), what to send (only the settings that changed), a model's name and what it costs beside the default,
   the phrase list, and which sentence a refusal gets.
-- Effort and speed each have one short line under their list that says what the chosen value costs in time and money.
-  Every other explanation is an (i).
+- A setting with up to five choices (effort, speed, the price policy, length, tone, greeting) shows them all as option
+  cards — radios underneath — each with its name, one line on what it does (`<list>_hint.<option>`) and a **Default**
+  badge on the default; how many open points an email names is a segmented row of numbers. The long lists (the model,
+  the language, the days before a follow-up) stay selects, their default marked in the list. Every other explanation
+  is an (i).
 - A draft's **Sources used** names the model and the effort (`LeadAssistantPanel.tsx`, `writtenBy()`).
 - Every string is `crm.sales.email_settings.…` or `crm.sales.context.written_by…` in all five
   `crm/i18n/sales.<lang>.json` (Save, Add and None are the workspace's shared `crm.common.…`). A fixed language is
