@@ -23,6 +23,12 @@ final class EmailQuestionPlan
         'partner' => ['reseller wholesale partner', self::PARTNER],
     ];
 
+    /** Whether a text is a reseller's, a distributor's or a white-label buyer's: their prices are not the public lists. */
+    public static function partner(string $text): bool
+    {
+        return preg_match(self::PARTNER, $text) === 1;
+    }
+
     public static function needed(string $request): bool
     {
         return mb_strlen($request) > 650 || substr_count($request, '?') + substr_count($request, '？') >= 2
@@ -36,7 +42,7 @@ final class EmailQuestionPlan
      */
     public static function searches(string $request, string $background = '', array $phrases = []): array
     {
-        $partner = (bool) preg_match(self::PARTNER, $request.' '.$background.' '.implode(' ', $phrases));
+        $partner = self::partner($request.' '.$background.' '.implode(' ', $phrases));
         $questions = [];
         $lines = preg_split('/\R+|;\h*|(?<=[?!？。!])\h*|(?<=\.)\h+/u', mb_substr($request, 0, 12000), -1, PREG_SPLIT_NO_EMPTY);
         $lines = [...$phrases, ...$lines];

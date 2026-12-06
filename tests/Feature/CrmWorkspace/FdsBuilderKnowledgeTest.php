@@ -39,17 +39,18 @@ class FdsBuilderKnowledgeTest extends TestCase
         $this->sibling = $this->brand(80000023, 'other-retail-fixture');
 
         $fx = ['gbp' => ['rate_ppm' => 1000000], 'eur' => ['rate_ppm' => 1170000]];
-        $classic = [['qty' => 100, 'price' => 250]];
+        $classic = [['qty' => 10, 'price' => 70], ['qty' => 100, 'price' => 250]];
         $this->feeds = [
-            'v2/config' => ['enabled' => true, 'pricing' => [
+            'v2/config' => ['enabled' => true, 'service' => ['standard' => ['production' => [5, 7], 'delivery' => [1, 1]],
+                'priority' => ['production' => [1, 1], 'delivery' => [1, 1]], 'default' => 'priority'], 'pricing' => [
                 'currency' => 'gbp', 'currencies' => $fx, 'vat' => ['bp' => 2000, 'countries' => ['GB', 'IM']],
-                'anchors' => ['metal' => ['standard' => [[1, 3900], [100, 24900]], 'priority' => [[100, 39900]]],
-                    'nfc' => ['standard' => [[100, 59900]], 'priority' => [[100, 74900]]]],
+                'anchors' => ['metal' => ['standard' => [[1, 3900], [100, 24900]], 'priority' => [[10, 15900], [100, 39900]]],
+                    'nfc' => ['standard' => [[10, 19900], [100, 59900]], 'priority' => [[10, 24900], [100, 74900]]]],
                 'packaging' => ['none' => 0, 'branded' => 700],
                 'digital' => ['mode' => 'subscription', 'plans' => ['monthly' => ['interval' => 'month', 'gross_by_currency' => ['gbp' => 800, 'eur' => 900]]]],
             ]],
             'pricing/config' => ['anchors' => ['metal' => [['qty' => 100, 'price' => 550]], 'plastic' => $classic, 'plastic_eco' => $classic,
-                'plastic_nfc' => [['qty' => 100, 'price' => 400]]], 'packaging_prices' => ['none' => 0, 'holder' => 5],
+                'plastic_nfc' => [['qty' => 10, 'price' => 112], ['qty' => 100, 'price' => 400]]], 'packaging_prices' => ['none' => 0, 'holder' => 5],
                 'vat_rate' => 0.2, 'currencies' => ['gbp' => ['rate' => 1, 'vat' => true], 'eur' => ['rate' => 1.17, 'vat' => false]]],
             'dinner/config' => ['currency' => 'EUR', 'prices' => ['plastic' => 10, 'metal' => 60, 'holder' => 5, 'delivery_omniva' => 7]],
             'parker/config' => ['currency' => 'EUR', 'pens' => [
@@ -93,7 +94,14 @@ class FdsBuilderKnowledgeTest extends TestCase
         $this->assertFalse(EmailPriceCheck::supported('The price is all 100 per card.', $context));
         $this->assertStringNotContainsString('550.00', $rows->pluck('answer')->implode(' '));
         $this->assertStringContainsString('GBP 400.00', $rows['fds-builder.classic.plastic_nfc']->answer);
-        $this->assertStringContainsString('GBP 7.00 per card', $rows['fds-builder.metal.packaging']->answer);
+        // A boxed order in euros had no packaging price to state: every currency of the builder, per card.
+        $this->assertStringContainsString('Branded — GBP 7.00 / EUR 8.19 per card.', $rows['fds-builder.metal.packaging']->answer);
+        $this->assertStringContainsString('Holder — GBP 5.00 / EUR 5.85 per card.', $rows['fds-builder.classic.packaging']->answer);
+        // Each service's price is said with its own production time, and a quantity between two listed ones has an answer.
+        $this->assertStringContainsString('Standard service: production usually takes 5–7 working days', $standard);
+        $this->assertStringContainsString('Priority service: production usually takes 1 working day once', $rows['fds-builder.metal.nfc.priority']->answer);
+        $this->assertStringContainsString('give the listed quantity below it and the one above it with their totals', $standard);
+        $this->assertStringNotContainsString('service: production', $rows['fds-builder.classic.plastic']->answer);
         $this->assertStringContainsString('per profile per month, including applicable VAT. GBP 8.00', $rows['fds-builder.digital.monthly']->answer);
         $this->assertStringNotContainsString('Retired pen', $rows->pluck('answer')->implode(' '));
         $knowledge = app(KnowledgeService::class);
@@ -112,6 +120,66 @@ class FdsBuilderKnowledgeTest extends TestCase
         }
         $this->assertStringContainsString('GBP 249.00', $knowledge->getKnowledgeContext($query, $this->fds->organization_id, $this->fds->id, false));
         $this->assertStringContainsString('GBP 249.00', json_encode($knowledge->forSales($query, $this->fds)));
+    }
+
+    public function test_a_feed_that_names_no_production_time_says_none(): void
+    {
+        unset($this->feeds['v2/config']['service']['standard']);
+        $this->feeds['v2/config']['service']['priority']['production'] = [3, 2];
+        $this->sync();
+        $rows = KnowledgeItem::withoutGlobalScopes()->whereNotNull('source_key')->get()->keyBy('source_key');
+        $this->assertStringNotContainsString('service: production', $rows['fds-builder.metal.metal.standard']->answer);
+        $this->assertStringNotContainsString('service: production', $rows['fds-builder.metal.metal.priority']->answer);
+        $this->assertStringContainsString('100 cards — GBP 249.00 / EUR 292.00', $rows['fds-builder.metal.metal.standard']->answer);
+    }
+
+    public function test_an_email_draft_is_handed_the_price_lists_of_the_product_the_enquiry_names(): void
+    {
+        $this->sync();
+        $knowledge = app(KnowledgeService::class);
+        $found = ['answers' => [['id' => 'faq-0', 'kind' => 'active_brand_answer', 'question' => 'Membership cards', 'answer' => 'We make them.']], 'documents' => []];
+        $titles = fn (array $with) => array_column(array_slice($with['answers'], 1), 'question');
+
+        // 1,000 metal cards in boxes: the search answered a later message and found no list (the final check of 2026-12-06).
+        $boxed = $knowledge->withPriceLists($found, $this->fds, "1,000 metal membership cards with branded boxes\nWhich colours can the box be?");
+        $this->assertEqualsCanonicalizing(['FDS builder prices · Metal business cards · Standard', 'FDS builder prices · Metal business cards · Priority',
+            'FDS builder prices · Metal and NFC metal card packaging'], $titles($boxed));
+        $this->assertSame(['price_list_for_this_enquiry'], array_values(array_unique(array_column(array_slice($boxed['answers'], 1), 'kind'))));
+        $this->assertTrue(EmailPriceCheck::supported('1,000 branded boxes are EUR 8.19 per card.', ['brand_knowledge' => $boxed, 'lead' => ['currency' => 'EUR']]));
+
+        // Another language names the product too, and a list the search already returned is not handed twice.
+        $german = $knowledge->withPriceLists($found, $this->fds, 'Ich brauche 6 Metallkarten mit Gravur');
+        $this->assertCount(2, $titles($german));
+        $standard = KnowledgeItem::withoutGlobalScopes()->where('source_key', 'fds-builder.metal.metal.standard')->value('id');
+        $again = $knowledge->withPriceLists(['answers' => [['id' => 'faq-'.$standard, 'kind' => 'public_catalog', 'question' => 'x', 'answer' => 'y']], 'documents' => []],
+            $this->fds, 'metal cards');
+        $this->assertSame(['x', 'FDS builder prices · Metal business cards · Priority'], array_column($again['answers'], 'question'));
+        // The search cuts an answer to the room it has left: the whole list takes the place of a cut one, and a
+        // whole one stays as the search returned it.
+        $whole = KnowledgeItem::withoutGlobalScopes()->whereKey($standard)->value('answer');
+        $this->assertSame([$whole, 'public_catalog'], [$again['answers'][0]['answer'], $again['answers'][0]['kind']]);
+        $kept = $knowledge->withPriceLists(['answers' => [['id' => 'faq-'.$standard, 'kind' => 'public_catalog', 'question' => 'x', 'answer' => $whole.' ']], 'documents' => []],
+            $this->fds, 'metal cards');
+        $this->assertSame($whole.' ', $kept['answers'][0]['answer']);
+        // Every list is handed over whole: its last line is the builder's own link (TextRoomTest holds the cut itself).
+        foreach (array_slice($boxed['answers'], 1) as $list) {
+            $this->assertStringContainsString('builder.fds-cards.co.uk', (string) strrchr($list['answer'], "\n"), $list['question']);
+        }
+
+        // Plain plastic is not NFC plastic; NFC names both NFC lists; no product named, no list.
+        $this->assertEqualsCanonicalizing(['FDS builder prices · PVC plastic business cards', 'FDS builder prices · Eco plastic business cards'],
+            $titles($knowledge->withPriceLists($found, $this->fds, "Card type: Plastic\nQuantity: 250")));
+        $this->assertContains('FDS builder prices · NFC metal business cards · Standard', $titles($knowledge->withPriceLists($found, $this->fds, '50 NFC metal cards')));
+        $this->assertSame([], $titles($knowledge->withPriceLists($found, $this->fds, 'What are your prices for 100 cards, and how fast is delivery?')));
+
+        // A reseller's prices are not the public lists, whether the search said so or the enquiry does.
+        $this->assertSame([], $titles($knowledge->withPriceLists($found, $this->fds, 'We are a reseller and need 500 metal cards')));
+        $this->assertSame([], $titles($knowledge->withPriceLists([...$found, 'plan' => ['partner_purchase' => true]], $this->fds, '500 metal cards')));
+
+        // Another brand of the organisation has no builder lists, and an answer for the chat alone is none for an email.
+        $this->assertSame([], $titles($knowledge->withPriceLists($found, $this->sibling, 'metal cards')));
+        KnowledgeItem::withoutGlobalScopes()->where('source_key', 'like', 'fds-builder.metal.%')->update(['use_in' => KnowledgeItem::USE_CHAT]);
+        $this->assertSame([], $titles($knowledge->withPriceLists($found, $this->fds, 'metal cards')));
     }
 
     public function test_refresh_preserves_manual_answers_and_staff_switches_and_retires_withdrawn_offers(): void

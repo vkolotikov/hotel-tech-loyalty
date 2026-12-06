@@ -115,6 +115,13 @@ final class LeadAssistantContext
                 trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases), $market)
             : $this->knowledge->forSales(implode("\n", [...$phrases, $topic]), $brand, $market);
         if ($draft) {
+            // The price lists of the product this enquiry names, whatever the newest message asks: what the form
+            // recorded, the lead as it was written up, what staff asked for, and the customer's own words — their
+            // newest messages and the first one, which is where the product is named.
+            $theirs = collect($email['messages'])->where('direction', 'from_customer')->values();
+            $knowledge = $this->knowledge->withPriceLists($knowledge, $brand, implode("\n", [$focus, $recorded, $lead->special_requests,
+                $lead->notes, ...$phrases, $target['subject'] ?? '', $target['body'] ?? '', $update['body'] ?? '',
+                ...$theirs->take(3)->concat($theirs->take(-1))->map(fn ($row) => mb_substr(($row['subject'] ?? '')."\n".$row['body'], 0, 900))->all()]), $market);
             // What a manager pinned for every email of the brand, whatever the search returned.
             $knowledge = $this->knowledge->withPinned($knowledge, $brand, $market);
         }

@@ -5,6 +5,7 @@ namespace App\Services\Crm;
 use App\Models\KnowledgeDocument;
 use App\Models\KnowledgeItem;
 use App\Services\Integrations\FdsBuilderKnowledge;
+use App\Support\TextRoom;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -16,6 +17,15 @@ final class SalesQuestionSearch
 
     /** A title that also names buying in quantity is for any buyer: "Do you offer wholesale or bulk discounts?". */
     private const ANY_BUYER = '/\b(?:bulk|volume|quantity\s+discount\pL*|mengenrabatt\pL*|staffelpreis\pL*|remises?\s+(?:sur\s+)?(?:quantité|volume)|descuentos?\s+por\s+(?:volumen|cantidad)|оптом)\b/iu';
+
+    /**
+     * Whether an answer is about the reseller or referral programme, by its title and keywords: one for a buyer
+     * who asks about a programme, and no answer or price list for anyone else.
+     */
+    public static function forProgramme(string $marks, string $title): bool
+    {
+        return preg_match(self::PROGRAMME, $marks) === 1 && preg_match(self::ANY_BUYER, $title) !== 1;
+    }
 
     /**
      * `$items` are the answers sure to be for this enquiry. `$labelled` are answers that name markets while the
@@ -91,7 +101,7 @@ final class SalesQuestionSearch
             $marks = $source['title'].' '.$source['keywords'];
             // The title says whom an answer is for. A reseller answer tagged "volume discount" among its keywords is
             // still the resellers': read by its keywords it reached an ordinary buyer's draft with the partner discounts.
-            $programme = ! $plan['partner_purchase'] && preg_match(self::PROGRAMME, $marks) === 1 && preg_match(self::ANY_BUYER, $source['title']) !== 1;
+            $programme = ! $plan['partner_purchase'] && self::forProgramme($marks, $source['title']);
             foreach ($plan['questions'] as $q) {
                 if ($plan['partner_purchase'] && $q['scope'] !== 'retail' && in_array($source['kind'], ['public_catalog', 'retail_price_list'], true)) {
                     continue;
@@ -162,7 +172,11 @@ final class SalesQuestionSearch
                     if ($remaining < 200 || count($sources) >= 24) {
                         continue;
                     }
-                    $source['text'] = mb_substr($source['text'], 0, min(2000, $remaining));
+                    // Cut to whole lines and sentences: half a price is another price (TextRoom).
+                    $source['text'] = TextRoom::fit($source['text'], min(2000, $remaining));
+                    if ($source['text'] === '') {
+                        continue;
+                    }
                     $remaining -= mb_strlen($source['text']);
                     $sources[$id] = $source;
                 }

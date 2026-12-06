@@ -36,6 +36,11 @@ class EmailAttachmentHintsTest extends TestCase
             ['Re: Quote', 'I will send vector artwork once we agree the next step.'],
             ['Re: Quote', 'You can reach me at ryan@example.co.uk or see www.example.co.uk'],
             ['AW: Angebot', 'Ist die Bezahlung der Muster per Rechnung möglich?'],
+            // A legal notice names attachments and says nothing about a file (the final check of 2026-12-06).
+            ['Re: Quote', "Great, thank you.\n\nThis message is intended solely for the addressee. If you have received this message in error, do not use, copy or disclose the information contained in this message or in any attachment."],
+            ['Re: Presupuesto', "Gracias.\n\nAVISO LEGAL: Este mensaje y sus archivos adjuntos van dirigidos exclusivamente a su destinatario, pudiendo contener información confidencial sometida a secreto profesional."],
+            ['Re: Devis', "Merci.\n\nCe message et toutes les pièces jointes sont confidentiels et établis à l'intention exclusive de leur destinataire."],
+            ['Re: Quote', "Thanks.\n\nWARNING: this email and its attachments have been scanned for viruses."],
         ] as [$subject, $body]) {
             $this->assertFalse(EmailAttachmentHints::mentioned($subject, $body), $subject.' | '.$body);
         }

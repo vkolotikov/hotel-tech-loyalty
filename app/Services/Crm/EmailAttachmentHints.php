@@ -26,9 +26,19 @@ final class EmailAttachmentHints
     /** A footer's "this email and any attachments are confidential" says nothing about a file. */
     private const BOILERPLATE = '/[^.!?\n]*(?:(?:any|its|all|the)\s+attachments?\s+(?:are|is|may|to\s+it)|e-?mail\s+and\s+(?:any\s+|its\s+)?attachments?|anhänge\s+(?:sind|ist)\s+vertraulich)[^.!?\n]*/iu';
 
+    /**
+     * Nor does any sentence of a legal notice, whatever it names: "do not use, copy or disclose the information
+     * contained in this message or in any attachment", "este mensaje y sus archivos adjuntos van dirigidos
+     * exclusivamente a su destinatario" (the final check of 2026-12-06: both were read as "a file came with it").
+     * The notice itself is cut where a message is cleaned (AssistantEmailText); this holds where it was not.
+     */
+    private const LEGAL = '/[^.!?\n]*(?:confiden[ct]i|privileg|vertraulich|konfidenci|riservat|poufn|конфиденц|intended\s+(?:solely|only|exclusively|recipient|for\s+the)'
+        .'|unintended\s+recipient|addressee|destinat[aá]ri|destinataire|empfänger|adressat|adresāt|disclos|unauthori[sz]ed|prohibit|in\s+error|virus|malware'
+        .'|secreto\s+profesional|protecci[óo]n\s+de\s+datos)[^.!?\n]*/iu';
+
     public static function mentioned(string $subject, string $body): bool
     {
-        $text = (string) preg_replace(self::BOILERPLATE, ' ', $subject."\n".$body);
+        $text = (string) preg_replace([self::BOILERPLATE, self::LEGAL], ' ', $subject."\n".$body);
 
         return preg_match(self::SAYS, $text) === 1 || preg_match(self::FILE, $text) === 1;
     }

@@ -112,8 +112,9 @@ final class LeadAssistantWriter
 
         // The effort the draft was written at in the end, for "Sources used": the brand's, or the default after the
         // brand's own could not be had, which is remembered for the run so that a follow-up asked again starts there.
-        $wrote = ['effort' => null, 'refused' => false];
-        $ask = function (string $instructions, array $payload, array $schema, string $effort, int $tokens, int $timeout) use ($org, $user, $brand, $writingModel, $feature, $email, $settings, &$wrote) {
+        $wrote = ['effort' => null, 'refused' => false, 'asked_again' => false];
+        $queued = empty($run['within_request']);
+        $ask = function (string $instructions, array $payload, array $schema, string $effort, int $tokens, int $timeout) use ($org, $user, $brand, $writingModel, $feature, $email, $settings, $queued, &$wrote) {
             $model = $writingModel;
             LeadAssistant::checkAvailability($org);
             array_walk_recursive($payload, static function (&$value) {
@@ -153,7 +154,24 @@ final class LeadAssistantWriter
                 [$effort, $tokens, $timeout, $own] = [$default, ...self::EMAIL_ROOM, false];
             }
             try {
-                $response = $post($effort, $tokens, $timeout);
+                try {
+                    $response = $post($effort, $tokens, $timeout);
+                } catch (ConnectionException $error) {
+                    // A call the provider did not answer in time is asked once more, once in a run: one slow answer in
+                    // thirty cost the whole draft (the final check of 2026-12-06). On the queue only, where the job
+                    // has the time (475 seconds against four calls of 90): a draft inside a web request has none. And
+                    // after the brand's own effort ran out of time, at the default one, for the rest of the run.
+                    if (! $queued || $stage !== 'draft' || $wrote['asked_again']) {
+                        throw $error;
+                    }
+                    $wrote['asked_again'] = true;
+                    Log::error('CRM assistant provider did not answer in time: asked once more', ['organization_id' => $org->id, 'brand_id' => $brand->id,
+                        'model' => $model, 'effort' => $effort, 'seconds' => $timeout]);
+                    if ($own) {
+                        [$effort, $tokens, $timeout, $own, $wrote['refused']] = [$default, ...self::EMAIL_ROOM, false, true];
+                    }
+                    $response = $post($effort, $tokens, $timeout);
+                }
                 // The brand's own effort never costs a draft: a request the provider refuses for it (HTTP 400, as a
                 // model answers an effort it does not take), or one whose thinking used up the output limit, is asked
                 // once more at the default effort, and said in one line. A refusal at the default effort is no

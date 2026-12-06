@@ -20,6 +20,33 @@ final class AssistantEmailTextTest extends TestCase
         self::assertArrayNotHasKey('quoted_context', $rows[0]);
     }
 
+    /** The final check of 2026-12-06: a notice's "archivos adjuntos" and "in any attachment" were read as a file sent. */
+    public function test_a_legal_notice_below_the_message_is_not_the_customers_words(): void
+    {
+        $clean = fn (string $body): string => AssistantEmailText::messages([['subject' => 'Cards', 'direction' => 'from_customer', 'sent_at' => '2026-12-01', 'body' => $body]])[0]['body'];
+        foreach ([
+            'This message is intended to be confidential and may be legally privileged. It is intended solely for the addressee. If you are not the intended recipient, please delete this message.',
+            'This message is intended solely for the addressee and may contain confidential information. Do not use, copy or disclose the information contained in this message or in any attachment.',
+            "AVISO LEGAL: Este mensaje y sus archivos adjuntos van dirigidos exclusivamente a su destinatario, pudiendo contener información confidencial.\n\nPROTECCIÓN DE DATOS: En cumplimiento de lo dispuesto en el artículo 13 del Reglamento (UE) 2016/679 le informamos que sus datos serán tratados.",
+            'Augstākminētā informācija var būt konfidenciāla, neizpaužama un priviliģēta. Ja šī e-pasta vēstule ir saņemta kļūdas dēļ, lūdzam to izdzēst.',
+            'CONFIDENTIALITY NOTICE: The contents of this email are for the named recipient only.',
+            'Diese E-Mail enthält vertrauliche Informationen und ist nur für den Empfänger bestimmt.',
+            'Ce message et toutes les pièces jointes sont confidentiels et établis à l\'intention exclusive de leur destinataire.',
+            '* This email and any attachments are confidential.',
+            'Get Outlook for iOS',
+        ] as $notice) {
+            self::assertSame('We would like 100 metal cards with our logo.', $clean("We would like 100 metal cards with our logo.\n\n".$notice), $notice);
+        }
+        // A message that is only its notice says nothing, and so is no message to answer.
+        self::assertSame('', $clean('This email and any attachments are confidential and intended solely for the addressee.'));
+        // What a customer writes about their own card is theirs, and so is a question below a line that reads like a notice.
+        $own = "This message should be engraved on the back: confidential until the launch.\n\nCan you do it in gold?";
+        self::assertSame($own, $clean($own));
+        $asked = "We need 50 cards.\n\nThis email is confidential, we have not announced the brand.\n\nCan you sign an NDA first?";
+        self::assertSame($asked, $clean($asked));
+        self::assertSame('The message on the card is confidential until Friday.', $clean('The message on the card is confidential until Friday.'));
+    }
+
     public function test_inline_answers_postscript_and_a_missing_original_remain_available(): void
     {
         $row = ['subject' => 'Estimate', 'direction' => 'from_customer', 'sent_at' => null,
