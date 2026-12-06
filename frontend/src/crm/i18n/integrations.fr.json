@@ -35,7 +35,8 @@
     "ai": "Les dépenses IA du mois face à l’allocation de votre offre.",
     "channels": "Pages Facebook Messenger et autres canaux pour la boîte de réception.",
     "email": "Le nom et l’adresse de réponse de vos e-mails.",
-    "leads": "Jetons API et guide pour envoyer des prospects depuis votre site ou un autre système."
+    "leads": "Jetons API et guide pour envoyer des prospects depuis votre site ou un autre système.",
+    "mailbox": "La boîte aux lettres d'où sont lus vos e-mails clients, pour chaque marque."
   },
   "copied": "Copié",
   "copy": "Copier",
@@ -196,7 +197,9 @@
     "ai": "Utilisation de l’IA",
     "channels": "Canaux",
     "email": "E-mail",
-    "leads": "Réception des prospects"
+    "leads": "Réception des prospects",
+    "api": "API des prospects",
+    "sender": "Expéditeur des e-mails"
   },
   "tokens": {
     "about": "Un jeton permet à un autre système d’envoyer des prospects dans ce CRM, et rien d’autre. Chacun est le vôtre ; révoquez-le dès qu’il fuite.",
@@ -228,5 +231,12 @@
     "set": "Définir le numéro",
     "soon": "Boîte de réception : pas encore",
     "title": "WhatsApp"
-  }
+  },
+  "fact": {
+    "connected": "Connectés : {{count}}",
+    "forms": "Formulaires : {{count}}",
+    "mailbox_off": "Hors de votre forfait",
+    "tokens": "Jetons : {{count}}"
+  },
+  "line_all": "Votre boîte aux lettres, l'expéditeur de vos e-mails, les canaux de messagerie et les voies d'arrivée des prospects."
 }

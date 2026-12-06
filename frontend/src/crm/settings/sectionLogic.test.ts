@@ -50,7 +50,7 @@ describe('the widget\'s and the assistant\'s parts', () => {
     expect(partOf('offline_message')).toBe('hours')
     expect(partOf('mon')).toBe('hours')
     for (const p of LOOK_PARTS) expect(tabOfPart(p)).toBe('look')
-    for (const p of CHAT_PARTS) expect(tabOfPart(p)).toBe('behaviour')
+    for (const p of CHAT_PARTS) expect(tabOfPart(p)).toBe('conversation')
   })
 
   it('puts each refused behaviour field in its part', () => {

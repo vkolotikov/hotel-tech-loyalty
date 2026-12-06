@@ -200,7 +200,8 @@
   "tab": {
     "behaviour": "Comportamiento",
     "install": "Instalar",
-    "look": "Aspecto"
+    "look": "Aspecto",
+    "conversation": "Conversación"
   },
   "template": {
     "boutique_rose": "Boutique rosa",
@@ -242,5 +243,12 @@
     "style": "Estilo",
     "words": "Textos"
   },
-  "read_only_short": "Solo lectura: los cambios los hace un responsable."
+  "read_only_short": "Solo lectura: los cambios los hace un responsable.",
+  "fact": {
+    "asks": "Pregunta quién es el visitante",
+    "install": "Una línea para su web",
+    "no_form": "Sin formulario de contacto",
+    "popups": "Activos: {{count}}"
+  },
+  "line_all": "El chat de su web: cómo se ve, cómo habla con los visitantes, cuándo se abre solo y el código para su web."
 }

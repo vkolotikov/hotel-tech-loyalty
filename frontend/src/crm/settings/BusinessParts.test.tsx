@@ -11,7 +11,8 @@ import type { MailConnection } from '../mail/mailConnectionLogic'
 import type { EmailSettings, EmailSettingsAnswer } from '../sales/emailSettingsLogic'
 import type { Lessons } from '../sales/lessonLogic'
 import type { CaptureData, Profile } from '../sales/salesProfile'
-import { BusinessSection } from './BusinessSection'
+import { AssistantPage } from '../assistant/AssistantPage'
+import { IntegrationsPage } from '../integrations/IntegrationsPage'
 import { BUSINESS_PARTS, SETTINGS_TABS, businessLink, mailboxMark } from './lists'
 import { SaveBar } from './parts'
 import { anyUnsaved } from './unsaved'
@@ -61,6 +62,7 @@ const mailbox = (over: Partial<MailConnection> = {}): MailConnection => ({
 })
 
 function render(at: string, seed: { settings?: EmailSettingsAnswer; mailbox?: MailConnection | null; canEdit?: boolean } = {}) {
+  const data = seed.canEdit === false ? { ...boot, staff: { ...boot.staff, can: { ...boot.staff.can, manage_integrations: false } } } : boot
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const brand = brandParam()
   client.setQueryData<Profile>(['crm', 'sales-profile', brand, null], profile)
@@ -71,87 +73,87 @@ function render(at: string, seed: { settings?: EmailSettingsAnswer; mailbox?: Ma
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
-        <CrmContext.Provider value={{ data: boot, isLoading: false, isError: false, error: null, refetch: () => {} }}>
-          <BusinessSection canEdit={seed.canEdit ?? true} zone="Europe/Riga" />
+        <CrmContext.Provider value={{ data, isLoading: false, isError: false, error: null, refetch: () => {} }}>
+          {at.startsWith('/crm/integrations') ? <IntegrationsPage /> : <AssistantPage />}
         </CrmContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-/** One part's tab in the list. */
+/** One part's tab in a section's list, and one section's tile. */
 const tab = (html: string, part: string) => new RegExp(`<button[^>]*data-part="${part}"[^>]*>.*?</button>`, 's').exec(html)?.[0] ?? ''
+const tile = (html: string, section: string) => new RegExp(`<button[^>]*data-section="${section}"[^>]*>.*?</button>`, 's').exec(html)?.[0] ?? ''
 
-describe('Settings, Business & email', () => {
-  it('is four parts, each with how far it is beside its name, and opens on the business profile', () => {
-    const html = render('/crm/settings?tab=business')
-    expect(html.match(/role="tab"/g)).toHaveLength(4)
-    expect(tab(html, 'profile')).toContain('aria-selected="true"')
-    expect(tab(html, 'profile')).toContain('crm.sales.profile.title')
+describe('the business and email set-up, on the AI assistant\'s page and Integrations (owner 2026-12-06)', () => {
+  it('opens the AI assistant on the business profile, with how far it is on its tile', () => {
+    const html = render('/crm/assistant')
+    expect(tile(html, 'business')).toContain('aria-selected="true"')
     // Five of the eight fields hold something the AI can use: three of the CRM's own, Content Planner's and the name.
-    expect(tab(html, 'profile')).toMatch(/>5\/8<\/span>/)
-    expect(tab(html, 'email')).toContain('crm.sales.email_settings.title')
-    expect(tab(html, 'email')).toContain('crm.sales.email_settings.default_badge')
-    expect(tab(html, 'lessons')).toContain('crm.sales.lessons.part')
-    expect(tab(html, 'lessons')).toMatch(/>2<\/span>/)
-    expect(tab(html, 'mailbox')).toContain('crm.mail.connection.title')
-    expect(tab(html, 'mailbox')).toContain('crm.mail.connection.state.connected')
-    expect(tab(html, 'mailbox')).toContain('bg-a-st-confirmed')
-    // The open part is the profile editor, and only it.
+    expect(tile(html, 'business')).toContain('crm.assistant.fact.filled')
+    expect(tile(html, 'business')).toContain('bg-a-st-pending')
     expect(html).toContain('data-profile-editor')
     expect(html).not.toContain('data-settings-state')
-    expect(html).not.toContain('crm.sales.lessons.title')
     expect(html).not.toContain('data-mail-state')
   })
 
-  it('opens the part its address names, and the profile for a name it does not know', () => {
-    const email = render('/crm/settings?tab=business&part=email', { settings: settings({ effort: 'low', closing_line: 'Kind regards' }) })
-    expect(tab(email, 'email')).toContain('aria-selected="true"')
-    expect(tab(email, 'email')).toMatch(/>2<\/span>/)
-    expect(tab(email, 'email')).not.toContain('crm.sales.email_settings.default_badge')
-    expect(email).toContain('data-settings-state="changed"')
-    expect(email).not.toContain('data-profile-editor')
+  it('keeps the email writer\'s settings and lessons as two parts of Email replies, each with how far it is', () => {
+    const html = render('/crm/assistant?tab=email')
+    expect(html.match(/data-part="/g)).toHaveLength(2)
+    expect(tab(html, 'settings')).toContain('aria-selected="true"')
+    expect(tab(html, 'settings')).toContain('crm.sales.email_settings.default_badge')
+    expect(tab(html, 'lessons')).toMatch(/>2<\/span>/)
+    expect(tile(html, 'email')).toContain('crm.assistant.fact.defaults')
+    expect(tile(html, 'email')).toContain('crm.assistant.fact.defaults · crm.assistant.fact.lessons')
+    expect(html).toContain('data-settings-state="default"')
+    expect(html).not.toContain('data-profile-editor')
 
-    const learned = render('/crm/settings?tab=business&part=lessons')
+    const changed = render('/crm/assistant?tab=email', { settings: settings({ effort: 'low', closing_line: 'Kind regards' }) })
+    expect(tab(changed, 'settings')).toMatch(/>2<\/span>/)
+    expect(tile(changed, 'email')).toContain('crm.assistant.fact.changed')
+    expect(changed).toContain('data-settings-state="changed"')
+
+    const learned = render('/crm/assistant?tab=email&part=lessons')
     expect(tab(learned, 'lessons')).toContain('aria-selected="true"')
     expect(learned).toContain('Lead with the price and the production time.')
-
-    const mail = render('/crm/settings?tab=business&part=mailbox', { mailbox: mailbox({ connection: null }) })
-    expect(tab(mail, 'mailbox')).toContain('aria-selected="true"')
-    expect(tab(mail, 'mailbox')).toContain('crm.mail.connection.state.none')
-    expect(mail).toContain('data-mail-state="none"')
-
-    expect(tab(render('/crm/settings?tab=business&part=nonsense'), 'profile')).toContain('aria-selected="true"')
   })
 
-  it('marks the mailbox by its state, and not at all where the mail service is not the organisation\'s', () => {
+  it('puts the mailbox on Integrations, its state on the tile, and none where the mail service is not the organisation\'s', () => {
     expect(mailboxMark('connected')).toEqual({ tone: 'success', word: 'connected' })
     expect(mailboxMark('off')).toEqual({ tone: 'pending', word: 'off' })
     expect(mailboxMark('none')).toEqual({ tone: 'neutral', word: 'none' })
     expect(mailboxMark('unavailable')).toBeNull()
-    const off = render('/crm/settings?tab=business', { mailbox: mailbox({ can_connect: false, connection: null }) })
-    expect(tab(off, 'mailbox')).not.toContain('crm.mail.connection.state.')
-    // Before the answers are in, a part simply has no figure yet.
-    expect(tab(render('/crm/settings?tab=business', { mailbox: null }), 'mailbox')).not.toContain('rounded-full bg-a-')
+    const html = render('/crm/integrations')
+    expect(tile(html, 'mailbox')).toContain('aria-selected="true"')
+    expect(tile(html, 'mailbox')).toContain('crm.mail.connection.state.connected')
+    expect(tile(html, 'mailbox')).toContain('bg-a-st-confirmed')
+    expect(html).toContain('data-mail-state')
+    const none = render('/crm/integrations?tab=mailbox', { mailbox: mailbox({ connection: null }) })
+    expect(tile(none, 'mailbox')).toContain('crm.mail.connection.state.none')
+    expect(none).toContain('data-mail-state="none"')
+    const off = render('/crm/integrations', { mailbox: mailbox({ can_connect: false, connection: null }) })
+    expect(tile(off, 'mailbox')).not.toContain('crm.mail.connection.state.')
+    expect(tile(off, 'mailbox')).toContain('crm.integrations.fact.mailbox_off')
+    // Before the answer is in, the tile simply has no state yet.
+    expect(tile(render('/crm/integrations', { mailbox: null }), 'mailbox')).not.toContain('rounded-full bg-a-')
   })
 
-  it('addresses each part for a link from elsewhere, the profile without a part and a lead\'s own brand by name', () => {
+  it('addresses each place for a link from elsewhere, a lead\'s own brand by name', () => {
     expect(BUSINESS_PARTS).toEqual(['profile', 'email', 'lessons', 'mailbox'])
-    expect(SETTINGS_TABS).toContain('business')
-    expect(businessLink()).toBe('/crm/settings?tab=business')
-    expect(businessLink('profile', 23)).toBe('/crm/settings?tab=business&for_brand=23')
-    expect(businessLink('lessons', 23)).toBe('/crm/settings?tab=business&part=lessons&for_brand=23')
-    expect(businessLink('email')).toBe('/crm/settings?tab=business&part=email')
-    expect(businessLink('mailbox', null)).toBe('/crm/settings?tab=business&part=mailbox')
+    expect(SETTINGS_TABS).toEqual(['pipelines', 'fields', 'canned', 'templates', 'account'])
+    expect(businessLink()).toBe('/crm/assistant?tab=business')
+    expect(businessLink('profile', 23)).toBe('/crm/assistant?tab=business&for_brand=23')
+    expect(businessLink('lessons', 23)).toBe('/crm/assistant?tab=email&part=lessons&for_brand=23')
+    expect(businessLink('email')).toBe('/crm/assistant?tab=email')
+    expect(businessLink('mailbox', null)).toBe('/crm/integrations?tab=mailbox')
   })
 
-  it('asks before a part with unsaved changes is left, and holds the parts in the page\'s address', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, 'BusinessSection.tsx'), 'utf8')
-    expect(source).toMatch(/if \(next === part \|\| !guard\(\)\) return/)
-    expect(source).toContain("const PART_PARAM = 'part'")
-    const page = fs.readFileSync(path.resolve(__dirname, 'SettingsPage.tsx'), 'utf8')
-    expect(page).toMatch(/if \(next === tab \|\| !guard\(\)\) return/)
-    expect(page).toContain('<UnsavedProvider>')
+  it('asks before an unsaved edit is left, on every page that holds one', () => {
+    for (const file of ['../assistant/AssistantPage.tsx', '../integrations/IntegrationsPage.tsx', 'SettingsPage.tsx']) {
+      const page = fs.readFileSync(path.resolve(__dirname, file), 'utf8')
+      expect(page, file).toMatch(/if \(next === tab \|\| !guard\(\)\) return/)
+      expect(page, file).toContain('<UnsavedProvider>')
+    }
     expect(anyUnsaved(new Map())).toBe(false)
     expect(anyUnsaved(new Map([['profile', false]]))).toBe(false)
     expect(anyUnsaved(new Map([['profile', false], ['email-settings', true]]))).toBe(true)

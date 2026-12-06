@@ -1,23 +1,32 @@
 /** Settings' sections and the small list helpers its editors share. Pure: the tests render to a string. */
 
-/** The sections, as `?tab=` names them (Get started links to `pipelines`; round 5 adds the email templates). */
-export const SETTINGS_TABS = ['canned', 'pipelines', 'forms', 'fields', 'templates', 'business', 'account'] as const
+/**
+ * The sections, as `?tab=` names them (Get started links to `pipelines`). Owner 2026-12-06 ("settings where AI widget
+ * mix with crm settings"): Settings is how the CRM itself works — the pipelines, the venue's own fields, the inbox's
+ * canned replies, the email templates and the account. The business profile and the email assistant went to the AI
+ * assistant's page, the mailbox and the lead forms to Integrations (shell/setupMoves.ts keeps the old addresses).
+ */
+export const SETTINGS_TABS = ['pipelines', 'fields', 'canned', 'templates', 'account'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
-/**
- * The business section's parts, as `?part=` names them (round 6, owner 2026-12-05): the brand's profile first, then
- * how its customer emails are written, what the writer was taught, and the mailbox they are read from.
- */
+/** The places of a brand's business and email set-up, which a link from elsewhere names (round 6's four parts). */
 export const BUSINESS_PARTS = ['profile', 'email', 'lessons', 'mailbox'] as const
 export type BusinessPart = (typeof BUSINESS_PARTS)[number]
 
-/** The address of one part of the business section, for a link from elsewhere (a lead's assistant, the knowledge page). */
+const BUSINESS_ADDRESS: Record<BusinessPart, string> = {
+  profile: '/crm/assistant?tab=business',
+  email: '/crm/assistant?tab=email',
+  lessons: '/crm/assistant?tab=email&part=lessons',
+  mailbox: '/crm/integrations?tab=mailbox',
+}
+
+/** The address of one of them, for a link from elsewhere (a lead's assistant, the knowledge page), for one brand. */
 export function businessLink(part: BusinessPart = 'profile', brand?: number | null): string {
-  return `/crm/settings?tab=business${part === BUSINESS_PARTS[0] ? '' : `&part=${part}`}${brand ? `&for_brand=${brand}` : ''}`
+  return `${BUSINESS_ADDRESS[part]}${brand ? `&for_brand=${brand}` : ''}`
 }
 
 /**
- * The dot beside "Mailbox" in the section's list: green while the brand's email is read, amber while its connection is
+ * The dot beside "Mailbox" on Integrations: green while the brand's email is read, amber while its connection is
  * switched off, grey with none. An organisation that may not use the mail service gets no dot (the part says why).
  */
 export function mailboxMark(state: 'connected' | 'off' | 'none' | 'unavailable'): { tone: 'success' | 'pending' | 'neutral'; word: 'connected' | 'off' | 'none' } | null {

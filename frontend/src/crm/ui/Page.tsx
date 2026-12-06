@@ -7,9 +7,11 @@ import { InfoTip } from './InfoTip'
  * copy … more icons"): one compact row — the area's icon, the title, an (i) holding `line` (what the page is for), and the
  * page's actions at the end; `below` (a page's chips) under it. `wide` lets a board or a split view use the whole width;
  * `flush` drops the body's gutters for a page that fills the screen (the inbox). Round 6: `bare` leaves the header row
- * out for a page whose first panel carries its own heading (the home screen's hero holds the `h1`).
+ * out for a page whose first panel carries its own heading (the home screen's hero holds the `h1`). Owner 2026-12-06
+ * ("all pages need to be full width"): every page takes the screen's width; `wide` is kept for its callers and changes
+ * nothing. What must not stretch (a form's fields, a long text) keeps its own measure inside the page.
  */
-export function Page({ title, line, icon: Icon, actions, below, wide = false, flush = false, bare = false, children }: {
+export function Page({ title, line, icon: Icon, actions, below, flush = false, bare = false, children }: {
   title: string
   line?: string
   icon?: LucideIcon
@@ -20,7 +22,7 @@ export function Page({ title, line, icon: Icon, actions, below, wide = false, fl
   bare?: boolean
   children: ReactNode
 }) {
-  const box = `mx-auto w-full ${flush ? 'flex h-full min-h-0 flex-col gap-3 px-3 py-3 lg:px-4' : 'space-y-4 px-4 py-4 lg:px-6 lg:py-5'} ${wide || flush ? 'max-w-none' : 'max-w-6xl'}`
+  const box = `mx-auto w-full ${flush ? 'flex h-full min-h-0 flex-col gap-3 px-3 py-3 lg:px-4' : 'space-y-4 px-4 py-4 lg:px-6 lg:py-5'} max-w-none`
   if (bare) return <div className={box}>{children}</div>
   return (
     <div className={box}>

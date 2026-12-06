@@ -35,7 +35,8 @@
     "ai": "This month's AI spend against your plan's allowance.",
     "channels": "Facebook Messenger pages and other channels for the inbox.",
     "email": "The name and reply-to address on the emails you send.",
-    "leads": "API tokens and the guide for sending leads in from your website or another system."
+    "leads": "API tokens and the guide for sending leads in from your website or another system.",
+    "mailbox": "The mailbox your customer emails are read from, for each brand."
   },
   "copied": "Copied",
   "copy": "Copy",
@@ -196,7 +197,9 @@
     "ai": "AI usage",
     "channels": "Channels",
     "email": "Email",
-    "leads": "Lead intake"
+    "leads": "Lead intake",
+    "api": "Lead API",
+    "sender": "Email sender"
   },
   "tokens": {
     "about": "A token lets another system send leads into this CRM, and nothing else. Each is yours; revoke it the moment it leaks.",
@@ -228,5 +231,12 @@
     "set": "Set the number",
     "soon": "Inbox: not yet",
     "title": "WhatsApp"
-  }
+  },
+  "fact": {
+    "connected": "Connected: {{count}}",
+    "forms": "Forms: {{count}}",
+    "mailbox_off": "Not in your plan",
+    "tokens": "Tokens: {{count}}"
+  },
+  "line_all": "Your mailbox, the sender of your emails, messaging channels, and the ways leads come in."
 }

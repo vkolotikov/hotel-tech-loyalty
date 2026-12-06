@@ -24,8 +24,8 @@ import {
 } from './customFields'
 import { reorderIds } from './lists'
 import { IconButton, ListHead, Problem, ReadOnlyNote, SectionIntro } from './parts'
+import { FIELDS_KEY as KEY } from './queryKeys'
 
-const KEY = ['crm', 'settings', 'custom-fields'] as const
 const FIELD_COLS = 'md:grid-cols-[minmax(0,1fr)_9rem_12rem_9.5rem]'
 const PRESETS_KEY = ['crm', 'settings', 'custom-field-presets'] as const
 

@@ -7,6 +7,7 @@ import whatsappWords from '../i18n/whatsapp.en.json'
 import type { Bootstrap } from '../lib/types'
 import { INTEGRATION_KEYS } from './integrationsApi'
 import { IntegrationsPage } from './IntegrationsPage'
+import { AssistantPage } from '../assistant/AssistantPage'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -58,7 +59,7 @@ function render(at: string, data: Partial<Bootstrap> = {}) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
         <CrmContext.Provider value={{ data: { ...boot, ...data }, isLoading: false, isError: false, error: null, refetch: () => {} }}>
-          <IntegrationsPage />
+          {at.startsWith('/crm/assistant') ? <AssistantPage /> : <IntegrationsPage />}
         </CrmContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -68,10 +69,17 @@ function render(at: string, data: Partial<Bootstrap> = {}) {
 const staff = { staff: { ...boot.staff, role: 'staff', can: { ...boot.staff.can, manage_integrations: false } } }
 
 describe('IntegrationsPage', () => {
-  it('opens on Lead intake for a manager: four tabs, the token list without any token, and the guide with the brands', () => {
-    const html = render('/crm/integrations')
-    expect(html.match(/role="tab"/g)).toHaveLength(4)
-    for (const label of ['Lead intake', 'Email', 'AI usage', 'Channels']) expect(html).toContain(label)
+  it('shows a manager five sections with their state, and the lead API with the token list and the guide with the brands', () => {
+    const first = render('/crm/integrations')
+    expect(first.match(/role="tab"/g)).toHaveLength(5)
+    for (const label of ['crm.mail.connection.title', 'Email sender', 'Channels', 'Lead forms', 'Lead API']) expect(first).toContain(label)
+    expect(first).toContain('aria-labelledby="integrations-section-mailbox"')
+    // Each tile says how its section stands: the sender's name, the pages connected, the tokens made.
+    expect(first).toContain('Harbour Clinic')
+    expect(first).toContain('Connected: 0')
+    expect(first).toContain('Tokens: 1')
+    expect(first).not.toContain('AI usage')
+    const html = render('/crm/integrations?tab=leads')
     expect(html).toContain('aria-labelledby="integrations-section-leads"')
     expect(html).toContain('website form')
     expect(html).toContain('Never used')
@@ -83,10 +91,12 @@ describe('IntegrationsPage', () => {
     expect(html).toContain('&quot;brand_id&quot;: 3,')
   })
 
-  it('shows staff only the sender, read only, with how the next email reads', () => {
-    const html = render('/crm/integrations?tab=leads', staff)
-    expect(html).not.toContain('role="tab"')
-    expect(html).not.toContain('API tokens')
+  it('shows staff the mailbox, the sender, read only, with how the next email reads, and the lead forms', () => {
+    const tabs = render('/crm/integrations?tab=leads', staff)
+    expect(tabs.match(/role="tab"/g)).toHaveLength(3)
+    expect(tabs).not.toContain('API tokens')
+    expect(tabs).not.toContain('integrations-section-channels')
+    const html = render('/crm/integrations?tab=email', staff)
     expect(html).toContain('Only an owner can change this.')
     expect(html).toContain('disabled=""')
     expect(html).toContain('Harbour Clinic')
@@ -94,8 +104,9 @@ describe('IntegrationsPage', () => {
     expect(html).toContain('hello@harbour.test')
   })
 
-  it('draws the month against the allowance, by day and by feature', () => {
-    const html = render('/crm/integrations?tab=ai')
+  it('draws the month against the allowance, by day and by feature, on the AI assistant\'s page', () => {
+    const html = render('/crm/assistant?tab=usage')
+    expect(html).toContain('40% of the allowance')
     expect(html).toContain('$10.00')
     expect(html).toContain('of $25.00')
     expect(html).toContain('$15.00')
@@ -117,7 +128,7 @@ describe('IntegrationsPage', () => {
     expect(html).toContain('More for Harbour Page')
     expect(html).toContain('WhatsApp on the chat widget')
     expect(html).not.toContain('Open Contacts DB')
-    expect(html).toContain('href="/crm/widget?tab=behaviour"')
+    expect(html).toContain('href="/crm/widget?tab=conversation&amp;part=person"')
   })
 
   it('shows the Contacts DB capture status for the connected brand', () => {

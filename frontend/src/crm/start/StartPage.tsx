@@ -13,7 +13,7 @@ import { nextStep, progressShare } from './startLogic'
 /** Where each step is done, and its icon (Team is /account/team, the full admin's team endpoints). */
 const STEPS: Record<SetupStepKey, { icon: LucideIcon; to: string }> = {
   widget: { icon: Code2, to: '/crm/widget?tab=install' },
-  assistant: { icon: Bot, to: '/crm/assistant' },
+  assistant: { icon: Bot, to: '/crm/assistant?tab=chat' },
   knowledge: { icon: BookOpen, to: '/crm/assistant?tab=knowledge' },
   reply: { icon: MessageCircleReply, to: '/crm/inbox' },
   pipeline: { icon: Columns3, to: '/crm/settings?tab=pipelines' },

@@ -75,7 +75,7 @@
     "settings": "Paramètres",
     "tasks": "Tâches",
     "visitors": "Visiteurs",
-    "widget": "Widget de chat",
+    "widget": "Chat du site",
     "deals": "Affaires",
     "groups": {
       "conversations": "Conversations",
@@ -100,7 +100,8 @@
     "brand_choose": "Choisir une marque",
     "brand_default": "Principale",
     "keys_inbox_step": "Boîte de réception : chat suivant ou précédent",
-    "keys_inbox_resolve": "Boîte de réception : clore le chat ouvert"
+    "keys_inbox_resolve": "Boîte de réception : clore le chat ouvert",
+    "preferences": "Apparence et langue"
   },
   "start": {
     "done": "Fait",

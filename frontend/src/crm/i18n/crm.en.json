@@ -74,7 +74,7 @@
     "settings": "Settings",
     "tasks": "Tasks",
     "visitors": "Visitors",
-    "widget": "Chat widget",
+    "widget": "Website chat",
     "today": "Today",
     "deals": "Deals",
     "groups": {
@@ -100,7 +100,8 @@
     "brand_choose": "Choose a brand",
     "brand_default": "Main",
     "keys_inbox_step": "Inbox: next or previous chat",
-    "keys_inbox_resolve": "Inbox: resolve the open chat"
+    "keys_inbox_resolve": "Inbox: resolve the open chat",
+    "preferences": "Appearance & language"
   },
   "start": {
     "done": "Done",

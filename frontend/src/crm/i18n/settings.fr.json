@@ -294,5 +294,13 @@
   "leave_unsaved": "Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?",
   "unsaved_count": "{{count}} modifications non enregistrées",
   "unsaved_count_one": "{{count}} modification non enregistrée",
-  "unsaved_count_other": "{{count}} modifications non enregistrées"
+  "unsaved_count_other": "{{count}} modifications non enregistrées",
+  "fact": {
+    "pipelines": "Pipelines : {{count}}",
+    "fields": "Champs : {{count}}",
+    "canned": "Réponses : {{count}}",
+    "templates": "E-mails envoyés depuis un prospect",
+    "account": "Équipe et forfait"
+  },
+  "line_crm": "Pipelines, champs, réponses et modèles : comment HexaTech CRM travaille pour votre équipe."
 }

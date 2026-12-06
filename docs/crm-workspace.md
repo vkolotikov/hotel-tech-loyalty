@@ -1025,6 +1025,10 @@ modernize." A frontend round: no PHP, no route and no API contract changed. The 
 
 ### Where things are
 
+> Since 6 December the business profile, the email assistant and its rules are the AI assistant's page and the
+> mailbox Integrations'; every section takes the page's width (`MEASURE` is gone). See "Set up, sorted by what it
+> configures" below; the editors themselves are as described here.
+
 - **Settings is the page's whole width** (`<Page wide>`), its seven sections still `?tab=`. How wide a section is on
   a wide screen is `MEASURE` in `settings/SettingsPage.tsx`: the business section takes all of it; a list (canned
   replies, lead forms, custom fields, templates, account) keeps the 72rem it was drawn for, from the same left edge;
@@ -1121,6 +1125,56 @@ read), `profileParts.tsx` (the ring, the bars, the marks, the list of sources); 
 - **A part** is a name in `BUSINESS_PARTS`, its row in `BusinessSection.tsx` and, when it holds a form, `useUnsaved`.
 
 Tests: `sales/salesProfile.test.ts` (states, progress, suggestions, the save's body, the dismiss calls),
-`sales/ProfileEditor.test.tsx`, `settings/BusinessSection.test.tsx` (the parts, the links, the guard, the save bar,
+`sales/ProfileEditor.test.tsx`, `settings/BusinessParts.test.tsx` (the parts, the links, the guard, the save bar,
 the stylesheet), `sales/EmailSettingsCard.test.tsx`, `settings/SettingsPage.test.tsx`; `i18n/crmLocales.test.ts`
 holds the five bundles together and `tokens.test.ts` the classes, the text sizes and the API paths.
+
+## Set up, sorted by what it configures (owner 2026-12-06)
+
+The owner: "lets improve design and logic in our crm, now some mesh in setup part, settings where AI widget mix with
+crm settings, AI assistant, chat widget etc, need to make better logic and better design. 2. all pages need to be full
+width, minimize copy, more icons and logical easy understandable configuration." A frontend round: no PHP, no route,
+no API contract and no stored value changed; every section reads and writes the endpoints it did before.
+
+### What was mixed
+
+Two sections were called **Behaviour** (the AI's persona on one page, the widget's hours and contact form on the
+other); the pop-ups that open the widget were on the AI's page; the email writer and the business profile the chat
+answers from were under Settings; the AI's spend under Integrations; the mailbox under Settings and the email sender
+under Integrations; the lead forms under Settings and the lead API under Integrations; the foot of the menu had a
+second "Settings" (the look and the language).
+
+### Where everything is now
+
+| Page | Sections (`?tab=`, first is the default) | Rights (the server's, mirrored) |
+|---|---|---|
+| **AI assistant** `/crm/assistant` — what the AI knows and writes | `business` Business profile · `knowledge` Knowledge · `chat` Chat replies (was Behaviour; its parts unchanged) · `email` Email replies (`part=settings` / `lessons`) · `teach` Answers to fix · `try` Try it · `usage` Usage | chat sections `manage_bot` and the plan's chatbot (they say "Not in your plan" without it); profile, email and usage `manage_integrations` (usage hidden without it) |
+| **Website chat** `/crm/widget` (was "Chat widget") — what a visitor meets | `look` · `conversation` (was Behaviour) · `popups` (from the AI's page) · `install` | `manage_widget`; pop-ups `manage_bot` and the chatbot |
+| **Integrations** `/crm/integrations` — what connects to the outside | `mailbox` (from Settings) · `email` Email sender · `channels` · `forms` Lead forms (from Settings) · `leads` Lead API | staff see mailbox and sender read only, and work the lead forms; channels and tokens are a manager's |
+| **Settings** `/crm/settings` — how the CRM itself works | `pipelines` · `fields` · `canned` · `templates` · `account` | as before |
+
+The foot's panel is named **Appearance & language**, as in the Time Planner, and no longer links to Settings.
+
+Every address written before the move still works: `shell/setupMoves.ts` (`movedSetupAddress`, pure, tested) names
+where it leads now, keeping `part`, `for_brand` and a section's own open item, and `CrmApp` replaces the address
+before the page draws. A link from elsewhere still goes through `businessLink(part, brand)`, which names the new
+places. A section that moves again gets its line in `setupMoves.ts` and its test.
+
+### How it looks
+
+- **Every CRM page takes the screen's width** (`ui/Page`; `wide` is kept and changes nothing).
+- A Set up page's sections are **tiles** (`SectionNav board`): on a wide screen a row across the page's width, each
+  with its icon, its name and its state in a few words with a dot (green done or on, amber waiting for someone,
+  grey off, red over the limit): "16 of 16 filled", "Answers: 207", "Answering visitors", "Changed: 1 · Rules: 5",
+  "Connected", "Active: 29", "Pipelines: 1". On a phone the same strip as ever. What a section is for is the tile's
+  tooltip, not a sentence. The states are the sections' own reads, shared through the query cache, so opening a page
+  asks nothing a section would not; the dot's colour is `ui/setupFacts.ts` (pure, tested).
+- An unsaved edit on the AI assistant's page or Integrations is asked about before another section takes its place,
+  as on Settings (`settings/unsaved.tsx`).
+
+### Tests
+
+`shell/setupMoves.test.ts`, `ui/setupFacts.test.ts`, `assistant/AssistantPage.test.tsx`, `settings/BusinessParts.test.tsx`
+(the profile, the email writer and the mailbox in their new places, the links, the guard), `widget/WidgetPage.test.tsx`
+(pop-ups), `integrations/IntegrationsPage.test.tsx` (usage on the AI's page), `settings/SettingsPage.test.tsx`.
+

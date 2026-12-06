@@ -294,5 +294,13 @@
   "leave_unsaved": "Es gibt ungespeicherte Änderungen. Ohne Speichern verlassen?",
   "unsaved_count": "{{count}} ungespeicherte Änderungen",
   "unsaved_count_one": "{{count}} ungespeicherte Änderung",
-  "unsaved_count_other": "{{count}} ungespeicherte Änderungen"
+  "unsaved_count_other": "{{count}} ungespeicherte Änderungen",
+  "fact": {
+    "pipelines": "Pipelines: {{count}}",
+    "fields": "Felder: {{count}}",
+    "canned": "Antworten: {{count}}",
+    "templates": "E-Mails aus einem Lead",
+    "account": "Team und Paket"
+  },
+  "line_crm": "Pipelines, Felder, Antworten und Vorlagen: wie HexaTech CRM für Ihr Team arbeitet."
 }

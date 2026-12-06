@@ -200,7 +200,8 @@
   "tab": {
     "behaviour": "Behaviour",
     "install": "Install",
-    "look": "Look"
+    "look": "Look",
+    "conversation": "Conversation"
   },
   "template": {
     "boutique_rose": "Boutique rose",
@@ -242,5 +243,12 @@
     "style": "Style",
     "words": "Words"
   },
-  "read_only_short": "Read only: a manager makes changes here."
+  "read_only_short": "Read only: a manager makes changes here.",
+  "fact": {
+    "asks": "Asks who visitors are",
+    "install": "One line for your site",
+    "no_form": "No contact form",
+    "popups": "Active: {{count}}"
+  },
+  "line_all": "The chat on your website: how it looks, how it talks with visitors, when it opens by itself, and the code for your site."
 }

@@ -13,14 +13,15 @@ const WORDS: GuideWords = {
 }
 
 describe('sections', () => {
-  it('shows a manager every section and a staff member only the sender, keeping the tab in the address', () => {
-    expect(tabsFor(true)).toEqual(['leads', 'email', 'ai', 'channels'])
-    expect(tabsFor(false)).toEqual(['email'])
-    expect(pickTab('ai', tabsFor(true))).toBe('ai')
-    expect(pickTab('ai', tabsFor(false))).toBe('email')
-    expect(pickTab(null, tabsFor(true))).toBe('leads')
-    expect(withTab(new URLSearchParams('tab=ai&x=1'), 'leads', 'leads').toString()).toBe('x=1')
-    expect(withTab(new URLSearchParams('x=1'), 'channels', 'leads').toString()).toBe('x=1&tab=channels')
+  it('shows a manager every section and a staff member the mailbox, the sender and the lead forms, keeping the tab in the address', () => {
+    expect(tabsFor(true)).toEqual(['mailbox', 'email', 'channels', 'forms', 'leads'])
+    expect(tabsFor(false)).toEqual(['mailbox', 'email', 'forms'])
+    expect(pickTab('leads', tabsFor(true))).toBe('leads')
+    expect(pickTab('leads', tabsFor(false))).toBe('mailbox')
+    expect(pickTab('ai', tabsFor(true))).toBe('mailbox')
+    expect(pickTab(null, tabsFor(true))).toBe('mailbox')
+    expect(withTab(new URLSearchParams('tab=leads&x=1'), 'mailbox', 'mailbox').toString()).toBe('x=1')
+    expect(withTab(new URLSearchParams('x=1'), 'channels', 'mailbox').toString()).toBe('x=1&tab=channels')
   })
 })
 

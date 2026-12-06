@@ -200,7 +200,8 @@
   "tab": {
     "behaviour": "Verhalten",
     "install": "Einbauen",
-    "look": "Aussehen"
+    "look": "Aussehen",
+    "conversation": "Gespräch"
   },
   "template": {
     "boutique_rose": "Boutique Rosé",
@@ -242,5 +243,12 @@
     "style": "Stil",
     "words": "Texte"
   },
-  "read_only_short": "Nur lesen: Änderungen macht ein Manager."
+  "read_only_short": "Nur lesen: Änderungen macht ein Manager.",
+  "fact": {
+    "asks": "Fragt, wer Besucher sind",
+    "install": "Eine Zeile für Ihre Website",
+    "no_form": "Kein Kontaktformular",
+    "popups": "Aktiv: {{count}}"
+  },
+  "line_all": "Der Chat auf Ihrer Website: wie er aussieht, wie er mit Besuchern spricht, wann er sich von selbst öffnet, und der Code für Ihre Website."
 }

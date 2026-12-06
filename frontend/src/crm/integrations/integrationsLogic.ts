@@ -7,16 +7,21 @@
 
 // ── Sections ────────────────────────────────────────────────────────────
 
-export const INTEGRATION_TABS = ['leads', 'email', 'ai', 'channels'] as const
+/**
+ * Owner 2026-12-06 ("better logic"): Integrations is everything that connects the CRM to the outside — the mailbox a
+ * brand's customer email is read from (from Settings), the sender of the emails we send, the messaging channels, the
+ * lead forms for the website (from Settings) and the lead API. The AI's spend went to the AI assistant's page.
+ */
+export const INTEGRATION_TABS = ['mailbox', 'email', 'channels', 'forms', 'leads'] as const
 export type IntegrationsTab = (typeof INTEGRATION_TABS)[number]
 
 /**
- * The sections a person sees: everyone reads the emails' sender (AccessMap `admin/crm/mail-settings`: staff read);
- * API tokens, AI usage and the channels are a manager's (`admin/crm/intake-tokens`, `admin/crm/ai-usage`,
- * `admin/integrations/messenger`).
+ * The sections a person sees: everyone reads the mailbox and the emails' sender (read only; AccessMap
+ * `admin/crm/mail-connection`, `admin/crm/mail-settings`: staff read) and works the lead forms, as in the full admin;
+ * API tokens and the channels are a manager's (`admin/crm/intake-tokens`, `admin/integrations/messenger`).
  */
 export function tabsFor(canManage: boolean): IntegrationsTab[] {
-  return canManage ? [...INTEGRATION_TABS] : ['email']
+  return canManage ? [...INTEGRATION_TABS] : ['mailbox', 'email', 'forms']
 }
 
 /** The section a `?tab=` names when this person sees it, else their first. */

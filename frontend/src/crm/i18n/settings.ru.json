@@ -291,5 +291,13 @@
   "unsaved_count_one": "{{count}} несохранённое изменение",
   "unsaved_count_few": "{{count}} несохранённых изменения",
   "unsaved_count_many": "{{count}} несохранённых изменений",
-  "unsaved_count_other": "{{count}} несохранённых изменений"
+  "unsaved_count_other": "{{count}} несохранённых изменений",
+  "fact": {
+    "pipelines": "Воронок: {{count}}",
+    "fields": "Полей: {{count}}",
+    "canned": "Ответов: {{count}}",
+    "templates": "Письма из карточки лида",
+    "account": "Команда и тариф"
+  },
+  "line_crm": "Воронки, поля, ответы и шаблоны: как HexaTech CRM работает для вашей команды."
 }

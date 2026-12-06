@@ -15,8 +15,8 @@ import { useToast } from '../ui/Toast'
 import { CANNED_LIMITS, canAddReply, cannedList, cannedPayload, cannedProblems, cannedValid, editingAfterRemove, sameCanned, type CannedReply } from './canned'
 import { moveItem, removeAt } from './lists'
 import { Problem, ReadOnlyNote, SaveBar } from './parts'
+import { CANNED_KEY as KEY } from './queryKeys'
 
-const KEY = ['crm', 'settings', 'canned'] as const
 
 /**
  * Canned replies (chat-inbox-canned): short answers anyone in the inbox inserts with one tap. Round 5 (owner 2026-11-12,
