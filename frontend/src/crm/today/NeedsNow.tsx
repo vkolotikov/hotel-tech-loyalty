@@ -88,7 +88,7 @@ export function NeedsNow({ data, lang, zone, currency, onOpenTask }: { data: Tod
   }
 
   return (
-    <Card title={t('crm.today.now_title', 'Needs you now')} icon={AlarmClock} tone={counts.chats + counts.follow_ups + counts.tasks > 0 ? 'pending' : 'success'} padded={false} fill className={MODULE}>
+    <Card title={t('crm.today.now_title', 'Needs you now')} icon={AlarmClock} hue={counts.chats + counts.follow_ups + counts.tasks > 0 ? 'rose' : 'green'} padded={false} fill className={MODULE}>
       <div role="tablist" aria-label={t('crm.today.now_title', 'Needs you now')} className="flex gap-1 overflow-x-auto border-b border-a-border px-2 py-1.5 [scrollbar-width:none]">
         {NEED_TABS.map(key => {
           const on = key === tab

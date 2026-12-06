@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\DB;
  *   overdue alike (CrmToday's tasks).
  * - A lead is **open** while its status is neither `Confirmed` nor `Lost`, and **stale** when open and not changed for
  *   14 days (InquiryController::insights' "stuck").
+ * - **Sources**: the period's new leads by the source each names — the five with the most leads, every other lead
+ *   (one without a source too) as `other`. **Weekdays**: new leads by weekday over whole weeks ending today.
  *
  * A highlight is in the answer only when its figures can carry it (the conditions are on each method); the workspace
  * words them. The queries are few and bounded: the instants of the leads, wins, losses and chats are read once, as far
@@ -51,6 +53,9 @@ final class CrmHome
 
     /** "A usual Saturday" is the average of the same weekday over this many weeks. */
     public const USUAL_WEEKS = 8;
+
+    /** How many named sources the home's ring draws; the rest are "other". */
+    public const SOURCES_SHOWN = 5;
 
     private const TOP_SOURCE_MIN = 5;
     private const WEEKDAY_MIN = 10;
@@ -131,6 +136,8 @@ final class CrmHome
             ],
             'my_day' => $this->myDay($user, $now),
             'since'  => $this->since($since, $now, $leads, $chats, $wins),
+            'sources'  => $this->sources($leads, $dates),
+            'weekdays' => $this->weekdays($leadDays, $today, $days),
             'highlights' => array_values(array_filter([
                 $this->winsWeek($wins, $this->days($today->subDays(6), 7)),
                 $this->todayVsUsual($leadDays, $today),
@@ -339,11 +346,7 @@ final class CrmHome
             return null;
         }
         $weeks = intdiv($days, 7);
-        $byWeekday = array_fill(1, 7, 0);
-        for ($i = 0; $i < $weeks * 7; $i++) {
-            $day = $today->subDays($i);
-            $byWeekday[$day->dayOfWeekIso] += $leadDays[$day->toDateString()] ?? 0;
-        }
+        $byWeekday = $this->byWeekday($leadDays, $today, $weeks);
         $best = max($byWeekday);
         $at = array_keys($byWeekday, $best, true);
         if (array_sum($byWeekday) < self::WEEKDAY_MIN || count($at) !== 1) {
@@ -351,6 +354,57 @@ final class CrmHome
         }
 
         return ['code' => 'busiest_weekday', 'weekday' => $at[0], 'count' => $best, 'total' => array_sum($byWeekday), 'weeks' => $weeks];
+    }
+
+    /**
+     * The period's new leads by where they came from, for the home's ring: the five named sources with the most leads
+     * (most first, then by name), and `other` — every lead beside them, those that name no source among them.
+     *
+     * @param  list<array<string, mixed>>  $leads
+     * @param  list<string>  $dates
+     * @return array{total: int, rows: list<array{source: string, count: int}>, other: int}
+     */
+    private function sources(array $leads, array $dates): array
+    {
+        $inPeriod = array_filter($leads, fn (array $lead) => in_array($lead['day'], $dates, true));
+        $named = array_count_values(array_filter(array_map(fn (array $lead) => trim((string) ($lead['source'] ?? '')), $inPeriod), fn (string $s) => $s !== ''));
+        $rows = [];
+        foreach ($named as $source => $count) {
+            $rows[] = ['source' => (string) $source, 'count' => $count];
+        }
+        usort($rows, fn (array $a, array $b) => [$b['count'], $a['source']] <=> [$a['count'], $b['source']]);
+        $rows = array_slice($rows, 0, self::SOURCES_SHOWN);
+
+        return ['total' => count($inPeriod), 'rows' => $rows, 'other' => count($inPeriod) - array_sum(array_column($rows, 'count'))];
+    }
+
+    /**
+     * New leads by weekday (ISO: the first is Monday) over whole weeks ending today, so every weekday is counted
+     * equally often: one week of a 7-day period, 4 of a 30-day one, 12 of a 90-day one. `today` is the venue's weekday.
+     *
+     * @param  array<string, int>  $leadDays
+     * @return array{weeks: int, today: int, counts: list<int>}
+     */
+    private function weekdays(array $leadDays, CarbonImmutable $today, int $days): array
+    {
+        $weeks = max(1, intdiv($days, 7));
+
+        return ['weeks' => $weeks, 'today' => $today->dayOfWeekIso, 'counts' => array_values($this->byWeekday($leadDays, $today, $weeks))];
+    }
+
+    /**
+     * @param  array<string, int>  $leadDays
+     * @return array<int, int>  ISO weekday (1 Monday … 7 Sunday) to its leads over `weeks` whole weeks ending today
+     */
+    private function byWeekday(array $leadDays, CarbonImmutable $today, int $weeks): array
+    {
+        $byWeekday = array_fill(1, 7, 0);
+        for ($i = 0; $i < $weeks * 7; $i++) {
+            $day = $today->subDays($i);
+            $byWeekday[$day->dayOfWeekIso] += $leadDays[$day->toDateString()] ?? 0;
+        }
+
+        return $byWeekday;
     }
 
     /**

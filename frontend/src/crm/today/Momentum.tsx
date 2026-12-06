@@ -59,7 +59,7 @@ export function Momentum({ home, loading, error, onRetry, lang }: { home: Home |
   const failed = !home && !loading && !!error
 
   return (
-    <Card title={title} icon={TrendingUp} tone="accent" fill className={MODULE}
+    <Card title={title} icon={TrendingUp} hue="blue" fill className={MODULE}
       description={t('crm.today.momentum.line', 'The period day by day. Point at the chart, or use the arrow keys, to read a day.')}
       hint={home ? t('crm.today.kpi.days', '{{days}} days', { days: home.days }) : undefined}>
       {/* The views are offered while there is something to view: a read that failed leaves only its own word. */}

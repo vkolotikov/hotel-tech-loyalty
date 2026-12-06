@@ -290,3 +290,47 @@ describe('live now and the pipeline', () => {
     }
   })
 })
+
+describe('the colours and the two drawings of the leads', () => {
+  it('hands a list of like things its hues in turn, round and round', async () => {
+    const { hueAt, HUE_CYCLE } = await import('./homeLogic')
+    expect([0, 1, HUE_CYCLE.length, -1].map(hueAt)).toEqual([HUE_CYCLE[0], HUE_CYCLE[1], HUE_CYCLE[0], HUE_CYCLE[HUE_CYCLE.length - 1]])
+    expect(new Set(HUE_CYCLE).size).toBe(HUE_CYCLE.length)
+  })
+
+  it('draws an arc per named source and one for the rest, by the server’s total', async () => {
+    const { sourceArcs } = await import('./homeLogic')
+    const arcs = sourceArcs({ total: 10, rows: [{ source: 'website', count: 5 }, { source: 'referral', count: 3 }], other: 2 })
+    expect(arcs.map(a => [a.source, a.count, a.start, a.length])).toEqual([['website', 5, 0, 50], ['referral', 3, 50, 30], [null, 2, 80, 20]])
+    expect(arcs.map(a => a.hue)).toEqual(['blue', 'violet', 'none'])
+    expect(sourceArcs({ total: 4, rows: [{ source: 'website', count: 4 }], other: 0 }).map(a => a.source)).toEqual(['website'])
+  })
+
+  it('draws no ring for an empty period, nor for a server that answers no sources', async () => {
+    const { sourceArcs } = await import('./homeLogic')
+    expect(sourceArcs({ total: 0, rows: [], other: 0 })).toEqual([])
+    expect(sourceArcs(undefined)).toEqual([])
+  })
+
+  it('stands seven columns against the fullest, marks every fullest one and today', async () => {
+    const { weekdayBars } = await import('./homeLogic')
+    const bars = weekdayBars({ weeks: 4, today: 3, counts: [4, 0, 2, 4, 0, 0, 1] })
+    expect(bars.map(b => b.share)).toEqual([100, 0, 50, 100, 0, 0, 25])
+    expect(bars.filter(b => b.best).map(b => b.weekday)).toEqual([1, 4])
+    expect(bars.filter(b => b.today).map(b => b.weekday)).toEqual([3])
+    expect(weekdayBars({ weeks: 1, today: 1, counts: [0, 0, 0, 0, 0, 0, 0] }).some(b => b.best)).toBe(false)
+    expect(weekdayBars(undefined)).toEqual([])
+  })
+
+  it('names a weekday shortly from the server’s number', async () => {
+    const { isoWeekdayShort } = await import('./homeLogic')
+    expect([1, 7].map(d => isoWeekdayShort(d, 'en'))).toEqual(['Mon', 'Sun'])
+  })
+
+  it('gives every kind of activity and every figure a hue', async () => {
+    const { activityHue, KPI_HUE } = await import('./homeLogic')
+    expect(activityHue('call')).toBe('green')
+    expect(activityHue('whatever')).toBe('violet')
+    expect(new Set(Object.values(KPI_HUE)).size).toBe(6)
+  })
+})

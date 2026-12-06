@@ -60,7 +60,7 @@ export function Highlights({ home, loading, error, onRetry, lang }: { home: Home
   const current = list[at]
 
   return (
-    <Card title={title} icon={Sparkles} tone="ai" fill className={MODULE}
+    <Card title={title} icon={Sparkles} hue="violet" fill className={MODULE}
       description={t('crm.today.highlight.line', 'What stands out in your leads, deals and chats right now.')}
       hint={list.length > 1 ? `${at + 1}/${list.length}` : undefined}
       action={list.length > 1 ? (

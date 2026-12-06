@@ -217,6 +217,8 @@ class HomeTest extends TestCase
         $this->assertSame('0.00', $body['won_value']['now']['amount']);
         $this->assertSame(['done' => 0, 'due' => 0], $body['my_day']);
         $this->assertSame([], $body['highlights']);
+        $this->assertSame(['total' => 0, 'rows' => [], 'other' => 0], $body['sources']);
+        $this->assertSame(array_fill(0, 7, 0), $body['weekdays']['counts']);
     }
 
     public function test_another_brands_and_another_organisations_rows_are_not_counted(): void
@@ -263,6 +265,37 @@ class HomeTest extends TestCase
             $this->leadAt('2026-11-03 09:00:00', ['source' => $source]);
         }
         $this->assertNull($this->highlight($this->home('?days=7'), 'top_source'), 'two sources level: neither is named');
+    }
+
+    public function test_the_periods_leads_are_counted_by_source_five_named_and_the_rest_as_other(): void
+    {
+        $sources = ['website', 'website', 'website', 'referral', 'referral', 'phone', 'email', 'chat', 'walk_in', null, '  '];
+        foreach ($sources as $source) {
+            $this->leadAt('2026-11-03 09:00:00', ['source' => $source]);
+        }
+        $this->leadAt('2026-10-20 09:00:00', ['source' => 'website']);
+
+        $body = $this->home('?days=7');
+
+        $this->assertSame(11, $body['sources']['total']);
+        $this->assertSame([
+            ['source' => 'website', 'count' => 3], ['source' => 'referral', 'count' => 2], ['source' => 'chat', 'count' => 1],
+            ['source' => 'email', 'count' => 1], ['source' => 'phone', 'count' => 1],
+        ], $body['sources']['rows'], 'most first, then by name; the period before is not counted');
+        $this->assertSame(3, $body['sources']['other'], 'the sixth source and the two leads that name none');
+        $this->assertSame(12, $this->home('?days=30')['sources']['total']);
+    }
+
+    public function test_leads_by_weekday_are_counted_over_whole_weeks_ending_today(): void
+    {
+        // Today is Wednesday 4 November. Monday the 2nd twice, Wednesday 28 October once, Tuesday 6 October once.
+        foreach (['2026-11-02', '2026-11-02', '2026-10-28', '2026-10-06'] as $day) {
+            $this->leadAt($day . ' 09:00:00');
+        }
+
+        $this->assertSame(['weeks' => 1, 'today' => 3, 'counts' => [2, 0, 0, 0, 0, 0, 0]], $this->home('?days=7')['weekdays']);
+        $this->assertSame(['weeks' => 4, 'today' => 3, 'counts' => [2, 0, 1, 0, 0, 0, 0]], $this->home('?days=30')['weekdays'], 'four whole weeks start on Thursday 8 October');
+        $this->assertSame(['weeks' => 12, 'today' => 3, 'counts' => [2, 1, 1, 0, 0, 0, 0]], $this->home('?days=90')['weekdays']);
     }
 
     public function test_four_leads_name_no_top_source(): void

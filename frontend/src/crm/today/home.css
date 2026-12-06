@@ -4,18 +4,37 @@
  * The frame's own rule (workspace.css) stops every element's animation for a device that asked for less motion; the
  * block at the foot of this file stops the ones it cannot reach (pseudo-elements) and the ones that never end, so each
  * rests in its final state. Colours are the palette's tokens; the two the hero adds (how strong its glow is, the ink of
- * its second line) are held at 4.5:1 by homeStyles.test.ts for every brand colour the palette test knows.
+ * its second line) are held at 4.5:1 by homeStyles.test.ts for every brand colour the palette test knows, and so are
+ * the seven hues (--crm-hue-*: a fill at 3:1 for a drawing, an ink at 4.5:1 for words, on the surfaces and the wash).
  */
 
 [data-crm] {
   --crm-home-glow: 0.14;
   --crm-home-glow-ai: 0.12;
   --crm-home-soft: 52 64 84;
+  --crm-hue-blue: 59 130 246;   --crm-hue-blue-ink: 30 64 175;
+  --crm-hue-green: 5 150 105;   --crm-hue-green-ink: 6 95 70;
+  --crm-hue-pink: 219 39 119;   --crm-hue-pink-ink: 157 23 77;
+  --crm-hue-amber: 217 119 6;   --crm-hue-amber-ink: 146 64 14;
+  --crm-hue-cyan: 8 145 178;    --crm-hue-cyan-ink: 21 94 117;
+  --crm-hue-violet: 139 92 246; --crm-hue-violet-ink: 91 33 182;
+  --crm-hue-rose: 225 29 72;    --crm-hue-rose-ink: 159 18 57;
+  --crm-hue-on: 255 255 255;
+  --crm-hue-wash: 0.1;
 }
 [data-crm][data-theme="dark"] {
   --crm-home-glow: 0.17;
   --crm-home-glow-ai: 0.26;
   --crm-home-soft: 208 216 230;
+  --crm-hue-blue: 96 165 250;    --crm-hue-blue-ink: 147 197 253;
+  --crm-hue-green: 52 211 153;   --crm-hue-green-ink: 110 231 183;
+  --crm-hue-pink: 244 114 182;   --crm-hue-pink-ink: 249 168 212;
+  --crm-hue-amber: 251 191 36;   --crm-hue-amber-ink: 252 211 77;
+  --crm-hue-cyan: 34 211 238;    --crm-hue-cyan-ink: 103 232 249;
+  --crm-hue-violet: 167 139 250; --crm-hue-violet-ink: 196 181 253;
+  --crm-hue-rose: 251 113 133;   --crm-hue-rose-ink: 253 164 175;
+  --crm-hue-on: 13 18 28;
+  --crm-hue-wash: 0.09;
 }
 
 /* ── The hero: a panel with a slow aurora of the accent and the AI's violet behind its words ── */
@@ -68,10 +87,56 @@
 }
 
 /* ── Lines, areas and their colours: one ink and one wash per series ── */
-[data-crm] [data-series] { --crm-home-ink: var(--a-accent-text); --crm-home-wash: var(--a-accent); }
-[data-crm] [data-series="won"] { --crm-home-ink: var(--a-st-confirmed); --crm-home-wash: var(--a-st-confirmed); }
-[data-crm] [data-series="lost"] { --crm-home-ink: var(--a-danger); --crm-home-wash: var(--a-danger); }
-[data-crm] [data-series="chats"] { --crm-home-ink: var(--crm-ai-text); --crm-home-wash: var(--crm-ai); }
+[data-crm] [data-series] { --crm-home-ink: var(--crm-hue-blue-ink); --crm-home-wash: var(--crm-hue-blue); }
+[data-crm] [data-series="won"] { --crm-home-ink: var(--crm-hue-green-ink); --crm-home-wash: var(--crm-hue-green); }
+[data-crm] [data-series="lost"] { --crm-home-ink: var(--crm-hue-rose-ink); --crm-home-wash: var(--crm-hue-rose); }
+[data-crm] [data-series="chats"] { --crm-home-ink: var(--crm-hue-cyan-ink); --crm-home-wash: var(--crm-hue-cyan); }
+
+/* ── Colour (2026-12-06, "more colorful"): seven hues, each a fill for a drawing and an ink for words. An element names
+   its hue with data-hue and everything inside it draws in it; "none" is the quiet one (what is left over). ── */
+[data-crm] [data-hue] { --crm-home-hue: var(--crm-hue-blue); --crm-home-hue-ink: var(--crm-hue-blue-ink); }
+[data-crm] [data-hue="green"] { --crm-home-hue: var(--crm-hue-green); --crm-home-hue-ink: var(--crm-hue-green-ink); }
+[data-crm] [data-hue="pink"] { --crm-home-hue: var(--crm-hue-pink); --crm-home-hue-ink: var(--crm-hue-pink-ink); }
+[data-crm] [data-hue="amber"] { --crm-home-hue: var(--crm-hue-amber); --crm-home-hue-ink: var(--crm-hue-amber-ink); }
+[data-crm] [data-hue="cyan"] { --crm-home-hue: var(--crm-hue-cyan); --crm-home-hue-ink: var(--crm-hue-cyan-ink); }
+[data-crm] [data-hue="violet"] { --crm-home-hue: var(--crm-hue-violet); --crm-home-hue-ink: var(--crm-hue-violet-ink); }
+[data-crm] [data-hue="rose"] { --crm-home-hue: var(--crm-hue-rose); --crm-home-hue-ink: var(--crm-hue-rose-ink); }
+[data-crm] [data-hue="none"] { --crm-home-hue: var(--a-text-2); --crm-home-hue-ink: var(--a-text-2); }
+[data-crm] [data-hue] { --crm-home-ink: var(--crm-home-hue-ink); --crm-home-wash: var(--crm-home-hue); }
+/* A figure's tile: a wash of its hue from one corner, a light of it in the other, its border in it. */
+[data-crm] .crm-home-tile {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-color: rgb(var(--crm-home-hue) / 0.3);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(var(--crm-home-hue) / var(--crm-hue-wash)), transparent 60%),
+    linear-gradient(165deg, rgb(var(--crm-home-hue) / var(--crm-hue-wash)), transparent 55%),
+    rgb(var(--a-surface));
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-crm] .crm-home-tile.crm-home-lift:hover { border-color: rgb(var(--crm-home-hue) / 0.7); box-shadow: 0 16px 34px -18px rgb(var(--crm-home-hue) / 0.75); }
+  [data-crm] .crm-home-tile:hover .crm-home-icon { transform: rotate(-8deg) scale(1.08); }
+}
+/* An icon on its hue, filled; and the softer chip of a row. */
+[data-crm] .crm-home-icon {
+  color: rgb(var(--crm-hue-on));
+  background: linear-gradient(135deg, transparent 30%, rgb(0 0 0 / 0.14)), rgb(var(--crm-home-hue));
+  box-shadow: 0 8px 18px -8px rgb(var(--crm-home-hue) / 0.85);
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+[data-crm] .crm-home-chip { color: rgb(var(--crm-home-hue-ink)); background: rgb(var(--crm-home-hue) / 0.16); }
+[data-crm] .crm-home-hue-text { color: rgb(var(--crm-home-hue-ink)); }
+[data-crm] .crm-home-hue-dot { background: rgb(var(--crm-home-hue)); }
+/* A card of the page that names a hue wears a line of it along its top. */
+[data-crm] .crm-home-lift[data-hue]::before {
+  content: ''; position: absolute; inset: 0 1.25rem auto 1.25rem; height: 2px; border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, transparent, rgb(var(--crm-home-hue)), transparent);
+}
+[data-crm] .crm-home-bar-hue { background: linear-gradient(90deg, rgb(var(--crm-home-hue) / 0.55), rgb(var(--crm-home-hue))); }
+/* A ring in parts: each arc is drawn in its turn. Columns rise from their foot. */
+[data-crm] .crm-home-arc { fill: none; stroke: rgb(var(--crm-home-hue)); animation: crm-home-arc 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) backwards; transition: stroke-width 0.15s ease; }
+[data-crm] .crm-home-arc[data-hue="none"] { stroke: rgb(var(--a-text-2) / 0.45); }
+[data-crm] .crm-home-col { transform-origin: center bottom; background: linear-gradient(180deg, rgb(var(--crm-home-hue)), rgb(var(--crm-home-hue) / 0.4)); animation: crm-home-col 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+[data-crm] .crm-home-col[data-hue="none"] { background: rgb(var(--a-text-2) / 0.3); }
 [data-crm] .crm-home-line { fill: none; stroke: rgb(var(--crm-home-ink)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 [data-crm] .crm-home-stop-a { stop-color: rgb(var(--crm-home-wash)); stop-opacity: 0.3; }
 [data-crm] .crm-home-stop-b { stop-color: rgb(var(--crm-home-wash)); stop-opacity: 0; }
@@ -133,6 +198,8 @@
 @keyframes crm-home-reveal { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
 @keyframes crm-home-ring { from { stroke-dashoffset: 100; } }
 @keyframes crm-home-grow { from { transform: scaleX(0); } }
+@keyframes crm-home-arc { from { stroke-dasharray: 0 100; } }
+@keyframes crm-home-col { from { transform: scaleY(0); } }
 @keyframes crm-home-pulse { 0% { transform: scale(1); opacity: 0.55; } 80%, 100% { transform: scale(3.4); opacity: 0; } }
 @keyframes crm-home-slide { from { opacity: 0; transform: translateX(14px); } }
 @keyframes crm-home-timer { from { transform: scaleX(0); } }

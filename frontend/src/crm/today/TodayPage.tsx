@@ -14,6 +14,7 @@ import { Rise } from '../ui/motion'
 import { TaskOpen } from '../tasks/TaskOpen'
 import { ChatWeek, NewLeads, TeamActivity } from './Feeds'
 import { Hero } from './Hero'
+import { Sources, Weekdays } from './Graphs'
 import { Highlights } from './Highlights'
 import { DAYS_PARAM, seenStore, visit } from './homeLogic'
 import { KpiStrip } from './KpiStrip'
@@ -108,16 +109,18 @@ export function TodayPage() {
           <Rise index={5} className={LAYOUT.momentum}><Momentum {...homeState} /></Rise>
           <Rise index={6} className={LAYOUT.highlights}><Highlights {...homeState} /></Rise>
 
-          {/* The rest of the day: who did what, who is new, and the website chat's week. */}
-          <Rise index={7} className={LAYOUT.activity}><TeamActivity lang={lang} /></Rise>
-          <div className={LAYOUT.aside}>
-            <Rise index={8} className={LAYOUT.newLeads}>
-              {today.data ? <NewLeads data={today.data} lang={lang} currency={currency} /> : <ModuleSkeleton failed={!!today.error} />}
-            </Rise>
-            <Rise index={9} className={LAYOUT.chatWeek}>
-              {today.data ? <ChatWeek data={today.data} lang={lang} /> : <ModuleSkeleton failed={!!today.error} />}
-            </Rise>
-          </div>
+          {/* Where and when the leads come in, beside the website chat's week. */}
+          <Rise index={7} className={LAYOUT.sources}><Sources {...homeState} /></Rise>
+          <Rise index={8} className={LAYOUT.weekdays}><Weekdays {...homeState} /></Rise>
+          <Rise index={9} className={LAYOUT.chatWeek}>
+            {today.data ? <ChatWeek data={today.data} lang={lang} /> : <ModuleSkeleton failed={!!today.error} />}
+          </Rise>
+
+          {/* The rest of the day: who did what, and who is new. */}
+          <Rise index={10} className={LAYOUT.activity}><TeamActivity lang={lang} /></Rise>
+          <Rise index={11} className={LAYOUT.newLeads}>
+            {today.data ? <NewLeads data={today.data} lang={lang} currency={currency} /> : <ModuleSkeleton failed={!!today.error} />}
+          </Rise>
         </div>
       </div>
       {/* A task's form is drawn outside the sized container, which would otherwise hold it in. */}
@@ -128,22 +131,22 @@ export function TodayPage() {
 
 /**
  * Where each module stands, by the page's own width (a container query, so the side panel never has to be counted):
- * one column on a phone; from 44rem the small cards in pairs; from 62rem two columns, the wide one changing sides so
- * that cards of like height stand together (needs | live, pipeline | momentum, highlights and new leads | activity,
- * the chat's week across); from 94rem three (needs, live, pipeline | momentum, highlights | activity, new leads over
- * the chat's week). The order in the page is the reading order at every width.
+ * one column on a phone; from 44rem the small cards in pairs; from 62rem needs | live, pipeline | momentum,
+ * highlights | sources | weekdays, the chat's week across, activity | new leads; from 94rem needs, live,
+ * pipeline | momentum, highlights | sources, weekdays, the chat's week | activity, new leads. The order in the page is
+ * the reading order at every width.
  */
 const LAYOUT = {
   needs: 'min-w-0 scroll-mt-4 @[44rem]:col-span-12 @[62rem]:col-span-7 @[94rem]:col-span-6',
   live: 'min-w-0 @[44rem]:col-span-6 @[62rem]:col-span-5 @[94rem]:col-span-3',
   pipeline: 'min-w-0 @[44rem]:col-span-6 @[62rem]:col-span-5 @[94rem]:col-span-3',
   momentum: 'min-w-0 @[44rem]:col-span-12 @[62rem]:col-span-7 @[94rem]:col-span-8',
-  highlights: 'min-w-0 @[44rem]:col-span-12 @[62rem]:col-span-5 @[94rem]:col-span-4',
-  activity: 'min-w-0 @[44rem]:col-span-12 @[62rem]:col-span-7 @[62rem]:row-span-2 @[94rem]:col-span-6 @[94rem]:row-span-1',
-  // Its two cards are the grid's own until the widest layout, where they share one column: the list takes what is left.
-  aside: 'contents @[94rem]:col-span-6 @[94rem]:flex @[94rem]:min-w-0 @[94rem]:flex-col @[94rem]:gap-4',
-  newLeads: 'min-w-0 @[44rem]:col-span-6 @[62rem]:col-span-5 @[94rem]:flex-1',
-  chatWeek: 'min-w-0 @[44rem]:col-span-6 @[62rem]:col-span-12',
+  highlights: 'min-w-0 @[44rem]:col-span-12 @[62rem]:col-span-4',
+  sources: 'min-w-0 @[44rem]:col-span-6 @[62rem]:col-span-4',
+  weekdays: 'min-w-0 @[44rem]:col-span-6 @[62rem]:col-span-4',
+  chatWeek: 'min-w-0 @[44rem]:col-span-12 @[94rem]:col-span-4',
+  activity: 'min-w-0 @[44rem]:col-span-12 @[62rem]:col-span-7 @[94rem]:col-span-6',
+  newLeads: 'min-w-0 @[44rem]:col-span-12 @[62rem]:col-span-5 @[94rem]:col-span-6',
 } as const
 
 /** A module of today's read before it arrived: its shape, quiet; nothing at all once that read failed ("Needs you now" says so). */

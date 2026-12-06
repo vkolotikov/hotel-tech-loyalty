@@ -389,3 +389,69 @@ export function stageBars(rows: readonly { id: number; name: string; kind: strin
 export function saidAsNotLoaded(key: string): boolean {
   return key === 'crm.errors.not_found' || key === 'crm.errors.unknown' || key === 'crm.errors.invalid'
 }
+
+/* ─── Colour, and the two drawings of where and when leads come in (2026-12-06) ─── */
+
+/** The home screen's hues (home.css `--crm-hue-*`); `none` is the quiet one, for what is left over. */
+export type Hue = 'blue' | 'green' | 'pink' | 'amber' | 'cyan' | 'violet' | 'rose' | 'none'
+
+export const KPI_HUE: Record<KpiKey, Hue> = { leads: 'blue', won: 'green', win_rate: 'pink', won_value: 'amber', chats: 'cyan', ai_resolved: 'violet' }
+export const LIVE_HUE: Record<LiveKey, Hue> = { online: 'green', waiting: 'amber', unassigned: 'rose', new_leads: 'blue', open_leads: 'violet' }
+/** The hues a list of like things takes in turn (a pipeline's stages, the sources of a ring). */
+export const HUE_CYCLE: readonly Hue[] = ['blue', 'violet', 'cyan', 'amber', 'pink', 'green']
+
+export function hueAt(index: number): Hue {
+  return HUE_CYCLE[((Math.round(index) % HUE_CYCLE.length) + HUE_CYCLE.length) % HUE_CYCLE.length]
+}
+
+/** A timeline line's hue by its kind (the kinds `activityIcon` knows). */
+export function activityHue(type: string): Hue {
+  switch (type) {
+    case 'note': return 'amber'
+    case 'call': return 'green'
+    case 'email': return 'blue'
+    case 'meeting': return 'violet'
+    case 'chat': return 'cyan'
+    case 'status_change': return 'pink'
+    case 'task_completed': return 'green'
+    case 'file': return 'blue'
+    default: return 'violet'
+  }
+}
+
+export interface SourceArc { key: string; source: string | null; count: number; hue: Hue; /** Where the arc starts and how long it is, in hundredths of the ring. */ start: number; length: number }
+
+/**
+ * The ring of the period's lead sources: an arc per source the server named, in its order, then one for every other
+ * lead (`source` null). Lengths are shares of the server's total; a source without leads and an empty period draw nothing.
+ */
+export function sourceArcs(sources: Home['sources'] | undefined): SourceArc[] {
+  if (!sources || sources.total <= 0) return []
+  const parts = [
+    ...sources.rows.map((row, i) => ({ key: `s:${row.source}`, source: row.source as string | null, count: row.count, hue: hueAt(i) })),
+    { key: 'other', source: null, count: sources.other, hue: 'none' as Hue },
+  ].filter(part => part.count > 0)
+  let start = 0
+  return parts.map(part => {
+    const length = (part.count / sources.total) * 100
+    const arc = { ...part, start, length }
+    start += length
+    return arc
+  })
+}
+
+export interface WeekdayBar { weekday: number; count: number; /** The column's height against the fullest, 0 to 100. */ share: number; best: boolean; today: boolean }
+
+/** The seven columns of new leads by weekday, Monday first; `best` marks the fullest (every one of them when they tie). */
+export function weekdayBars(weekdays: Home['weekdays'] | undefined): WeekdayBar[] {
+  if (!weekdays) return []
+  const counts = Array.from({ length: 7 }, (_, i) => Math.max(0, Number(weekdays.counts[i]) || 0))
+  const max = Math.max(...counts)
+  return counts.map((n, i) => ({ weekday: i + 1, count: n, share: barShare(n, max), best: max > 0 && n === max, today: weekdays.today === i + 1 }))
+}
+
+/** A weekday's short name ("Mon") from the server's number, as `isoWeekdayName` gives the long one. */
+export function isoWeekdayShort(weekday: number, lang: string): string {
+  const day = new Date(Date.UTC(2026, 10, 1 + ((((Math.round(weekday) - 1) % 7) + 7) % 7) + 1))
+  return new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(day)
+}

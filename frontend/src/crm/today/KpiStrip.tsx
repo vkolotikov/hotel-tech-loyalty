@@ -10,18 +10,10 @@ import { ChangeLine } from '../insights/charts'
 import { changeTone, PERIODS, shortDay, type Period } from '../insights/insightsMath'
 import { InfoTip } from '../ui/InfoTip'
 import { CountUp, GrowBar, Rise } from '../ui/motion'
-import { TONE_CHIP, type Tone } from '../ui/tones'
-import { areaPath, curvePath, figureSize, keyIndex, kpiTiles, nearestIndex, plot, type KpiKey, type KpiTile, type SeriesKey } from './homeLogic'
+import { areaPath, curvePath, figureSize, keyIndex, KPI_HUE, kpiTiles, nearestIndex, plot, type KpiKey, type KpiTile } from './homeLogic'
 import { FIGURE, ModuleState } from './parts'
 
-const META: Record<KpiKey, { icon: LucideIcon; tone: Tone; series: SeriesKey }> = {
-  leads: { icon: UserPlus, tone: 'accent', series: 'leads' },
-  won: { icon: Trophy, tone: 'success', series: 'won' },
-  win_rate: { icon: Target, tone: 'progress', series: 'won' },
-  won_value: { icon: Coins, tone: 'success', series: 'won' },
-  chats: { icon: MessageCircle, tone: 'ai', series: 'chats' },
-  ai_resolved: { icon: Bot, tone: 'ai', series: 'chats' },
-}
+const ICON: Record<KpiKey, LucideIcon> = { leads: UserPlus, won: Trophy, win_rate: Target, won_value: Coins, chats: MessageCircle, ai_resolved: Bot }
 const BADGE = { good: 'bg-a-st-confirmed/12', bad: 'bg-a-danger/12', plain: 'bg-a-surface-2' } as const
 const GRID = 'grid grid-cols-2 gap-3 @[44rem]:grid-cols-3 @[86rem]:grid-cols-6'
 /** A figure's size by its length (`figureSize`), stepping up with the page's width (sizes in pixels: see `FIGURE` in parts). */
@@ -72,7 +64,7 @@ export function KpiStrip({ home, loading, error, onRetry, days, onDays, lang }: 
 
 function Tile({ tile, index, home, lang }: { tile: KpiTile; index: number; home: Home; lang: string }) {
   const { t } = useTranslation()
-  const { icon: Icon, tone, series } = META[tile.key]
+  const Icon = ICON[tile.key]
   const label = {
     leads: t('crm.today.kpi.leads', 'New leads'),
     won: t('crm.today.kpi.won', 'Won'),
@@ -92,9 +84,9 @@ function Tile({ tile, index, home, lang }: { tile: KpiTile; index: number; home:
 
   return (
     <Rise index={index} className="min-w-0">
-      <article data-kpi={tile.key} className="crm-home-lift flex h-full min-w-0 flex-col rounded-2xl border border-a-border bg-a-surface p-3.5 shadow-a-sm">
+      <article data-kpi={tile.key} data-hue={KPI_HUE[tile.key]} className="crm-home-lift crm-home-tile flex h-full min-w-0 flex-col rounded-2xl border p-3.5 shadow-a-sm">
         <div className="flex items-center justify-between gap-2">
-          <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${TONE_CHIP[tone]}`}><Icon size={17} /></span>
+          <span aria-hidden className="crm-home-icon crm-home-pop grid h-10 w-10 shrink-0 place-items-center rounded-xl"><Icon size={19} /></span>
           <span className={`relative z-10 inline-flex min-h-6 items-center rounded-full px-2 text-xs font-semibold tabular-nums ${BADGE[changeTone(tile.change, true)]}`}>
             <ChangeLine change={tile.change} upIsGood days={home.days} />
           </span>
@@ -106,7 +98,7 @@ function Tile({ tile, index, home, lang }: { tile: KpiTile; index: number; home:
         <p className={`break-words leading-tight ${FIGURE} ${size}`}>{figure}</p>
         <div className="mt-auto pt-2.5">
           {tile.series
-            ? <Spark values={tile.series} dates={home.series.dates} series={series} lang={lang} label={t('crm.today.kpi.by_day', '{{name}}, day by day', { name: label })} />
+            ? <Spark values={tile.series} dates={home.series.dates} lang={lang} label={t('crm.today.kpi.by_day', '{{name}}, day by day', { name: label })} />
             : <Aside tile={tile} lang={lang} />}
         </div>
       </article>
@@ -145,7 +137,7 @@ function Aside({ tile, lang }: { tile: KpiTile; lang: string }) {
     const share = tile.aside.share
     return (
       <div className="space-y-1.5">
-        <GrowBar pct={share ?? 0} tone="ai" />
+        <GrowBar pct={share ?? 0} tone="hue" />
         <p className={note}>{share === null ? t('crm.today.kpi.no_chats', 'No chats in the period') : t('crm.today.kpi.ai_share', '{{share}} % of the chats', { share })}</p>
       </div>
     )
@@ -159,9 +151,9 @@ const PAD = 4
 
 /**
  * A figure's days as a small line that draws itself in. A pointer over it, or the arrow keys once it has the focus,
- * names a day and its value; at rest it marks the latest day.
+ * names a day and its value; at rest it marks the latest day. It draws in its tile's hue.
  */
-function Spark({ values, dates, series, lang, label }: { values: number[]; dates: string[]; series: SeriesKey; lang: string; label: string }) {
+function Spark({ values, dates, lang, label }: { values: number[]; dates: string[]; lang: string; label: string }) {
   const gradient = useId()
   const [at, setAt] = useState<number | null>(null)
   const points = plot(values, W, H - PAD * 2).map(p => ({ x: p.x, y: p.y + PAD }))
@@ -180,7 +172,7 @@ function Spark({ values, dates, series, lang, label }: { values: number[]; dates
   const said = at === null ? '' : `${shortDay(dates[at] ?? '', lang)}: ${count(values[at] ?? 0, lang)}`
 
   return (
-    <div data-series={series} role="group" aria-label={label} tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setAt(null)} onKeyDown={onKey} onBlur={() => setAt(null)}
+    <div role="group" aria-label={label} tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setAt(null)} onKeyDown={onKey} onBlur={() => setAt(null)}
       className="relative z-10 h-10 cursor-crosshair touch-pan-y rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent">
       <div className="crm-home-reveal h-full">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-full w-full overflow-visible" aria-hidden>

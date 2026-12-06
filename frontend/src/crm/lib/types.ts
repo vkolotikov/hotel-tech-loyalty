@@ -126,6 +126,10 @@ export interface Home {
   my_day: { done: number; due: number }
   since: { at: string; leads: number; chats: number; won: number } | null
   highlights: HomeHighlight[]
+  /** The period's new leads by source: the named ones with the most leads, every other lead as `other`. Not answered by an older server. */
+  sources?: { total: number; rows: { source: string; count: number }[]; other: number }
+  /** New leads by weekday (the first is Monday) over `weeks` whole weeks ending today; `today` is the venue's ISO weekday. */
+  weekdays?: { weeks: number; today: number; counts: number[] }
 }
 
 export type SetupStepKey ='widget' | 'assistant' | 'knowledge' | 'reply' | 'pipeline' | 'team'

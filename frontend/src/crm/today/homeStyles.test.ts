@@ -117,3 +117,39 @@ describe('the hero’s words on its aurora', () => {
     })
   }
 })
+
+const HUES = ['blue', 'green', 'pink', 'amber', 'cyan', 'violet', 'rose']
+
+describe('the seven hues', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const t = tokens(theme)
+    const wash = Number(t['crm-hue-wash'])
+
+    it(`draws each fill at 3:1 on a card and carries its icon at 3:1, in ${theme}`, () => {
+      for (const hue of HUES) {
+        const fill = hex(rgb(t[`crm-hue-${hue}`]))
+        expect(contrast(fill, hex(rgb(t['a-surface']))), `${hue} on the card`).toBeGreaterThanOrEqual(3)
+        expect(contrast(hex(rgb(t['crm-hue-on'])), fill), `${hue}: the icon on it`).toBeGreaterThanOrEqual(3)
+      }
+    })
+
+    it(`reads each ink at 4.5:1 on the surfaces and on its own chip, in ${theme}`, () => {
+      for (const hue of HUES) {
+        const ink = hex(rgb(t[`crm-hue-${hue}-ink`]))
+        for (const surface of ['a-surface', 'a-surface-2']) expect(contrast(ink, hex(rgb(t[surface]))), `${hue} ink on ${surface}`).toBeGreaterThanOrEqual(4.5)
+        // A row's chip is the fill at 16 % on the card.
+        expect(contrast(ink, hex(over(rgb(t['a-surface']), rgb(t[`crm-hue-${hue}`]), 0.16))), `${hue} ink on its chip`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it(`keeps a tile’s words at 4.5:1 where both of its washes overlap, in ${theme}`, () => {
+      expect(wash).toBeGreaterThan(0)
+      expect(wash).toBeLessThan(0.3)
+      for (const hue of HUES) {
+        const fill = rgb(t[`crm-hue-${hue}`])
+        const ground = hex(over(over(rgb(t['a-surface']), fill, wash), fill, wash))
+        for (const ink of ['a-text', 'a-text-2', `crm-hue-${hue}-ink`]) expect(contrast(hex(rgb(t[ink])), ground), `${ink} on the ${hue} tile`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+  }
+})

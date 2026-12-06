@@ -60,6 +60,16 @@
     "chart": "{{name}}, ein Diagramm. Mit den Pfeiltasten lesen Sie einen Tag ab.",
     "day": "Tag"
   },
+  "sources": {
+    "title": "Lead-Quellen",
+    "line": "Woher die neuen Leads des Zeitraums kamen. „Sonstige“ fasst die kleineren Quellen und die Leads ohne Quelle zusammen.",
+    "other": "Sonstige",
+    "empty": "Keine neuen Leads im Zeitraum"
+  },
+  "weekdays": {
+    "title": "Stärkste Tage",
+    "line": "Neue Leads nach Wochentag, über die ganzen Wochen des Zeitraums, die heute enden."
+  },
   "highlight": {
     "title": "Highlights",
     "line": "Was bei Ihren Leads, Deals und Chats gerade auffällt.",
