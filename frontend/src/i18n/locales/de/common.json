@@ -3922,5 +3922,173 @@
         "staff": "Mitarbeitende"
       }
     }
+  },
+  "deals": {
+    "actions": {
+      "export": "Exportieren",
+      "new_deal": "Neuer Deal"
+    },
+    "cancel": {
+      "close": "Schließen",
+      "confirm": "Deal stornieren",
+      "keep": "Deal behalten",
+      "line": "Er wird nach „Abgeschlossen“ verschoben. Sie können ihn später wieder öffnen.",
+      "placeholder": "Was hat sich geändert",
+      "reason": "Grund (optional)",
+      "title": "Deal mit {{name}} stornieren"
+    },
+    "due": {
+      "in_days": "In {{count}} Tagen",
+      "overdue": "Überfällig",
+      "today": "Heute",
+      "tomorrow": "Morgen"
+    },
+    "empty": {
+      "active": "Keine aktiven Deals",
+      "body": "Markieren Sie eine Anfrage als gewonnen, um sie hier zu verfolgen. Schritte, Zahlungen und Abwicklung laufen über diese Seite.",
+      "closed": "Noch nichts abgeschlossen",
+      "closed_body": "Erledigte und stornierte Deals erscheinen hier.",
+      "filtered_body": "Versuchen Sie einen anderen Filter.",
+      "filtered_title": "Keine Deals für diesen Filter",
+      "show_active": "Alle aktiven anzeigen",
+      "show_closed": "Alle abgeschlossenen anzeigen"
+    },
+    "expanded": {
+      "ai_brief": "KI-Kurzfassung",
+      "balance": "Offen",
+      "company": "Firma",
+      "customer": "Kunde",
+      "deal_fulfillment": "Deal & Abwicklung",
+      "due": "Fällig",
+      "email": "E-Mail",
+      "fulfillment_stage": "Schritt",
+      "going_cold": "Kühlt ab",
+      "item": "Artikel",
+      "ltv": "LTV",
+      "nationality": "Nationalität",
+      "next_action": "Nächster Schritt",
+      "no_guest_linked": "Kein Kunde verknüpft",
+      "no_task_short": "Keine Aufgabe geplant.",
+      "notes": "Notizen",
+      "open_detail": "Details öffnen",
+      "paid": "Bezahlt",
+      "phone": "Telefon",
+      "property": "Standort",
+      "quantity": "Menge",
+      "reopen": "Wieder öffnen",
+      "source": "Quelle",
+      "started": "Begonnen",
+      "stay": "Aufenthalt",
+      "stays": "Aufenthalte",
+      "task_done": "Aufgabe erledigt",
+      "total": "Gesamt",
+      "view_full_customer": "Kundenprofil öffnen"
+    },
+    "filters": {
+      "active": "Alle aktiven",
+      "cancelled": "Storniert",
+      "closed": "Alle abgeschlossenen",
+      "completed": "Erledigt",
+      "completed_month": "Diesen Monat erledigt",
+      "design_needed": "Vorbereitung",
+      "design_sent": "Prüfung",
+      "high_value": "Hoher Wert",
+      "in_production": "In Arbeit",
+      "overdue": "Überfällig",
+      "payment_pending": "Zahlung offen",
+      "ready_to_ship": "Bereit",
+      "unpaid": "Nicht voll bezahlt"
+    },
+    "menu": {
+      "add_task": "Aufgabe hinzufügen",
+      "cancel": "Deal stornieren",
+      "complete": "Als erledigt markieren",
+      "customer": "Kunden öffnen",
+      "move_on": "Weiter zu {{step}}",
+      "open": "Deal öffnen",
+      "paid_in_full": "Vollständig bezahlt",
+      "reopen_at": "Wieder öffnen bei",
+      "step_done": "Nächster Schritt erledigt"
+    },
+    "next": "Nächste Seite",
+    "pagination": "{{from}} bis {{to}} von {{total}} Deals",
+    "payment": {
+      "invoice_sent": "Rechnung gesendet",
+      "paid": "Bezahlt",
+      "partial": "Teilweise",
+      "pending": "Ausstehend",
+      "refunded": "Erstattet"
+    },
+    "previous": "Vorherige Seite",
+    "row": {
+      "add_task": "Aufgabe hinzufügen",
+      "collapse": "Einklappen",
+      "expand": "Aufklappen",
+      "follow_up": "Nachfassen",
+      "menu": "Mehr",
+      "menu_named": "Mehr zum Deal mit {{name}}",
+      "no_name": "Ohne Namen",
+      "no_payment": "Status setzen",
+      "no_product": "—",
+      "open": "Öffnen",
+      "pax": "Pers.",
+      "payment_named": "Zahlung für {{name}} ändern",
+      "rooms": "Zimmer",
+      "set_stage": "Schritt setzen",
+      "stage_named": "Schritt von {{name}}: {{step}}",
+      "still_to_pay": "{{amount}} noch offen",
+      "unassigned": "Nicht zugewiesen",
+      "vip_tooltip": "VIP-Stufe im Kundenprofil"
+    },
+    "scope": {
+      "active": "Aktiv",
+      "closed": "Abgeschlossen",
+      "label": "Welche Deals"
+    },
+    "search": "Deals suchen",
+    "search_clear": "Suche leeren",
+    "sort": {
+      "amount": "Betrag",
+      "created": "Neueste",
+      "due_date": "Fälligkeit",
+      "label_short": "Sortierung"
+    },
+    "stages": {
+      "cancelled": "Storniert",
+      "completed": "Erledigt",
+      "design_needed": "Vorbereitung",
+      "design_sent": "Prüfung",
+      "in_production": "In Arbeit",
+      "payment_pending": "Zahlung offen",
+      "ready_to_ship": "Bereit"
+    },
+    "state": {
+      "lost": "Lead verloren"
+    },
+    "subtitle": "Auftragsstatus, Zahlungen und Abwicklung an einem Ort.",
+    "table": {
+      "actions": "Aktionen",
+      "amount": "Betrag",
+      "deal_customer": "Deal · Kunde",
+      "due_date": "Fällig",
+      "fulfillment": "Abwicklung",
+      "loading": "Wird geladen…",
+      "next_action": "Nächster Schritt",
+      "owner": "Zuständig",
+      "payment": "Zahlung",
+      "product_details": "Produkt · Details"
+    },
+    "title": "Deals & Abwicklung",
+    "toasts": {
+      "cancelled": "Deal storniert",
+      "completed": "Deal erledigt",
+      "export_failed": "Export fehlgeschlagen",
+      "payment_failed": "Zahlung konnte nicht aktualisiert werden",
+      "payment_updated": "Zahlung aktualisiert",
+      "stage_failed": "Schritt konnte nicht geändert werden",
+      "stage_updated": "Schritt aktualisiert",
+      "step_done": "Schritt erledigt",
+      "step_failed": "Schritt konnte nicht erledigt werden"
+    }
   }
 }

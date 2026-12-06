@@ -2156,6 +2156,7 @@ export function Analytics() {
                         in_production:   'Progress',
                         ready_to_ship:   'Ready',
                         completed:       'Done',
+                        cancelled:       'Cancelled',
                       } as any)[s] ?? s} />
                     <YAxis yAxisId="left"  tick={{ fontSize: 10, fill: CH.tick }} />
                     <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: CH.tick }} />

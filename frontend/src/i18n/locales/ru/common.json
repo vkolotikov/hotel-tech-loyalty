@@ -3992,5 +3992,173 @@
         "staff": "Сотрудник"
       }
     }
+  },
+  "deals": {
+    "actions": {
+      "export": "Экспорт",
+      "new_deal": "Новая сделка"
+    },
+    "cancel": {
+      "close": "Закрыть",
+      "confirm": "Отменить сделку",
+      "keep": "Оставить сделку",
+      "line": "Сделка перейдёт в «Закрытые». Её можно открыть снова.",
+      "placeholder": "Что изменилось",
+      "reason": "Причина (необязательно)",
+      "title": "Отменить сделку с {{name}}"
+    },
+    "due": {
+      "in_days": "Через {{count}} дн.",
+      "overdue": "Просрочено",
+      "today": "Сегодня",
+      "tomorrow": "Завтра"
+    },
+    "empty": {
+      "active": "Нет активных сделок",
+      "body": "Отметьте заявку как выигранную, чтобы вести её здесь: этапы, оплаты и выполнение — на одной странице.",
+      "closed": "Закрытых пока нет",
+      "closed_body": "Здесь появятся завершённые и отменённые сделки.",
+      "filtered_body": "Попробуйте другой фильтр.",
+      "filtered_title": "Нет сделок по этому фильтру",
+      "show_active": "Показать все активные",
+      "show_closed": "Показать все закрытые"
+    },
+    "expanded": {
+      "ai_brief": "Сводка ИИ",
+      "balance": "Остаток",
+      "company": "Компания",
+      "customer": "Клиент",
+      "deal_fulfillment": "Сделка и выполнение",
+      "due": "Срок",
+      "email": "Эл. почта",
+      "fulfillment_stage": "Этап",
+      "going_cold": "Остывает",
+      "item": "Позиция",
+      "ltv": "LTV",
+      "nationality": "Гражданство",
+      "next_action": "Следующий шаг",
+      "no_guest_linked": "Клиент не привязан",
+      "no_task_short": "Задач нет.",
+      "notes": "Заметки",
+      "open_detail": "Открыть полностью",
+      "paid": "Оплачено",
+      "phone": "Телефон",
+      "property": "Объект",
+      "quantity": "Количество",
+      "reopen": "Открыть снова",
+      "source": "Источник",
+      "started": "Начато",
+      "stay": "проживание",
+      "stays": "проживаний",
+      "task_done": "Задача выполнена",
+      "total": "Итого",
+      "view_full_customer": "Карточка клиента"
+    },
+    "filters": {
+      "active": "Все активные",
+      "cancelled": "Отменённые",
+      "closed": "Все закрытые",
+      "completed": "Завершённые",
+      "completed_month": "Завершены в этом месяце",
+      "design_needed": "Подготовка",
+      "design_sent": "Проверка",
+      "high_value": "Крупные",
+      "in_production": "В работе",
+      "overdue": "Просроченные",
+      "payment_pending": "Ожидают оплаты",
+      "ready_to_ship": "Готово",
+      "unpaid": "Не оплачены полностью"
+    },
+    "menu": {
+      "add_task": "Добавить задачу",
+      "cancel": "Отменить сделку",
+      "complete": "Отметить завершённой",
+      "customer": "Открыть клиента",
+      "move_on": "Перейти к «{{step}}»",
+      "open": "Открыть сделку",
+      "paid_in_full": "Оплачено полностью",
+      "reopen_at": "Открыть снова на этапе",
+      "step_done": "Шаг выполнен"
+    },
+    "next": "Следующая страница",
+    "pagination": "Показано {{from}}–{{to}} из {{total}} сделок",
+    "payment": {
+      "invoice_sent": "Счёт отправлен",
+      "paid": "Оплачено",
+      "partial": "Частично",
+      "pending": "Ожидает",
+      "refunded": "Возвращено"
+    },
+    "previous": "Предыдущая страница",
+    "row": {
+      "add_task": "Добавить задачу",
+      "collapse": "Свернуть",
+      "expand": "Развернуть",
+      "follow_up": "Связаться",
+      "menu": "Ещё",
+      "menu_named": "Ещё для сделки с {{name}}",
+      "no_name": "Без имени",
+      "no_payment": "Указать статус",
+      "no_product": "—",
+      "open": "Открыть",
+      "pax": "чел.",
+      "payment_named": "Изменить оплату для {{name}}",
+      "rooms": "номеров",
+      "set_stage": "Указать этап",
+      "stage_named": "Этап {{name}}: {{step}}",
+      "still_to_pay": "{{amount}} к оплате",
+      "unassigned": "Не назначено",
+      "vip_tooltip": "VIP-уровень в профиле клиента"
+    },
+    "scope": {
+      "active": "Активные",
+      "closed": "Закрытые",
+      "label": "Какие сделки"
+    },
+    "search": "Поиск сделок",
+    "search_clear": "Очистить поиск",
+    "sort": {
+      "amount": "Сумма",
+      "created": "Новые",
+      "due_date": "Срок",
+      "label_short": "Сортировка"
+    },
+    "stages": {
+      "cancelled": "Отменена",
+      "completed": "Завершена",
+      "design_needed": "Подготовка",
+      "design_sent": "Проверка",
+      "in_production": "В работе",
+      "payment_pending": "Ожидает оплаты",
+      "ready_to_ship": "Готово"
+    },
+    "state": {
+      "lost": "Лид потерян"
+    },
+    "subtitle": "Статус заказов, оплаты и выполнение в одном месте.",
+    "table": {
+      "actions": "Действия",
+      "amount": "Сумма",
+      "deal_customer": "Сделка · Клиент",
+      "due_date": "Срок",
+      "fulfillment": "Выполнение",
+      "loading": "Загрузка…",
+      "next_action": "Следующий шаг",
+      "owner": "Ответственный",
+      "payment": "Оплата",
+      "product_details": "Продукт · Детали"
+    },
+    "title": "Сделки и выполнение",
+    "toasts": {
+      "cancelled": "Сделка отменена",
+      "completed": "Сделка завершена",
+      "export_failed": "Не удалось выгрузить",
+      "payment_failed": "Не удалось обновить оплату",
+      "payment_updated": "Оплата обновлена",
+      "stage_failed": "Не удалось сменить этап",
+      "stage_updated": "Этап обновлён",
+      "step_done": "Шаг выполнен",
+      "step_failed": "Не удалось отметить шаг"
+    }
   }
 }

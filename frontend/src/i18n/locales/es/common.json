@@ -3922,5 +3922,173 @@
         "staff": "Personal"
       }
     }
+  },
+  "deals": {
+    "actions": {
+      "export": "Exportar",
+      "new_deal": "Nuevo acuerdo"
+    },
+    "cancel": {
+      "close": "Cerrar",
+      "confirm": "Cancelar el acuerdo",
+      "keep": "Mantener el acuerdo",
+      "line": "Pasa a Cerrados. Podrá abrirlo de nuevo más tarde.",
+      "placeholder": "Qué ha cambiado",
+      "reason": "Motivo (opcional)",
+      "title": "Cancelar el acuerdo con {{name}}"
+    },
+    "due": {
+      "in_days": "En {{count}} días",
+      "overdue": "Vencido",
+      "today": "Hoy",
+      "tomorrow": "Mañana"
+    },
+    "empty": {
+      "active": "No hay acuerdos activos",
+      "body": "Marque una consulta como ganada para seguirla aquí. Pasos, pagos y ejecución pasan por esta página.",
+      "closed": "Aún no hay nada cerrado",
+      "closed_body": "Aquí aparecen los acuerdos completados y cancelados.",
+      "filtered_body": "Pruebe otro filtro.",
+      "filtered_title": "Ningún acuerdo coincide con este filtro",
+      "show_active": "Ver todos los activos",
+      "show_closed": "Ver todos los cerrados"
+    },
+    "expanded": {
+      "ai_brief": "Resumen IA",
+      "balance": "Pendiente",
+      "company": "Empresa",
+      "customer": "Cliente",
+      "deal_fulfillment": "Acuerdo y ejecución",
+      "due": "Vence",
+      "email": "Correo",
+      "fulfillment_stage": "Paso",
+      "going_cold": "Se enfría",
+      "item": "Artículo",
+      "ltv": "LTV",
+      "nationality": "Nacionalidad",
+      "next_action": "Siguiente paso",
+      "no_guest_linked": "Ningún cliente vinculado",
+      "no_task_short": "No hay tareas previstas.",
+      "notes": "Notas",
+      "open_detail": "Abrir el detalle",
+      "paid": "Pagado",
+      "phone": "Teléfono",
+      "property": "Establecimiento",
+      "quantity": "Cantidad",
+      "reopen": "Abrir de nuevo",
+      "source": "Origen",
+      "started": "Iniciado",
+      "stay": "estancia",
+      "stays": "estancias",
+      "task_done": "Tarea completada",
+      "total": "Total",
+      "view_full_customer": "Ver la ficha del cliente"
+    },
+    "filters": {
+      "active": "Todos los activos",
+      "cancelled": "Cancelados",
+      "closed": "Todos los cerrados",
+      "completed": "Completados",
+      "completed_month": "Completados este mes",
+      "design_needed": "Preparación",
+      "design_sent": "Revisión",
+      "high_value": "Alto valor",
+      "in_production": "En curso",
+      "overdue": "Vencidos",
+      "payment_pending": "Pendiente de pago",
+      "ready_to_ship": "Listos",
+      "unpaid": "Sin pagar por completo"
+    },
+    "menu": {
+      "add_task": "Añadir una tarea",
+      "cancel": "Cancelar el acuerdo",
+      "complete": "Marcar como completado",
+      "customer": "Abrir el cliente",
+      "move_on": "Pasar a {{step}}",
+      "open": "Abrir el acuerdo",
+      "paid_in_full": "Pagado por completo",
+      "reopen_at": "Abrir de nuevo en",
+      "step_done": "Siguiente paso hecho"
+    },
+    "next": "Página siguiente",
+    "pagination": "{{from}} a {{to}} de {{total}} acuerdos",
+    "payment": {
+      "invoice_sent": "Factura enviada",
+      "paid": "Pagado",
+      "partial": "Parcial",
+      "pending": "Pendiente",
+      "refunded": "Reembolsado"
+    },
+    "previous": "Página anterior",
+    "row": {
+      "add_task": "Añadir una tarea",
+      "collapse": "Contraer",
+      "expand": "Expandir",
+      "follow_up": "Hacer seguimiento",
+      "menu": "Más",
+      "menu_named": "Más del acuerdo con {{name}}",
+      "no_name": "Sin nombre",
+      "no_payment": "Definir estado",
+      "no_product": "—",
+      "open": "Abrir",
+      "pax": "pers.",
+      "payment_named": "Cambiar el pago de {{name}}",
+      "rooms": "habitaciones",
+      "set_stage": "Definir paso",
+      "stage_named": "Paso de {{name}}: {{step}}",
+      "still_to_pay": "{{amount}} pendiente de pago",
+      "unassigned": "Sin asignar",
+      "vip_tooltip": "Nivel VIP en la ficha del cliente"
+    },
+    "scope": {
+      "active": "Activos",
+      "closed": "Cerrados",
+      "label": "Qué acuerdos"
+    },
+    "search": "Buscar acuerdos",
+    "search_clear": "Borrar la búsqueda",
+    "sort": {
+      "amount": "Importe",
+      "created": "Más recientes",
+      "due_date": "Vencimiento",
+      "label_short": "Orden"
+    },
+    "stages": {
+      "cancelled": "Cancelado",
+      "completed": "Completado",
+      "design_needed": "Preparación",
+      "design_sent": "Revisión",
+      "in_production": "En curso",
+      "payment_pending": "Pendiente de pago",
+      "ready_to_ship": "Listo"
+    },
+    "state": {
+      "lost": "Cliente potencial perdido"
+    },
+    "subtitle": "Estado de pedidos, pagos y ejecución en un solo lugar.",
+    "table": {
+      "actions": "Acciones",
+      "amount": "Importe",
+      "deal_customer": "Acuerdo · Cliente",
+      "due_date": "Vence",
+      "fulfillment": "Ejecución",
+      "loading": "Cargando…",
+      "next_action": "Siguiente paso",
+      "owner": "Responsable",
+      "payment": "Pago",
+      "product_details": "Producto · Detalles"
+    },
+    "title": "Acuerdos y ejecución",
+    "toasts": {
+      "cancelled": "Acuerdo cancelado",
+      "completed": "Acuerdo completado",
+      "export_failed": "No se pudo exportar",
+      "payment_failed": "No se pudo actualizar el pago",
+      "payment_updated": "Pago actualizado",
+      "stage_failed": "No se pudo cambiar el paso",
+      "stage_updated": "Paso actualizado",
+      "step_done": "Paso hecho",
+      "step_failed": "No se pudo marcar el paso"
+    }
   }
 }

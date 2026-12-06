@@ -3966,5 +3966,173 @@
         "staff": "Staff"
       }
     }
+  },
+  "deals": {
+    "actions": {
+      "export": "Export",
+      "new_deal": "New deal"
+    },
+    "cancel": {
+      "close": "Close",
+      "confirm": "Cancel the deal",
+      "keep": "Keep the deal",
+      "line": "It moves to Closed. You can open it again later.",
+      "placeholder": "What changed",
+      "reason": "Why (optional)",
+      "title": "Cancel the deal with {{name}}"
+    },
+    "due": {
+      "in_days": "In {{count}} days",
+      "overdue": "Overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow"
+    },
+    "empty": {
+      "active": "No active deals",
+      "body": "Confirm an inquiry as won to start tracking it here. Stages, payments and fulfillment all flow through this page.",
+      "closed": "Nothing closed yet",
+      "closed_body": "Completed and cancelled deals appear here.",
+      "filtered_body": "Try another filter.",
+      "filtered_title": "No deals match this filter",
+      "show_active": "Show every active deal",
+      "show_closed": "Show every closed deal"
+    },
+    "expanded": {
+      "ai_brief": "AI Brief",
+      "balance": "Balance",
+      "company": "Company",
+      "customer": "Customer",
+      "deal_fulfillment": "Deal & Fulfillment",
+      "due": "Due",
+      "email": "Email",
+      "fulfillment_stage": "Stage",
+      "going_cold": "Going cold",
+      "item": "Item",
+      "ltv": "LTV",
+      "nationality": "Nationality",
+      "next_action": "Next action",
+      "no_guest_linked": "No guest linked",
+      "no_task_short": "No task scheduled.",
+      "notes": "Notes",
+      "open_detail": "Open full detail",
+      "paid": "Paid",
+      "phone": "Phone",
+      "property": "Property",
+      "quantity": "Quantity",
+      "reopen": "Open it again",
+      "source": "Source",
+      "started": "Started",
+      "stay": "stay",
+      "stays": "stays",
+      "task_done": "Task complete",
+      "total": "Total",
+      "view_full_customer": "View full customer"
+    },
+    "filters": {
+      "active": "All active",
+      "cancelled": "Cancelled",
+      "closed": "All closed",
+      "completed": "Completed",
+      "completed_month": "Completed this month",
+      "design_needed": "Preparation",
+      "design_sent": "Review",
+      "high_value": "High Value",
+      "in_production": "In Progress",
+      "overdue": "Overdue",
+      "payment_pending": "Awaiting Payment",
+      "ready_to_ship": "Ready",
+      "unpaid": "Not paid in full"
+    },
+    "menu": {
+      "add_task": "Add a task",
+      "cancel": "Cancel the deal",
+      "complete": "Mark completed",
+      "customer": "Open the customer",
+      "move_on": "Move on to {{step}}",
+      "open": "Open the deal",
+      "paid_in_full": "Paid in full",
+      "reopen_at": "Open it again at",
+      "step_done": "Next step done"
+    },
+    "next": "Next page",
+    "pagination": "Showing {{from}} to {{to}} of {{total}} deals",
+    "payment": {
+      "invoice_sent": "Invoice sent",
+      "paid": "Paid",
+      "partial": "Partial",
+      "pending": "Pending",
+      "refunded": "Refunded"
+    },
+    "previous": "Previous page",
+    "row": {
+      "add_task": "Add a task",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "follow_up": "Follow up",
+      "menu": "More",
+      "menu_named": "More for the deal with {{name}}",
+      "no_name": "No name",
+      "no_payment": "Set status",
+      "no_product": "—",
+      "open": "Open",
+      "pax": "pax",
+      "payment_named": "Change the payment for {{name}}",
+      "rooms": "rooms",
+      "set_stage": "Set stage",
+      "stage_named": "The step of {{name}}: {{step}}",
+      "still_to_pay": "{{amount}} still to pay",
+      "unassigned": "Unassigned",
+      "vip_tooltip": "VIP level on the guest profile"
+    },
+    "scope": {
+      "active": "Active",
+      "closed": "Closed",
+      "label": "Which deals"
+    },
+    "search": "Search deals",
+    "search_clear": "Clear the search",
+    "sort": {
+      "amount": "Amount",
+      "created": "Newest",
+      "due_date": "Due Date",
+      "label_short": "Sort"
+    },
+    "stages": {
+      "cancelled": "Cancelled",
+      "completed": "Completed",
+      "design_needed": "Preparation",
+      "design_sent": "Review",
+      "in_production": "In Progress",
+      "payment_pending": "Awaiting Payment",
+      "ready_to_ship": "Ready"
+    },
+    "state": {
+      "lost": "Lead lost"
+    },
+    "subtitle": "Track order status, payments and fulfillment in one place.",
+    "table": {
+      "actions": "Actions",
+      "amount": "Amount",
+      "deal_customer": "Deal · Customer",
+      "due_date": "Due",
+      "fulfillment": "Fulfillment",
+      "loading": "Loading…",
+      "next_action": "Next action",
+      "owner": "Owner",
+      "payment": "Payment",
+      "product_details": "Product · Details"
+    },
+    "title": "Deals & Fulfillment",
+    "toasts": {
+      "cancelled": "Deal cancelled",
+      "completed": "Deal completed",
+      "export_failed": "Export failed",
+      "payment_failed": "Failed to update payment",
+      "payment_updated": "Payment updated",
+      "stage_failed": "Failed to update stage",
+      "stage_updated": "Stage updated",
+      "step_done": "Next step done",
+      "step_failed": "Could not mark the step done"
+    }
   }
 }

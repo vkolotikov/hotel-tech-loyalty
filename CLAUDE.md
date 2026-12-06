@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06d-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06e-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -639,7 +639,9 @@ or add the next dated one, at the end of a session.
   list, its figures and the analytics alike; a new deal figure or filter of working deals goes through `active()`. A deal
   is called off by the step `cancelled` through `PATCH deals/{id}/stage` (with an optional `note`); completing, cancelling
   and opening again write the lead's timeline line there, never in the workspace. The page opens on active deals; what a
-  deal allows is `dealActions()` / `dealState()` (pure). The full admin's Deals page stays as it is.
+  deal allows is `dealActions()` / `dealState()` (pure). The full admin's Deals page (`pages/Deals.tsx`, owner the same
+  day: "also update the full admin deals page the same way") decides through `pages/dealsAdmin.ts` over those same
+  functions, never a copy; its view is `?view=`, its words `deals.*` in all five `common.json`.
 
 ## Time-Planner-workspace code rules
 

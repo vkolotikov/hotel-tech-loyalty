@@ -3922,5 +3922,173 @@
         "staff": "Personnel"
       }
     }
+  },
+  "deals": {
+    "actions": {
+      "export": "Exporter",
+      "new_deal": "Nouvelle affaire"
+    },
+    "cancel": {
+      "close": "Fermer",
+      "confirm": "Annuler l’affaire",
+      "keep": "Garder l’affaire",
+      "line": "Elle passe dans « Clôturées ». Vous pourrez la rouvrir plus tard.",
+      "placeholder": "Ce qui a changé",
+      "reason": "Pourquoi (facultatif)",
+      "title": "Annuler l’affaire avec {{name}}"
+    },
+    "due": {
+      "in_days": "Dans {{count}} jours",
+      "overdue": "En retard",
+      "today": "Aujourd’hui",
+      "tomorrow": "Demain"
+    },
+    "empty": {
+      "active": "Aucune affaire active",
+      "body": "Marquez une demande comme gagnée pour la suivre ici. Étapes, paiements et exécution passent par cette page.",
+      "closed": "Rien de clôturé pour l’instant",
+      "closed_body": "Les affaires terminées et annulées apparaissent ici.",
+      "filtered_body": "Essayez un autre filtre.",
+      "filtered_title": "Aucune affaire pour ce filtre",
+      "show_active": "Voir toutes les actives",
+      "show_closed": "Voir toutes les clôturées"
+    },
+    "expanded": {
+      "ai_brief": "Résumé IA",
+      "balance": "Reste",
+      "company": "Entreprise",
+      "customer": "Client",
+      "deal_fulfillment": "Affaire et exécution",
+      "due": "Échéance",
+      "email": "E-mail",
+      "fulfillment_stage": "Étape",
+      "going_cold": "Se refroidit",
+      "item": "Article",
+      "ltv": "LTV",
+      "nationality": "Nationalité",
+      "next_action": "Prochaine étape",
+      "no_guest_linked": "Aucun client lié",
+      "no_task_short": "Aucune tâche prévue.",
+      "notes": "Notes",
+      "open_detail": "Ouvrir le détail",
+      "paid": "Payé",
+      "phone": "Téléphone",
+      "property": "Établissement",
+      "quantity": "Quantité",
+      "reopen": "Rouvrir",
+      "source": "Source",
+      "started": "Commencé",
+      "stay": "séjour",
+      "stays": "séjours",
+      "task_done": "Tâche terminée",
+      "total": "Total",
+      "view_full_customer": "Voir la fiche client"
+    },
+    "filters": {
+      "active": "Toutes actives",
+      "cancelled": "Annulées",
+      "closed": "Toutes clôturées",
+      "completed": "Terminées",
+      "completed_month": "Terminées ce mois-ci",
+      "design_needed": "Préparation",
+      "design_sent": "Validation",
+      "high_value": "Valeur élevée",
+      "in_production": "En cours",
+      "overdue": "En retard",
+      "payment_pending": "En attente de paiement",
+      "ready_to_ship": "Prêtes",
+      "unpaid": "Pas entièrement payées"
+    },
+    "menu": {
+      "add_task": "Ajouter une tâche",
+      "cancel": "Annuler l’affaire",
+      "complete": "Marquer terminée",
+      "customer": "Ouvrir le client",
+      "move_on": "Passer à {{step}}",
+      "open": "Ouvrir l’affaire",
+      "paid_in_full": "Payée en totalité",
+      "reopen_at": "Rouvrir à l’étape",
+      "step_done": "Étape suivante faite"
+    },
+    "next": "Page suivante",
+    "pagination": "{{from}} à {{to}} sur {{total}} affaires",
+    "payment": {
+      "invoice_sent": "Facture envoyée",
+      "paid": "Payée",
+      "partial": "Partiel",
+      "pending": "En attente",
+      "refunded": "Remboursée"
+    },
+    "previous": "Page précédente",
+    "row": {
+      "add_task": "Ajouter une tâche",
+      "collapse": "Réduire",
+      "expand": "Déplier",
+      "follow_up": "Relancer",
+      "menu": "Plus",
+      "menu_named": "Plus pour l’affaire avec {{name}}",
+      "no_name": "Sans nom",
+      "no_payment": "Définir le statut",
+      "no_product": "—",
+      "open": "Ouvrir",
+      "pax": "pers.",
+      "payment_named": "Modifier le paiement de {{name}}",
+      "rooms": "chambres",
+      "set_stage": "Définir l’étape",
+      "stage_named": "Étape de {{name}} : {{step}}",
+      "still_to_pay": "{{amount}} restant à payer",
+      "unassigned": "Non attribuée",
+      "vip_tooltip": "Niveau VIP sur la fiche client"
+    },
+    "scope": {
+      "active": "Actives",
+      "closed": "Clôturées",
+      "label": "Quelles affaires"
+    },
+    "search": "Rechercher des affaires",
+    "search_clear": "Effacer la recherche",
+    "sort": {
+      "amount": "Montant",
+      "created": "Plus récentes",
+      "due_date": "Échéance",
+      "label_short": "Tri"
+    },
+    "stages": {
+      "cancelled": "Annulée",
+      "completed": "Terminée",
+      "design_needed": "Préparation",
+      "design_sent": "Validation",
+      "in_production": "En cours",
+      "payment_pending": "En attente de paiement",
+      "ready_to_ship": "Prête"
+    },
+    "state": {
+      "lost": "Prospect perdu"
+    },
+    "subtitle": "Statut des commandes, paiements et exécution au même endroit.",
+    "table": {
+      "actions": "Actions",
+      "amount": "Montant",
+      "deal_customer": "Affaire · Client",
+      "due_date": "Échéance",
+      "fulfillment": "Exécution",
+      "loading": "Chargement…",
+      "next_action": "Prochaine étape",
+      "owner": "Responsable",
+      "payment": "Paiement",
+      "product_details": "Produit · Détails"
+    },
+    "title": "Affaires et exécution",
+    "toasts": {
+      "cancelled": "Affaire annulée",
+      "completed": "Affaire terminée",
+      "export_failed": "Échec de l’export",
+      "payment_failed": "Impossible de mettre à jour le paiement",
+      "payment_updated": "Paiement mis à jour",
+      "stage_failed": "Impossible de changer l’étape",
+      "stage_updated": "Étape mise à jour",
+      "step_done": "Étape faite",
+      "step_failed": "Impossible de marquer l’étape"
+    }
   }
 }
