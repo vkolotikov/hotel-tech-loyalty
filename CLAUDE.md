@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06b-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06e-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -618,14 +618,30 @@ or add the next dated one, at the end of a session.
   written in a component; `homeStyles.test.ts` decides a changed value. The ring of sources and the weekday columns
   (`today/Graphs.tsx`) draw `crm/home`'s `sources` and `weekdays`.
 - Round 6, Settings (owner 2026-12-05, "design of settings and logic how details filled … full width"; the runbook's
-  "Round 6: Settings and the business profile editor"): Settings is `<Page wide>` with each section's measure in
-  `MEASURE` (never a table or an input stretched across a 2000-pixel screen); Business & email is four parts in
-  `?part=` (`BUSINESS_PARTS`), and a link from elsewhere names its part through `businessLink()`. The business profile
-  is one editor (`sales/ProfileEditor.tsx`, every decision pure in `sales/salesProfile.ts`): nothing is saved until
-  Save, which sends only the fields that changed with the revision they started from; a form reports its unsaved state
-  (`useUnsaved`) and leaving asks first (`useLeaveGuard`). A suggestion never changes a field by itself, and setting
-  one aside is the server's, for everyone (`DELETE crm/sales-profile/capture`, `SalesProfileCapture::dismiss`: only
-  the run the manager saw, never one still at work) — never kept on the device.
+  "Round 6: Settings and the business profile editor"): the business profile is one editor (`sales/ProfileEditor.tsx`,
+  every decision pure in `sales/salesProfile.ts`): nothing is saved until Save, which sends only the fields that
+  changed with the revision they started from; a form reports its unsaved state (`useUnsaved`) and leaving asks first
+  (`useLeaveGuard`). A suggestion never changes a field by itself, and setting one aside is the server's, for everyone
+  (`DELETE crm/sales-profile/capture`, `SalesProfileCapture::dismiss`: only the run the manager saw, never one still at
+  work) — never kept on the device.
+- Set up, sorted by what it configures (owner 2026-12-06, "settings where AI widget mix with crm settings … all pages
+  full width, minimize copy, more icons"; the runbook's "Set up, sorted by what it configures"): the AI assistant's page
+  is everything the AI knows and writes (business profile, knowledge, chat replies, email replies, answers to fix, try
+  it, usage), the website chat everything a visitor meets (look, conversation, pop-ups, install), Integrations what
+  connects to the outside (mailbox, sender, channels, lead forms, lead API), Settings how the CRM works (pipelines,
+  fields, canned replies, templates, account). A new setting goes to the page of what it configures; a section that
+  moves keeps its old address through `shell/setupMoves.ts`, and a link from elsewhere names its place through
+  `businessLink()`. Every page is full width (`ui/Page`); a Set up page's sections are `SectionNav board` tiles whose
+  state is the section's own cached read (colour `ui/setupFacts.ts`), never a figure of the page's own.
+- Deals, active and closed (owner 2026-12-06, "when deal canceled or finished, dont show it in main screen";
+  `docs/crm-workspace.md` "Deals: active and closed, tasks, cancelling"): which deal is active, closed or cancelled is
+  `Crm\DealListQuery::active()` / `closed()` / `cancelled()` only (a lead lost after its win counts as cancelled), for the
+  list, its figures and the analytics alike; a new deal figure or filter of working deals goes through `active()`. A deal
+  is called off by the step `cancelled` through `PATCH deals/{id}/stage` (with an optional `note`); completing, cancelling
+  and opening again write the lead's timeline line there, never in the workspace. The page opens on active deals; what a
+  deal allows is `dealActions()` / `dealState()` (pure). The full admin's Deals page (`pages/Deals.tsx`, owner the same
+  day: "also update the full admin deals page the same way") decides through `pages/dealsAdmin.ts` over those same
+  functions, never a copy; its view is `?view=`, its words `deals.*` in all five `common.json`.
 
 ## Time-Planner-workspace code rules
 
