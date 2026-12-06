@@ -236,7 +236,8 @@
     "fields": "Custom fields",
     "forms": "Lead forms",
     "pipelines": "Pipelines",
-    "templates": "Templates"
+    "templates": "Templates",
+    "business": "Business & email"
   },
   "types": {
     "checkbox": "Yes or no",
@@ -258,7 +259,8 @@
     "forms": "Forms on your website that send you leads.",
     "fields": "Your own fields on leads, contacts and tasks.",
     "account": "Your team, and your plan.",
-    "templates": "Email templates your team sends from a lead."
+    "templates": "Email templates your team sends from a lead.",
+    "business": "What your business offers, and how the AI writes your customer emails."
   },
   "form": {
     "flagged": "needs a fix",
@@ -288,5 +290,9 @@
     "services": "Services / Agency",
     "services_line": "Job title, decision maker, project type, budget range, deadline, quantity, brief link."
   },
-  "read_only_short": "Read only: a manager makes changes here."
+  "read_only_short": "Read only: a manager makes changes here.",
+  "leave_unsaved": "You have unsaved changes. Leave without saving them?",
+  "unsaved_count": "{{count}} unsaved changes",
+  "unsaved_count_one": "{{count}} unsaved change",
+  "unsaved_count_other": "{{count}} unsaved changes"
 }

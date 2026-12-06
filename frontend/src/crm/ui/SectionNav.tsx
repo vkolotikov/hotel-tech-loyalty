@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { TONE_CHIP, type Tone } from './tones'
 
@@ -48,9 +48,20 @@ export function SectionNav<T extends string>({ label, idPrefix, panelId, section
     onChange(next)
     document.getElementById(`${idPrefix}-${next}`)?.focus()
   }
+  const strip = useRef<HTMLDivElement>(null)
+  // Where the sections do not fit the strip scrolls sideways: keep the open one in view (one opened from the address
+  // too), and ask again when a count arrives and pushes the later sections to the right.
+  const widths = sections.map(s => `${s.key}:${typeof s.badge === 'number' || typeof s.badge === 'string' ? s.badge : ''}`).join('|')
+  useEffect(() => {
+    const el = strip.current
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!el || !tab || el.scrollWidth <= el.clientWidth) return
+    const offset = tab.getBoundingClientRect().left - el.getBoundingClientRect().left
+    if (offset < 0 || offset + tab.offsetWidth > el.clientWidth) el.scrollLeft += offset - 8
+  }, [value, widths])
   return (
     <div className="rounded-2xl border border-a-border bg-a-surface p-1.5 shadow-a-sm">
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+      <div ref={strip} role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {sections.map(({ key, icon: Icon, title, caption, badge, tone = 'accent' }) => {
           const on = key === value
           return (

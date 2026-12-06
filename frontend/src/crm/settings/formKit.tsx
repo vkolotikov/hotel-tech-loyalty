@@ -15,9 +15,13 @@ export interface FormPart<T extends string> {
   tone?: Tone
   /** A field in this part would be refused: the list marks it so the person finds it. */
   flagged?: boolean
-  /** A count beside the title (what waits there). */
-  badge?: number
+  /** A count beside the title (what waits there), or a short fact ("16/16", "Default"). */
+  badge?: number | string
+  /** A state said by a dot (round 6: the mailbox is connected or not); its word is read out and is the dot's tooltip. */
+  state?: { tone: 'success' | 'pending' | 'neutral'; label: string }
 }
+
+const STATE_DOT = { success: 'bg-a-st-confirmed', pending: 'bg-a-st-pending', neutral: 'bg-a-text-2/50' } as const
 
 /**
  * A long Set up form in parts (round 5, owner 2026-11-12: "tabs, not long scrolls"): a left list of the parts with their
@@ -25,7 +29,7 @@ export interface FormPart<T extends string> {
  * view (the widget's preview). One tab stop for the list; the arrow keys, Home and End move. The page keeps the open
  * part in its address (`?part=`, sectionLogic.ts). A part with a refused field carries a dot.
  */
-export function SectionedForm<T extends string>({ label, idPrefix, parts, value, onChange, aside, next: offerNext = true, children }: {
+export function SectionedForm<T extends string>({ label, idPrefix, parts, value, onChange, aside, next: offerNext = true, roomy = false, children }: {
   label: string
   idPrefix: string
   parts: FormPart<T>[]
@@ -34,6 +38,8 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
   aside?: ReactNode
   /** A "Next: …" button at the foot of a part (a form's parts follow one another; a set of lists' do not). */
   next?: boolean
+  /** A wider list (round 6): for parts whose names carry a fact beside them ("Business profile 16/16"). */
+  roomy?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
@@ -51,22 +57,24 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
   }
   const strip = useRef<HTMLDivElement>(null)
   // On a phone the list is a strip that scrolls sideways: keep the open part in view (one opened from the address too).
+  // Asked again when a part's badge or mark arrives: they come with the data and push the later parts to the right.
+  const widths = parts.map(part => `${part.key}:${part.badge ?? ''}:${part.state?.tone ?? ''}:${part.flagged ? 1 : 0}`).join('|')
   useEffect(() => {
     const el = strip.current
     const tab = el?.querySelector<HTMLElement>(`[data-part="${value}"]`)
     if (!el || !tab || el.scrollWidth <= el.clientWidth) return
     const offset = tab.getBoundingClientRect().left - el.getBoundingClientRect().left
     if (offset < 0 || offset + tab.offsetWidth > el.clientWidth) el.scrollLeft += offset - 8
-  }, [value])
+  }, [value, widths])
   const after = neighbours(keys, value).next
   const nextPart = offerNext ? parts.find(p => p.key === after) : undefined
 
   return (
-    <div className={`grid min-w-0 items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] ${aside ? 'xl:grid-cols-[13rem_minmax(0,1fr)_minmax(0,20rem)]' : ''}`}>
+    <div className={`grid min-w-0 items-start gap-4 ${roomy ? 'lg:grid-cols-[16.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[13rem_minmax(0,1fr)]'} ${aside ? 'xl:grid-cols-[13rem_minmax(0,1fr)_minmax(0,20rem)]' : ''}`}>
       <div className="min-w-0 lg:sticky lg:top-4">
         <div ref={strip} role="tablist" aria-label={label}
           className="flex gap-1 overflow-x-auto rounded-xl bg-a-surface-2/60 p-1 [scrollbar-width:none] lg:flex-col lg:overflow-visible lg:rounded-2xl lg:border lg:border-a-border lg:bg-a-surface lg:p-1.5 lg:shadow-a-sm">
-          {parts.map(({ key, icon: Icon, title, tone = 'neutral', flagged, badge }) => {
+          {parts.map(({ key, icon: Icon, title, tone = 'neutral', flagged, badge, state }) => {
             const on = key === value
             return (
               <button key={key} type="button" role="tab" id={`${idPrefix}-${key}`} aria-selected={on} aria-controls={panelId} tabIndex={on ? 0 : -1}
@@ -74,11 +82,19 @@ export function SectionedForm<T extends string>({ label, idPrefix, parts, value,
                 className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-a-accent lg:w-full ${on ? 'bg-a-accent/15 text-a-text' : 'text-a-text-2 hover:bg-a-surface-2 hover:text-a-text'}`}>
                 <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${TONE_CHIP[tone]}`}><Icon size={15} /></span>
                 <span className="min-w-0 whitespace-nowrap lg:flex-1 lg:truncate">{title}</span>
-                {badge !== undefined && badge > 0 && (
-                  <span className="shrink-0 rounded-full bg-a-surface-2 px-1.5 text-center text-xs font-semibold leading-5 text-a-text">{badge}</span>
+                {badge !== undefined && badge !== '' && (typeof badge === 'string' || badge > 0) && (
+                  <span className="shrink-0 rounded-full bg-a-surface-2 px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-a-text">{badge}</span>
+                )}
+                {/* `relative`: the read-out word is positioned inside its mark, so the strip clips it with the tab (left to the
+                    page, it widened a phone's screen from wherever the strip had scrolled it to). */}
+                {state && (
+                  <span className="relative shrink-0" title={state.label}>
+                    <span aria-hidden className={`block h-2 w-2 rounded-full ${STATE_DOT[state.tone]}`} />
+                    <span className="sr-only">{state.label}</span>
+                  </span>
                 )}
                 {flagged && (
-                  <span className="shrink-0">
+                  <span className="relative shrink-0">
                     <span aria-hidden className="block h-2 w-2 rounded-full bg-a-danger" />
                     <span className="sr-only">{t('crm.settings.form.flagged', 'needs a fix')}</span>
                   </span>
@@ -141,9 +157,11 @@ export function TipField({ label, tip, children }: { label: string; tip?: string
 /** A switch with its explanation as an (i). */
 export function TipToggle({ label, tip, checked, onChange, disabled = false }: { label: string; tip?: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <div className="flex items-start gap-1">
+    // Centred on each other: on a phone every button is at least 36px tall, and an (i) set at the top would stand
+    // below the switch it belongs to. A flex box, not a line of text, for the same reason (no baseline to sit on).
+    <div className="flex items-center gap-1">
       <Toggle label={label} checked={checked} onChange={onChange} disabled={disabled} />
-      {tip && <span className="mt-0.5"><InfoTip text={tip} /></span>}
+      {tip && <span className="flex"><InfoTip text={tip} /></span>}
     </div>
   )
 }

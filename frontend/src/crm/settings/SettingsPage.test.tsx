@@ -63,9 +63,17 @@ const staff = { staff: { ...boot.staff, role: 'staff', can: { ...boot.staff.can,
 describe('SettingsPage', () => {
   it('shows its seven sections and opens on the canned replies: a compact list a manager edits in place, read only for staff', () => {
     const html = render('/crm/settings')
-    for (const label of ['Canned replies', 'Pipelines', 'Lead forms', 'Custom fields', 'Templates', 'crm.sales.profile.title', 'Account']) expect(html).toContain(label)
+    for (const label of ['Canned replies', 'Pipelines', 'Lead forms', 'Custom fields', 'Templates', 'Business &amp; email', 'Account']) expect(html).toContain(label)
     expect(html.match(/role="tab"/g)).toHaveLength(7)
     expect(html).toContain('aria-labelledby="settings-section-canned"')
+    // Round 6: the page takes the screen's whole width, and each section keeps its own measure: a list the one it was
+    // drawn for, the pipelines the width once the reasons fit beside them, the business section all of it.
+    expect(html).toMatch(/^<div class="[^"]*max-w-none/)
+    const panel = (at: string) => render(at).match(/<div id="settings-panel"[^>]*class="([^"]*)"/)?.[1] ?? ''
+    expect(panel('/crm/settings')).toContain('max-w-6xl')
+    expect(panel('/crm/settings?tab=fields')).toContain('max-w-6xl')
+    expect(panel('/crm/settings?tab=pipelines')).toContain('max-w-6xl min-[1800px]:max-w-none')
+    expect(panel('/crm/settings?tab=business')).not.toContain('max-w-')
     expect(html).toContain('Short answers the team inserts in the inbox.')
     // Rows show the name and the first line; a press opens the row in place (no text boxes until then).
     expect(html).toContain('Opening hours')

@@ -117,7 +117,7 @@ processed document), `reply` (a person answered a chat), `pipeline` (a pipeline 
 | AI assistant | `/crm/assistant` (`?tab=behaviour|knowledge|teach|try|popups`, `?part=`) | `chatbot-config/*` (with the model: `model`, `probe-model`; a model outside the plan is marked and cannot be picked), `chatbot-onboarding`, `knowledge/*`, `popup-rules`, `crm/bot-gaps`; long forms in parts (a left list on a wide screen, tabs on a phone) with one save bar |
 | Chat widget | `/crm/widget` (`?tab=look|behaviour|install`, `?part=`) | `widget-config*`: the look in six parts with the preview kept in view, behaviour in four, the embed code |
 | Insights | `/crm/insights` (`?tab=chat|pipeline|deals|reports`, `?days=7|30|90`, `?months=3|6|12`) | `chatbot/analytics` (with intent, weekday and length), `inquiries/*`, `pipelines`, `deals/analytics` (revenue and new deals by day, steps, payments, cycle time, stuck deals, best customers), `crm/reports/*` (funnel, forecast, lost reasons, sources, owners, companies; the tab only with the Analytics right) |
-| Settings | `/crm/settings` (`?tab=canned|pipelines|forms|fields|templates|account`, `?template=<id>|new`) | `chat-inbox-canned`, `pipelines`, `pipeline-stages`, `inquiry-lost-reasons*`, `lead-forms`, `custom-fields` (and `presets`, `apply-preset`), `email-templates*` (the editor: blocks or HTML, merge tags at the cursor, the server's preview; changes a manager's, `staff.can.manage_templates`); Team and Plan & products |
+| Settings | `/crm/settings` (`?tab=canned|pipelines|forms|fields|templates|business|account`, `?template=<id>|new`; Business & email in parts, `?tab=business&part=profile|email|lessons|mailbox`, see "Round 6") | `chat-inbox-canned`, `pipelines`, `pipeline-stages`, `inquiry-lost-reasons*`, `lead-forms`, `custom-fields` (and `presets`, `apply-preset`), `email-templates*` (the editor: blocks or HTML, merge tags at the cursor, the server's preview; changes a manager's, `staff.can.manage_templates`); Team and Plan & products |
 | Integrations | `/crm/integrations` (`?tab=leads|email|ai|channels`) | `crm/intake-tokens`, `crm/mail-settings`, `crm/ai-usage`, `integrations/messenger*`: lead-intake tokens and the guide; the sender name and reply-to; AI usage against the allowance; Messenger pages (connect, check, reconnect, test, disconnect). Staff see Email only (`staff.can.manage_integrations`) |
 
 Left out on purpose (round 5 re-checked each against the full admin): chatbot fine-tuning (Training: no code reads the
@@ -421,7 +421,7 @@ Review the subject, message and verification notes before using an email draft. 
 lead's activity form, and **Open in email** starts a compose window in the user's email client. Open the original
 email from **Emails** to reply in its thread.
 
-In **Settings → Our business**, managers can add the brand's offers, unique selling proposition, audiences, markets,
+In **Settings → Business & email → Business profile**, managers can add the brand's offers, unique selling proposition, audiences, markets,
 proof, terms, voice and guidance. A brand with Content Planner uses its existing profile, active audience and
 voice information, and saved text snippets. The CRM values take precedence field by field. Clear a CRM value to
 use the Planner's value again. The brand record supplies its name, website and description where both profiles have a blank.
@@ -451,7 +451,7 @@ The writer reads the current customer message, relevant email and WhatsApp histo
 
 For ordinary enquiries, retrieval ranks exact model references and searches active brand answers and indexed documents. For multi-part enquiries it searches individual topics locally, in one pass over the selected brand’s library to count term frequencies and a second to rank passages. Reseller searches can include public prices when the buyer explicitly asks about retail pricing. Retrieved source titles remain available under **Sources used**. The database retains matching identifiers and search scores for diagnosis.
 
-**Focus** and **Comment for AI** accept opportunity-specific guidance. An authorised sales manager can supply prices, materials, facilities, production dates or delivery estimates. The writer can use those facts immediately. A binding agreement or policy takes precedence over a conflicting instruction. Guidance stays with the relevant draft and its revisions. Changing global company policy is a separate edit in **Settings → Our business**.
+**Focus** and **Comment for AI** accept opportunity-specific guidance. An authorised sales manager can supply prices, materials, facilities, production dates or delivery estimates. The writer can use those facts immediately. A binding agreement or policy takes precedence over a conflicting instruction. Guidance stays with the relevant draft and its revisions. Changing global company policy is a separate edit in **Settings → Business & email**.
 
 A reply or proposal takes one short request that plans the knowledge search and one that writes the email; a follow-up takes the writing request alone. The writer answers confirmed points, offers relevant alternatives for the buyer to approve and keeps outstanding checks in up to three optional staff notes. An urgent reply leads with deadline feasibility and groups the practical options and next decision. A reply is as long as the questions need: one to three sentences for one question, about 100–150 words for a multi-part enquiry, 70–150 for proposals and 40–100 for follow-ups. The company's own email instructions override these lengths. The email ends before the signature.
 
@@ -487,7 +487,7 @@ live amounts in an external invoicing or order system require separate verificat
 
 After editing an email, a manager can select **Save reviewed wording**. The CRM keeps the original and reviewed text
 for the most recently reviewed email of each type on this lead and uses it as a writing example in future drafts
-for the same contact and opportunity. Update approved terms in the quote or **Settings → Our business** when a
+for the same contact and opportunity. Update approved terms in the quote or **Settings → Business & email** when a
 correction changes a fact. Copying, opening an email or composing an activity leaves delivery with the staff member.
 
 ### How an email is planned and written (2026-12-01)
@@ -535,7 +535,7 @@ customer who waited more than three days says so in a few words. `lead.pipeline_
 message should lead to. Briefs and strategies keep the context as it was.
 
 **Sources used** counts the saved style fields (brand voice, email instructions, sales guidance). With none saved the
-draft says so and links to **Our business**: without them a draft can only be neutral.
+draft says so and links to the **Business profile**: without them a draft can only be neutral.
 
 Tests: `tests/Unit/Support/EmailDraftBriefTest.php` (the timeline, the state, style apart from facts, the limits kept in
 the instructions) and `LeadAssistantTest` (the plan fields and their order, the search phrases, a failed search plan).
@@ -631,7 +631,7 @@ on a draft can be kept as a rule for every later email of the brand.
   (`EmailPriceCheck`, `EmailTermsGuard`) reads a lesson. `coverage.lessons` is how many a draft was written with.
 - **In sight, and taken back.** The draft that taught a rule shows it ("Remembered for future emails: …") with **Undo**
   for a manager; `LeadAssistant::data()` stops reporting it once it is removed or switched off. The whole list is in
-  **Settings → Business profile → What the email writer has learned** (`sales/EmailLessonsCard.tsx`,
+  **Settings → Business & email → What the writer learned** (`?tab=business&part=lessons`, `sales/EmailLessonsCard.tsx`,
   `admin/crm/email-lessons`: everyone reads, a manager adds a rule by hand, rewords, switches off, removes).
 - **Not learned from.** A staff member's comment, a comment without the tick, the email a manager edits by hand and
   approves (that stays an example for the same customer), and the full admin's proposal screen.
@@ -744,7 +744,7 @@ then the Mailbox card in the brand's settings.)
 The owner, the same day: "more control of knowledge, more settings, more instructions, style … some AI model and
 high / extra high". Two things, each with its own runbook:
 
-- **Email assistant settings**, one set a brand (`docs/crm-email-settings.md`; Settings → Business profile → Email
+- **Email assistant settings**, one set a brand (`docs/crm-email-settings.md`; Settings → Business & email → Email
   assistant): the model, its effort (`low` to `xhigh`) and speed, length, tone, greeting, a fixed language, what may
   be said about prices, the days before a follow-up is due, how many open points an email names, a closing line,
   something always to mention and wording never to use. One reader and writer, `Crm\EmailSettings`; a brand that set
@@ -778,7 +778,7 @@ supply visitor chat, CRM replies and proposals. Hourly at minute 17, `crm:sync-f
 metal and digital builder, the plastic card builder, school lunch cards and engraved pens. Only the configured FDS
 organization and brand receive these rows. A complete refresh updates existing source entries, preserves staff
 deactivations and removes withdrawn offers. Prices older than 48 hours drop out of AI retrieval until the next
-successful refresh. The business setup wizard leaves these changing prices in the live knowledge library.
+successful refresh. The business profile's AI capture leaves these changing prices in the live knowledge library.
 
 Business card tables give the net total for a listed quantity, service and currency. Packaging is separate and
 digital plans are recurring per profile. Use the product builder for an unlisted quantity or an approved quote for
@@ -786,24 +786,27 @@ bespoke specifications. Each answer links to its own builder.
 
 ### Business profile setup
 
-**Settings → Our business** guides a manager through **Sources**, **Company**, **Market**, **Sales**, and **Review**.
-Use **Enter manually** or select sources for **Capture with AI**. Existing active chatbot answers and indexed documents
+**Settings → Business & email → Business profile** is one editor with every field in sight, in three groups:
+**Company**, **Market** and **Sales** (since round 6, 2026-12-05; until then it was a five-step wizard — how the screen
+works is "Round 6" at the end of this runbook). A manager types into a field, or opens **Fill with AI** and chooses
+what the AI may read before **Capture with AI**. Existing active chatbot answers and indexed documents
 can supply suggestions on their own or alongside a website, public search or uploaded PDF, Word, Excel, PowerPoint,
 CSV, Markdown and text files. Website capture follows the site's sitemap and links on successive pages. It reads up
 to 24 public pages, respects robots rules and lists the pages it read. An unreadable or very thin site can use indexed
 results from its own domain. GPT-6.2 Astra runs with high reasoning for both extraction and research.
 
-The review shows the proposed value and the page or file it came from. **Fill empty fields** respects existing CRM and
-Content Planner values. Use individual suggestions or edit any field before **Save profile**. Staff can read the
-saved profile. The assistant uses the current reviewed profile for strategies and email drafts. Captured fields are
-reviewed snapshots and keep their references until edited. Active chatbot answers and relevant document passages are
-retrieved afresh for each draft, including when the business profile is empty.
+A suggestion shows the proposed value and the page or file it came from, under the field it is for. **Fill empty
+fields** respects existing CRM and Content Planner values. Use individual suggestions or edit any field, then **Save**.
+Staff can read the saved profile. The assistant uses the current reviewed profile for strategies and email drafts.
+Captured fields are reviewed snapshots and keep their references until edited. Active chatbot answers and relevant
+document passages are retrieved afresh for each draft, including when the business profile is empty.
 
 **Sales → Shared conversation goal** writes the same goal used in **AI assistant → Behaviour**. **Email writing
-instructions** guide proposals and email responses. Under **Review → Company facts for the public chatbot**, select
-individual fields that visitors may receive. Selected facts follow the current profile and Content Planner values.
-Internal style instructions stay in the CRM. **AI assistant → Knowledge** links to the same wizard and offers a
-brand picker. A new draft's **Sources used** lists the number of answers and documents supplied.
+instructions** guide proposals and email responses. Each field a visitor may be told carries its own switch, **Also
+tell the website chat** (what was the wizard's "Company facts for the public chatbot" list). Selected facts follow the
+current profile and Content Planner values. Internal style instructions stay in the CRM. **AI assistant → Knowledge**
+links to the same editor and offers a brand picker. A new draft's **Sources used** lists the number of answers and
+documents supplied.
 
 The manager-only `sales-profile/capture` endpoint starts work on the `ai` queue for the selected brand. Public research
 receives only the public business identity. Document extraction uses a tool-free request. Uploaded input is encrypted
@@ -979,3 +982,111 @@ bundles. An answer with a code the page has no words for is left out (`highlight
 `tests/Feature/CrmWorkspace/HomeTest.php` (the endpoint, on SQLite and PostgreSQL); `crm/today/homeLogic.test.ts`,
 `crm/lib/motion.test.ts`, `crm/today/homeStyles.test.ts`, `crm/today/TodayPage.test.tsx`; `crmLocales.test.ts` holds
 the five bundles together and `tokens.test.ts` the workspace's classes and paths.
+
+## Round 6: Settings and the business profile editor (owner 2026-12-05)
+
+The owner: "Improv design of settings and logic how details filled, make full width easier to understand for users,
+modernize." A frontend round: no PHP, no route and no API contract changed. The one new call is the server's own
+`DELETE crm/sales-profile/capture` (below), which the workspace only uses.
+
+### Where things are
+
+- **Settings is the page's whole width** (`<Page wide>`), its seven sections still `?tab=`. How wide a section is on
+  a wide screen is `MEASURE` in `settings/SettingsPage.tsx`: the business section takes all of it; a list (canned
+  replies, lead forms, custom fields, templates, account) keeps the 72rem it was drawn for, from the same left edge;
+  the pipelines take the width from 1800 pixels, where "Why leads are lost" stands beside them. Nothing is a table
+  or an input stretched from one edge of a 2000-pixel screen to the other. A new section gets its line there.
+- The section that was "Business profile" is **Business & email** (`?tab=business`) in four parts, kept in `?part=`
+  (`settings/BusinessSection.tsx` over `SectionedForm`; the names are `BUSINESS_PARTS` in `settings/lists.ts`):
+
+  | Part | Address | Beside its name |
+  |---|---|---|
+  | Business profile | `?tab=business` (`part=profile` is the default and is left out) | filled of all, "16/16" |
+  | Email assistant | `?tab=business&part=email` | "Default", or how many settings differ from the default |
+  | What the writer learned | `?tab=business&part=lessons` | how many rules |
+  | Mailbox | `?tab=business&part=mailbox` | a dot: green connected, amber switched off, grey none (`mailboxMark`) |
+
+  The figures are the parts' own reads, shared through the query cache (`sales/profileQueries.ts`); a part without an
+  answer yet shows no figure. `&for_brand=<brand id>` opens a brand's set-up from **All brands**, as before.
+- A link from elsewhere names the part: `businessLink(part, brand)` (the lead's assistant to the profile and to the
+  rules, the knowledge page to the profile). Never write the address by hand.
+
+### The business profile is an editor
+
+`sales/ProfileEditor.tsx` (the screen), `ProfileField.tsx` (one field), `ProfileSources.tsx` (what Fill with AI may
+read), `profileParts.tsx` (the ring, the bars, the marks, the list of sources); every decision is pure in
+`sales/salesProfile.ts`. The five-step wizard and its files are gone.
+
+- **Every field in sight**, in three cards: Company, Market, Sales — each with its own "4/4" and a bar. Two stacks
+  beside each other from 66rem of the editor's own width, four columns from 94rem (`@container`, never `lg:`/`xl:`).
+  A summary band on top holds the ring ("16 of 16 fields filled"), the brand, **Open chatbot knowledge** and
+  **Fill with AI**; while a field is empty it offers **First empty field**, which scrolls to it.
+- **What is counted** is what is shown: `countedKeys()` leaves the shared goal out for an organisation without the
+  chat, so its profile can still reach "all filled". A field read from Content Planner or the brand's own record
+  counts as filled and says where it comes from (`fieldState`: edited, filled, planner, brand, empty).
+- **A field** carries its state mark, an (i) with what it is for, the pages or files its value came from, its own
+  **Also tell the website chat** switch where a visitor may be told it (`shareOffered`), **Use Content Planner
+  value** where the CRM's own text stands over the Planner's, and a text area as tall as what it holds. A refused
+  value is marked, said in a sentence and scrolled to.
+- **Saving.** Nothing is saved until **Save** in the sticky bar (`settings/parts.tsx` `SaveBar`: "2 unsaved changes ·
+  Discard · Save"; it appears only while something is unsaved). `saveBody()` sends the brand, the revision the editing
+  started from and **only the fields that changed**, the capture a used suggestion came from, the shared facts when
+  the chat is on and `expected_goal` when the goal changed. A website that is no public address is refused before
+  anything is sent. `409 sales_profile_changed` keeps what was typed and offers **Reload**.
+- **A typed value is never lost silently** (`settings/unsaved.tsx`): an editor reports its unsaved state
+  (`useUnsaved`), and another section, another part, another brand or a link away asks first (`useLeaveGuard`); the
+  browser asks before the tab is closed. The email assistant's settings use the same bar and the same guard.
+- **Read-only** for someone who may not edit (`can.manage_integrations`): the same fields, disabled, no Fill with AI,
+  no suggestions, a line saying a manager can change them.
+
+### How a suggestion gets into a field
+
+- **Fill with AI** opens a panel over the page with the sources (the saved website or another address, public search,
+  the chatbot's knowledge, files) and **Capture with AI**. While it reads, a band says so and the editor stays usable.
+- A suggestion **never changes a field by itself**. It waits under its field: open under a field that holds nothing,
+  folded into a small **AI suggestion** chip beside a field somebody already filled (`suggestionOpen`). **Use** puts
+  it into the field as an unsaved edit like any typing; **Fill empty fields** does that for the empty ones only
+  (`emptyFills`). A filled field is touched only by the button on that field.
+- A suggestion that says what the field already holds is not shown, nor one taken in this editing
+  (`pendingSuggestions`). How loudly the rest are announced is `suggestionSummary`: a band with **Fill empty fields**
+  while one would fill an empty field; one quiet line ("9 suggestions ready to review") beside a profile that is
+  already written. **Review suggestions** shows only the fields one waits under.
+- **Dismiss is the server's, for everyone**: `DELETE crm/sales-profile/capture` with `{capture_id, field}` sets one
+  suggestion aside, without `field` all of them (and a failed capture's message); a manager's action, hidden like
+  Fill with AI. It answers the capture as the GET does, which replaces the cache; nothing is kept on the device.
+  **Dismiss all** asks first from three on (`asksBeforeDismissAll`). After a save, the suggestions that were used
+  and saved are set aside the same way (`takenCalls`), so nobody is offered them again; while one is used and not
+  yet saved, "all" names the others one by one, so the capture stays for the save to keep that suggestion's sources
+  (`dismissCalls`). The screen shows the result at once by the server's own rule (`withoutSuggestion`) and puts it
+  back with a sentence when the server refuses.
+
+### The email assistant, the rules and the mailbox
+
+- **Email assistant** (`sales/EmailSettingsCard.tsx`; rules unchanged in `emailSettingsLogic.ts`): four cards in two
+  stacks. A setting with up to five choices shows them all as option cards (radios underneath), each with one line on
+  what it does and a **Default** badge on the default; the numbers are a segmented row; the long lists (model,
+  language, follow-up days) stay selects. The top line says "Default settings" or "Changed from the default: N" with
+  **Reset to defaults**, which only fills the form — Save sends it. Details: `docs/crm-email-settings.md`.
+- **What the writer learned** and **Mailbox** are their own parts with the behaviour they had.
+
+### Look and motion
+
+- Settings' own rules are `settings/settings.css`, every one under `[data-crm]`, classes and keyframes named
+  `crm-set-*`: the ring and the bars grow when a part opens, the capture's band sweeps. The frame's rule ends every
+  element's animation under reduced motion; the sweep, which never ends, has its own block there.
+- An explanation is an (i); what stays in sight is a state, a figure or a button. The part list and the section strip
+  scroll the open one into view where they do not fit (a phone, a narrow window).
+
+### Adding to it
+
+- **A profile field** is the server's (`steps` of `GET crm/sales-profile` name the fields of each group). The screen
+  needs its words in all five `sales.<lang>.json` (its name `profile.fields.<key>` and its (i) `profile.use.<key>`)
+  and, for a one-line or a hinted field, its line in `fieldShape()`.
+- **An email setting** follows `docs/crm-email-settings.md`; on the screen a short list becomes option cards by
+  giving each option its `<list>_hint.<option>` line in all five bundles.
+- **A part** is a name in `BUSINESS_PARTS`, its row in `BusinessSection.tsx` and, when it holds a form, `useUnsaved`.
+
+Tests: `sales/salesProfile.test.ts` (states, progress, suggestions, the save's body, the dismiss calls),
+`sales/ProfileEditor.test.tsx`, `settings/BusinessSection.test.tsx` (the parts, the links, the guard, the save bar,
+the stylesheet), `sales/EmailSettingsCard.test.tsx`, `settings/SettingsPage.test.tsx`; `i18n/crmLocales.test.ts`
+holds the five bundles together and `tokens.test.ts` the classes, the text sizes and the API paths.

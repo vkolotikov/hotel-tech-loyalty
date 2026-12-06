@@ -1,0 +1,54 @@
+/*
+ * Settings' own few rules (round 6, owner 2026-12-05: "modernize"): a progress bar and ring that grow when a part
+ * opens, the calm sweep while a capture reads its sources, and a text area that is as tall as what it holds. Every
+ * rule is scoped under [data-crm]; colours are the Atelier tokens' and the AI's violet from theme/crm.css. The shared
+ * rule in workspace/theme/workspace.css ends every element's animation at once under reduced motion — the bar and the
+ * ring then simply stand at their value; the sweep, which never ends by itself, gets its own block below.
+ */
+@keyframes crm-set-grow {
+  from { transform: scaleX(0); }
+}
+
+@keyframes crm-set-ring {
+  from { stroke-dashoffset: 100; }
+}
+
+@keyframes crm-set-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
+}
+
+[data-crm] .crm-set-bar {
+  transform-origin: left center;
+  animation: crm-set-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+[data-crm] .crm-set-ring {
+  animation: crm-set-ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+[data-crm] .crm-set-sweep {
+  width: 25%;
+  animation: crm-set-sweep 1.8s ease-in-out infinite;
+}
+
+/* A browser that can size a box to its content shows a value whole (to a limit); the others use the rows it was given. */
+[data-crm] .crm-set-text {
+  field-sizing: content;
+  min-height: 4.75rem;
+  max-height: 19rem;
+}
+
+/* A choice card of the email assistant: the chosen one is outlined in the accent. */
+[data-crm] .crm-set-choice:has(input:focus-visible) {
+  outline: 2px solid rgb(var(--a-accent));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-crm] .crm-set-sweep {
+    width: 100%;
+    opacity: 0.45;
+    animation: none;
+  }
+}

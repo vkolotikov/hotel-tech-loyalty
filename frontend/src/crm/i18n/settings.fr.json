@@ -236,7 +236,8 @@
     "fields": "Champs personnalisés",
     "forms": "Formulaires de lead",
     "pipelines": "Pipelines",
-    "templates": "Modèles"
+    "templates": "Modèles",
+    "business": "Entreprise et e-mails"
   },
   "types": {
     "checkbox": "Oui ou non",
@@ -258,7 +259,8 @@
     "forms": "Des formulaires sur votre site qui vous envoient des leads.",
     "fields": "Vos propres champs sur les leads, contacts et tâches.",
     "account": "Votre équipe et votre offre.",
-    "templates": "Modèles d’e-mail que votre équipe envoie depuis un lead."
+    "templates": "Modèles d’e-mail que votre équipe envoie depuis un lead.",
+    "business": "Ce que propose votre entreprise, et comment l’IA rédige vos e-mails aux clients."
   },
   "form": {
     "flagged": "à corriger",
@@ -288,5 +290,9 @@
     "services": "Services / Agence",
     "services_line": "Fonction, décideur, type de projet, budget, échéance, quantité, lien vers le brief."
   },
-  "read_only_short": "Lecture seule : un manager fait les modifications ici."
+  "read_only_short": "Lecture seule : un manager fait les modifications ici.",
+  "leave_unsaved": "Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?",
+  "unsaved_count": "{{count}} modifications non enregistrées",
+  "unsaved_count_one": "{{count}} modification non enregistrée",
+  "unsaved_count_other": "{{count}} modifications non enregistrées"
 }
