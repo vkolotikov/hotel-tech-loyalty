@@ -865,8 +865,9 @@ right.
 ### `GET /v1/admin/crm/home`
 
 `App\Services\Crm\CrmHome` through `WorkspaceController::home()`, behind `workspace:crm` under the AccessMap key
-`admin/crm`. It only reads, under the request's organisation and brand. `days` is 7, 30 or 90 (anything else is 30);
-`since` is an instant: one that does not parse is ignored, and one older than 30 days counts from 30 days ago.
+`admin/crm`. It only reads, under the request's organisation and brand. `days` is 7, 30 or 90 (30 when absent; any
+other value is refused with a 422, and the page only ever sends one of the three); `since` is an instant: one that
+does not parse is ignored, and one older than 30 days counts from 30 days ago.
 
 ```json
 {
