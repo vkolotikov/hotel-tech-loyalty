@@ -122,11 +122,10 @@ describe('the mailbox card', () => {
     expect(render(false)).toContain('crm.mail.connection.none_line')
   })
 
-  it('is the last part of the business section, a manager\'s to change, and calls only its own endpoint', () => {
-    const section = fs.readFileSync(path.resolve(__dirname, '../settings/BusinessSection.tsx'), 'utf8')
-    expect(section).toMatch(/\{part === 'email' && <EmailSettingsCard[^\n]*\n[^\n]*EmailLessonsCard[^\n]*\n\s*\{part === 'mailbox' && <MailConnectionCard canEdit=\{canEdit\} zone=\{zone\} \/>\}/)
-    const page = fs.readFileSync(path.resolve(__dirname, '../settings/SettingsPage.tsx'), 'utf8')
-    expect(page).toMatch(/<BusinessSection canEdit=\{can\.manage_integrations === true\} zone=\{boot\.venue\.timezone\} \/>/)
+  it('is Integrations\' first section, a manager\'s who manages integrations to change, and calls only its own endpoint', () => {
+    const page = fs.readFileSync(path.resolve(__dirname, '../integrations/IntegrationsPage.tsx'), 'utf8')
+    expect(page).toMatch(/\{tab === 'mailbox' && <MailConnectionCard canEdit=\{canManage\} zone=\{boot\.venue\.timezone\} \/>\}/)
+    expect(page).toContain('const canManage = boot.staff.can.manage_integrations === true')
     const card = fs.readFileSync(path.resolve(__dirname, 'MailConnectionCard.tsx'), 'utf8')
     expect([...card.matchAll(/(?:get|send)<MailConnection>\((?:'put', )?`([^`$]+)/g)].map(match => match[1])).toEqual(['crm/mail-connection', 'crm/mail-connection', 'crm/mail-connection'])
   })

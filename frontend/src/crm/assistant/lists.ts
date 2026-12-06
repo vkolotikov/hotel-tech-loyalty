@@ -1,7 +1,12 @@
 /** Small list and address helpers the AI assistant's forms share. Pure: the tests render to a string. */
 
-/** The AI assistant's sections, as `?tab=` names them (Get started links to `knowledge`). */
-export const ASSISTANT_TABS = ['behaviour', 'knowledge', 'teach', 'try', 'popups'] as const
+/**
+ * The AI assistant's sections, as `?tab=` names them (Get started links to `knowledge` and `chat`). Owner 2026-12-06
+ * ("settings where AI widget mix with crm settings … better logic"): everything the AI knows and writes is here — what
+ * it knows (the business profile, the knowledge), how it replies (in the website chat, in customer emails), what to
+ * improve (answers to fix, a test chat) and what it costs (usage). Pop-ups went to the website chat's page.
+ */
+export const ASSISTANT_TABS = ['business', 'knowledge', 'chat', 'email', 'teach', 'try', 'usage'] as const
 export type AssistantTab = (typeof ASSISTANT_TABS)[number]
 
 /**
@@ -13,6 +18,18 @@ export type BehaviourPart = (typeof BEHAVIOUR_PARTS)[number]
 
 export const KNOWLEDGE_PARTS = ['answers', 'categories', 'documents'] as const
 export type KnowledgePart = (typeof KNOWLEDGE_PARTS)[number]
+
+/** Email replies' parts: how the writer writes (the email assistant's settings), and what it was taught. */
+export const EMAIL_PARTS = ['settings', 'lessons'] as const
+export type EmailPart = (typeof EMAIL_PARTS)[number]
+
+/** The sections that are the website chat's assistant, and so need the plan's chatbot. */
+export const CHAT_SECTIONS: readonly AssistantTab[] = ['knowledge', 'chat', 'teach', 'try']
+
+/** The sections a person sees: the AI's spend is for those who manage integrations, as it was on Integrations. */
+export function assistantTabsFor(canSeeUsage: boolean): AssistantTab[] {
+  return ASSISTANT_TABS.filter(tab => tab !== 'usage' || canSeeUsage)
+}
 
 export type BehaviourField = 'assistant_name' | 'identity' | 'goal' | 'escalation_policy' | 'fallback_message' | 'custom_instructions' | 'rule' | 'model'
 

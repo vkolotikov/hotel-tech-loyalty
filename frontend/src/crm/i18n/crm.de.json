@@ -75,7 +75,7 @@
     "settings": "Einstellungen",
     "tasks": "Aufgaben",
     "visitors": "Besucher",
-    "widget": "Chat-Widget",
+    "widget": "Website-Chat",
     "deals": "Deals",
     "groups": {
       "conversations": "Gespräche",
@@ -100,7 +100,8 @@
     "brand_choose": "Marke wählen",
     "brand_default": "Haupt",
     "keys_inbox_step": "Posteingang: nächster oder vorheriger Chat",
-    "keys_inbox_resolve": "Posteingang: offenen Chat erledigen"
+    "keys_inbox_resolve": "Posteingang: offenen Chat erledigen",
+    "preferences": "Darstellung & Sprache"
   },
   "start": {
     "done": "Erledigt",

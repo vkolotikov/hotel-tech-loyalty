@@ -6,6 +6,7 @@ import { CrmContext } from '../CrmProvider'
 import type { Bootstrap } from '../lib/types'
 import { EMBED_KEY } from './embed'
 import { WIDGET_KEY } from './tabs'
+import { POPUPS_KEY } from '../assistant/queries'
 import { WidgetPage } from './WidgetPage'
 
 vi.mock('react-i18next', () => ({
@@ -37,6 +38,9 @@ const config = { id: 4, widget_key: '3f2a9c1e-1111-2222-3333-44444444b81d', comp
 function render(at: string, data: Partial<Bootstrap> = {}, saved: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(WIDGET_KEY, { ...config, ...saved })
+  client.setQueryData(POPUPS_KEY, [
+    { id: 1, name: 'Prices page', is_active: true, trigger_type: 'time_delay', trigger_value: '20', url_match_type: 'contains', url_match_value: '/prices', visitor_type: 'all', language_targets: null, message: 'Questions?', quick_replies: [], priority: 0, impressions_count: 4, clicks_count: 1 },
+  ])
   client.setQueryData(EMBED_KEY, { embed_code: '<script>window.HotelChat={key:"3f2a"}</script>', iframe_code: '<iframe src="x"></iframe>', widget_key: config.widget_key })
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -50,10 +54,13 @@ function render(at: string, data: Partial<Bootstrap> = {}, saved: Record<string,
 }
 
 describe('WidgetPage', () => {
-  it('shows its three sections, the look in parts, and a preview in the chosen colour and words beside them', () => {
+  it('shows its four sections with their state, the look in parts, and a preview in the chosen colour and words beside them', () => {
     const html = render('/crm/widget')
-    for (const label of ['Look', 'Behaviour', 'Install', 'On the website', 'Style', 'Launcher', 'Words', 'Questions', 'Picture']) expect(html).toContain(label)
-    expect(html.match(/role="tab"/g)).toHaveLength(3 + 6)
+    for (const label of ['Look', 'Conversation', 'Pop-ups', 'Install', 'On the website', 'Style', 'Launcher', 'Words', 'Questions', 'Picture']) expect(html).toContain(label)
+    expect(html.match(/role="tab"/g)).toHaveLength(4 + 6)
+    expect(html).not.toContain('Behaviour')
+    expect(html).toContain('Asks who visitors are')
+    expect(html).toContain('Active: 1')
     expect(html).toContain('aria-labelledby="widget-section-look"')
     expect(html).toContain('aria-labelledby="widget-look-site"')
     expect(html).toContain('The chat shows on your website')
@@ -107,12 +114,26 @@ describe('WidgetPage', () => {
     expect(install).not.toContain('Replace the widget key')
   })
 
-  it('splits the behaviour into contact details, a way to a person, consent and the opening hours by weekday', () => {
-    const html = render('/crm/widget?tab=behaviour')
+  it('splits the conversation into contact details, a way to a person, consent and the opening hours by weekday', () => {
+    const html = render('/crm/widget?tab=conversation')
     for (const label of ['Contact details', 'Talk to a person', 'Consent and ratings', 'Opening hours']) expect(html).toContain(label)
     expect(html).toContain('Ask visitors who they are')
-    const hours = render('/crm/widget?tab=behaviour&part=hours')
+    const hours = render('/crm/widget?tab=conversation&part=hours')
     expect(hours).toContain('Monday')
     expect(hours).toContain('Offline message')
+  })
+
+  it('lists the pop-ups that open the chat by itself, with what starts them and their figures', () => {
+    const html = render('/crm/widget?tab=popups')
+    expect(html).toContain('aria-labelledby="widget-section-popups"')
+    expect(html).toContain('Prices page')
+    expect(html).toContain('After 20 s')
+    expect(html).toContain('role="switch"')
+    expect(html).toContain('(25 %)')
+    expect(html).toContain('1 of 1 on')
+    expect(html).not.toContain('Unsaved changes')
+    const locked = render('/crm/widget?tab=popups', { features: { chatbot: false, engagement: true, ai_capture: true } })
+    expect(locked).toContain('Your plan does not include this')
+    expect(locked).toContain('Not in your plan')
   })
 })

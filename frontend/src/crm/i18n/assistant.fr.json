@@ -295,7 +295,11 @@
     "knowledge": "Connaissances",
     "popups": "Pop-ups",
     "teach": "À corriger",
-    "try": "Essayer"
+    "try": "Essayer",
+    "business": "Profil de l'entreprise",
+    "chat": "Réponses du chat",
+    "email": "Réponses aux e-mails",
+    "usage": "Consommation"
   },
   "teach": {
     "by": "par {{name}}",
@@ -366,7 +370,10 @@
     "knowledge": "Les réponses et documents dont il se sert.",
     "teach": "Les réponses que votre équipe a jugées fausses.",
     "try": "Discutez avec lui avant vos visiteurs.",
-    "popups": "Ouvrir le chat tout seul sur les pages choisies."
+    "popups": "Ouvrir le chat tout seul sur les pages choisies.",
+    "business": "Ce qu'est et propose votre entreprise : le chat et la rédaction des e-mails s'en servent tous deux.",
+    "chat": "Qui il est dans le chat du site, comment il parle, ses règles et quand il passe la main.",
+    "email": "Comment l'IA rédige vos e-mails clients et ce qu'elle a appris de vos corrections."
   },
   "state_on": "Répond aux visiteurs",
   "state_off": "Désactivé",
@@ -412,5 +419,19 @@
     "rules": "Règles",
     "style": "Sa façon de parler"
   },
-  "read_only_short": "Lecture seule : un manager fait les modifications ici."
+  "read_only_short": "Lecture seule : un manager fait les modifications ici.",
+  "fact": {
+    "answers": "Réponses : {{count}}",
+    "changed": "Modifiés : {{count}}",
+    "defaults": "Réglages par défaut",
+    "filled": "{{filled}} sur {{total}} remplis",
+    "lessons": "Règles : {{count}}",
+    "no_limit": "Pas de limite mensuelle",
+    "none_to_fix": "Rien à corriger",
+    "not_in_plan": "Hors de votre forfait",
+    "to_fix": "À corriger : {{count}}",
+    "try": "Un chat d'essai, jamais enregistré",
+    "used": "{{percent}} % du quota"
+  },
+  "line_all": "Tout ce que l'IA sait et écrit : votre entreprise, ses réponses, ses réponses dans le chat et par e-mail, et ce que cela coûte."
 }

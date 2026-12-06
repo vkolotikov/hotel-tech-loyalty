@@ -84,7 +84,7 @@ describe('response email sources', () => {
     expect(manager).toContain('crm.sales.lessons.learned')
     expect(manager).toContain(learned.text)
     expect(manager).toContain('crm.sales.lessons.undo')
-    expect(manager).toContain('/crm/settings?tab=business&amp;for_brand=1')
+    expect(manager).toContain('/crm/assistant?tab=business&amp;for_brand=1')
     // Everyone sees what the writer was taught; taking it back is a manager's.
     const staff = render(original, 'draft', { learned })
     expect(staff).toContain(learned.text)

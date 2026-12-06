@@ -75,7 +75,7 @@
     "settings": "Ajustes",
     "tasks": "Tareas",
     "visitors": "Visitantes",
-    "widget": "Widget de chat",
+    "widget": "Chat de la web",
     "deals": "Negocios",
     "groups": {
       "conversations": "Conversaciones",
@@ -100,7 +100,8 @@
     "brand_choose": "Elegir una marca",
     "brand_default": "Principal",
     "keys_inbox_step": "Bandeja: chat siguiente o anterior",
-    "keys_inbox_resolve": "Bandeja: resolver el chat abierto"
+    "keys_inbox_resolve": "Bandeja: resolver el chat abierto",
+    "preferences": "Apariencia e idioma"
   },
   "start": {
     "done": "Hecho",

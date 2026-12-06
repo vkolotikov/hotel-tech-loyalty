@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CrmContext } from '../CrmProvider'
 import type { Bootstrap, BotGap } from '../lib/types'
 import { AssistantPage } from './AssistantPage'
-import { BEHAVIOUR_KEY, GAPS_KEY, KNOWLEDGE_KEY, MODEL_KEY, POPUPS_KEY } from './queries'
+import { BEHAVIOUR_KEY, GAPS_KEY, KNOWLEDGE_KEY, MODEL_KEY } from './queries'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -50,15 +50,24 @@ function render(at: string, data: Partial<Bootstrap> = {}, seed: (qc: QueryClien
 const behaviour = { id: 1, assistant_name: 'Ava', identity: null, goal: null, sales_style: 'consultative', tone: 'friendly', reply_length: 'moderate', language: 'en', core_rules: ['Never promise a price'], escalation_policy: null, fallback_message: null, custom_instructions: null, is_active: true }
 
 describe('AssistantPage', () => {
-  it('shows its five sections as cards with a caption each, the answers to fix counted', () => {
+  it('shows everything the AI knows and writes as sections with their state, the answers to fix counted', () => {
     const html = render('/crm/assistant', {}, qc => qc.setQueryData(GAPS_KEY, [gap]))
-    for (const label of ['Behaviour', 'Knowledge', 'Answers to fix', 'Try it', 'Pop-ups']) expect(html).toContain(label)
-    expect(html.match(/role="tab"/g)).toHaveLength(5)
-    expect(html).toMatch(/Answers to fix<\/span><span[^>]*>1<\/span>/)
-    expect(html).toContain('Answers your team rated wrong in the inbox.')
-    expect(html).toContain('id="assistant-section-behaviour"')
+    for (const label of ['Business profile', 'Knowledge', 'Chat replies', 'Email replies', 'Answers to fix', 'Try it']) expect(html).toContain(label)
+    // The AI's spend is for those who manage integrations, as it was on Integrations.
+    expect(html.match(/role="tab"/g)).toHaveLength(6)
+    expect(html).not.toContain('id="assistant-section-usage"')
+    expect(html).toContain('To fix: 1')
+    expect(html).toMatch(/>1<\/span><\/button>/)
+    expect(html).toContain('title="Answers your team rated wrong in the inbox."')
+    // It opens on the business profile, which the chat and the email writer both read.
+    expect(html).toContain('id="assistant-section-business"')
+    expect(html).toContain('aria-labelledby="assistant-section-business"')
     expect(html).toContain('role="tabpanel"')
-    expect(html).toContain('aria-labelledby="assistant-section-behaviour"')
+    // Pop-ups are the website chat's now.
+    expect(html).not.toContain('Pop-ups')
+    const manager = render('/crm/assistant', { staff: { ...boot.staff, can: { ...boot.staff.can, manage_integrations: true } } })
+    expect(manager.match(/role="tab"/g)).toHaveLength(7)
+    expect(manager).toContain('id="assistant-section-usage"')
   })
 
   it('requires a specific brand for a multi-brand knowledge library and links to its business profile', () => {
@@ -72,12 +81,12 @@ describe('AssistantPage', () => {
     expect(all).toContain('crm.wizard.choose_knowledge_brand')
     expect(all).not.toContain('id="assistant-knowledge-answers"')
     const copper = render('/crm/assistant?tab=knowledge', { brands, brand_id: 2 })
-    expect(copper).toContain('href="/crm/settings?tab=business&amp;for_brand=2"')
+    expect(copper).toContain('href="/crm/assistant?tab=business&amp;for_brand=2"')
     expect(copper).toContain('id="assistant-knowledge-answers"')
   })
 
   it('splits the behaviour into parts in the address, says whether it answers, and shows no save bar before a change', () => {
-    const html = render('/crm/assistant', {}, qc => qc.setQueryData(BEHAVIOUR_KEY, behaviour))
+    const html = render('/crm/assistant?tab=chat', {}, qc => qc.setQueryData(BEHAVIOUR_KEY, behaviour))
     for (const title of ['Basics', 'Who it is', 'How it talks', 'Rules', 'Hand over', 'AI model', 'More']) expect(html).toContain(title)
     expect(html).toContain('aria-labelledby="assistant-behaviour-basics"')
     expect(html).toContain('value="Ava"')
@@ -85,13 +94,13 @@ describe('AssistantPage', () => {
     expect(html).toContain('Try the assistant')
     expect(html).toContain('Next: Who it is')
     expect(html).not.toContain('Unsaved changes')
-    const rules = render('/crm/assistant?part=rules', {}, qc => qc.setQueryData(BEHAVIOUR_KEY, behaviour))
+    const rules = render('/crm/assistant?tab=chat&part=rules', {}, qc => qc.setQueryData(BEHAVIOUR_KEY, behaviour))
     expect(rules).toContain('value="Never promise a price"')
     expect(rules).toContain('What it may promise')
   })
 
   it('offers the AI model choice, marks what the plan lacks and says when the saved model cannot answer', () => {
-    const html = render('/crm/assistant?part=model', {}, qc => {
+    const html = render('/crm/assistant?tab=chat&part=model', {}, qc => {
       qc.setQueryData(BEHAVIOUR_KEY, behaviour)
       qc.setQueryData(MODEL_KEY, { provider: 'openai', model_name: 'gpt-5.5', temperature: 0.7, max_tokens: 1024, allowed_models: ['gpt-5.6-luna'] })
     })
@@ -103,7 +112,7 @@ describe('AssistantPage', () => {
     expect(html).toContain('Your plan does not include gpt-5.5')
     expect(html).toContain('Fine-tuning')
     expect(html).toContain('aria-label="Check that the model answers"')
-    const open = render('/crm/assistant?part=model', {}, qc => {
+    const open = render('/crm/assistant?tab=chat&part=model', {}, qc => {
       qc.setQueryData(BEHAVIOUR_KEY, behaviour)
       qc.setQueryData(MODEL_KEY, { provider: 'anthropic', model_name: 'claude-haiku-5-5', allowed_models: null })
     })
@@ -189,20 +198,12 @@ describe('AssistantPage', () => {
     expect(render('/crm/assistant?tab=try', { staff: { ...boot.staff, role: 'staff', can } })).toContain('Only an owner or a manager can try the assistant here')
   })
 
-  it('lists pop-ups with what starts them and their figures', () => {
-    const html = render('/crm/assistant?tab=popups', {}, qc => qc.setQueryData(POPUPS_KEY, [
-      { id: 1, name: 'Prices page', is_active: true, trigger_type: 'time_delay', trigger_value: '20', url_match_type: 'contains', url_match_value: '/prices', visitor_type: 'all', language_targets: null, message: 'Questions?', quick_replies: [], priority: 0, impressions_count: 4, clicks_count: 1 },
-    ]))
-    expect(html).toContain('Prices page')
-    expect(html).toContain('After 20 s')
-    expect(html).toContain('role="switch"')
-    expect(html).toContain('(25 %)')
-    expect(html).toContain('1 of 1 on')
-  })
-
   it('says the plan lacks the chatbot instead of showing the sections', () => {
     const html = render('/crm/assistant?tab=knowledge', { features: { chatbot: false, engagement: true, ai_capture: true } })
     expect(html).toContain('Your plan does not include this')
-    expect(html).not.toContain('Answers to fix')
+    expect(html).not.toContain('id="assistant-knowledge-answers"')
+    // The chat's sections say so; the business profile and the email writer are not the chatbot's.
+    expect(html.match(/Not in your plan/g)).toHaveLength(4)
+    expect(render('/crm/assistant?tab=email', { features: { chatbot: false, engagement: true, ai_capture: true } })).not.toContain('Your plan does not include this')
   })
 })

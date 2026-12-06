@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3, Bot, BriefcaseBusiness, CheckSquare, Contact, Eye, Home, MessageSquareText, MessagesSquare, Plug, Search, Settings2, Target,
-  Monitor, type LucideIcon,
+  Monitor, Palette, type LucideIcon,
 } from 'lucide-react'
 import { WorkspaceShell, type WorkspaceNavItem } from '../workspace/WorkspaceShell'
 import type { FindTarget } from '../workspace/find/findCore'
@@ -47,7 +47,7 @@ const ICONS: Record<AreaKey, LucideIcon> = {
 /** The default (English) name of each area, beside its key crm.nav.<area>. */
 const NAV_DEFAULTS: Record<AreaKey, string> = {
   today: 'Today', inbox: 'Inbox', visitors: 'Visitors', leads: 'Leads', deals: 'Deals', contacts: 'Contacts',
-  tasks: 'Tasks', assistant: 'AI assistant', widget: 'Chat widget', insights: 'Insights', team: 'Team dashboard', integrations: 'Integrations', settings: 'Settings',
+  tasks: 'Tasks', assistant: 'AI assistant', widget: 'Website chat', insights: 'Insights', team: 'Team dashboard', integrations: 'Integrations', settings: 'Settings',
 }
 
 /** The groups' default (English) names, beside their keys crm.nav.groups.<group>. */
@@ -127,7 +127,9 @@ export function CrmShell({ children }: { children: ReactNode }) {
   const foot = {
     look, fullAdmin, moduleLinks: modules.links, person: data?.staff.name, role: data?.staff.role ?? null, onLeave: () => true,
     onShortcuts: () => { if (ready) setHelpOpen(true) }, onFind: () => { if (ready) setFindOpen(true) },
-    settings: { to: '/crm/settings', label: t('crm.nav.settings', 'Settings') },
+    // The menu has Settings among Set up (owner 2026-12-06: two "Settings" read as two places): the foot's panel is named
+    // for what it holds, the look and the language, as in the Time Planner.
+    settingsLabel: t('crm.shell.preferences', 'Appearance & language'), settingsIcon: Palette,
   }
   const runFind = (target: FindTarget) => {
     if ('to' in target) navigate(target.to)

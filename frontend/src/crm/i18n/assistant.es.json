@@ -295,7 +295,11 @@
     "knowledge": "Conocimiento",
     "popups": "Pop-ups",
     "teach": "Por corregir",
-    "try": "Probar"
+    "try": "Probar",
+    "business": "Perfil del negocio",
+    "chat": "Respuestas del chat",
+    "email": "Respuestas por correo",
+    "usage": "Consumo"
   },
   "teach": {
     "by": "por {{name}}",
@@ -366,7 +370,10 @@
     "knowledge": "Las respuestas y documentos de los que responde.",
     "teach": "Respuestas que su equipo marcó como incorrectas.",
     "try": "Chatee con él antes que sus visitantes.",
-    "popups": "Abrir el chat solo en las páginas que elija."
+    "popups": "Abrir el chat solo en las páginas que elija.",
+    "business": "Qué es y qué ofrece su negocio: el chat y el redactor de correos responden a partir de ello.",
+    "chat": "Quién es en el chat de la web, cómo habla, sus reglas y cuándo pasa la conversación.",
+    "email": "Cómo la IA redacta sus correos a clientes y qué aprendió de sus correcciones."
   },
   "state_on": "Responde a los visitantes",
   "state_off": "Desactivado",
@@ -412,5 +419,19 @@
     "rules": "Reglas",
     "style": "Cómo habla"
   },
-  "read_only_short": "Solo lectura: los cambios los hace un responsable."
+  "read_only_short": "Solo lectura: los cambios los hace un responsable.",
+  "fact": {
+    "answers": "Respuestas: {{count}}",
+    "changed": "Cambiados: {{count}}",
+    "defaults": "Ajustes predeterminados",
+    "filled": "{{filled}} de {{total}} completados",
+    "lessons": "Reglas: {{count}}",
+    "no_limit": "Sin límite mensual",
+    "none_to_fix": "Nada que corregir",
+    "not_in_plan": "No incluido en su plan",
+    "to_fix": "Por corregir: {{count}}",
+    "try": "Un chat de prueba, nunca se guarda",
+    "used": "{{percent}} % del límite"
+  },
+  "line_all": "Todo lo que la IA sabe y escribe: su negocio, sus respuestas, las del chat y del correo, y lo que cuesta."
 }

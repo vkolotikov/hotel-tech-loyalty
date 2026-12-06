@@ -200,7 +200,8 @@
   "tab": {
     "behaviour": "Comportement",
     "install": "Installation",
-    "look": "Apparence"
+    "look": "Apparence",
+    "conversation": "Conversation"
   },
   "template": {
     "boutique_rose": "Boutique rose",
@@ -242,5 +243,12 @@
     "style": "Style",
     "words": "Textes"
   },
-  "read_only_short": "Lecture seule : un manager fait les modifications ici."
+  "read_only_short": "Lecture seule : un manager fait les modifications ici.",
+  "fact": {
+    "asks": "Demande qui sont les visiteurs",
+    "install": "Une ligne pour votre site",
+    "no_form": "Pas de formulaire de contact",
+    "popups": "Actifs : {{count}}"
+  },
+  "line_all": "Le chat de votre site : son apparence, sa façon de parler aux visiteurs, quand il s'ouvre tout seul, et le code pour votre site."
 }

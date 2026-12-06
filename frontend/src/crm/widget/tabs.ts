@@ -1,7 +1,12 @@
 import type { WidgetProblem } from './widgetForm'
 
-/** The chat widget's sections, as `?tab=` names them (Get started links to `install`), and its query key. */
-export const WIDGET_TABS = ['look', 'behaviour', 'install'] as const
+/**
+ * The website chat's sections, as `?tab=` names them (Get started links to `install`), and its query key. Owner
+ * 2026-12-06: everything a visitor of the website meets is here — how the chat looks, how it talks with a visitor
+ * (`conversation`, which was "Behaviour", the AI's word too), the pop-ups that open it by themselves (from the AI's page)
+ * and the code that puts it on the site.
+ */
+export const WIDGET_TABS = ['look', 'conversation', 'popups', 'install'] as const
 export type WidgetTab = (typeof WIDGET_TABS)[number]
 
 export const WIDGET_KEY = ['crm', 'widget', 'config'] as const
@@ -44,7 +49,7 @@ export function partOf(field: WidgetProblem['field']): WidgetPart {
 
 /** The section a part is in. */
 export function tabOfPart(part: WidgetPart): WidgetTab {
-  return (LOOK_PARTS as readonly string[]).includes(part) ? 'look' : 'behaviour'
+  return (LOOK_PARTS as readonly string[]).includes(part) ? 'look' : 'conversation'
 }
 
 /** The section a `?tab=` names, or the first one when it names none of them. */

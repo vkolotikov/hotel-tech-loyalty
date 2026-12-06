@@ -152,10 +152,10 @@ describe('the email assistant card', () => {
     expect(render(false)).toContain('crm.common.none')
   })
 
-  it('is its own part of the business section, for a manager to edit', () => {
-    const section = fs.readFileSync(path.resolve(__dirname, '../settings/BusinessSection.tsx'), 'utf8')
-    expect(section).toMatch(/\{part === 'email' && <EmailSettingsCard canEdit=\{canEdit\} \/>\}/)
-    const page = fs.readFileSync(path.resolve(__dirname, '../settings/SettingsPage.tsx'), 'utf8')
-    expect(page).toMatch(/<BusinessSection canEdit=\{can\.manage_integrations === true\}/)
+  it('is its own part of Email replies on the AI assistant\'s page, for a manager who manages integrations to edit', () => {
+    const section = fs.readFileSync(path.resolve(__dirname, '../assistant/EmailRepliesTab.tsx'), 'utf8')
+    expect(section).toMatch(/\{part === 'settings' && <EmailSettingsCard canEdit=\{canEdit\} \/>\}/)
+    const page = fs.readFileSync(path.resolve(__dirname, '../assistant/AssistantPage.tsx'), 'utf8')
+    expect(page).toMatch(/<EmailRepliesTab canEdit=\{can\.manage_integrations === true\}/)
   })
 })

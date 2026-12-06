@@ -294,5 +294,13 @@
   "leave_unsaved": "Hay cambios sin guardar. ¿Salir sin guardarlos?",
   "unsaved_count": "{{count}} cambios sin guardar",
   "unsaved_count_one": "{{count}} cambio sin guardar",
-  "unsaved_count_other": "{{count}} cambios sin guardar"
+  "unsaved_count_other": "{{count}} cambios sin guardar",
+  "fact": {
+    "pipelines": "Pipelines: {{count}}",
+    "fields": "Campos: {{count}}",
+    "canned": "Respuestas: {{count}}",
+    "templates": "Correos enviados desde un cliente potencial",
+    "account": "Equipo y plan"
+  },
+  "line_crm": "Pipelines, campos, respuestas y plantillas: cómo funciona HexaTech CRM para su equipo."
 }

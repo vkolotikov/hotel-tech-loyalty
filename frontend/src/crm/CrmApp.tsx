@@ -12,6 +12,7 @@ import { ToastProvider } from './ui/Toast'
 import { RecordListProvider } from './lib/useRecords'
 import { RecordHost } from './RecordHost'
 import { CreateHost } from './CreateHost'
+import { movedSetupAddress } from './shell/setupMoves'
 
 // A phone opening Today should not download the inbox, the board or the charts.
 const TodayPage = lazy(() => import('./today/TodayPage').then(m => ({ default: m.TodayPage })))
@@ -31,6 +32,16 @@ const WidgetPage = lazy(() => import('./widget/WidgetPage').then(m => ({ default
 const InsightsPage = lazy(() => import('./insights/InsightsPage').then(m => ({ default: m.InsightsPage })))
 const SettingsPage = lazy(() => import('./settings/SettingsPage').then(m => ({ default: m.SettingsPage })))
 const IntegrationsPage = lazy(() => import('./integrations/IntegrationsPage').then(m => ({ default: m.IntegrationsPage })))
+
+/**
+ * A Set up address written before the sections moved (owner 2026-12-06) leads to where its section is now, with the
+ * rest of the address; every other address renders its page.
+ */
+function Moved({ children }: { children: ReactNode }) {
+  const { pathname, search } = useLocation()
+  const to = movedSetupAddress(pathname, search)
+  return to ? <Navigate to={to} replace /> : <>{children}</>
+}
 
 function PageLoad({ children }: { children: ReactNode }) {
   return (
@@ -73,11 +84,11 @@ export function CrmApp() {
               <Route path="contacts" element={<ContactsPage />} />
               <Route path="contacts/:id" element={<ContactPage />} />
               <Route path="tasks" element={<TasksPage />} />
-              <Route path="assistant" element={<AssistantPage />} />
-              <Route path="widget" element={<WidgetPage />} />
+              <Route path="assistant" element={<Moved><AssistantPage /></Moved>} />
+              <Route path="widget" element={<Moved><WidgetPage /></Moved>} />
               <Route path="insights" element={<InsightsPage />} />
-              <Route path="integrations" element={<IntegrationsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
+              <Route path="integrations" element={<Moved><IntegrationsPage /></Moved>} />
+              <Route path="settings" element={<Moved><SettingsPage /></Moved>} />
               <Route path="*" element={<Navigate to="/crm" replace />} />
             </Routes>
           </PageLoad>

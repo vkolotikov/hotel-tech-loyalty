@@ -295,7 +295,11 @@
     "knowledge": "Knowledge",
     "popups": "Pop-ups",
     "teach": "Answers to fix",
-    "try": "Try it"
+    "try": "Try it",
+    "business": "Business profile",
+    "chat": "Chat replies",
+    "email": "Email replies",
+    "usage": "Usage"
   },
   "teach": {
     "by": "by {{name}}",
@@ -366,7 +370,10 @@
     "knowledge": "The answers and documents it answers from.",
     "teach": "Answers your team rated wrong in the inbox.",
     "try": "Chat with it before your visitors do.",
-    "popups": "Open the chat by itself on the pages you choose."
+    "popups": "Open the chat by itself on the pages you choose.",
+    "business": "What your business is and offers: the chat and the email writer both answer from it.",
+    "chat": "Who it is in the website chat, how it talks, its rules and when it hands over.",
+    "email": "How the AI drafts your customer emails, and what it learned from your corrections."
   },
   "state_on": "Answering visitors",
   "state_off": "Switched off",
@@ -412,5 +419,19 @@
     "rules": "Rules",
     "style": "How it talks"
   },
-  "read_only_short": "Read only: a manager makes changes here."
+  "read_only_short": "Read only: a manager makes changes here.",
+  "fact": {
+    "answers": "Answers: {{count}}",
+    "changed": "Changed: {{count}}",
+    "defaults": "Default settings",
+    "filled": "{{filled}} of {{total}} filled",
+    "lessons": "Rules: {{count}}",
+    "no_limit": "No monthly limit",
+    "none_to_fix": "Nothing to fix",
+    "not_in_plan": "Not in your plan",
+    "to_fix": "To fix: {{count}}",
+    "try": "A test chat, never saved",
+    "used": "{{percent}}% of the allowance"
+  },
+  "line_all": "Everything the AI knows and writes: your business, its answers, its chat and email replies, and what it costs."
 }

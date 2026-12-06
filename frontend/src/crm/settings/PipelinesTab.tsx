@@ -21,8 +21,8 @@ import {
   stagePayload, stageProblems, type Pipeline, type Stage, type StageForm, type StageKind,
 } from './pipelines'
 import { LostReasonsCard } from './LostReasons'
+import { PIPELINES_KEY } from './queryKeys'
 
-const PIPELINES_KEY = ['crm', 'settings', 'pipelines'] as const
 const STAGE_COLS = 'md:grid-cols-[minmax(0,1fr)_6.5rem_5rem_4.5rem_9.5rem]'
 
 /** After a change to pipelines or stages: this list, the board, the leads, and the setup step. */

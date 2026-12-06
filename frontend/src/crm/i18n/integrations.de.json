@@ -35,7 +35,8 @@
     "ai": "Die KI-Kosten dieses Monats im Vergleich zum Kontingent Ihres Tarifs.",
     "channels": "Facebook-Messenger-Seiten und weitere Kanäle für den Posteingang.",
     "email": "Der Name und die Antwortadresse Ihrer E-Mails.",
-    "leads": "API-Tokens und die Anleitung, um Leads von Ihrer Website oder einem anderen System zu senden."
+    "leads": "API-Tokens und die Anleitung, um Leads von Ihrer Website oder einem anderen System zu senden.",
+    "mailbox": "Das Postfach, aus dem Ihre Kunden-E-Mails gelesen werden, je Marke."
   },
   "copied": "Kopiert",
   "copy": "Kopieren",
@@ -196,7 +197,9 @@
     "ai": "KI-Nutzung",
     "channels": "Kanäle",
     "email": "E-Mail",
-    "leads": "Lead-Eingang"
+    "leads": "Lead-Eingang",
+    "api": "Lead-API",
+    "sender": "E-Mail-Absender"
   },
   "tokens": {
     "about": "Mit einem Token kann ein anderes System Leads in dieses CRM senden, sonst nichts. Jedes gehört Ihnen; widerrufen Sie es, sobald es bekannt wird.",
@@ -228,5 +231,12 @@
     "set": "Nummer festlegen",
     "soon": "Posteingang: noch nicht",
     "title": "WhatsApp"
-  }
+  },
+  "fact": {
+    "connected": "Verbunden: {{count}}",
+    "forms": "Formulare: {{count}}",
+    "mailbox_off": "Nicht in Ihrem Paket",
+    "tokens": "Tokens: {{count}}"
+  },
+  "line_all": "Ihr Postfach, der Absender Ihrer E-Mails, Nachrichtenkanäle und die Wege, auf denen Leads hereinkommen."
 }

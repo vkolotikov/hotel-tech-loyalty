@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CrmContext } from '../CrmProvider'
 import type { Bootstrap } from '../lib/types'
 import { SettingsPage } from './SettingsPage'
+import { IntegrationsPage } from '../integrations/IntegrationsPage'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -51,7 +52,7 @@ function render(at: string, data: Partial<Bootstrap> = {}) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
         <CrmContext.Provider value={{ data: { ...boot, ...data }, isLoading: false, isError: false, error: null, refetch: () => {} }}>
-          <SettingsPage />
+          {at.startsWith('/crm/integrations') ? <IntegrationsPage /> : <SettingsPage />}
         </CrmContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -61,19 +62,22 @@ function render(at: string, data: Partial<Bootstrap> = {}) {
 const staff = { staff: { ...boot.staff, role: 'staff', can: { ...boot.staff.can, manage_canned: false, manage_pipelines: false, manage_team: false } } }
 
 describe('SettingsPage', () => {
-  it('shows its seven sections and opens on the canned replies: a compact list a manager edits in place, read only for staff', () => {
-    const html = render('/crm/settings')
-    for (const label of ['Canned replies', 'Pipelines', 'Lead forms', 'Custom fields', 'Templates', 'Business &amp; email', 'Account']) expect(html).toContain(label)
-    expect(html.match(/role="tab"/g)).toHaveLength(7)
-    expect(html).toContain('aria-labelledby="settings-section-canned"')
-    // Round 6: the page takes the screen's whole width, and each section keeps its own measure: a list the one it was
-    // drawn for, the pipelines the width once the reasons fit beside them, the business section all of it.
-    expect(html).toMatch(/^<div class="[^"]*max-w-none/)
+  it('shows the CRM\'s own five sections with their state, at the page\'s width, the canned replies a compact list a manager edits in place', () => {
+    const first = render('/crm/settings')
+    for (const label of ['Pipelines', 'Custom fields', 'Canned replies', 'Templates', 'Account']) expect(first).toContain(label)
+    expect(first.match(/role="tab"/g)).toHaveLength(5)
+    // The AI's set-up and the lead forms are other pages' now (shell/setupMoves.ts sends their old addresses there).
+    expect(first).not.toContain('Business &amp; email')
+    expect(first).not.toContain('Lead forms')
+    expect(first).toContain('aria-labelledby="settings-section-pipelines"')
+    expect(first).toContain('Pipelines: 1')
+    expect(first).toContain('Replies: 1')
+    expect(first).toContain('Fields: 1')
+    // Owner 2026-12-06: every section takes the page's whole width.
+    expect(first).toMatch(/^<div class="[^"]*max-w-none/)
     const panel = (at: string) => render(at).match(/<div id="settings-panel"[^>]*class="([^"]*)"/)?.[1] ?? ''
-    expect(panel('/crm/settings')).toContain('max-w-6xl')
-    expect(panel('/crm/settings?tab=fields')).toContain('max-w-6xl')
-    expect(panel('/crm/settings?tab=pipelines')).toContain('max-w-6xl min-[1800px]:max-w-none')
-    expect(panel('/crm/settings?tab=business')).not.toContain('max-w-')
+    for (const at of ['/crm/settings', '/crm/settings?tab=fields', '/crm/settings?tab=canned']) expect(panel(at)).not.toContain('max-w-')
+    const html = render('/crm/settings?tab=canned')
     expect(html).toContain('Short answers the team inserts in the inbox.')
     // Rows show the name and the first line; a press opens the row in place (no text boxes until then).
     expect(html).toContain('Opening hours')
@@ -83,7 +87,7 @@ describe('SettingsPage', () => {
     expect(html).toContain('aria-label="More for Opening hours"')
     expect(html).toContain('1 of 50')
     expect(html).not.toContain('Unsaved changes')
-    const read = render('/crm/settings', staff)
+    const read = render('/crm/settings?tab=canned', staff)
     expect(read).toContain('Opening hours')
     expect(read).not.toContain('aria-label="Edit Opening hours"')
     expect(read).toContain('Read only: a manager makes changes here.')
@@ -152,8 +156,8 @@ describe('SettingsPage', () => {
     expect(read).not.toContain('Add a stage')
   })
 
-  it('lists lead forms and custom fields as aligned rows with their state', () => {
-    const forms = render('/crm/settings?tab=forms')
+  it('lists lead forms (on Integrations) and custom fields as aligned rows with their state', () => {
+    const forms = render('/crm/integrations?tab=forms')
     expect(forms).toContain('Weddings')
     expect(forms).toContain('Live')
     expect(forms).toContain('2 sent')

@@ -35,7 +35,8 @@
     "ai": "El gasto de IA de este mes frente a la asignación de su plan.",
     "channels": "Páginas de Facebook Messenger y otros canales para la bandeja de entrada.",
     "email": "El nombre y la dirección de respuesta de sus correos.",
-    "leads": "Tokens de API y la guía para enviar clientes potenciales desde su web u otro sistema."
+    "leads": "Tokens de API y la guía para enviar clientes potenciales desde su web u otro sistema.",
+    "mailbox": "El buzón del que se leen los correos de sus clientes, para cada marca."
   },
   "copied": "Copiado",
   "copy": "Copiar",
@@ -196,7 +197,9 @@
     "ai": "Uso de IA",
     "channels": "Canales",
     "email": "Correo",
-    "leads": "Entrada de clientes potenciales"
+    "leads": "Entrada de clientes potenciales",
+    "api": "API de clientes potenciales",
+    "sender": "Remitente de correo"
   },
   "tokens": {
     "about": "Un token permite a otro sistema enviar clientes potenciales a este CRM, y nada más. Cada uno es suyo; revóquelo en cuanto se filtre.",
@@ -228,5 +231,12 @@
     "set": "Indicar el número",
     "soon": "Bandeja: aún no",
     "title": "WhatsApp"
-  }
+  },
+  "fact": {
+    "connected": "Conectados: {{count}}",
+    "forms": "Formularios: {{count}}",
+    "mailbox_off": "No incluido en su plan",
+    "tokens": "Tokens: {{count}}"
+  },
+  "line_all": "Su buzón, el remitente de sus correos, los canales de mensajería y las vías por las que llegan los clientes potenciales."
 }

@@ -60,7 +60,7 @@ describe('CrmShell (2026-11-07)', () => {
 
   it('lists every area, with what waits beside Inbox and Leads and nothing at zero', () => {
     const html = render()
-    for (const area of ['Today', 'Inbox', 'Visitors', 'Leads', 'Deals', 'Contacts', 'Tasks', 'AI assistant', 'Chat widget', 'Insights', 'Settings']) expect(html).toContain(area)
+    for (const area of ['Today', 'Inbox', 'Visitors', 'Leads', 'Deals', 'Contacts', 'Tasks', 'AI assistant', 'Website chat', 'Insights', 'Settings']) expect(html).toContain(area)
     for (const group of ['Conversations', 'Sales', 'Reports', 'Set up']) expect(html).toContain(group)
     expect(html.match(/data-nav-section=""/g)?.length).toBe(4)
     expect(html).toMatch(/data-nav-count=""[^>]*>4<\/span>/)

@@ -18,14 +18,14 @@ import { useToast } from '../ui/Toast'
 import { LeadFormEditor } from './LeadFormEditor'
 import { FORM_LIMITS, type LeadForm, type LeadFormSummary } from './leadForms'
 import { IconButton, ListHead, SectionIntro } from './parts'
+import { LEAD_FORMS_KEY as KEY } from './queryKeys'
 
-const KEY = ['crm', 'settings', 'lead-forms'] as const
 const FORM_COLS = 'md:grid-cols-[minmax(0,1fr)_5.5rem_4rem_7.5rem_5.5rem]'
 
 /**
  * Lead forms (lead-forms): forms for the venue's website that create a contact and a lead from each submission. The
  * list, a new form, the editor (fields, words and look, embed and the latest submissions) and delete. Everyone may
- * work them, as in the full admin.
+ * work them, as in the full admin. Since 2026-12-06 a section of Integrations (how leads come in), beside the lead API.
  */
 export function LeadFormsTab() {
   const { t, i18n } = useTranslation()

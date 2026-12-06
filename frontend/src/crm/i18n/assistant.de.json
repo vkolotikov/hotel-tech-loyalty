@@ -295,7 +295,11 @@
     "knowledge": "Wissen",
     "popups": "Pop-ups",
     "teach": "Zu korrigieren",
-    "try": "Ausprobieren"
+    "try": "Ausprobieren",
+    "business": "Unternehmensprofil",
+    "chat": "Chat-Antworten",
+    "email": "E-Mail-Antworten",
+    "usage": "Verbrauch"
   },
   "teach": {
     "by": "von {{name}}",
@@ -366,7 +370,10 @@
     "knowledge": "Die Antworten und Dokumente, aus denen er antwortet.",
     "teach": "Antworten, die Ihr Team im Posteingang als falsch bewertet hat.",
     "try": "Chatten Sie mit ihm, bevor Ihre Besucher es tun.",
-    "popups": "Den Chat auf gewählten Seiten von selbst öffnen."
+    "popups": "Den Chat auf gewählten Seiten von selbst öffnen.",
+    "business": "Was Ihr Unternehmen ist und anbietet: Chat und E-Mail-Assistent antworten beide daraus.",
+    "chat": "Wer er im Website-Chat ist, wie er spricht, seine Regeln und wann er übergibt.",
+    "email": "Wie die KI Ihre Kunden-E-Mails entwirft und was sie aus Ihren Korrekturen gelernt hat."
   },
   "state_on": "Antwortet Besuchern",
   "state_off": "Ausgeschaltet",
@@ -412,5 +419,19 @@
     "rules": "Regeln",
     "style": "Wie er spricht"
   },
-  "read_only_short": "Nur lesen: Änderungen macht ein Manager."
+  "read_only_short": "Nur lesen: Änderungen macht ein Manager.",
+  "fact": {
+    "answers": "Antworten: {{count}}",
+    "changed": "Geändert: {{count}}",
+    "defaults": "Standardeinstellungen",
+    "filled": "{{filled}} von {{total}} ausgefüllt",
+    "lessons": "Regeln: {{count}}",
+    "no_limit": "Kein Monatslimit",
+    "none_to_fix": "Nichts zu korrigieren",
+    "not_in_plan": "Nicht in Ihrem Paket",
+    "to_fix": "Zu korrigieren: {{count}}",
+    "try": "Ein Testchat, nie gespeichert",
+    "used": "{{percent}} % des Kontingents"
+  },
+  "line_all": "Alles, was die KI weiß und schreibt: Ihr Unternehmen, ihre Antworten, Chat- und E-Mail-Antworten und was es kostet."
 }

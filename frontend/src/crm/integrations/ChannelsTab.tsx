@@ -355,7 +355,7 @@ function WhatsAppHandoffCard() {
     <Card title={t('crm.whatsapp.handoff')} icon={MessageSquare} tone="success">
       <div className="flex flex-wrap items-center gap-3">
         <p className="min-w-0 flex-1 text-sm text-a-text-2">{t('crm.integrations.whatsapp.line', 'Visitors tap WhatsApp in the chat to reach your team.')}</p>
-        <Link to="/crm/widget?tab=behaviour"
+        <Link to="/crm/widget?tab=conversation&part=person"
           className="inline-flex items-center gap-2 rounded-full border border-a-border bg-a-surface px-3 py-1.5 text-sm font-semibold text-a-text transition-colors hover:bg-a-surface-2 focus-visible:outline-2 focus-visible:outline-a-accent">
           <MessageSquare size={14} aria-hidden />{t('crm.integrations.whatsapp.set', 'Set the number')}
         </Link>

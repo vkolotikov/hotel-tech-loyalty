@@ -75,7 +75,7 @@
     "settings": "Настройки",
     "tasks": "Задачи",
     "visitors": "Посетители",
-    "widget": "Чат-виджет",
+    "widget": "Чат на сайте",
     "deals": "Сделки",
     "groups": {
       "conversations": "Общение",
@@ -100,7 +100,8 @@
     "brand_choose": "Выберите бренд",
     "brand_default": "Основной",
     "keys_inbox_step": "Входящие: следующий или предыдущий чат",
-    "keys_inbox_resolve": "Входящие: закрыть открытый чат"
+    "keys_inbox_resolve": "Входящие: закрыть открытый чат",
+    "preferences": "Оформление и язык"
   },
   "start": {
     "done": "Готово",

@@ -294,5 +294,13 @@
   "leave_unsaved": "You have unsaved changes. Leave without saving them?",
   "unsaved_count": "{{count}} unsaved changes",
   "unsaved_count_one": "{{count}} unsaved change",
-  "unsaved_count_other": "{{count}} unsaved changes"
+  "unsaved_count_other": "{{count}} unsaved changes",
+  "fact": {
+    "pipelines": "Pipelines: {{count}}",
+    "fields": "Fields: {{count}}",
+    "canned": "Replies: {{count}}",
+    "templates": "Emails sent from a lead",
+    "account": "Team and plan"
+  },
+  "line_crm": "Pipelines, fields, replies and templates: how HexaTech CRM works for your team."
 }
