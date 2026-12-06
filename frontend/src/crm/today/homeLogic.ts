@@ -100,6 +100,16 @@ export function dayRing(my: Home['my_day'] | undefined): DayRing {
   return { done, total, share: percent(done, total) ?? 0, state: total === 0 ? 'none' : due === 0 ? 'complete' : 'open' }
 }
 
+/**
+ * The zone the hero's clock, day and greeting are read in: the pulse's. The clock stands beside the pulse's place, and
+ * for a venue that named no zone (UTC) the pulse reads the clock by the place's own (VenuePulse, `timezone_source`), as
+ * every other dashboard's clock does — so "Riga" never stands beside the time in UTC. The bootstrap's zone until the
+ * pulse answers, and when it cannot.
+ */
+export function clockZone(pulse: { timezone?: string | null } | undefined, venue: string): string {
+  return pulse?.timezone || venue
+}
+
 /** The venue's clock for the hero: the time as the person's language writes it, its seconds, and the day. */
 export function heroClock(now: Date, zone: string, lang: string): { time: string; seconds: string; date: string } {
   const format = (opts: Intl.DateTimeFormatOptions) => {

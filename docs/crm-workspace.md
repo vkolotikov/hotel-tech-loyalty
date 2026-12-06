@@ -827,7 +827,7 @@ Around them it gained a hero, the period's figures, what is live, the pipeline's
 
 | Module | File (`frontend/src/crm/today/`) | Its read | What it shows |
 | --- | --- | --- | --- |
-| Hero | `Hero.tsx` | `crm/today`, `crm/home`, `crm/pulse` | The day and a clock that ticks in the venue's zone, the greeting (the page's `h1`), "since your last visit", the state of the day as three chips, the ring of your own day, Add a lead, Add a task, Team dashboard; the place and the weather when the pulse knows them |
+| Hero | `Hero.tsx` | `crm/today`, `crm/home`, `crm/pulse` | The day and a clock that ticks in the pulse's zone (the venue's; its place's where the venue named none), the greeting (the page's `h1`), "since your last visit", the state of the day as three chips, the ring of your own day, Add a lead, Add a task, Team dashboard; the place and the weather when the pulse knows them |
 | Your numbers | `KpiStrip.tsx` | `crm/home` | Six tiles for 7, 30 or 90 days (`?days=`, 30 when absent): New leads, Won, Win rate, Won value, Website chats, Closed by the AI |
 | Needs you now | `NeedsNow.tsx` | `crm/today` | As before: chats waiting, follow-ups, your tasks (`?need=`) |
 | Live now | `LiveNow.tsx` | `crm/today`, `visitors?status=online` | On the website now (only where the plan has live visitors and the read answered), chats waiting, chats with nobody, new leads of 24 hours, open leads; every row is a link to its list |
@@ -956,6 +956,14 @@ that visit is at least an hour old and something came in (`sinceLine`). Nothing 
   `motionOk()` first. Under reduced motion every figure, bar, ring and line stands in its final state.
 - The hero's text holds 4.5:1 over the worst overlap of the aurora's three lights, for a set of brand colours in both
   themes (`homeStyles.test.ts`): change `--crm-home-glow` or the third light's share there and in the test together.
+- The hero's clock, day and greeting are read in the **pulse's** zone (`homeLogic.clockZone`), not the bootstrap's.
+  The two differ for an organisation that named no zone: the bootstrap answers UTC (`VenueClock`, which the tasks and
+  the page's figures count their days by), while the pulse reads the clock by its place's own zone (`VenuePulse`,
+  `timezone_source`), as every other dashboard's clock does. Found on production the day the page went out: "08:45 AM"
+  stood beside "Riga" at 10:45 in Riga. Until the pulse has answered or failed for the first time the digits wait
+  (`pulseLoading`: `isLoading` and not yet `isFetched`, so a later refresh never hides them); a pulse that cannot be
+  read leaves the bootstrap's zone. An organisation's days and task times follow its own zone only once it names one
+  (Settings of the organisation): that is the owner's setting, not this page's.
 - The weather beside the clock is the shared drawing (`components/WeatherIcon`), made for a dark sky. On the light
   panel `home.css` gives its pale parts (a cloud, snow, the moon, fog, rain) the second line's ink and its warm ones the
   palette's amber; the shared stylesheet and the other dashboards are untouched.

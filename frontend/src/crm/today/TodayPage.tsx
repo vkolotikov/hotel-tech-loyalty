@@ -80,7 +80,7 @@ export function TodayPage() {
     <Page bare wide icon={Sun} title={t('crm.today.title', 'Today')}>
       <div className="@container space-y-4">
         {!boot.setup.complete && <SetupBanner done={boot.setup.done} total={boot.setup.total} />}
-        <Hero today={today.data} todayLoading={today.isLoading} home={home.data} homeLoading={home.isLoading} pulse={pulse.data} onNeed={showNeed} />
+        <Hero today={today.data} todayLoading={today.isLoading} home={home.data} homeLoading={home.isLoading} pulse={pulse.data} pulseLoading={pulse.isLoading && !pulse.isFetched} onNeed={showNeed} />
         <KpiStrip {...homeState} days={days} onDays={setDays} />
 
         {/* One grid in reading order, placed by the page's own width (see `LAYOUT`). */}
