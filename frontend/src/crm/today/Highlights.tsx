@@ -43,6 +43,8 @@ export function Highlights({ home, loading, error, onRetry, lang }: { home: Home
   const [stay, setStay] = useState(0)
   const at = Math.min(index, Math.max(0, list.length - 1))
   const auto = rotates({ count: list.length, paused, motion: motionOk() })
+  // The line that shows how long a card stays is there only where cards take turns at all (never under reduced motion).
+  const turns = rotates({ count: list.length, paused: false, motion: motionOk() })
 
   useEffect(() => {
     if (!auto) return
@@ -87,9 +89,11 @@ export function Highlights({ home, loading, error, onRetry, lang }: { home: Home
                       </button>
                     ))}
                   </div>
-                  <span aria-hidden className="block h-0.5 overflow-hidden rounded-full bg-a-surface-2">
-                    {auto && <span key={`${at}-${stay}`} className="crm-home-timer rounded-full" />}
-                  </span>
+                  {turns && (
+                    <span aria-hidden className="block h-0.5 overflow-hidden rounded-full bg-a-surface-2">
+                      {auto && <span key={`${at}-${stay}`} className="crm-home-timer rounded-full" />}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
