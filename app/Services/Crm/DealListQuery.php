@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 /** The same set of won enquiries powers the list, its figures and both export formats. */
 final class DealListQuery
 {
+    /** The steps after which a deal is over: done, or called off (owner 2026-12-06). */
+    public const CLOSED_STAGES = ['completed', 'cancelled'];
+
     /**
      * @param Builder<Inquiry> $query
      * @return Builder<Inquiry>
@@ -22,12 +25,38 @@ final class DealListQuery
     }
 
     /**
+     * A deal still being worked on: not completed, not cancelled, and its lead not marked lost since it was won (owner
+     * 2026-12-06: "when deal canceled or finished, dont show it in main screen").
+     *
      * @param Builder<Inquiry> $query
      * @return Builder<Inquiry>
      */
     public static function active(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q->whereNull('fulfillment_stage')->orWhere('fulfillment_stage', '!=', 'completed'));
+        return $query->where(fn (Builder $q) => $q->whereNull('fulfillment_stage')->orWhereNotIn('fulfillment_stage', self::CLOSED_STAGES))
+            ->where(fn (Builder $q) => $q->whereNull('status')->orWhere('status', '!=', 'Lost'));
+    }
+
+    /**
+     * A deal that is over: completed, cancelled, or its lead marked lost after the win.
+     *
+     * @param Builder<Inquiry> $query
+     * @return Builder<Inquiry>
+     */
+    public static function closed(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereIn('fulfillment_stage', self::CLOSED_STAGES)->orWhere('status', 'Lost'));
+    }
+
+    /**
+     * A deal called off: the step "cancelled", or its lead marked lost after the win.
+     *
+     * @param Builder<Inquiry> $query
+     * @return Builder<Inquiry>
+     */
+    public static function cancelled(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('fulfillment_stage', 'cancelled')->orWhere('status', 'Lost'));
     }
 
     /**
@@ -65,8 +94,10 @@ final class DealListQuery
         match ($request->input('focus')) {
             'active' => self::active($query),
             'unpaid' => self::unpaid($query),
+            'closed' => self::closed($query),
+            'cancelled' => self::cancelled($query),
             'completed_month' => self::completedThisMonth($query),
-            'overdue' => $query->where('next_task_completed', false)->where('next_task_due', '<', VenueClock::today((int) app('current_organization_id'))),
+            'overdue' => self::active($query)->where('next_task_completed', false)->where('next_task_due', '<', VenueClock::today((int) app('current_organization_id'))),
             'high_value' => self::active($query)->where('total_value', '>=', 500),
             default => null,
         };

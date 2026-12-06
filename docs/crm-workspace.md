@@ -111,7 +111,7 @@ processed document), `reply` (a person answered a chat), `pipeline` (a pipeline 
 | Visitors | `/crm/visitors` (`?v=<visitor>`, `?vtab=`) | `visitors*`, `engagement/feed`: on the site now, everyone, away, leads, hot leads, has contact, missed; a dense list with a live dot; a visitor in a panel (Overview, Chats, Pages); start a chat; delete |
 | Leads | `/crm/leads` (`?view=list|board|team`, `?p=<pipeline>`, `?due=…`; the old `?new=1&guest=` still opens the form), a lead in its panel `?lead=<id>&rtab=` on any page, `/crm/leads/:id` | `inquiries*`, `guests`, `guests/facets`, `saved-views`, `crm-settings`, `email-templates*`, `crm-ai/capture-lead`, `tasks`: List, Board (drag or Move to) and Team (by owner); search, filters as chips, follow-up pills with counts, saved views shared with the full admin (page key `inquiries`), team-wide column choices and list custom fields; rows with the stage changed in place, AI signal, next step, owner, touches and a row menu, each opening the lead's panel; bulk stage / owner / priority / follow up / won / lost (each through its own `/won` or `/lost`, one reason, at most 100) / delete; Excel or CSV (`inquiries/export`); A lead from a message (every staff member, `RequireAiCapture`). A lead (round 5: one frame in the panel and on its page): stage, priority and age; Move to, Won, Lost, Send email, email / call / WhatsApp / SMS, AI brief, Proposal; tabs Overview (stage bar, value / owner / priority / next step edited in place, AI brief, contact, details, stay, custom fields), Deal (a won lead's step and payment), Activity (timeline, type filter, call length, voice note), Tasks, Emails (the mail history), Files, Chat; edit, add a task, open the contact, delete with what goes |
 | Pipeline | `/crm/pipeline` | redirects: to `/crm/leads?view=board` (keeping `?p=`), `?tab=won` to `/crm/deals` |
-| Deals | `/crm/deals` (`?filter=…`, `?deal=`, `?dsort=`, `?dpage=`) | `deals/*`, `crm-settings` (`deal_fields`), `inquiries`, `inquiries/{id}/won`, `crm-ai/capture-lead`: figures that open their step (none that is zero), search, payment and owner filters, step pills with counts (the step's own `payment_pending` figure), the step as one compact menu over a slim bar, Next step, payment with Paid in full, columns, Excel or CSV; a deal opens the lead's panel on its Deal tab; Add a deal by hand or From a message (the lead form in its deal mode: the lead, then the server's own `/won`) |
+| Deals | `/crm/deals` (`?filter=…`, `?deal=`, `?dsort=`, `?dpage=`) | `deals/*`, `crm-settings` (`deal_fields`), `inquiries`, `inquiries/{id}/won`, `crm-ai/capture-lead`, `tasks`: opens on the active deals, with an Active / Closed switch (Closed: completed, cancelled, a lead lost after its win); figures that open their step (none that is zero), search, payment and owner filters, step pills with counts (the step's own `payment_pending` figure), rows in the leads list's style (avatar, contact links, state, amount with what is still to pay, payment, the step as one compact menu over a slim bar, Next step with Add a task, a row menu: open, add a task, next step done, move on, mark completed, paid in full, open the contact, open it again, cancel), columns, Excel or CSV; a deal opens the lead's panel on its Deal tab (figures, steps, payment, the deal's tasks with Add a task, cancel or complete, open again); Add a deal by hand or From a message (the lead form in its deal mode: the lead, then the server's own `/won`) |
 | Contacts | `/crm/contacts` (`?tab=companies|duplicates`), a contact `?contact=<id>` / a company `?company=<id>` in its panel on any page, `/crm/contacts/:id` | `guests*`, `corporate-accounts`, `custom-fields`: people with filters (company `co`, created dates on the venue's days, has email / phone, type, nationality, VIP, owner and the round 2 ones), saved views, bulk changes, Excel or CSV (`guests/export`); a contact (tabs Overview edited in place, Leads, Activity, Emails, Fields; tags in place; New lead over the contact `?create=lead&guest=`; merge a look-alike; delete); a company (Overview with the full admin's fields, the hotel-only rate fields for hotels; People, Leads, Fields); the organisation's custom fields on contacts and companies; duplicates and merge |
 | Tasks | `/crm/tasks` | `tasks*`: mine / everyone; type; All open (by day), Overdue, Today, Upcoming, Done (by the day done) on the venue's days, opening where the work is when no tab is named (`openingTab`); a task opens in its form; add (`?create=task`), edit (with the organisation's task custom fields), complete, reopen, delete |
 | AI assistant | `/crm/assistant` (`?tab=behaviour|knowledge|teach|try|popups`, `?part=`) | `chatbot-config/*` (with the model: `model`, `probe-model`; a model outside the plan is marked and cannot be picked), `chatbot-onboarding`, `knowledge/*`, `popup-rules`, `crm/bot-gaps`; long forms in parts (a left list on a wide screen, tabs on a phone) with one save bar |
@@ -1128,6 +1128,35 @@ Tests: `sales/salesProfile.test.ts` (states, progress, suggestions, the save's b
 `sales/ProfileEditor.test.tsx`, `settings/BusinessParts.test.tsx` (the parts, the links, the guard, the save bar,
 the stylesheet), `sales/EmailSettingsCard.test.tsx`, `settings/SettingsPage.test.tsx`; `i18n/crmLocales.test.ts`
 holds the five bundles together and `tokens.test.ts` the classes, the text sizes and the API paths.
+
+## Deals: active and closed, tasks, cancelling (owner 2026-12-06)
+
+The owner asked: "lets improve deals, modernize and make something similar like leads list and details view. lets add
+add task option. And when deal canceled or finished, dont show it in main screen, in main screan lets focus only on
+active deals".
+
+- **Active and closed are the server's.** `Crm\DealListQuery::active()` is a deal whose step is neither `completed` nor
+  `cancelled` and whose lead was not marked Lost after its win; `closed()` is the rest, `cancelled()` the step
+  `cancelled` or the lost lead. `deals?focus=active|closed|cancelled` filter by them; `overdue`, `high_value` and
+  `unpaid` count active deals only, and so do `deals/analytics`' payments and stuck deals and `deals/kpis`' step
+  counts. `deals/kpis` adds `closed.count` and `cancelled.count` (optional: the page draws no count without them).
+- **The page opens on the active deals** (`dealLogic.ts`: `NO_DEAL_VIEW.filter = 'active'`, an old `?filter=all` reads
+  as active, `active` is left out of the address). The Active / Closed switch picks which pills show (`scopePills`):
+  the working steps, overdue, high value and unpaid under Active; completed, cancelled and completed this month under
+  Closed. A working step's pill sends `stage` with `focus=active`.
+- **Cancelling a deal** is the step `cancelled` through the existing `PATCH deals/{id}/stage`, with an optional `note`
+  (at most 1000 characters). The lead stays won. Completing, cancelling and opening again from either write one line
+  on the lead's timeline (`status_change`, metadata `kind` `deal_completed` / `deal_cancelled` / `deal_reopened`, the
+  note in its body); a move between working steps writes none, as before. A cancelled deal opens again at any working
+  step; a lead lost after its win is the lead's to change (its pill is only a word).
+- **What a deal allows** is `dealActions()` and its state `dealState()` (pure, tested): "Move on" never jumps to
+  completed (Mark completed does that), paid in full only with a value still to pay.
+- **Tasks on a deal**: the row's Next step cell, the row menu and the panel's Deal tab add a task through the one task
+  form (`TaskForm` with the lead). The Deal tab lists up to five open tasks and links to the Tasks tab.
+- The full admin's Deals page is unchanged: it shows a cancelled deal's step as blank (its `STAGE_META` has no
+  `cancelled`), which is safe and left as it is.
+- Tests: `LeadsAndDealsTest::test_a_cancelled_or_lost_deal_leaves_the_active_list_and_its_figures`,
+  `dealLogic.test.ts` ("active and closed deals"), `DealsPage.test.tsx`.
 
 ## Set up, sorted by what it configures (owner 2026-12-06)
 

@@ -1,36 +1,51 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Check, ChevronDown } from 'lucide-react'
+import { ArrowRight, Ban, Check, ChevronDown, RotateCcw } from 'lucide-react'
 import { ActionMenu, type MenuItem } from '../ui/Menu'
 import { Pill } from '../ui/Pill'
 import { TONE_CHIP } from '../ui/tones'
-import { FULFILMENT, fulfilmentProgress, isFulfilment, nextFulfilment, type DealRow } from './dealLogic'
-import { fulfilmentLabel, fulfilmentTone, paymentLabel, paymentTone } from './dealWords'
+import { dealActions, dealState, FULFILMENT, fulfilmentProgress, isFulfilment, WORKING, type DealRow } from './dealLogic'
+import { dealStateLabel, fulfilmentLabel, fulfilmentTone, paymentLabel, paymentTone } from './dealWords'
 import type { Step } from './useStep'
-
 
 /**
  * A deal's step in one compact control (round 5, owner 2026-11-12: "takes much less room"): its step as a pill that
- * opens the steps — "Move on to …" first, then every step, the current one ticked — over a slim bar of how far it is.
+ * opens the steps — "Move on to …" first, then every step, the current one ticked, then "Cancel the deal" — over a slim
+ * bar of how far it is. A cancelled deal's pill offers the working steps to open it again (owner 2026-12-06); a lead
+ * marked lost after its win is the lead's to change, so its pill is only a word.
  */
-export function DealStep({ deal, name, step, wide = false }: { deal: DealRow; name: string; step: Step; wide?: boolean }) {
+export function DealStep({ deal, name, step, wide = false, onCancel }: { deal: DealRow; name: string; step: Step; wide?: boolean; onCancel?: () => void }) {
   const { t } = useTranslation()
+  const state = dealState(deal)
+  const can = dealActions(deal)
   const current = isFulfilment(deal.fulfillment_stage) ? deal.fulfillment_stage : null
-  const next = nextFulfilment(deal.fulfillment_stage)
   const progress = fulfilmentProgress(deal.fulfillment_stage)
-  const items: (MenuItem | 'divider' | { heading: string })[] = [
-    ...(next ? [{ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: fulfilmentLabel(t, next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, next) }, 'divider' as const] : []),
-    ...FULFILMENT.map(s => ({ key: s, label: fulfilmentLabel(t, s), checked: s === current, onSelect: () => { if (s !== current) step.set(deal.id, s) } })),
-  ]
-  const tone = fulfilmentTone(current)
+  const label = dealStateLabel(t, deal)
+  const tone = state === 'cancelled' ? 'danger' : fulfilmentTone(current)
+  const chip = `inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-2 pr-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-a-accent disabled:opacity-50 ${TONE_CHIP[tone]}`
+
+  if (!can.steps) {
+    return <div className={`min-w-0 ${wide ? 'w-full' : 'w-36 max-w-full'}`}><Pill tone="danger">{label}</Pill></div>
+  }
+  const items: (MenuItem | 'divider' | { heading: string })[] = state === 'cancelled'
+    ? [
+        { heading: t('crm.deals.reopen_at', 'Open it again at') },
+        ...WORKING.map(s => ({ key: s, label: fulfilmentLabel(t, s), icon: RotateCcw, onSelect: () => step.set(deal.id, s) })),
+      ]
+    : [
+        ...(can.next ? [{ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: fulfilmentLabel(t, can.next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, can.next as string) }, 'divider' as const] : []),
+        ...FULFILMENT.map(s => ({ key: s, label: fulfilmentLabel(t, s), checked: s === current, onSelect: () => { if (s !== current) step.set(deal.id, s) } })),
+        ...(can.cancel && onCancel ? ['divider' as const, { key: 'cancel', label: t('crm.deals.cancel', 'Cancel the deal'), icon: Ban, danger: true, onSelect: onCancel }] : []),
+      ]
   return (
     <div className={`min-w-0 ${wide ? 'w-full' : 'w-36 max-w-full'}`}>
-      <ActionMenu label={t('crm.deals.step_named', 'The step of {{name}}: {{step}}', { name, step: fulfilmentLabel(t, current) })} items={items} align="left"
-        className={`inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-2 pr-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-a-accent disabled:opacity-50 ${TONE_CHIP[tone]}`}
-        button={<>{current === 'completed' && <Check size={12} aria-hidden />}<span className="truncate">{fulfilmentLabel(t, current)}</span><ChevronDown size={12} aria-hidden className="shrink-0" /></>} />
-      <span role="img" aria-label={t('crm.deals.progress', '{{done}} of {{total}} steps done', { done: progress.done, total: progress.total })}
-        className={`mt-1.5 block h-1 overflow-hidden rounded-full bg-a-surface-2 ${step.busy(deal.id) ? 'animate-pulse' : ''}`}>
-        <span className={`block h-full rounded-full ${progress.done >= progress.total ? 'bg-a-st-confirmed' : 'bg-a-accent'}`} style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
-      </span>
+      <ActionMenu label={t('crm.deals.step_named', 'The step of {{name}}: {{step}}', { name, step: label })} items={items} align="left" className={chip}
+        button={<>{state === 'completed' && <Check size={12} aria-hidden />}{state === 'cancelled' && <Ban size={12} aria-hidden />}<span className="truncate">{label}</span><ChevronDown size={12} aria-hidden className="shrink-0" /></>} />
+      {state !== 'cancelled' && (
+        <span role="img" aria-label={t('crm.deals.progress', '{{done}} of {{total}} steps done', { done: progress.done, total: progress.total })}
+          className={`mt-1.5 block h-1 overflow-hidden rounded-full bg-a-surface-2 ${step.busy(deal.id) ? 'animate-pulse' : ''}`}>
+          <span className={`block h-full rounded-full ${progress.done >= progress.total ? 'bg-a-st-confirmed' : 'bg-a-accent'}`} style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
+        </span>
+      )}
     </div>
   )
 }

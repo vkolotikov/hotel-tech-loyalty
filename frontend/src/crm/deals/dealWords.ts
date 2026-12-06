@@ -10,6 +10,7 @@ export function fulfilmentLabel(t: TFunction, stage: string | null | undefined):
     case 'in_production': return t('crm.deals.fulfil_in_production', 'In progress')
     case 'ready_to_ship': return t('crm.deals.fulfil_ready_to_ship', 'Ready')
     case 'completed': return t('crm.deals.fulfil_completed', 'Completed')
+    case 'cancelled': return t('crm.deals.fulfil_cancelled', 'Cancelled')
     default: return t('crm.deals.fulfil_none', 'Not started')
   }
 }
@@ -35,9 +36,10 @@ export function paymentTone(status: string | null | undefined): 'success' | 'pen
   }
 }
 
-export function fulfilmentTone(stage: string | null | undefined): 'success' | 'pending' | 'progress' | 'accent' | 'neutral' {
+export function fulfilmentTone(stage: string | null | undefined): 'success' | 'pending' | 'progress' | 'accent' | 'danger' | 'neutral' {
   switch (stage) {
     case 'completed': return 'success'
+    case 'cancelled': return 'danger'
     case 'ready_to_ship': return 'accent'
     case 'payment_pending': return 'pending'
     case 'design_needed': case 'design_sent': case 'in_production': return 'progress'
@@ -51,14 +53,20 @@ export function dealFilterLabel(t: TFunction, filter: DealFilter): string {
     case 'design_needed': return t('crm.deals.filter_preparation', 'Preparation')
     case 'in_production': return t('crm.deals.filter_in_progress', 'In progress')
     case 'ready_to_ship': return t('crm.deals.filter_ready', 'Ready')
-    case 'completed': case 'design_sent': return fulfilmentLabel(t, filter)
-    case 'active': return t('crm.deals.kpi_active', 'Deals in progress')
+    case 'completed': case 'design_sent': case 'cancelled': return fulfilmentLabel(t, filter)
+    case 'active': return t('crm.deals.filter_active', 'All active')
+    case 'closed': return t('crm.deals.filter_closed', 'All closed')
     case 'unpaid': return t('crm.deals.kpi_unpaid', 'Not paid in full')
     case 'completed_month': return t('crm.deals.kpi_completed', 'Completed this month')
     case 'overdue': return t('crm.deals.filter_overdue', 'Overdue')
     case 'high_value': return t('crm.deals.filter_high_value', 'High value')
     default: return t('crm.common.all', 'All')
   }
+}
+
+/** A lead marked lost after its win reads as a cancelled deal; its own word says why. */
+export function dealStateLabel(t: TFunction, deal: { fulfillment_stage: string | null; status?: string | null }): string {
+  return deal.status === 'Lost' ? t('crm.deals.state_lost', 'Lead lost') : fulfilmentLabel(t, deal.fulfillment_stage)
 }
 
 export function dealSortLabel(t: TFunction, sort: DealSort): string {

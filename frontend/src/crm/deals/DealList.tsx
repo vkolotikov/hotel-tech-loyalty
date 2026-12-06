@@ -1,34 +1,44 @@
+import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CalendarClock } from 'lucide-react'
+import { ArrowRight, Ban, BadgeCheck, CheckCircle2, CircleCheckBig, ExternalLink, ListPlus, RotateCcw, UserRound } from 'lucide-react'
 import { useBoot } from '../CrmProvider'
+import { send } from '../lib/api'
+import { errorText } from '../lib/errors'
 import { dayLabel, money } from '../lib/format'
 import { useRecords } from '../lib/useRecords'
 import { Avatar } from '../ui/Avatar'
+import { ActionMenu, type MenuItem } from '../ui/Menu'
+import { Pill } from '../ui/Pill'
+import { useToast } from '../ui/Toast'
+import { useLeadChanged } from '../leads/leadData'
 import { amount, dayOf, followUp } from '../leads/leadLogic'
 import { dueIn } from '../leads/listLogic'
-import { ContactLinks } from '../leads/parts'
-import { dueInLabel, dueInTone } from '../leads/leadWords'
+import { ContactLinks, NextCell } from '../leads/parts'
 import { rowOpens } from '../leads/recordLogic'
-import { dealItem, stillOwed, type DealColumn, type DealRow } from './dealLogic'
+import { dealActions, dealItem, dealState, paidInFullBody, stillOwed, WORKING, type DealColumn, type DealRow } from './dealLogic'
 import { DealStep, PayPill } from './DealStep'
+import { dealStateLabel, fulfilmentLabel } from './dealWords'
 import { useStep, type Step } from './useStep'
-import { nextStepWord } from '../tasks/taskWords'
+
+/** What a row asks the page to open (a dialog or a form the page holds). */
+export type DealAsk = { kind: 'task' | 'cancel' | 'pay'; deal: DealRow }
 
 /**
- * The deals as a list (round 2; round 5, owner 2026-11-12: "opening tabs, slides or popups"): a deal opens in its
- * lead's panel on the Deal tab — its name is the link (Ctrl-click still opens a tab), a press on the row's empty space
- * does the same — so round 2's "Show more" is gone: the Deal tab holds the money, the steps and the notes. On a wide
- * screen a row per deal under a header row — who, what it is for, the amount (and what is still owed), the payment (a
- * press opens it), the step in one compact control over a slim bar, the next step, its day and the owner; on a phone
- * a card.
+ * The deals as a list (round 2; round 5 "opening tabs, slides or popups"; owner 2026-12-06 "modernize and make
+ * something similar like leads list … add task option"): the leads list's frame — a deal opens in its lead's panel on
+ * the Deal tab (its name is the link, Ctrl-click still opens a tab, a press on the row's empty space does the same),
+ * one row per deal under a header row on a wide screen, a card on a phone, and a "…" menu on each: open it, add a task,
+ * the next step done, move on, completed, paid in full, the contact, cancel or open it again. The next step's cell adds
+ * a task where there is none. What each deal allows is `dealActions`; every write is the server's.
  */
-export function DealList({ deals, columns, onPay }: { deals: DealRow[]; columns: Record<DealColumn, boolean>; onPay: (deal: DealRow) => void }) {
+export function DealList({ deals, columns, onAsk }: { deals: DealRow[]; columns: Record<DealColumn, boolean>; onAsk: (ask: DealAsk) => void }) {
   const { t } = useTranslation()
   const records = useRecords()
   const step = useStep()
+  const actions = useDealMenu(step, onAsk)
   const name = (deal: DealRow) => deal.guest?.full_name || deal.guest?.email || t('crm.common.no_name', 'No name')
-  const row = { step, href: (id: number) => records.href('lead', id, 'deal'), open: (id: number) => records.open('lead', id, 'deal') }
+  const row = { step, actions, onAsk, href: (id: number) => records.href('lead', id, 'deal'), open: (id: number) => records.open('lead', id, 'deal') }
   return (
     <>
       <div className="hidden md:block">
@@ -36,50 +46,74 @@ export function DealList({ deals, columns, onPay }: { deals: DealRow[]; columns:
           <thead>
             <tr className="border-b border-a-border text-left text-xs font-medium text-a-text-2">
               <th scope="col" className="py-2.5 pl-4 pr-3 font-medium">{t('crm.deals.col_deal', 'Deal')}</th>
-              {columns.product_details && <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">{t('crm.deals.col_item_short', 'For')}</th>}
+              {columns.product_details && <th scope="col" className="hidden px-3 py-2.5 font-medium 2xl:table-cell">{t('crm.deals.col_item_short', 'For')}</th>}
               {columns.amount && <th scope="col" className="px-3 py-2.5 text-right font-medium">{t('crm.deals.col_amount', 'Amount')}</th>}
               {columns.payment && <th scope="col" className="px-3 py-2.5 font-medium">{t('crm.deals.col_payment', 'Payment')}</th>}
               {columns.fulfillment && <th scope="col" className="px-3 py-2.5 font-medium">{t('crm.deals.col_step', 'Step')}</th>}
               {columns.next_action && <th scope="col" className="hidden px-3 py-2.5 font-medium lg:table-cell">{t('crm.deals.col_next', 'Next step')}</th>}
-              {columns.due_date && <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">{t('crm.deals.col_due', 'Due')}</th>}
-              {columns.owner && <th scope="col" className="hidden px-3 py-2.5 font-medium lg:table-cell">{t('crm.deals.col_owner', 'Owner')}</th>}
+              {columns.due_date && <th scope="col" className="hidden px-3 py-2.5 font-medium 2xl:table-cell">{t('crm.deals.col_due', 'Due')}</th>}
+              {columns.owner && <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">{t('crm.deals.col_owner', 'Owner')}</th>}
+              <th scope="col" className="w-12 py-2.5 pr-3"><span className="sr-only">{t('crm.leads.actions', 'Actions')}</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-a-border">
-            {deals.map(deal => <WideRow key={deal.id} deal={deal} name={name(deal)} columns={columns} onPay={() => onPay(deal)} {...row} />)}
+            {deals.map(deal => <WideRow key={deal.id} deal={deal} name={name(deal)} columns={columns} {...row} />)}
           </tbody>
         </table>
       </div>
       <ul className="divide-y divide-a-border md:hidden">
-        {deals.map(deal => <PhoneCard key={deal.id} deal={deal} name={name(deal)} onPay={() => onPay(deal)} {...row} />)}
+        {deals.map(deal => <PhoneCard key={deal.id} deal={deal} name={name(deal)} {...row} />)}
       </ul>
     </>
   )
 }
 
-function NextStep({ deal, lang }: { deal: DealRow; lang: string }) {
+/** The "…" menu's items for a deal, and the one write it makes itself (paid in full); the others are the step's. */
+function useDealMenu(step: Step, onAsk: (ask: DealAsk) => void) {
   const { t } = useTranslation()
   const boot = useBoot()
-  const next = followUp(deal, boot.venue.today)
-  if (!next) return <span className="text-xs text-a-text-2">{deal.next_task_completed && deal.next_task_type ? t('crm.deals.next_done', 'Done') : '—'}</span>
-  const due = dueIn(next.day, boot.venue.today)
-  const tone = dueInTone(due)
-  return (
-    <span className="flex min-w-0 items-start gap-1.5">
-      <CalendarClock size={14} aria-hidden className={`mt-0.5 shrink-0 ${tone === 'danger' ? 'text-a-danger' : tone === 'pending' ? 'text-a-st-pending' : 'text-a-text-2'}`} />
-      <span className="min-w-0">
-        <span className="block truncate text-sm text-a-text">{nextStepWord(t, next.type) ?? t('crm.deals.next_untitled', 'Follow up')}</span>
-        {due && <span className={`block text-xs ${tone === 'danger' ? 'font-medium text-a-danger' : tone === 'pending' ? 'font-medium text-a-st-pending' : 'text-a-text-2'}`}>{dueInLabel(t, due, lang)}</span>}
-      </span>
-    </span>
-  )
+  const toast = useToast()
+  const changed = useLeadChanged()
+  const records = useRecords()
+  const paid = useMutation({
+    mutationFn: (deal: DealRow) => send('patch', `deals/${deal.id}/payment`, paidInFullBody(deal.total_value)),
+    onSuccess: () => { changed(); toast(t('crm.deals.paid_toast', 'Paid in full')) },
+    onError: e => toast(errorText(t, e), 'danger'),
+  })
+  const done = useMutation({
+    mutationFn: (deal: DealRow) => send('post', `inquiries/${deal.id}/complete-task`),
+    onSuccess: () => { changed(); toast(t('crm.leads.next_done', 'Next step done')) },
+    onError: e => toast(errorText(t, e), 'danger'),
+  })
+  const items = (deal: DealRow): (MenuItem | 'divider' | { heading: string })[] => {
+    const can = dealActions(deal)
+    const out: (MenuItem | 'divider' | { heading: string })[] = [
+      { key: 'open', label: t('crm.deals.open', 'Open the deal'), icon: ExternalLink, onSelect: () => records.open('lead', deal.id, 'deal') },
+      { key: 'task', label: t('crm.leads.task_add_short', 'Add a task'), icon: ListPlus, onSelect: () => onAsk({ kind: 'task', deal }) },
+    ]
+    if (followUp(deal, boot.venue.today)) out.push({ key: 'done', label: t('crm.leads.next_mark_done_long', 'Next step done'), icon: CheckCircle2, onSelect: () => done.mutate(deal) })
+    const work: MenuItem[] = []
+    if (can.next) work.push({ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: fulfilmentLabel(t, can.next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, can.next as string) })
+    if (can.complete) work.push({ key: 'complete', label: t('crm.deals.complete', 'Mark completed'), icon: CircleCheckBig, onSelect: () => step.set(deal.id, 'completed') })
+    if (can.paidInFull) work.push({ key: 'paid', label: t('crm.deals.pay_full', 'Paid in full'), icon: BadgeCheck, onSelect: () => paid.mutate(deal) })
+    if (work.length) out.push('divider', ...work)
+    if (deal.guest_id) out.push('divider', { key: 'contact', label: t('crm.leads.open_contact', 'Open the contact'), icon: UserRound, onSelect: () => records.open('contact', deal.guest_id as number) })
+    if (can.reopen) {
+      out.push('divider', { heading: t('crm.deals.reopen_at', 'Open it again at') },
+        ...WORKING.map(s => ({ key: `re-${s}`, label: fulfilmentLabel(t, s), icon: RotateCcw, onSelect: () => step.set(deal.id, s) })))
+    }
+    if (can.cancel) out.push('divider', { key: 'cancel', label: t('crm.deals.cancel', 'Cancel the deal'), icon: Ban, danger: true, onSelect: () => onAsk({ kind: 'cancel', deal }) })
+    return out
+  }
+  return { items, busy: (id: number) => (paid.isPending && paid.variables?.id === id) || (done.isPending && done.variables?.id === id) }
 }
 
 interface RowProps {
   deal: DealRow
   name: string
-  onPay: () => void
   step: Step
+  actions: ReturnType<typeof useDealMenu>
+  onAsk: (ask: DealAsk) => void
   href: (id: number) => string
   open: (id: number) => void
 }
@@ -89,32 +123,53 @@ function Owed({ deal }: { deal: DealRow }) {
   const boot = useBoot()
   const paid = amount(deal.paid_amount)
   const owed = stillOwed(deal.total_value, deal.paid_amount)
-  if (owed === null || owed <= 0 || paid === null || deal.payment_status === 'paid') return null
+  if (dealState(deal) === 'cancelled' || owed === null || owed <= 0 || paid === null || deal.payment_status === 'paid') return null
   return <span className="block text-xs font-medium text-a-st-pending">{t('crm.deals.owed', '{{amount}} still to pay', { amount: money(owed, deal.value_currency ?? boot.venue.currency, i18n.language) })}</span>
 }
 
-function WideRow({ deal, name, columns, onPay, step, href, open }: RowProps & { columns: Record<DealColumn, boolean> }) {
+/** A closed deal says so beside its name (the Closed view lists both kinds together). */
+function StateChip({ deal }: { deal: DealRow }) {
+  const { t } = useTranslation()
+  const state = dealState(deal)
+  if (state === 'active') return null
+  return <Pill tone={state === 'completed' ? 'success' : 'danger'}>{dealStateLabel(t, deal)}</Pill>
+}
+
+function Who({ deal, name, href }: Pick<RowProps, 'deal' | 'name' | 'href'>) {
+  const state = dealState(deal)
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <Avatar name={name} tone={state === 'active' ? 'accent' : 'neutral'} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link to={href(deal.id)} className={`truncate font-medium hover:underline focus-visible:outline-2 focus-visible:outline-a-accent ${state === 'cancelled' ? 'text-a-text-2' : 'text-a-text'}`}>{name}</Link>
+          <StateChip deal={deal} />
+        </div>
+        {deal.guest?.company && <p className="truncate text-xs text-a-text-2">{deal.guest.company}</p>}
+      </div>
+    </div>
+  )
+}
+
+function WideRow({ deal, name, columns, step, actions, onAsk, href, open }: RowProps & { columns: Record<DealColumn, boolean> }) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
   const value = amount(deal.total_value)
   const late = dueIn(deal.next_task_completed ? null : deal.next_task_due, boot.venue.today)?.state === 'late'
   const item = dealItem(deal)
+  const busy = step.busy(deal.id) || actions.busy(deal.id)
   return (
     <tr onClick={e => { if (rowOpens(e.target as Element | null, e.defaultPrevented)) open(deal.id) }}
-      className={`group cursor-pointer align-top transition-colors hover:bg-a-surface-2/60 ${step.busy(deal.id) ? 'opacity-60' : ''}`}>
+      className={`group cursor-pointer align-top transition-colors hover:bg-a-surface-2/60 ${busy ? 'opacity-60' : ''}`}>
       <td className="py-3 pl-4 pr-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <Avatar name={name} />
-          <div className="min-w-0 flex-1">
-            <Link to={href(deal.id)} className="block truncate font-medium text-a-text hover:underline focus-visible:outline-2 focus-visible:outline-a-accent">{name}</Link>
-            {deal.guest?.company && <p className="truncate text-xs text-a-text-2">{deal.guest.company}</p>}
-          </div>
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="min-w-0 flex-1"><Who deal={deal} name={name} href={href} /></div>
           <span className="shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100"><ContactLinks guest={deal.guest} name={name} /></span>
         </div>
       </td>
       {columns.product_details && (
-        <td className="hidden max-w-48 px-3 py-3 xl:table-cell">
+        <td className="hidden max-w-44 px-3 py-3 2xl:table-cell">
           <span className="block truncate text-sm text-a-text">{item ?? '—'}</span>
           {((deal.num_rooms ?? 0) > 1 || (deal.event_pax ?? 0) > 0) && (
             <span className="block text-xs text-a-text-2">{(deal.num_rooms ?? 0) > 1 ? t('crm.deals.rooms', '{{count}} rooms', { count: deal.num_rooms ?? 0 }) : t('crm.deals.people', '{{count}} people', { count: deal.event_pax ?? 0 })}</span>
@@ -123,51 +178,64 @@ function WideRow({ deal, name, columns, onPay, step, href, open }: RowProps & { 
       )}
       {columns.amount && (
         <td className="px-3 py-3 text-right tabular-nums">
-          <span className="block font-medium text-a-text">{money(value, deal.value_currency ?? boot.venue.currency, lang)}</span>
+          {value === null ? <span className="text-a-text-2">—</span> : <span className={`block font-medium ${dealState(deal) === 'cancelled' ? 'text-a-text-2 line-through' : 'text-a-text'}`}>{money(value, deal.value_currency ?? boot.venue.currency, lang)}</span>}
           <Owed deal={deal} />
         </td>
       )}
-      {columns.payment && <td className="px-3 py-2.5"><PayPill deal={deal} name={name} onPay={onPay} /></td>}
-      {columns.fulfillment && <td className="px-3 py-3"><DealStep deal={deal} name={name} step={step} /></td>}
-      {columns.next_action && <td className="hidden max-w-44 px-3 py-3 lg:table-cell"><NextStep deal={deal} lang={lang} /></td>}
+      {columns.payment && <td className="px-3 py-2.5"><PayPill deal={deal} name={name} onPay={() => onAsk({ kind: 'pay', deal })} /></td>}
+      {columns.fulfillment && <td className="px-3 py-3"><DealStep deal={deal} name={name} step={step} onCancel={() => onAsk({ kind: 'cancel', deal })} /></td>}
+      {columns.next_action && (
+        <td className="hidden max-w-44 px-3 py-3 lg:table-cell">
+          <NextCell lead={deal} today={boot.venue.today} lang={lang} onAdd={() => onAsk({ kind: 'task', deal })} />
+        </td>
+      )}
       {columns.due_date && (
-        <td className={`hidden whitespace-nowrap px-3 py-3 text-xs xl:table-cell ${late ? 'font-medium text-a-danger' : 'text-a-text-2'}`}>
+        <td className={`hidden whitespace-nowrap px-3 py-3 text-xs 2xl:table-cell ${late ? 'font-medium text-a-danger' : 'text-a-text-2'}`}>
           {deal.next_task_due && !deal.next_task_completed ? dayLabel(dayOf(deal.next_task_due), lang) : '—'}
         </td>
       )}
       {columns.owner && (
-        <td className="hidden max-w-40 px-3 py-3 lg:table-cell">
+        <td className="hidden max-w-36 px-3 py-3 xl:table-cell">
           <span className="flex min-w-0 items-center gap-2">
             <Avatar name={deal.assigned_to} size="sm" />
             <span className={`block truncate text-sm ${deal.assigned_to ? 'text-a-text' : 'font-medium text-a-st-pending'}`}>{deal.assigned_to || t('crm.deals.owner_none', 'Nobody yet')}</span>
           </span>
         </td>
       )}
+      <td className="py-2 pr-3">
+        <span className="flex items-center justify-end">
+          <ActionMenu label={t('crm.deals.menu_named', 'More for the deal with {{name}}', { name })} items={actions.items(deal)} />
+        </span>
+      </td>
     </tr>
   )
 }
 
-function PhoneCard({ deal, name, onPay, step, href }: RowProps) {
-  const { i18n } = useTranslation()
+function PhoneCard({ deal, name, step, actions, onAsk, href }: RowProps) {
+  const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
+  const value = amount(deal.total_value)
   return (
-    <li className={`space-y-2 px-4 py-3 ${step.busy(deal.id) ? 'opacity-60' : ''}`}>
+    <li className={`space-y-2 px-4 py-3 ${step.busy(deal.id) || actions.busy(deal.id) ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <Link to={href(deal.id)} className="block truncate text-sm font-medium text-a-text hover:underline">{name}</Link>
-          <p className="truncate text-xs text-a-text-2">{[deal.guest?.company, dealItem(deal)].filter(Boolean).join(' · ')}</p>
+          <Who deal={deal} name={name} href={href} />
+          {dealItem(deal) && <p className="mt-0.5 truncate pl-12 text-xs text-a-text-2">{dealItem(deal)}</p>}
         </div>
-        <span className="shrink-0 text-right text-sm font-medium tabular-nums text-a-text">
-          {money(amount(deal.total_value), deal.value_currency ?? boot.venue.currency, lang)}
-          <Owed deal={deal} />
-        </span>
+        {value !== null && (
+          <span className="shrink-0 pt-0.5 text-right text-sm font-medium tabular-nums text-a-text">
+            {money(value, deal.value_currency ?? boot.venue.currency, lang)}
+            <Owed deal={deal} />
+          </span>
+        )}
+        <ActionMenu label={t('crm.deals.menu_named', 'More for the deal with {{name}}', { name })} items={actions.items(deal)} />
       </div>
       <div className="flex items-start gap-3">
-        <PayPill deal={deal} name={name} onPay={onPay} />
-        <DealStep deal={deal} name={name} step={step} />
+        <PayPill deal={deal} name={name} onPay={() => onAsk({ kind: 'pay', deal })} />
+        <DealStep deal={deal} name={name} step={step} onCancel={() => onAsk({ kind: 'cancel', deal })} />
       </div>
-      <NextStep deal={deal} lang={lang} />
+      <NextCell lead={deal} today={boot.venue.today} lang={lang} onAdd={() => onAsk({ kind: 'task', deal })} />
     </li>
   )
 }

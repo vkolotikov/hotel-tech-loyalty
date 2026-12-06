@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BriefcaseBusiness, CheckCircle2, Columns3, CreditCard, Filter, PackageCheck, Plus, Sparkles, Trophy } from 'lucide-react'
+import { Archive, BriefcaseBusiness, CheckCircle2, Columns3, CreditCard, Filter, PackageCheck, Plus, Sparkles, Trophy, type LucideIcon } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Field } from '../../workspace/ui/Field'
 import { useBoot } from '../CrmProvider'
@@ -29,11 +29,13 @@ import { useColumnSwitch, useCrmSettings, useLeadSettings } from '../leads/leadD
 import { ownerOptions, type ExportFormat } from '../leads/leadLogic'
 import { dealFigures } from '../leads/recordLogic'
 import { ExportMenu, SortMenu, ToolPopover } from '../leads/toolbarParts'
-import { DealList } from './DealList'
+import { TaskForm } from '../tasks/TaskForm'
+import { CancelDealDialog } from './CancelDeal'
+import { DealList, type DealAsk } from './DealList'
 import { PaymentDialog } from './PaymentDialog'
 import {
-  DEAL_COLUMNS, DEAL_FILTERS, DEAL_SORTS, dealColumns, dealFilterCount, dealsExportQuery, dealsQuery, filterCount, PAYMENTS,
-  readDealView, withDealView, writeDealView, type DealKpis, type DealRow, type DealView,
+  DEAL_COLUMNS, DEAL_SORTS, dealColumns, dealFilterCount, dealsExportQuery, dealsQuery, filterCount, PAYMENTS,
+  readDealView, scopeOf, scopePills, withDealView, writeDealView, type DealKpis, type DealRow, type DealScope, type DealView,
 } from './dealLogic'
 import { dealColumnLabel, dealFilterLabel, dealSortLabel, fulfilmentLabel, paymentLabel } from './dealWords'
 import type { Paginated } from '../leads/leadTypes'
@@ -41,7 +43,12 @@ import type { Paginated } from '../leads/leadTypes'
 const BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-a-accent'
 
 /**
- * Deals (round 2, the main platform's Deals & fulfilment; round 5, owner 2026-11-12: "minimize copy, more icons …
+ * Deals. Owner 2026-12-06 ("modernize … similar like leads list and details view … add task option … when deal canceled
+ * or finished, dont show it in main screen"): the page opens on the active deals; what is over (completed, cancelled,
+ * or the lead marked lost after its win) is the Closed view, one press away with its count; every row has the leads
+ * list's "…" menu, a task is added from it and from the next step's cell, and a deal is cancelled with its reason.
+ *
+ * Before that (round 2, the main platform's Deals & fulfilment; round 5, owner 2026-11-12: "minimize copy, more icons …
  * popups"): the won leads, each walked through its steps — awaiting payment, preparation, review, in progress, ready,
  * completed (`PATCH deals/{id}/stage`) — and its payment (`PATCH deals/{id}/payment`, what is still owed); at most four
  * figures, only those that hold something (`deals/kpis`); step pills with the server's counts; a search, Filters for
@@ -62,7 +69,7 @@ export function DealsPage() {
   const lists = useLeadSettings()
   const team = useTeam()
   const columns = dealColumns(settings.data)
-  const [paying, setPaying] = useState<DealRow | null>(null)
+  const [ask, setAsk] = useState<DealAsk | null>(null)
   const [exporting, setExporting] = useState(false)
 
   const set = (patch: Partial<DealView>) => setSp(writeDealView(withDealView(view, patch), sp), { replace: true })
@@ -88,7 +95,8 @@ export function DealsPage() {
   // The panel's previous and next walk the deals as the list shows them.
   useRecordList('lead', rows.map(row => row.id))
   const owners = ownerOptions(boot.staff.name, lists.owners, team.data ?? [], view.owner || null)
-  const filtered = view.filter !== 'all' || dealFilterCount(view) > 0
+  const scope = scopeOf(view.filter)
+  const filtered = (view.filter !== 'active' && view.filter !== 'closed') || dealFilterCount(view) > 0
   const panelCount = [view.payment, view.owner].filter(Boolean).length
   const fig = (valuation?: OpenLeadValue) => {
     if (!valuation?.groups.length) return undefined
@@ -96,6 +104,7 @@ export function DealsPage() {
     const amount = valuation.amount === null ? '' : reportingValue(valuation, lang)
     return [amount && t('crm.deals.deal_value', 'Deal value {{amount}}', { amount }), excluded > 0 && t('crm.deals.excluded', '{{count}} excluded', { count: excluded })].filter(Boolean).join(' · ')
   }
+  const dealName = (deal: DealRow) => deal.guest?.full_name || deal.guest?.email || t('crm.common.no_name', 'No name')
   const k = kpis.data
   const shown = dealFigures(k)
   const filtersLabel = t('crm.deals.filters', 'Filters')
@@ -161,11 +170,11 @@ export function DealsPage() {
         </div>
       </Toolbar>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ScopeSwitch value={scope} active={k?.total} closed={k?.closed?.count} onChange={next => set({ filter: next })} />
         <div className="min-w-0 flex-1">
           <Tabs compact label={t('crm.deals.which', 'Which deals')} value={view.filter} onChange={filter => set({ filter })}
-            items={DEAL_FILTERS.filter(key => !['active', 'unpaid', 'completed_month'].includes(key) || key === view.filter)
-              .map(key => ({ key, label: dealFilterLabel(t, key), count: filterCount(key, k) }))} />
+            items={scopePills(scope, view.filter).map(key => ({ key, label: dealFilterLabel(t, key), count: key === scope ? undefined : filterCount(key, k) }))} />
         </div>
         {deals.data && rows.length > 0 && (
           <span className="shrink-0 text-xs text-a-text-2" aria-live="polite">
@@ -177,15 +186,41 @@ export function DealsPage() {
       <Card padded={false}>
         <QueryState loading={deals.isLoading} error={deals.error} onRetry={() => { void deals.refetch() }}>
           {rows.length === 0 ? (
-            <EmptyState icon={Trophy} title={filtered ? t('crm.deals.none', 'No deal here') : t('crm.deals.empty', 'No won deals yet')}
-              line={filtered ? undefined : t('crm.deals.empty_line_short', 'A lead marked won shows here.')}
-              action={filtered ? <Button variant="secondary" onClick={() => { setQ(''); setSp(writeDealView({ ...view, filter: 'all', q: '', payment: '', owner: '', page: 1 }, sp), { replace: true }) }}>{t('crm.deals.show_all', 'Show every deal')}</Button> : undefined} />
-          ) : <DealList deals={rows} columns={columns} onPay={setPaying} />}
+            <EmptyState icon={scope === 'closed' ? Archive : Trophy}
+              title={filtered ? t('crm.deals.none', 'No deal here') : scope === 'closed' ? t('crm.deals.empty_closed', 'Nothing closed yet') : t('crm.deals.empty_active', 'No active deals')}
+              line={filtered ? undefined : scope === 'closed' ? t('crm.deals.empty_closed_line', 'Completed and cancelled deals show here.') : t('crm.deals.empty_line_short', 'A lead marked won shows here.')}
+              action={filtered ? <Button variant="secondary" onClick={() => { setQ(''); setSp(writeDealView({ ...view, filter: scope, q: '', payment: '', owner: '', page: 1 }, sp), { replace: true }) }}>{scope === 'closed' ? t('crm.deals.show_closed', 'Show every closed deal') : t('crm.deals.show_active', 'Show every active deal')}</Button> : undefined} />
+          ) : <DealList deals={rows} columns={columns} onAsk={setAsk} />}
         </QueryState>
       </Card>
       {deals.data && <Pager page={deals.data.current_page} last={deals.data.last_page} total={deals.data.total} onPage={page => set({ page })} />}
-      {paying && <PaymentDialog deal={paying} onClose={() => setPaying(null)} />}
+      {ask?.kind === 'pay' && <PaymentDialog deal={ask.deal} onClose={() => setAsk(null)} />}
+      {ask?.kind === 'cancel' && <CancelDealDialog dealId={ask.deal.id} name={dealName(ask.deal)} onClose={() => setAsk(null)} />}
+      {ask?.kind === 'task' && <TaskForm task={null} inquiryId={ask.deal.id} leadName={dealName(ask.deal)} onClose={() => setAsk(null)} />}
     </Page>
+  )
+}
+
+/** Active or Closed: the page's two views, each with its count from `deals/kpis` (none from an older server). */
+function ScopeSwitch({ value, active, closed, onChange }: { value: DealScope; active?: number; closed?: number; onChange: (scope: DealScope) => void }) {
+  const { t, i18n } = useTranslation()
+  const items: { key: DealScope; label: string; icon: LucideIcon; count?: number }[] = [
+    { key: 'active', label: t('crm.deals.scope_active', 'Active'), icon: BriefcaseBusiness, count: active },
+    { key: 'closed', label: t('crm.deals.scope_closed', 'Closed'), icon: Archive, count: closed },
+  ]
+  return (
+    <div role="group" aria-label={t('crm.deals.scope', 'Active or closed deals')} className="inline-flex shrink-0 rounded-full border border-a-border bg-a-surface-2/60 p-0.5">
+      {items.map(({ key, label, icon: Icon, count: n }) => {
+        const on = key === value
+        return (
+          <button key={key} type="button" aria-pressed={on} onClick={() => { if (!on) onChange(key) }}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-a-accent ${on ? 'bg-a-surface text-a-text shadow-a-sm' : 'text-a-text-2 hover:text-a-text'}`}>
+            <Icon size={15} aria-hidden className={on ? 'text-a-accent-text' : undefined} />{label}
+            {n !== undefined && <span className={`rounded-full px-1.5 text-xs tabular-nums leading-5 ${on ? 'bg-a-accent/12 text-a-accent-text' : 'bg-a-surface-2 text-a-text-2'}`}>{count(n, i18n.language)}</span>}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

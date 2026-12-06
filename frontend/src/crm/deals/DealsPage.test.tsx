@@ -55,9 +55,47 @@ function render(at: string, seed: (qc: QueryClient) => void) {
 }
 
 describe('Deals', () => {
+  it('opens on the active deals, with Closed one press away; a row adds a task and has its menu (owner 2026-12-06)', () => {
+    const html = render('/crm/deals', qc => {
+      qc.setQueryData(['crm', 'deals', 'kpis'], { total: 4, closed: { count: 6 }, cancelled: { count: 2 }, awaiting_payment: fig(1, 100), design_needed: fig(0, 0), in_production: fig(0, 0), ready_to_ship: fig(0, 0), completed_month: fig(0, 0) })
+      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('active', 1, 'due_date', { q: '', payment: '', owner: '' })], {
+        data: [{ ...lead(5, 'Ada Lovelace', '900'), fulfillment_stage: 'design_needed', payment_status: null, paid_amount: null }],
+        current_page: 1, last_page: 1, total: 1,
+      })
+    })
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Active<span[^>]*>4<\/span>/)
+    expect(html).toMatch(/aria-pressed="false"[^>]*>.*?Closed<span[^>]*>6<\/span>/)
+    expect(html).toContain('All active')
+    // The active view's pills are the working steps; nothing closed is among them.
+    expect(html).not.toContain('>Cancelled<')
+    expect(html).toContain('aria-label="More for the deal with Ada Lovelace"')
+    expect(html).toContain('>Add a task<')
+  })
+
+  it('lists the closed deals apart, each saying how it ended, a cancelled one without its progress', () => {
+    const html = render('/crm/deals?filter=closed', qc => {
+      qc.setQueryData(['crm', 'deals', 'kpis'], { total: 4, closed: { count: 2 }, cancelled: { count: 1 }, completed: fig(1, 0), awaiting_payment: fig(0, 0), design_needed: fig(0, 0), in_production: fig(0, 0), ready_to_ship: fig(0, 0), completed_month: fig(0, 0) })
+      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('closed', 1, 'due_date', { q: '', payment: '', owner: '' })], {
+        data: [
+          { ...lead(6, 'Charles Babbage', '400'), fulfillment_stage: 'cancelled', payment_status: null, paid_amount: null },
+          { ...lead(7, 'Mary Somerville', '700'), fulfillment_stage: 'completed', payment_status: 'paid', paid_amount: '700' },
+          { ...lead(8, 'Grace Hopper', '300', { status: 'Lost' }), fulfillment_stage: 'in_production', payment_status: null, paid_amount: null },
+        ],
+        current_page: 1, last_page: 1, total: 3,
+      })
+    })
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Closed/)
+    for (const text of ['All closed', 'The step of Charles Babbage: Cancelled', 'The step of Mary Somerville: Completed', 'Lead lost']) expect(html).toContain(text)
+    // A cancelled deal's value is struck through and draws no progress bar; the completed one has its five of five.
+    expect(html).toContain('line-through')
+    expect(html).toContain('5 of 5 steps done')
+    // (Each row is drawn twice: the wide table and the phone's card.)
+    expect(html.match(/steps done/g)).toHaveLength(2)
+  })
+
   it('shows the won deals with their step in one compact control and their payment; a deal opens on its Deal tab', () => {
     const html = render('/crm/deals', qc => {
-      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('all', 1, 'due_date', { q: '', payment: '', owner: '' })], {
+      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('active', 1, 'due_date', { q: '', payment: '', owner: '' })], {
         data: [{ ...lead(5, 'Ada Lovelace', '900'), fulfillment_stage: 'in_production', payment_status: 'partial', paid_amount: '300' }],
         current_page: 1, last_page: 1, total: 1,
       })
@@ -71,7 +109,8 @@ describe('Deals', () => {
     expect(html).toContain('href="/crm/deals?lead=5&amp;rtab=deal"')
     expect(html).not.toContain('Show more about')
     expect(html).toContain('<option value="design_sent">Review</option>')
-    expect(html).toContain('<option value="completed">Completed</option>')
+    // Owner 2026-12-06: a finished deal is not among the active view's pills.
+    expect(html).not.toContain('<option value="completed">')
   })
 
   it('shows at most four figures that hold something, the step pills with exact counts and the toolbar\'s tools', () => {
@@ -84,21 +123,21 @@ describe('Deals', () => {
     expect(html).toMatch(/Preparation<span[^>]*>2<\/span>/)
     for (const tool of ['aria-label="Filters"', 'aria-label="Export"', 'aria-label="Columns"', 'Sort: Next step soonest']) expect(html).toContain(tool)
     expect(html).toContain('No deal here')
-    expect(html).toContain('Show every deal')
+    expect(html).toContain('Show every active deal')
   })
 
   it('shows no row of zeros first', () => {
     const html = render('/crm/deals', qc => {
       qc.setQueryData(['crm', 'deals', 'kpis'], { total: 0, awaiting_payment: fig(0, 0), design_needed: fig(0, 0), in_production: fig(0, 0), ready_to_ship: fig(0, 0), completed_month: fig(0, 0) })
-      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('all', 1, 'due_date', { q: '', payment: '', owner: '' })], { data: [], current_page: 1, last_page: 1, total: 0 })
+      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('active', 1, 'due_date', { q: '', payment: '', owner: '' })], { data: [], current_page: 1, last_page: 1, total: 0 })
     })
     expect(html).not.toContain('Deals in progress')
-    expect(html).toContain('No won deals yet')
+    expect(html).toContain('No active deals')
   })
 
   it('adds a deal by hand or from a pasted message, for every staff member (owner 2026-11-08)', () => {
     const html = render('/crm/deals', qc => {
-      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('all', 1, 'due_date', { q: '', payment: '', owner: '' })], { data: [], current_page: 1, last_page: 1, total: 0 })
+      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('active', 1, 'due_date', { q: '', payment: '', owner: '' })], { data: [], current_page: 1, last_page: 1, total: 0 })
     })
     expect(html).toContain('>Add a deal<')
     expect(html).toContain('From a message')
