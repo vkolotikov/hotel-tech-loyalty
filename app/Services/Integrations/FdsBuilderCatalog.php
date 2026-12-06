@@ -19,7 +19,7 @@ final class FdsBuilderCatalog
         $this->check(is_bool($metal['enabled'] ?? null));
 
         return [
-            ...($metal['enabled'] ? $this->metal($metal['pricing']) : []),
+            ...($metal['enabled'] ? $this->metal($metal['pricing'], is_array($metal['service'] ?? null) ? $metal['service'] : []) : []),
             ...$this->plastic($plastic),
             ...$this->dinner($dinner),
             ...$this->pens($parker),
@@ -35,7 +35,12 @@ final class FdsBuilderCatalog
         return $data;
     }
 
-    private function metal(array $price): array
+    /**
+     * @param  array<string, mixed>  $services  the builder's service levels (`standard`, `priority`), each with its
+     *                                           production time in working days: said with the price it belongs to,
+     *                                           so the cheaper service's price is never quoted with the faster one's time
+     */
+    private function metal(array $price, array $services = []): array
     {
         $this->check($price['currency'] === 'gbp');
         $rates = $price['currencies'];
@@ -45,7 +50,7 @@ final class FdsBuilderCatalog
         $out = [];
         foreach (['metal' => 'Metal business cards', 'nfc' => 'NFC metal business cards'] as $type => $name) {
             foreach (['standard', 'priority'] as $service) {
-                $terms = $tax;
+                $terms = $tax.$this->production($service, $services[$service]['production'] ?? null);
                 if ($service === 'priority') {
                     $terms .= ' Confirm priority availability for the selected finish, quantity and destination in the builder.';
                 }
@@ -65,7 +70,11 @@ final class FdsBuilderCatalog
                 $out['metal.'.$type.'.'.$service] = $this->cardTable($name.' · '.ucfirst($service), $lines, $terms, '/v2', [$type, $service]);
             }
         }
-        $out['metal.packaging'] = $this->packaging($price['packaging'], 100, $tax, '/v2', 'Metal and NFC metal');
+        $factors = [];
+        foreach ($rates as $iso => $rate) {
+            $factors[$iso] = $this->units($rate['rate_ppm']) / 1000000;
+        }
+        $out['metal.packaging'] = $this->packaging($price['packaging'], 100, $tax, '/v2', 'Metal and NFC metal', $factors);
         $digital = $price['digital'];
         if ($digital['mode'] === 'subscription') {
             foreach ($digital['plans'] as $key => $plan) {
@@ -110,7 +119,8 @@ final class FdsBuilderCatalog
             }
             $out['classic.'.$type] = $this->cardTable($name.' business cards', $lines, $tax, '/plastic-cards', ['plastic', ...explode('_', $type)]);
         }
-        $out['classic.packaging'] = $this->packaging($price['packaging_prices'], 1, $tax, '/plastic-cards', 'Plastic');
+        $out['classic.packaging'] = $this->packaging($price['packaging_prices'], 1, $tax, '/plastic-cards', 'Plastic',
+            array_map(fn ($rate) => $this->amount($rate['rate']), $rates));
 
         return $out;
     }
@@ -119,8 +129,10 @@ final class FdsBuilderCatalog
     {
         $this->check($lines !== []);
         ksort($lines, SORT_NUMERIC);
+        // A quantity between two listed ones was answered with "no entry for exactly six" and no figure at all (the
+        // final check of 2026-12-06): the two listed quantities around it are the answer, the builder has the exact one.
         $body = 'Net total for the whole run at the listed quantity, before optional packaging or other extras. '.$terms
-            .' Match product, quantity, service and currency exactly. Use the builder for another quantity. A custom shape, through-cut or embossing costs the same: it changes the production time and the minimum quantity, not the price. Access-control cards and custom chips need their own quote. An agreed customer quote takes precedence.';
+            .' Match product, quantity, service and currency exactly. For a quantity between two listed ones, give the listed quantity below it and the one above it with their totals, and the builder link for the exact figure: never work out a price in between. A custom shape, through-cut or embossing costs the same: it changes the production time and the minimum quantity, not the price. Access-control cards and custom chips need their own quote. An agreed customer quote takes precedence.';
         foreach ($lines as $quantity => $values) {
             $body .= "\n".$quantity.' cards — '.$values;
         }
@@ -128,15 +140,36 @@ final class FdsBuilderCatalog
         return $this->item($title, $body, $path, ['cards', 'price', ...$keywords]);
     }
 
-    private function packaging(array $options, int $divisor, string $tax, string $path, string $product): array
+    /**
+     * @param  array<string, float>  $factors  the builder's own rate for each of its currencies, GBP being 1: a boxed
+     *                                          order in euros or dollars had no packaging price to state at all
+     */
+    private function packaging(array $options, int $divisor, string $tax, string $path, string $product, array $factors = ['gbp' => 1.0]): array
     {
-        $this->check(array_key_exists('none', $options));
-        $lines = ['Packaging charge per card in GBP, added to the physical card order. '.$tax.' Use checkout for the converted packaging line.'];
+        $this->check(array_key_exists('none', $options) && ($factors['gbp'] ?? null) == 1);
+        $lines = ['Packaging charge per card, added to the physical card order. '.$tax
+            .' The packaging line of an order is the charge per card times the number of cards; in a currency other than GBP the checkout rounds that line up to the whole unit.'];
         foreach ($options as $key => $price) {
-            $lines[] = ucfirst($key).' — '.$this->money('gbp', $this->amount($price) / $divisor).' per card.';
+            $amounts = [];
+            foreach ($factors as $iso => $factor) {
+                $this->check($factor > 0);
+                $amounts[] = $this->money($iso, round($this->amount($price) / $divisor * $factor, 2));
+            }
+            $lines[] = ucfirst($key).' — '.implode(' / ', $amounts).' per card.';
         }
 
         return $this->item($product.' card packaging', implode("\n", $lines), $path, ['packaging', 'box', 'holder', strtolower($product)]);
+    }
+
+    /** " Standard service: production usually takes 5–7 working days …", or nothing when the builder names no time for it. */
+    private function production(string $service, mixed $days): string
+    {
+        if (! is_array($days) || count($days) !== 2 || ! is_int($days[0]) || ! is_int($days[1]) || $days[0] < 1 || $days[1] < $days[0]) {
+            return '';
+        }
+        $time = $days[0] === $days[1] ? $days[0].' working '.($days[0] === 1 ? 'day' : 'days') : $days[0].'–'.$days[1].' working days';
+
+        return ' '.ucfirst($service).' service: production usually takes '.$time.' once the proof is approved and the order is paid, on card bases we hold in stock; courier transit comes after it. This price and this production time belong together: a faster service has its own price list.';
     }
 
     private function dinner(array $config): array

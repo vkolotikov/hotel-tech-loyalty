@@ -358,7 +358,10 @@ class KnowledgeControlsTest extends TestCase
         // Five at most, the highest priorities first, after what the search found; nothing of another market, channel or time.
         $this->assertSame(['Handling', 'Payment', 'Delivery', 'Defects', 'Quotation'], $pinned->pluck('question')->all());
         $this->assertSame('Production time', $answers->first()['question']);
-        $this->assertSame(1200, mb_strlen($pinned->firstWhere('question', 'Quotation')['answer']));
+        // Cut to the pinned length on a whole sentence (TextRoom): thirty-six sentences of thirty-three characters fit in 1,200.
+        $quotation = $pinned->firstWhere('question', 'Quotation')['answer'];
+        $this->assertSame(36 * 33 - 1, mb_strlen($quotation));
+        $this->assertStringEndsWith('A quotation holds for two weeks.', $quotation);
         $this->assertSame(['faq-'], $pinned->pluck('id')->map(fn ($id) => substr($id, 0, 4))->unique()->values()->all());
         // To a UK enquiry the UK answer is pinned too, first by its priority.
         $this->assertSame(['UK VAT', 'Handling', 'Payment', 'Delivery', 'Defects'],

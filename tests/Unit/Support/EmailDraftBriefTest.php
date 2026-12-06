@@ -86,6 +86,87 @@ final class EmailDraftBriefTest extends TestCase
         self::assertSame('unknown', EmailDraftBrief::state([], [], null, $now)['next_message_owed_by']);
     }
 
+    /** The final check of 2026-12-06: a second answer was drafted to a message we had answered, with another price. */
+    public function test_a_message_we_answered_where_it_was_written_is_already_answered(): void
+    {
+        $now = strtotime(self::NOW);
+        $mail = fn (string $from, string $at, string $subject) => ['from' => $from, 'at' => $at, 'channel' => 'email', 'subject' => $subject, 'body' => 'x'];
+        $asked = $mail('customer', '2026-11-25T11:00:00Z', 'Price for 100 metal cards');
+        $target = ['channel' => 'email', 'at' => '2026-11-25T11:00:00Z', 'subject' => 'Price for 100 metal cards', 'body' => 'What would 100 cost?'];
+        $reply = $mail('us', '2026-11-26T09:00:00Z', 'RE: Price for 100 metal cards');
+
+        // We answered in their thread and they have not written since: the next message is theirs.
+        $answered = EmailDraftBrief::state([$asked, $reply], [], null, $now, $target);
+        self::assertSame('already_answered', $answered['reply_is']);
+        self::assertSame('customer', $answered['next_message_owed_by']);
+        self::assertSame(['number' => 1, 'due' => true], $answered['follow_up']);
+
+        // A reminder of ours in another thread answers nothing: their question still stands.
+        $reminded = EmailDraftBrief::state([$asked, $mail('us', '2026-11-26T09:00:00Z', 'Your design is waiting')], [], null, $now, $target);
+        self::assertSame('first_answer', $reminded['reply_is']);
+        // They wrote again on another channel after our answer: that is what waits now.
+        $again = EmailDraftBrief::state([$asked, $reply, ['from' => 'customer', 'at' => '2026-11-27T08:00:00Z', 'channel' => 'whatsapp', 'body' => 'And in gold?']],
+            [], null, $now, $target);
+        self::assertSame(['first_answer', 'us'], [$again['reply_is'], $again['next_message_owed_by']]);
+        // An earlier message of ours does not answer a later one of theirs.
+        self::assertSame('continuation', EmailDraftBrief::state([$mail('us', '2026-11-24T09:00:00Z', 'Re: Price for 100 metal cards'), $asked], [], null, $now, $target)['reply_is']);
+        // An email without a subject cannot be told from another thread, and the target's time alone says nothing.
+        $bare = ['channel' => 'email', 'at' => '2026-11-25T11:00:00Z', 'subject' => '', 'body' => 'x'];
+        self::assertSame('first_answer', EmailDraftBrief::state([$mail('customer', '2026-11-25T11:00:00Z', ''), $mail('us', '2026-11-26T09:00:00Z', '')], [], null, $now, $bare)['reply_is']);
+        self::assertSame('first_answer', EmailDraftBrief::state([$asked, $reply], [], null, $now, '2026-11-25T11:00:00Z')['reply_is']);
+        // WhatsApp has no threads: a later message of ours there answers, and an email of ours does not.
+        $chat = fn (string $from, string $at) => ['from' => $from, 'at' => $at, 'channel' => 'whatsapp', 'body' => 'x'];
+        $onWhatsApp = ['channel' => 'whatsapp', 'at' => '2026-11-25T11:00:00Z', 'body' => 'x'];
+        self::assertSame('already_answered', EmailDraftBrief::state([$chat('customer', '2026-11-25T11:00:00Z'), $chat('us', '2026-11-25T12:00:00Z')], [], null, $now, $onWhatsApp)['reply_is']);
+        self::assertSame('first_answer', EmailDraftBrief::state([$chat('customer', '2026-11-25T11:00:00Z'), $reply], [], null, $now, $onWhatsApp)['reply_is']);
+
+        // The brief hands state() the message to answer as the correspondence found it, and the lead's source.
+        $emails = [
+            ['direction' => 'to_customer', 'subject' => 'RE: Price for 100 metal cards', 'sent_at' => '2026-11-26T09:00:00Z', 'body' => 'EUR 420 for 100.'],
+            ['direction' => 'from_customer', 'subject' => 'Price for 100 metal cards', 'sent_at' => '2026-11-25T11:00:00Z', 'body' => 'What would 100 cost?'],
+        ];
+        $brief = EmailDraftBrief::from(['lead' => ['source' => 'Website', 'received_at' => '2026-11-25T10:00:00Z'],
+            'conversation' => ['recent_matched_emails' => $emails, 'reply_target' => $target]], $now);
+        self::assertSame('already_answered', $brief['conversation']['state']['reply_is']);
+        $written = EmailDraftBrief::from(['lead' => ['source' => 'Email', 'received_at' => '2026-11-27T10:00:00Z'],
+            'conversation' => ['recent_matched_emails' => [$emails[0]], 'reply_target' => null]], $now);
+        self::assertSame(['already_answered', 'customer'], [$written['conversation']['state']['reply_is'], $written['conversation']['state']['next_message_owed_by']]);
+    }
+
+    /** A lead written up from the mailbox after we had answered: its own date was read as the customer's newest message. */
+    public function test_a_lead_written_up_after_we_answered_does_not_count_its_own_date_as_the_customers_message(): void
+    {
+        $now = strtotime(self::NOW);
+        $intro = ['from' => 'unknown', 'at' => '2026-11-27T09:21:00Z', 'channel' => 'email', 'subject' => 'Introduction', 'body' => 'Meet our client.'];
+        $ours = ['from' => 'us', 'at' => '2026-11-27T09:49:00Z', 'channel' => 'email', 'subject' => 'Re: Introduction', 'body' => 'How many cards?'];
+
+        // Somebody introduced the customer, we answered, and the lead was written up nine hours later.
+        $state = EmailDraftBrief::state([$intro, $ours], [], '2026-11-27T18:16:00Z', $now, null, 3, 'email');
+        self::assertSame('customer', $state['next_message_owed_by']);
+        self::assertSame('already_answered', $state['reply_is']);
+        self::assertSame(['number' => 1, 'due' => true], $state['follow_up']);
+        self::assertArrayNotHasKey('customer_waiting_days', $state);
+        self::assertSame(3, $state['enquiry_received_days_ago']);
+
+        // A form, the chat or a call: the record is the customer's own act, so it waits for an answer whatever we sent before.
+        $form = EmailDraftBrief::state([$intro, $ours], [], '2026-11-27T18:16:00Z', $now, null, 3, null);
+        self::assertSame(['us', 3], [$form['next_message_owed_by'], $form['customer_waiting_days']]);
+        // Our message on another channel than the one the lead was written up from says nothing about that enquiry.
+        self::assertSame('us', EmailDraftBrief::state([$intro, $ours], [], '2026-11-27T18:16:00Z', $now, null, 3, 'whatsapp')['next_message_owed_by']);
+        // We answered after the record was made: the record's time is the enquiry's, as it always was.
+        $later = EmailDraftBrief::state([$ours], [], '2026-11-26T08:00:00Z', $now, null, 3, 'email');
+        self::assertSame(['customer', 'continuation'], [$later['next_message_owed_by'], $later['reply_is']]);
+        // A message of the customer's is captured: it says when they wrote, and the record's time is not asked.
+        $captured = EmailDraftBrief::state([['from' => 'customer', 'at' => '2026-11-27T09:00:00Z', 'channel' => 'email', 'subject' => 'Introduction', 'body' => 'Hello'], $ours],
+            [], '2026-11-27T18:16:00Z', $now, null, 3, 'email');
+        self::assertSame(['customer', 4], [$captured['next_message_owed_by'], $captured['days_since_customer_last_wrote']]);
+
+        self::assertSame(['email', 'email', 'email', 'whatsapp', 'whatsapp'], array_map(EmailDraftBrief::recordedFrom(...), ['Email', ' e-mail ', 'EMAIL', 'WhatsApp', 'whats app']));
+        foreach (['Website', 'chatbot', 'fds_card_builder', 'website_form · example.com', 'Phone', 'Email campaign', '', null, 7] as $source) {
+            self::assertNull(EmailDraftBrief::recordedFrom($source));
+        }
+    }
+
     public function test_the_brief_separates_style_from_facts_and_keeps_what_the_price_check_reads(): void
     {
         $input = [
@@ -180,6 +261,12 @@ final class EmailDraftBriefTest extends TestCase
             'conversation.state.reply_is is continuation', 'Never tell the customer to hold, delay or stop a payment',
             'never as a list in the email', 'Nothing that earlier messages already settled.',
             'For a reply or a proposal, if already substantively answered and the buyer owes the next move, wait',
+            // The final check of 2026-12-06: the price list of the enquiry's product is named as what it is, a quantity
+            // between two listed ones gets its neighbours, a price keeps its own lead time, and a correction of our
+            // earlier words is the colleague's.
+            'price_list_for_this_enquiry', 'A quantity between two listed ones is not a listed quantity',
+            'never pair one service\'s price with another service\'s time', 'A correction of what we told them is the colleague\'s decision',
+            'reply_is is continuation or already_answered',
         ] as $rule) {
             self::assertStringContainsString($rule, $instructions);
         }
@@ -190,6 +277,10 @@ final class EmailDraftBriefTest extends TestCase
         // A follow-up a person asked for is written; a reply nobody needs is not (KinForge, audit 2026-12-01).
         self::assertStringContainsString('never by itself a reason to wait', EmailDraftPrompt::task('follow_up'));
         self::assertStringContainsString('lead.original_enquiry', EmailDraftPrompt::task('reply'));
+        // A message we already answered gets no second answer, and a buyer who paid is not asked whether to go on.
+        self::assertStringContainsString('reply_is is already_answered', EmailDraftPrompt::task('reply'));
+        self::assertStringContainsString('A buyer who has ordered or paid', EmailDraftPrompt::task('follow_up'));
+        self::assertStringNotContainsString('already_answered', EmailDraftPrompt::task('follow_up').EmailDraftPrompt::task('proposal'));
         $this->expectException(\InvalidArgumentException::class);
         EmailDraftPrompt::task('brief');
     }

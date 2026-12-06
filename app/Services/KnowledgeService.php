@@ -9,9 +9,13 @@ use App\Models\KnowledgeItem;
 use App\Models\Organization;
 use App\Scopes\BrandScope;
 use App\Services\Appointments\VenueClock;
+use App\Services\Crm\EmailPriceCheck;
+use App\Services\Crm\EmailQuestionPlan;
+use App\Services\Crm\PriceLists;
 use App\Services\Crm\SalesProfile;
 use App\Services\Crm\SalesQuestionSearch;
 use App\Services\Integrations\FdsBuilderKnowledge;
+use App\Support\TextRoom;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -395,11 +399,69 @@ class KnowledgeService
                 continue;
             }
             $knowledge['answers'][] = ['id' => 'faq-'.$item->id, 'kind' => 'pinned_brand_answer',
-                'question' => mb_substr((string) $item->question, 0, 500), 'answer' => mb_substr((string) $item->answer, 0, self::PINNED_LENGTH),
+                'question' => mb_substr((string) $item->question, 0, 500), 'answer' => TextRoom::fit((string) $item->answer, self::PINNED_LENGTH),
                 'updated' => $item->source_checked_at ?? $item->updated_at?->toDateString()];
             if (++$added === self::PINNED) {
                 break;
             }
+        }
+
+        return $knowledge;
+    }
+
+    /** An answer is a price list when it states at least this many amounts; how much of one is handed over, and of all. */
+    private const PRICE_LIST_AMOUNTS = 3;
+
+    private const PRICE_LIST_LENGTH = 4000;
+
+    private const PRICE_LISTS_LENGTH = 10000;
+
+    /**
+     * The brand's price lists for what the enquiry is about (PriceLists::about), added to what a search found for
+     * an email draft. A search answers what the newest message asks, and a message that continues a conversation
+     * names no product: a draft for 1,000 metal cards in boxes was handed the digital-profile prices and stated
+     * none (the final check of 2026-12-06). Usable for the enquiry's market by the same rule as every answer, none
+     * the search already returned, and they are current answers like any other: the price check reads them as it
+     * reads the rest. A reseller's enquiry is not handed the retail lists (SalesQuestionSearch keeps them from it),
+     * and an answer about the reseller programme is no list for anyone else. A list is handed over in whole lines
+     * (TextRoom): where the search returned the same list cut to the room it had left, the whole one takes its place.
+     *
+     * @param array<string, mixed> $knowledge what a search returned (forSales, forSalesQuestions): its `answers` grow
+     * @param string $about what the enquiry is about: what its form recorded, the customer's own words, the lead's notes
+     * @return array<string, mixed>
+     */
+    public function withPriceLists(array $knowledge, Brand $brand, string $about, ?string $market = null): array
+    {
+        if (($knowledge['plan']['partner_purchase'] ?? false) || EmailQuestionPlan::partner($about)) {
+            return $knowledge;
+        }
+        $use = $this->usable((int) $brand->organization_id, $brand, KnowledgeItem::USE_EMAIL, $market);
+        $lists = [];
+        foreach ($this->salesItems($use['sure'], $brand, $about)->orderBy('id')->cursor() as $item) {
+            $marks = $item->question.' '.implode(' ', $item->keywords ?? []);
+            if (count(EmailPriceCheck::amountsIn((string) $item->answer, '', true)) >= self::PRICE_LIST_AMOUNTS
+                && ! SalesQuestionSearch::forProgramme($marks, (string) $item->question)) {
+                $lists[$item->id] = ['marks' => $marks, 'item' => $item];
+            }
+        }
+        $have = array_flip(array_column($knowledge['answers'], 'id'));
+        $remaining = self::PRICE_LISTS_LENGTH;
+        foreach (PriceLists::about(array_map(fn ($list) => $list['marks'], $lists), $about) as $id) {
+            $item = $lists[$id]['item'];
+            $answer = TextRoom::fit((string) $item->answer, min(self::PRICE_LIST_LENGTH, $remaining));
+            $found = $have['faq-'.$id] ?? null;
+            if ($answer === '' || ($found !== null && mb_strlen((string) $knowledge['answers'][$found]['answer']) >= mb_strlen($answer))) {
+                continue;
+            }
+            $remaining -= mb_strlen($answer);
+            if ($found !== null) {
+                $knowledge['answers'][$found]['answer'] = $answer;
+
+                continue;
+            }
+            $knowledge['answers'][] = ['id' => 'faq-'.$id, 'kind' => 'price_list_for_this_enquiry',
+                'question' => mb_substr((string) $item->question, 0, 500), 'answer' => $answer,
+                'updated' => $item->source_checked_at ?? $item->updated_at?->toDateString()];
         }
 
         return $knowledge;
@@ -477,7 +539,7 @@ class KnowledgeService
         foreach ($items->take(12) as $item) {
             // One that names markets says so after its title, added once the title is cut: a long title never loses it.
             $question = KnowledgeItem::labelled(mb_substr((string) $item->question, 0, 500), $use['markets'][$item->id] ?? []);
-            $answer = mb_substr((string) $item->answer, 0, 4500);
+            $answer = TextRoom::fit((string) $item->answer, 4500);
             $length = mb_strlen($question) + mb_strlen($answer);
             if ($remaining < 1) {
                 break;

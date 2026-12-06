@@ -2,6 +2,7 @@
 
 namespace App\Services\Crm;
 
+use App\Services\Integrations\CrmMail;
 use Illuminate\Support\Arr;
 
 /**
@@ -103,8 +104,8 @@ final class EmailDraftBrief
                     'whatsapp_history' => $conversation['whatsapp_capture_state'] ?? null]),
                 ...array_diff_key($conversation, array_flip([...self::DROPPED, 'reply_target', 'latest_customer_update'])),
                 'timeline' => $timeline,
-                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now, $target['at'] ?? null,
-                    (int) ($settings['follow_up_after_days'] ?? self::FOLLOW_UP_AFTER_DAYS)),
+                'state' => self::state($timeline, $conversation['verified_latest'] ?? [], $input['lead']['received_at'] ?? null, $now, $target,
+                    (int) ($settings['follow_up_after_days'] ?? self::FOLLOW_UP_AFTER_DAYS), self::recordedFrom($input['lead']['source'] ?? null)),
                 'latest_customer_update' => $conversation['latest_customer_update'] ?? null,
                 'reply_target' => $target,
             ],
@@ -204,12 +205,48 @@ final class EmailDraftBrief
     }
 
     /**
+     * The channel a lead was written up from, where its source says so. Such a record is made when somebody got to
+     * it, which may be after we answered: its time is no message of the customer's. A form, the website chat and an
+     * intake are the customer's own act (their sources say so), and a call or a visit leaves nothing captured to
+     * compare with, so for all of those the answer is null and the record's time stands for their enquiry.
+     */
+    public static function recordedFrom(mixed $source): ?string
+    {
+        $source = is_string($source) ? mb_strtolower(trim($source)) : '';
+
+        return match (true) {
+            preg_match('/^e-?mail$/u', $source) === 1 => 'email',
+            preg_match('/^whats\s?app$/u', $source) === 1 => 'whatsapp',
+            default => null,
+        };
+    }
+
+    /**
+     * Whether we wrote to the customer after the message to answer, where it was written: later on its channel
+     * and, for an email, in its own thread, as CustomerCorrespondence::toAnswer reads an answer. A reminder of ours
+     * in another thread answers nothing.
+     */
+    private static function answered(array $timeline, array $target, int $asked): bool
+    {
+        $channel = match ($target['channel'] ?? '') { 'email' => 'email', 'whatsapp' => 'whatsapp', 'chat' => 'website_chat', default => null };
+        $thread = CrmMail::threadSubject($target);
+        if ($channel === null || $asked === 0 || ($channel === 'email' && $thread === '')) {
+            return false;
+        }
+
+        return array_any($timeline, fn (array $row) => $row['from'] === 'us' && ($row['channel'] ?? '') === $channel
+            && (strtotime((string) ($row['at'] ?? '')) ?: 0) > $asked && ($channel !== 'email' || CrmMail::threadSubject($row) === $thread));
+    }
+
+    /**
      * Who owes the next message, and for how long. Counted from captured records only: a message sent
      * outside the CRM's channels is not seen, which the writer is told. $followUpAfterDays is how old our last
      * message has to be before a follow-up is due: the brand's own setting, three days where it set none.
+     * $target is the message to answer (CustomerCorrespondence) or, as before, only its time; $recordedFrom the
+     * channel the lead was written up from (recordedFrom()).
      */
-    public static function state(array $timeline, array $verified, ?string $received, int $now, ?string $target = null,
-        int $followUpAfterDays = self::FOLLOW_UP_AFTER_DAYS): array
+    public static function state(array $timeline, array $verified, ?string $received, int $now, array|string|null $target = null,
+        int $followUpAfterDays = self::FOLLOW_UP_AFTER_DAYS, ?string $recordedFrom = null): array
     {
         $last = ['customer' => 0, 'us' => 0];
         $times = [];
@@ -232,7 +269,13 @@ final class EmailDraftBrief
         $hasCustomer = array_any($timeline, fn ($row) => $row['from'] === 'customer');
         $hasUs = array_any($timeline, fn ($row) => $row['from'] === 'us') || $last['us'] > 0;
         $enquiry = strtotime((string) $received) ?: 0;
-        $theirs = $last['customer'] ?: ($hasCustomer ? 0 : $enquiry);
+        // A lead written up from a conversation we had already answered in: no message of the customer's is captured
+        // (somebody introduced them, or they wrote from another address) and one of ours on that channel is older
+        // than the record. Their enquiry is what ours answered, so it came first, whenever the record was made:
+        // counted from the record's time, a follow-up three days after our answer was "a reply we still owe".
+        $answeredFirst = ! $hasCustomer && $recordedFrom !== null && $enquiry > 0 && array_any($timeline, fn (array $row) => $row['from'] === 'us'
+            && ($row['channel'] ?? '') === $recordedFrom && ($at = strtotime((string) ($row['at'] ?? '')) ?: 0) > 0 && $at < $enquiry);
+        $theirs = $last['customer'] ?: ($hasCustomer || $answeredFirst ? 0 : $enquiry);
         $since = count(array_filter($times, fn ($time) => $time[0] === 'us' && $time[1] > $theirs));
         $owed = match (true) {
             $theirs > 0 && $theirs >= $last['us'] => 'us',
@@ -243,11 +286,15 @@ final class EmailDraftBrief
         $days = fn (int $at): ?int => $at > 0 ? max(0, intdiv($now - $at, 86400)) : null;
         // A message to answer after we have already written to this customer continues that conversation:
         // a file sent, a correction, a confirmation. It is not a new enquiry to be quoted from the start.
-        $asked = strtotime((string) $target) ?: 0;
+        $asked = strtotime((string) (is_array($target) ? ($target['at'] ?? '') : $target)) ?: 0;
         $before = array_filter($times, fn ($time) => $time[0] === 'us' && ($asked === 0 || $time[1] === 0 || $time[1] < $asked));
+        // The message to answer has our answer already and the customer has not written since, on any channel: a
+        // fact of the dates, so it is worked out here. Left to the writer's reading, a second answer was drafted to a
+        // message we had answered a week before, with a price that contradicted the first (the final check).
+        $answered = $owed === 'customer' && (is_array($target) ? self::answered($timeline, $target, $asked) : $target === null && $answeredFirst);
 
         return array_filter([
-            'reply_is' => $before ? 'continuation' : 'first_answer',
+            'reply_is' => $answered ? 'already_answered' : ($before ? 'continuation' : 'first_answer'),
             'next_message_owed_by' => $owed,
             'customer_waiting_days' => $owed === 'us' ? $days($theirs) : null,
             'days_since_customer_last_wrote' => $days($last['customer']),

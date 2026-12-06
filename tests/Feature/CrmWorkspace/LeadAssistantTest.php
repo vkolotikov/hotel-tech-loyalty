@@ -391,6 +391,48 @@ class LeadAssistantTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    /** The final check of 2026-12-06: one answer in thirty did not come in time, and the whole draft was lost with it. */
+    public function test_a_call_the_provider_did_not_answer_in_time_is_asked_once_more_on_the_queue_and_only_once(): void
+    {
+        $lead = $this->lead(['notes' => 'Review the finish before pricing.']);
+        $said = [];
+        Event::listen(MessageLogged::class, static function (MessageLogged $event) use (&$said) {
+            if ($event->message === 'CRM assistant provider did not answer in time: asked once more') {
+                $said[] = [$event->level, array_keys($event->context)];
+            }
+        });
+        $calls = 0;
+        $silentFor = 1;
+        Http::fake(['api.openai.com/v1/responses' => function () use (&$calls, &$silentFor) {
+            if (++$calls <= $silentFor) {
+                throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out after 90001 milliseconds');
+            }
+
+            return Http::response($this->providerOutput(['subject' => 'Finish', 'body' => 'We can quote from your artwork.', 'email_language' => 'en', 'review_notes' => []]));
+        }]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asManager()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->assertSame(2, $calls);
+        // Said as an error, so that a log level of `error` keeps it, and without a word of the provider's or the customer's.
+        $this->assertSame([['error', ['organization_id', 'brand_id', 'model', 'effort', 'seconds']]], $said);
+        $this->getJson($path)->assertJsonPath('run.status', 'ready')->assertJsonPath('run.error', null)
+            ->assertJsonPath('results.reply.body', 'We can quote from your artwork.');
+
+        // A second silence is the run's failure, as one silence was before: two calls, never a third.
+        [$calls, $silentFor] = [0, 9];
+        $this->postJson($path, ['mode' => 'follow_up', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->assertSame(2, $calls);
+        $this->getJson($path)->assertOk()->assertJsonPath('run.error', 'ai_failed');
+
+        // The full admin's proposal screen waits inside its own request, which has no time for a second call.
+        [$calls, $silentFor] = [0, 1];
+        $this->postJson($this->adminApi("inquiries/$lead/draft-proposal?brand_id=all"));
+        $this->assertSame(1, $calls);
+        Mail::assertNothingSent();
+    }
+
     public function test_provider_usage_is_recorded_for_an_incomplete_paid_email_generation(): void
     {
         $lead = $this->lead();

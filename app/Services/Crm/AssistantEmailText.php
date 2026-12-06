@@ -92,9 +92,38 @@ final class AssistantEmailText
         return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $body)));
     }
 
+    /**
+     * Where a legal notice begins: what follows is not the sender's message. A notice is told by its heading ("AVISO
+     * LEGAL:", "CONFIDENTIALITY NOTICE") or by a line that opens on the message itself and names secrecy or its
+     * addressee ("This message is intended solely for the addressee…"), in the languages customers write in. Read as
+     * the customer's words, "do not disclose the information in this message or in any attachment" and "este mensaje
+     * y sus archivos adjuntos van dirigidos…" told the writer that a file had come (the final check of 2026-12-06).
+     */
+    private const NOTICE = '/^[ \t>*_]*(?:(?:notice|note|important|warning|disclaimer)\s*[:\-–]\s*)?(?:'
+        .'(?:confidentiality|legal|privacy|e-?mail)\s+(?:notice|disclaimer|warning)\b|disclaimer\s*:'
+        .'|all\s+details\s+contained\s+within\s+this\s+e-?mail\b'
+        .'|this\s+(?:e-?mail|message|communication|transmission)\b[^\n]{0,160}\b(?:confidential|privileged|intended\s+(?:solely|only|exclusively)|intended\s+recipient|addressee)'
+        .'|the\s+(?:information|contents?)\s+(?:contained\s+)?(?:in|of)\s+this\s+(?:e-?mail|message|communication)\b[^\n]{0,160}\b(?:confidential|privileged|intended)'
+        .'|if\s+you\s+(?:are\s+not|have\s+received)\b[^\n]{0,80}\b(?:intended\s+recipient|in\s+error)'
+        .'|aviso\s+(?:legal|de\s+confidencialidad)\b|advertencia\s+legal\b|protecci[óo]n\s+de\s+datos\s*:'
+        .'|este\s+(?:mensaje|correo|e-?mail)\b[^\n]{0,160}\b(?:confidencial|destinatari)'
+        .'|(?:vertraulichkeitshinweis|rechtlicher\s+hinweis|haftungsausschluss)\b'
+        .'|diese\s+(?:e-?mail|nachricht)\b[^\n]{0,160}\b(?:vertraulich|adressat|empfänger)'
+        .'|avis\s+de\s+confidentialité\b|ce\s+(?:message|courriel|courrier|mail|e-?mail)\b[^\n]{0,160}\b(?:confidentiel|destinataire)'
+        .'|(?:avviso|nota)\s+di\s+riservatezza\b|(?:questo|il\s+presente)\s+(?:messaggio|e-?mail)\b[^\n]{0,160}\b(?:riservat|confidenzial|destinatari)'
+        .'|aviso\s+de\s+confidencialidade\b|esta\s+mensagem\b[^\n]{0,160}\b(?:confidencial|destinat[áa]rio)'
+        .'|dit\s+(?:e-?mail)?bericht\b[^\n]{0,160}\b(?:vertrouwelijk|geadresseerde)'
+        .'|augstākminētā\s+informācija\b[^\n]{0,80}\bkonfidenci|š[iī]s?\s+(?:e-?pasts|e-?pasta\s+vēstule|ziņojums)\b[^\n]{0,160}\bkonfidenci'
+        .'|see\s+e-?kiri\b[^\n]{0,160}\bkonfidentsiaal|ta\s+wiadomość\b[^\n]{0,160}\bpoufn|(?:это|данное)\s+(?:сообщение|письмо)\b[^\n]{0,160}\bконфиденциальн'
+        .')/imu';
+
     private static function withoutFooter(string $body): string
     {
-        $body = preg_split('/^(?:(?:All details contained within this e-?mail|This (?:e-?mail|message)(?: and (?:any|its) attachments)?) (?:are|is) confidential\b|Sent from my (?:iPhone|iPad|Android)\b)/imu', $body, 2)[0];
+        $body = preg_split('/^(?:Sent from my (?:iPhone|iPad|Android)\b|Get Outlook for (?:iOS|Android)\b)/imu', $body, 2)[0];
+        // A question below such a line is the sender's own, and stays: a notice asks nothing.
+        if (preg_match(self::NOTICE, $body, $notice, PREG_OFFSET_CAPTURE) && ! preg_match('/[?？]/u', substr($body, $notice[0][1]))) {
+            $body = substr($body, 0, $notice[0][1]);
+        }
         $closing = '/^(?:(?:best|kind|warm(?:est)?) regards|regards|best wishes|sincerely|cordialement|bien à vous|mit freundlichen grüßen|saludos(?: cordiales)?|thanks(?: again)?|thank you(?: very much)?|merci(?: beaucoup)?|lugupidamisega|parimate soovidega)[,.! ]*$/imu';
         if (preg_match($closing, $body, $match, PREG_OFFSET_CAPTURE)) {
             $tail = substr($body, $match[0][1] + strlen($match[0][0]));
