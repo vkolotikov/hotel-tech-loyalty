@@ -801,6 +801,75 @@ class LeadAssistantTest extends TestCase
         $this->assertSame(['metal cards', 'already_answered'], [$handed[1]['reply_target']['subject'], $handed[1]['state']['reply_is']]);
     }
 
+    /** The final check's round six: a reply nobody answered twenty months ago was the message to answer beside a new order. */
+    public function test_a_message_from_an_exchange_the_customer_left_behind_is_not_the_message_to_answer(): void
+    {
+        $brand = $this->brand(23);
+        $lead = $this->lead(['brand_id' => $brand, 'source' => 'Email']);
+        $guest = DB::table('inquiries')->where('id', $lead)->value('guest_id');
+        $email = DB::table('guests')->where('id', $guest)->value('email');
+        $ids = array_map(fn () => (string) Str::uuid(), range(0, 4));
+        $ordered = now()->subDays(3);
+        $message = fn (int $i, bool $theirs, string $subject, $at) => ['id' => $ids[$i], 'subject' => $subject, 'sent_at' => $at->toISOString(),
+            'participants' => $theirs ? ['from' => [$email], 'to' => ['desk@example.test']] : ['from' => ['desk@example.test'], 'to' => [$email]]];
+        $headers = [
+            // A new order, which they began and we answered message for message.
+            $message(0, false, 'Re: Invoice 30817', $ordered->copy()->addHours(3)),
+            $message(1, true, 'Re: Invoice 30817', $ordered->copy()->addHours(2)),
+            $message(2, false, 'Re: Invoice 30817', $ordered->copy()->addHour()),
+            $message(3, true, 'Invoice 30817', $ordered),
+            // Twenty months before it: their reply to an offer of ours, which nobody answered.
+            $message(4, true, 'Re: Luxury metal cards', $ordered->copy()->subDays(600)),
+        ];
+        $bodies = [$ids[0] => 'The cards leave us on Thursday.', $ids[1] => 'Thank you. When will they be sent?', $ids[2] => 'Payment received, thank you.',
+            $ids[3] => 'Please find our payment for invoice 30817.', $ids[4] => 'Could you tell me your event dates and budget?'];
+        // The sync has the old thread waiting for our reply to this day.
+        $head = fn (int $i, string $key, string $direction) => ['subject_key' => hash('sha256', $key), 'message_id' => $ids[$i], 'direction' => $direction, 'at' => $headers[$i]['sent_at']];
+        DB::table('crm_correspondence_syncs')->insert(['organization_id' => $this->org->id, 'brand_id' => $brand, 'guest_id' => $guest, 'due_at' => now()->addHour(),
+            'email' => json_encode(['identity' => hash('sha256', strtolower($email)), 'threads' => [$head(0, 'invoice 30817', 'outbound'),
+                $head(4, 'luxury metal cards', 'inbound')]])]);
+        $handed = [];
+        $listed = $headers;
+        config(['crm_mail.token' => str_repeat('x', 40)]);
+        Http::fake([
+            'contacts.hexa-tech.uk/api/integrations/crm-mail/*' => function (Request $req) use (&$listed, $bodies) {
+                return $req['action'] === 'list' ? Http::response(['connected' => true, 'total' => count($listed), 'messages' => $listed])
+                    : Http::response(['body' => $bodies[$req['message_id']]]);
+            },
+            'api.openai.com/v1/responses' => function (Request $request) use (&$handed) {
+                $handed[] = json_decode($request['input'], true)['conversation'];
+
+                return Http::response($this->providerOutput(['decision' => 'wait', 'reason' => 'We answered on the same day.', 'subject' => '', 'body' => '', 'review_notes' => []]));
+            },
+        ]);
+        $this->asStaffMember();
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+
+        // The message to answer is their newest of the new order, and it has our answer: nothing is owed.
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.emails', 5)
+            ->assertJsonPath('results.reply.coverage.reply_to.subject', 'Re: Invoice 30817');
+        $this->assertSame(['Thank you. When will they be sent?', 'already_answered', 'customer'],
+            [$handed[0]['reply_target']['body'], $handed[0]['state']['reply_is'], $handed[0]['state']['next_message_owed_by']]);
+        $this->assertArrayNotHasKey('customer_waiting_days', $handed[0]['state']);
+
+        // The mailbox reading itself. The old message is still theirs and still unanswered, as the sync has it: it is
+        // read, and the writer sees it; it is only not the one to answer.
+        $rows = collect(app(\App\Services\Integrations\CrmMail::class)->assistantHistory(\App\Models\Guest::withoutGlobalScopes()->findOrFail($guest),
+            app(\App\Services\Crm\MailConnections::class)->active((int) $this->org->id, $brand))['messages'])->keyBy('body');
+        $this->assertSame([$bodies[$ids[1]]], $rows->where('to_answer', true)->keys()->all());
+        $this->assertSame(['from_customer', 'needs_reply'], [$rows[$bodies[$ids[4]]]['direction'], $rows[$bodies[$ids[4]]]['reply_status']]);
+        $old = collect($handed[0]['timeline'])->firstWhere('body', 'Could you tell me your event dates and budget?');
+        $this->assertSame(['customer', true], [$old['from'], $old['awaiting_our_reply']]);
+
+        // Had they written nothing since, the old message would be the one, whatever its age.
+        $listed = [$headers[4]];
+        $alone = app(\App\Services\Integrations\CrmMail::class)->assistantHistory(\App\Models\Guest::withoutGlobalScopes()->findOrFail($guest),
+            app(\App\Services\Crm\MailConnections::class)->active((int) $this->org->id, $brand));
+        $this->assertSame(['Re: Luxury metal cards', [true]], [$alone['reply_to'], array_column($alone['messages'], 'to_answer')]);
+    }
+
     public function test_linked_reservations_obey_booking_entitlement_and_the_opportunity_contact(): void
     {
         $id = $this->lead();

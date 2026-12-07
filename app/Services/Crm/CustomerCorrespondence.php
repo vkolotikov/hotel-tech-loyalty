@@ -7,6 +7,13 @@ use App\Services\Integrations\CrmMail;
 /** Keep the request being answered distinct from examples of the customer's own words. */
 final class CustomerCorrespondence
 {
+    /**
+     * A silence of the customer's, in days, after which what they wrote before it is an exchange they left behind
+     * (toAnswer()). In the mailboxes of the final check a file or a second question in another email came within
+     * twelve days of the first; a customer who came back with something new did so after two months and more.
+     */
+    public const LEFT_BEHIND_DAYS = 30;
+
     public static function forDraft(array $emails, array $whatsapp, array $chat, array $activities, array $previous = []): array
     {
         $incoming = collect($emails)->where('direction', 'from_customer')->values();
@@ -70,6 +77,12 @@ final class CustomerCorrespondence
      * the customer then wrote back in (answeredElsewhere()). A thread is an exchange as a reader takes it
      * (CrmMail::conversationSubject()), so a reply headed "Atb.:" belongs with what it replies to.
      *
+     * It is looked for in the customer's current exchange only. Going back from their newest message, the search
+     * ends at their first silence of LEFT_BEHIND_DAYS or more: by then everything they have written since has our
+     * answer, and what lies before the silence is an exchange they left behind and came back from. A message nobody
+     * answered twenty months ago was "the one to answer" beside a new order answered message for message (the final
+     * check's round six). A message with nothing of theirs after it is never left behind, however old it is.
+     *
      * A row the mailbox reading marked `to_answer` is the one. It was chosen from every message the mailbox
      * listed; the few whose bodies were read afterwards say less, and an answer left unread among them would make
      * its question look unanswered.
@@ -88,7 +101,15 @@ final class CustomerCorrespondence
         $theirs = array_filter($rows, $fromCustomer);
         uksort($theirs, fn ($a, $b) => [$time($rows[$b]), $a] <=> [$time($rows[$a]), $b]);
         $elsewhere = self::answeredElsewhere($rows, $fromCustomer);
+        $next = 0;
         foreach ($theirs as $index => $row) {
+            // Everything of theirs after this one has our answer. A silence this long between the two: this one and
+            // all before it are an exchange they left behind.
+            $asked = $time($row);
+            if ($next && $asked && $next - $asked >= self::LEFT_BEHIND_DAYS * 86400) {
+                break;
+            }
+            $next = $asked ?: $next;
             // Before the sync's mark: in its own thread such a message waits for a reply for good.
             if (isset($elsewhere[$index])) {
                 continue;
