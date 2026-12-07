@@ -376,6 +376,10 @@ Still open:
   with the customer's word last. The lead assistant reads a notice as nobody's message (`CrmMail::automatic()`, by
   the heading at the start of its subject); the lists do not. A responder that answers under a plain "Re:" is not
   told from a person anywhere.
+- A message nobody answered keeps **Needs reply** on its lead for good, also once the customer has come back after a
+  silence of a month or more with something new that we answered: the lead assistant then answers within the new
+  exchange (`CustomerCorrespondence::LEFT_BEHIND_DAYS`), the lists still count the old thread. A customer who comes
+  back after such a silence to chase the old question in a new email is answered from that email and our reply to it.
 - A subject a company's mail gateway tags ("[EXTERNAL]") is read as written, so the customer's replies to an email we
   began stand in a thread of their own: our first email is then "another thread" for what we quoted, and such a
   customer's first enquiry, answered by a new email of ours, is not passed over by `answeredElsewhere()`. One of the
@@ -905,13 +909,44 @@ wrote last, that they had been waiting for us since, and that no follow-up could
 - Not changed: the sync and the badges, which still show a notice's thread as waiting for a reply (Known limits). A
   responder that keeps the plain "Re:" cannot be told from a person by its subject: the writer reads it, as before.
 - Replayed on the fifty mailboxes on file that hold messages: the message to answer changes on the one that has a
-  notice and on no other.
+  notice and on no other. The lists on file held each mailbox's newest page only, and what stood next in line on
+  that lead is round six, below.
 
 The same holdout met a subject that a company's mail gateway had tagged (`RE: [EXTERNAL] new enquiries` in answer to
 our `new enquiries`). Read as written, the customer's replies stand in a thread of their own beside our first
 email. Reading the tag away was simulated on every mailbox on file and **not done**: on the one mailbox that has
 it, our new email was about another matter, and the rule above would then have passed over a question of the
 customer's that nobody had answered (Known limits).
+
+**Round six: an exchange the customer left behind.** The notice's rule was checked on production on the lead that
+has one, and the message to answer was not the one the replay had named. The replay ran on the lists on file, which
+held the newest page of each mailbox (25 messages); the assistant reads up to four (`CrmMail::HEADER_PAGES`), and
+five of the fifty mailboxes are longer than a page. With the notice out of the way, the next message in line on
+that lead was a reply of the customer's from **twenty months** before, in a thread nobody had answered, beside an
+order they began this autumn and we answered message for message. The draft answered the old message, with the
+writer's own note to check whether that was still worth doing. One other mailbox had had the shape all along: its
+message to answer was a four-month-old acknowledgement from an earlier order, and the writer had decided from the
+newer conversation by itself, both times.
+
+- The rule is in `CustomerCorrespondence::toAnswer()`: the message to answer is looked for in the customer's
+  **current exchange** only. Going back from their newest message, the search ends at their first silence of
+  `CustomerCorrespondence::LEFT_BEHIND_DAYS` (30) or more. By then every message of theirs after the silence has our
+  answer; what lies before it is an exchange they left behind and came back from, and their newest message stands
+  (`conversation.state.reply_is: already_answered`).
+- Why a number. By its shape "an old question, then a new conversation" is "a question in one email and a file in
+  another" (what stays as it was, above): only the time between the two tells them apart. On the mailboxes on file,
+  read as the assistant reads them: where the older message was rightly the one to answer, the customer's next
+  message elsewhere came 1.6, 2.8 and 12 days after it; where it was not, 63 and 562 days. The silence is the
+  customer's own, so an email of ours in between (a reminder) shortens nothing.
+- What stays as it was: a message with nothing of theirs after it is never left behind, however old it is (whether
+  an old message should still be answered is the owner's question, below); an unanswered message of the current
+  exchange is found before the silence is reached; rows without dates say nothing about a silence.
+- The old message keeps the sync's mark, and its `awaiting_our_reply` in the timeline when its body is among those
+  read: nobody answered it, and the writer may say so. It is only not the message to answer. The reply badge and
+  "needs a reply" are the sync's, and unchanged (Known limits).
+- Replayed on the lists as the assistant reads them (four pages for the five long mailboxes): the message to answer
+  changes on those two mailboxes and on no other, and each of the three with a second email keeps its message. **A
+  replay of this rule reads a mailbox as the assistant does, never its first page alone.**
 
 **What changed in the brand's own knowledge** (FDS Cards' settings through the admin API, not code; the sentences
 before and after are in `docs/handoff/2026-12-07-hexatech-handoff.md`): the answer "How long does production take?"
