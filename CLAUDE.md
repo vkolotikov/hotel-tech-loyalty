@@ -6,7 +6,7 @@ Multi-tenant Laravel 13 + React (Vite, TypeScript) SaaS with four sub-brands. Pr
 `frontend/src/pages/landing`).
 
 Starting a new session, or on another device or agent: the current state, set-up, test baselines, deploy steps and
-open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-06e-hexatech-handoff.md`). Update it,
+open items are in the newest file of `docs/handoff/` (now `docs/handoff/2026-12-07-hexatech-handoff.md`). Update it,
 or add the next dated one, at the end of a session.
 
 ## Environment (hard rules, each one has bitten before)
@@ -602,6 +602,21 @@ or add the next dated one, at the end of a session.
   is `EmailPricing::market()`; pinned answers are `KnowledgeService::withPinned()` (five, by priority) and are read
   by the price and terms checks like any other answer. The forms take each control only when sent, so the full
   admin's knowledge page and `FdsBuilderKnowledge` leave them as they are.
+- The final check (owner 2026-12-06, "almost 100% quality response, so I can in the future let AI response to our
+  emails"; `docs/crm-workspace.md` "The final check before the assistant answers alone"): a text handed to the writer
+  is cut only by `App\Support\TextRoom::fit()` — the end of a line, a sentence or a word, never inside a figure (half
+  a price is another price, and the price check reads the same half). The price lists of the product an enquiry names
+  reach the writer through `KnowledgeService::withPriceLists()` (`Crm\PriceLists::about()`) whatever the search
+  returned. Whether the message to answer already has our answer is `conversation.state.reply_is: already_answered`,
+  the dates' fact from `EmailDraftBrief::state()`, never the writer's reading. The builder's lists
+  (`FdsBuilderCatalog`) carry each service's production time: a price is stated with its own service's time, and what
+  an email says about either service is the brand's answers and profile. For a contact with several leads the
+  assistant's mailbox is read by `LeadProjectSubjects::heldBackFrom()` (a thread another lead has on record is left
+  out; one nobody recorded is the contact's, and each lead's assistant reads it) — never "only what this lead
+  logged", which empties the mailbox of a team that answers outside the CRM; what counts (reply badges, the team's
+  threads, a value read from a message) keeps `forGuests`. The note about an unseen attachment is a draft's only.
+  Nothing is sent by the assistant, and a gate for sending without a reader is not built: the runbook lists what it
+  would have to check.
 - Round 6, the home screen (owner 2026-12-05, "modern, animated … full width … KPI and useful info";
   `docs/crm-workspace.md` "Round 6: the home screen"): Today (`/crm`) is modules in `crm/today/` that `TodayPage.tsx`
   only reads and places, each with its own loading and failure state — `crm/home` failing never takes "Needs you now"
