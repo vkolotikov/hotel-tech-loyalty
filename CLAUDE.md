@@ -640,7 +640,9 @@ or add the next dated one, at the end of a session.
   twenty months before was the one to answer beside a new order answered message for message. The silence is theirs,
   never ours, and it is no limit on the age of a message with nothing of theirs after it. A replay of any of these
   rules reads a mailbox as the assistant does (`CrmMail::HEADER_PAGES` pages of its list), never its first page
-  alone: the replay that missed this held one page.
+  alone: the replay that missed this held one page. It tells whose message a row is as `CrmMail::direction()` does,
+  from the customer's address, never from our own domains: to a replay that did, a colleague's reply from another
+  address was the customer's.
 - Round 6, the home screen (owner 2026-12-05, "modern, animated … full width … KPI and useful info";
   `docs/crm-workspace.md` "Round 6: the home screen"): Today (`/crm`) is modules in `crm/today/` that `TodayPage.tsx`
   only reads and places, each with its own loading and failure state — `crm/home` failing never takes "Needs you now"

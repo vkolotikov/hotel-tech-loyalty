@@ -791,7 +791,9 @@ the live FDS Cards brand with draft-only generations, each read against its mail
 stage changed. Round one read 30 results on 28 leads. Round two repeated them after the changes (31 results), a
 holdout took ten results on ten leads not looked at before, and three were asked a third time after a knowledge edit.
 With all of that live, a second holdout took fourteen results on fourteen more leads nobody had looked at, and after
-what it found was live, a third took ten on ten more: 62 of the brand's 100 newest leads in all.
+what it found was live, a third took ten on ten more: 62 of the brand's 100 newest leads in all. The mailboxes of
+the other 38 were read and replayed at the end, and one of them was given a result (the last replay, under round
+six below).
 
 **What round one found, and what follows from it**
 
@@ -936,7 +938,7 @@ newer conversation by itself, both times.
 - Why a number. By its shape "an old question, then a new conversation" is "a question in one email and a file in
   another" (what stays as it was, above): only the time between the two tells them apart. On the mailboxes on file,
   read as the assistant reads them: where the older message was rightly the one to answer, the customer's next
-  message elsewhere came 1.6, 2.8 and 12 days after it; where it was not, 63 and 562 days. The silence is the
+  message elsewhere came 1.6 and 12 days after it; where it was not, 63 and 562 days. The silence is the
   customer's own, so an email of ours in between (a reminder) shortens nothing.
 - What stays as it was: a message with nothing of theirs after it is never left behind, however old it is (whether
   an old message should still be answered is the owner's question, below); an unanswered message of the current
@@ -945,8 +947,19 @@ newer conversation by itself, both times.
   read: nobody answered it, and the writer may say so. It is only not the message to answer. The reply badge and
   "needs a reply" are the sync's, and unchanged (Known limits).
 - Replayed on the lists as the assistant reads them (four pages for the five long mailboxes): the message to answer
-  changes on those two mailboxes and on no other, and each of the three with a second email keeps its message. **A
+  changes on those two mailboxes and on no other, and each of the two with a second email keeps its message. **A
   replay of this rule reads a mailbox as the assistant does, never its first page alone.**
+- **The last replay**, once the check was closed. The mailboxes of the 38 leads no round had sampled were read as
+  the assistant reads them, which put 96 of the brand's 100 newest leads on file. Of the 38, seven mailboxes are
+  empty and fourteen hold our own emails alone; in each of the seventeen with a message of the customer's, the one
+  to answer is their newest and has our answer after it in its thread. On the 96 the notice's rule changes the one
+  mailbox and this rule the two, as above, and the only mailboxes whose message to answer is not simply the
+  customer's newest, or stands unanswered beside a later email of ours, are four that a round had read. One result
+  was generated, on the lead this replay had first misread (a wait, and right). It corrected the replay too: until
+  then a row was "ours" by our own domains, so a colleague's reply from another address had counted as the
+  customer's on two mailboxes, and a third gap this section named (2.8 days) was one of those, not a customer's
+  second email. **A replay tells whose message a row is as `CrmMail::direction()` does, from the customer's
+  address.**
 
 **What changed in the brand's own knowledge** (FDS Cards' settings through the admin API, not code; the sentences
 before and after are in `docs/handoff/2026-12-07-hexatech-handoff.md`): the answer "How long does production take?"
