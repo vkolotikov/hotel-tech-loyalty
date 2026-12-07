@@ -108,7 +108,7 @@ button:focus-visible,[role="button"]:focus-visible,[role="checkbox"]:focus-visib
 .room-card{display:flex;border:2px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:16px;transition:all .3s;cursor:pointer;background:var(--surface)}
 .room-card:hover{border-color:color-mix(in srgb, var(--primary) 50%, var(--border));box-shadow:var(--shadow-lg);transform:translateY(-2px)}
 .room-card.selected{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
-.room-hero{width:280px;min-height:240px;background:var(--border);position:relative;overflow:hidden;flex-shrink:0}
+.room-hero{width:min(48%,280px);min-height:240px;background:var(--border);position:relative;overflow:hidden;flex-shrink:0}
 .room-hero img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
 .room-card:hover .room-hero img{transform:scale(1.03)}
 .room-hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);opacity:.4}
@@ -131,12 +131,12 @@ button:focus-visible,[role="button"]:focus-visible,[role="checkbox"]:focus-visib
 .room-amenities{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .room-amenity{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-secondary);font-weight:500;padding:3px 8px;background:color-mix(in srgb, var(--primary) 6%, transparent);border-radius:6px}
 .room-amenity svg{flex-shrink:0;color:var(--primary);opacity:.7;width:13px;height:13px}
-.room-footer{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
-.room-pricing{display:flex;align-items:baseline;gap:5px}
-.room-price{font-size:20px;font-weight:700;color:var(--primary)}
+.room-footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+.room-pricing{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px}
+.room-price{font-size:20px;font-weight:700;color:var(--primary);overflow-wrap:anywhere}
 .room-price-unit{font-size:11px;color:var(--text-secondary)}
 .room-total{font-size:10px;color:var(--text-secondary);margin-left:3px}
-.room-select-btn{padding:9px 20px;border-radius:10px;font-size:12px;font-weight:600;border:2px solid var(--primary);background:transparent;color:var(--primary);transition:all .2s;white-space:nowrap}
+.room-select-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;min-height:44px;margin-inline-start:auto;padding:9px 16px;border-radius:10px;font-size:12px;font-weight:600;border:2px solid var(--primary);background:transparent;color:var(--primary);transition:all .2s}
 .room-card.selected .room-select-btn,.room-select-btn:hover{background:var(--primary);color:#fff}
 @media(max-width:600px){.room-card{flex-direction:column}.room-hero{width:100%;min-height:180px}}
 
@@ -171,8 +171,6 @@ button:focus-visible,[role="button"]:focus-visible,[role="checkbox"]:focus-visib
   .row{grid-template-columns:1fr}
   .stepper{gap:0;padding:0}
   .step-label{font-size:9px}
-  .room-card{grid-template-columns:1fr}
-  .room-hero{height:200px}
 }
 
 /* Summary sidebar */
@@ -341,7 +339,6 @@ body.calendar-open{overflow:hidden}
   .room-hero{width:100%;min-height:180px;height:200px}
   .room-body{padding:16px}
   .room-name{font-size:1.3rem}
-  .room-footer{flex-wrap:wrap;gap:10px}
   .room-select-btn{padding:12px 20px;min-height:46px;font-size:13px;flex:1}
 
   /* Extras */
@@ -1040,12 +1037,8 @@ function renderRooms() {
       }
       // Footer with price + button
       h += '<div class="room-footer">';
-      h += '<div class="room-pricing">';
-      h += '<span class="room-price">' + formatCurrency(u.price_per_night) + '</span>';
-      h += '<span class="room-price-unit">/ night</span>';
-      h += '<span class="room-total">&middot; ' + formatCurrency(u.price_per_night * n) + ' total</span>';
-      h += '</div>';
-      h += '<button class="room-select-btn">' + (sel ? svgCheck() + ' Selected' : 'Choose this room') + '</button>';
+      h += '<span class="room-price" title="Nightly rate">' + formatCurrency(u.price_per_night) + '</span>';
+      h += '<button type="button" class="room-select-btn">' + (sel ? svgCheck() + ' Selected' : 'Choose this room') + '</button>';
       h += '</div>';
       h += '</div></div>';
     });

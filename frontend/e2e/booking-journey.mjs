@@ -256,6 +256,26 @@ try {
     await page.locator('#w-next3').click(); await page.locator('#w-to-payment').click()
     await page.locator('#w-pay').waitFor()
   })
+  await scenario('room-card-footer', async ({ page }) => {
+    await page.goto(base + '/fixture-journey?check_in=2027-01-10&check_out=2027-01-12')
+    await page.locator('#w-search').click()
+    const card = page.locator('[data-unit="101"]')
+    const footer = card.locator('.room-footer')
+    const button = footer.locator('.room-select-btn')
+    check((await footer.innerText()).trim() === '€150.00\nChoose this room', 'Only the nightly amount and room action appear in the card footer')
+    for (const width of [320, 390, 662, 800, 1440]) {
+      await page.setViewportSize({ width, height: 950 })
+      check(await button.evaluate(element => {
+        const action = element.getBoundingClientRect()
+        const footer = element.closest('.room-footer').getBoundingClientRect()
+        return action.left >= footer.left && action.right <= footer.right && action.bottom <= footer.bottom
+      }), 'The room action fits inside the card at ' + width + 'px')
+    }
+    await button.click()
+    check((await button.innerText()).trim() === 'Selected', 'The room action selects the room')
+    check((await page.locator('.summary-total').innerText()).includes('€300.00'), 'The selected stay total appears in the summary')
+    check(await page.locator('#w-next2').isEnabled(), 'Room selection enables Continue')
+  })
   await scenario('combination-checkout', async ({ page, calls, details }) => {
     await page.goto(base + '/fixture-journey?check_in=2027-01-10&check_out=2027-01-12&adults=4')
     await page.locator('#w-search').click(); await page.locator('[data-combo="0"]').press('Enter')
