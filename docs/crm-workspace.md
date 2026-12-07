@@ -361,6 +361,15 @@ Still open:
 - Multi-brand organisations: in "All brands" the chatbot's behaviour and the widget's look are the default brand's, as
   in the full admin without a brand chosen; choose the brand in the switcher to set up another brand's assistant and
   widget. A record added while one brand is chosen is that brand's (the models' `BelongsToBrand`).
+- A contact with two or more leads (an enquiry and the order the builder recorded for it, or two orders) shows no
+  reply badge and no latest message on any of them, and is missing from "needs a reply", unless emails were logged in
+  the CRM under one of them: the badges, the team's threads and the value read from a message show a thread only on
+  the lead whose logged emails name its subject (`LeadProjectSubjects::forGuests`). The lead's own Messages tab lists
+  the whole mailbox all the same, and since 2026-12-07 the lead assistant reads it too (`heldBackFrom`). Which lead a
+  customer's unrecorded message should mark, and whether it may be counted on two, is not decided.
+- Document passages (`KnowledgeService::excerpts()`, `SalesQuestionSearch`) are cut every 1,100 characters with 300 of
+  the next: a figure at a passage's edge can be split. FDS Cards holds one document, kept as reference only, so no
+  price is taken from it; a brand that prices from a document would need the passages cut at a line or a sentence.
 
 ## Lead-form automatic replies (16 November 2026)
 
@@ -756,6 +765,90 @@ high / extra high". Two things, each with its own runbook:
   `EmailPricing::market()`. This is what lets one brand hold two markets' prices: Hexa Academy's London answers get
   `GB`, its Latvian ones `LV`.
 
+### The final check before the assistant answers alone (2026-12-06 and 07)
+
+The owner: "final check … almost 100% quality response, so I can in the future let AI respond to our emails". Done on
+the live FDS Cards brand with draft-only generations, each read against its mailbox thread; nothing was sent and no
+stage changed. Round one read 30 results on 28 leads. Round two repeated them after the changes (31 results), a
+holdout took ten results on ten leads not looked at before, and three were asked a third time after a knowledge edit.
+
+**What round one found, and what follows from it**
+
+- **No price where one was asked for.** An enquiry for 1,000 metal cards in boxes was handed the digital-profile
+  prices: the newest message ("and the boxes?") decided the search, and the product was named in the first one. The
+  price lists of the product an enquiry names are now handed over whatever the newest message asks:
+  `KnowledgeService::withPriceLists()` after the search and before the pinned answers, chosen by
+  `Crm\PriceLists::about()` from what the form recorded, the lead as written up, what staff asked for and the
+  customer's newest and first messages. A list is an answer with three amounts or more; five lists at most
+  (`PriceLists::MOST`), 4,000 characters each and 10,000 together, kind `price_list_for_this_enquiry`. A reseller's
+  question gets none (the partner answers are theirs). `EmailPriceCheck` reads them like any other answer.
+- **Half a price.** The builder's lists had grown to 1,981 characters against a search limit of 2,000, and a cut
+  inside "EUR 1403.00" leaves "EUR 14", which the price check, reading the same half, supports. Every text handed to
+  the writer is cut by `App\Support\TextRoom::fit()`: at the end of a line where that keeps most of the room, else of
+  a sentence, else of a word, and never after a figure or a currency.
+- **A second answer to an answered message.** Asked for a reply on a lead whose customer we had answered a week
+  before, the writer answered again, once with a price that contradicted the first. `conversation.state.reply_is`
+  has a third value, `already_answered` (we wrote after the message to answer, in its own thread, and they have not
+  written since): the dates' fact, worked out in `EmailDraftBrief::state()`. A reply then waits, and a follow-up is
+  asked for as a follow-up. A lead written up from the mailbox after we had answered (`recordedFrom()`: its source
+  says email or WhatsApp) no longer counts its own date as the customer's newest message.
+- **Legal notices.** A confidentiality notice below a message is cut in the languages customers write in
+  (`AssistantEmailText`), and no sentence of one is a hint that a file came (`EmailAttachmentHints`): a draft had the
+  note about an unseen attachment for "this email and any attachments".
+- **One lost draft.** A provider call that was not answered in time is asked once more, once in a run and on the
+  queue only (`LeadAssistantWriter`).
+- **Told to the writer** (`EmailDraftPrompt`, each beside the fact it rests on): what a price list for this enquiry
+  is; a quantity between two listed ones is answered with the listed quantities on both sides and the builder's link,
+  never a figure worked out in between; a price and a lead time that a source gives together belong together; a
+  correction of our earlier words is the colleague's to make; a buyer who paid is not asked whether to go on.
+
+**The builder's price lists** (`FdsBuilderCatalog`, written hourly by `php artisan crm:sync-fds-builder-prices`) say
+more than the figures: each metal list carries its own service's production time from the builder's feed and which
+service the builder selects by itself; packaging is priced in every currency the builder has; a quantity between two
+tiers is answered as above; and the sentence about a custom shape at the listed price stands on the metal lists only
+(plastic has one price list and no through-cut). The longest list is 1,958 characters. A feed without a usable
+production time leaves the sentence out, and nothing else changes.
+
+**What round two showed.** The same leads: every fault of round one was gone (prices stated from the right list with
+each service's own time, three second replies now `wait`, the paid order treated as an order, no unprompted
+correction). One draft took "1 working day" for the Priority service from the list where the others said "1–2
+working days" from the brand's own answer; the brand's answer and profile now say which an email uses. The holdout
+found the two faults below.
+
+**A customer's second record.** An enquiry by email became an order through the builder, which made a second lead for
+the same contact. From then on both records' assistants were handed an empty mailbox of twenty messages, and one
+drafted a first answer ("how many cards are you planning to order?") to a customer who had paid. The cause: with
+several opportunities a thread was shown only to the one whose logged emails name its subject
+(`LeadProjectSubjects::forGuests`), and a team that answers from its mailbox logs none. The assistant now reads by
+`LeadProjectSubjects::heldBackFrom()`: the threads **another** opportunity has on record are left out, and a thread
+nobody recorded is the contact's own and is read by each of their opportunities' assistants, as it is for a contact
+with one. `coverage.project_history_limited` still says the contact has several, and its sentence in the workspace
+says what is left out. Unchanged, on purpose: website chats not linked to the lead, WhatsApp (the bridge knows a
+contact, not an opportunity) and other logged emails stay out for such a contact; and the reply badges, the team's
+threads and the value read from a message keep `forGuests`, because they count and a thread shown on two records
+would be counted twice. So a contact with two records still shows **no reply badge** on either (see Known limits).
+
+**The attachment note is a draft's.** "Look at the file in the mailbox before this goes out" stood on waits, which
+send nothing, in the place of one of the writer's three notes. It is added to a draft only;
+`coverage.unseen_attachment` is recorded whatever was decided.
+
+**What changed in the brand's own knowledge** (FDS Cards' settings through the admin API, not code; the sentences
+before and after are in `docs/handoff/2026-12-07-hexatech-handoff.md`): the answer "How long does production take?"
+and the profile's guidance give the production time by service (Priority 1–2 working days, Standard 5–7), say that a
+price is stated only with its own service's time, that an email says 1–2 working days where the builder's list names
+one, and that both services are quoted, Priority first, when the customer named no date or budget that decides it;
+the bespoke answer no longer says "instead of 1–2"; and the three "use the builder" price answers are for the website
+chat alone, because an email now states the price from the lists.
+
+**Before a draft could go out with nobody reading it.** The measure of this check: of 41 results in round two and the
+holdout, 38 were right as decided (a draft a colleague would send as written or after the one check its note names, a
+wait, a stop or an internal action); one stated the shorter production time, and two came from the second record.
+All three are fixed and were generated again. That is one brand, one week of leads and one reader. An automatic send
+is not built, and would need a gate that every one of these holds: the decision is `draft`; the server added no note
+(price, terms, market, attachment, never-say, open points); `coverage.unseen_attachment` is not set; `unanswered` is
+empty; and the draft promises nothing a person has to do first ("I'll check and come back to you" is right for a
+colleague to send and wrong for a machine). The last is not a field yet: it is the writer's `next_step` in words.
+
 ### Lead navigation and FDS Cards pricing
 
 **Open value** on Leads, Today and Insights shows one total. FDS Cards and its organisation's all-brand view report in euros. Other brands use the venue
@@ -780,8 +873,10 @@ organization and brand receive these rows. A complete refresh updates existing s
 deactivations and removes withdrawn offers. Prices older than 48 hours drop out of AI retrieval until the next
 successful refresh. The business profile's AI capture leaves these changing prices in the live knowledge library.
 
-Business card tables give the net total for a listed quantity, service and currency. Packaging is separate and
-digital plans are recurring per profile. Use the product builder for an unlisted quantity or an approved quote for
+Business card tables give the net total for a listed quantity, service and currency. Each metal table says its own
+service's production time and which service the builder selects by itself (since 2026-12-07). Packaging is separate,
+in every currency of the builder, and digital plans are recurring per profile. For an unlisted quantity the tables
+name the listed quantities on both sides and the builder gives the exact figure; an approved quote stands for
 bespoke specifications. Each answer links to its own builder.
 
 ### Business profile setup

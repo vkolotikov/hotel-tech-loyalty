@@ -51,7 +51,7 @@ A reader that serves every channel asks for `KnowledgeItem::USE_ALL` and gets on
 |---|---|---|---|
 | The website's assistant (text and voice), the members' chatbot, the "Try it" chat, the Messenger auto-reply | `KnowledgeService::getKnowledgeContext()` (default), `searchRelevantItems()` | `chat` | not known |
 | The inbox's "Draft a reply" | `Crm\ReplyDrafter` → `getKnowledgeContext(channel: USE_EMAIL)` | `email` | not known |
-| The lead assistant: pooled search, planned search, the search planner's titles, the price list's currencies, the pinned answers | `KnowledgeService::forSales()`, `forSalesQuestions()` (`Crm\SalesQuestionSearch::retrieve()`), `salesTitles()`, `priceCurrencies()`, `withPinned()` | `email` | `EmailPricing::market()` |
+| The lead assistant: pooled search, planned search, the search planner's titles, the price list's currencies, the price lists of the enquiry's product, the pinned answers | `KnowledgeService::forSales()`, `forSalesQuestions()` (`Crm\SalesQuestionSearch::retrieve()`), `salesTitles()`, `priceCurrencies()`, `withPriceLists()`, `withPinned()` | `email` | `EmailPricing::market()` |
 | Fine-tuning: export, start and its count | `Admin\TrainingController` → `KnowledgeService::forChatTraining()` | `chat` | not known |
 | The company profile's capture | `KnowledgeService::captureSources()` | `all` | not known, and no labelled answer: a profile is said to everybody |
 | The Content planner's "common questions" and its readiness count | `ContentKnowledgeService::loadFaq()` → `KnowledgeService::everyUsable()` | `all` | not known |
@@ -89,6 +89,26 @@ One the search found as well is handed over once, as the search's own hit. With 
 answers that name no market are added. They are current answers of the brand like any other: `EmailPriceCheck` and
 `EmailTermsGuard` read them as they read the rest, so a figure in one may be stated. The lead's brief is not handed
 them.
+
+## The price lists of the enquiry's product (2026-12-07)
+
+`KnowledgeService::withPriceLists()`, called for every email draft after the search and before the pinned answers. A
+search follows the newest message, and the product is usually named in the first: an enquiry for metal cards whose
+latest message asked about boxes was handed another product's prices and stated none. So the lists are chosen from
+everything that names the product (what the form recorded, the lead as it was written up, what staff asked for, the
+customer's newest messages and their first) by `Crm\PriceLists::about()`.
+
+- A price list is a usable answer (the same rule: emails, this market, today) with three amounts or more that is not
+  a programme's (reseller, membership). Five at most, 4,000 characters each and 10,000 together, cut by
+  `App\Support\TextRoom` at the end of a line so that no figure is halved; kind `price_list_for_this_enquiry`.
+- One the search found as well is handed over once; where the search's copy was cut shorter, the fuller one replaces it.
+- A reseller's question gets none: its prices are the partner answers'.
+- The price and terms checks read these lists like any other answer, so a figure in one may be stated; an answer
+  kept for the website chat alone (`use_in: chat`) is never among them.
+
+What a manager does with it: keep each product's prices in one answer per product, service and plan, with the product's
+own words in its title and keywords. An answer that only sends the customer to a price page belongs to the chat
+(`use_in: chat`) once the figures themselves are in a list an email can state.
 
 ## The API
 
