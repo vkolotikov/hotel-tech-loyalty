@@ -38,6 +38,14 @@ class CrmMail
      */
     private const NOT_A_FILE = '/^(?:smime\.p7[sm]|winmail\.dat|att\d{3,6}\.(?:htm|html|txt|bin)|.+\.(?:p7s|vcf|asc|sig))$/iD';
 
+    /**
+     * What a mail program writes before the subject of a reply or a forward, on a lower-cased subject: the bridge's
+     * own marks (threadSubject()) and those of the other languages customers' programs speak — Dutch, Latvian,
+     * Lithuanian, Polish, Finnish, Portuguese, Italian, Turkish, Swedish — with the full stop some of them add
+     * ("Atb.:"), a count of the rounds ("Re[2]:", "RE (3):") and either colon.
+     */
+    private const REPLY_MARKS = '/^(?:(?:re|fwd?|aw|wg|sv|tr|rv|antw|atb|ats|odp|vs|res|rif|ynt|enc|vb|vl|doorst|pārs|prs)\.?(?:\s*[\[(]\d{1,3}[\])])?\s*[:：]\s*)+/u';
+
     /** Mailbox providers: two addresses there are not colleagues. */
     private const PUBLIC_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com',
         'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'gmx.de', 'gmx.net', 'gmx.com', 'web.de',
@@ -191,9 +199,12 @@ class CrmMail
             && array_filter($this->addresses($row['participants']['from'] ?? []), fn ($address) => $this->domain($address) !== $domain) !== []);
         $rows = $rows->map(fn ($row) => [...$row, 'direction' => $this->direction($row, $email, $teamSenders, $weWriteFromElsewhere)]);
         $inbound = $rows->where('direction', 'from_customer');
-        $reply = CustomerCorrespondence::toAnswer($rows->all(), fn ($row) => $row['direction'] === 'from_customer');
-        $thread = $reply ? $this->threadSubject($reply) : '';
-        $sameThread = $thread !== '' ? $rows->filter(fn ($row) => $this->threadSubject($row) === $thread) : collect();
+        $theirs = fn ($row) => $row['direction'] === 'from_customer';
+        $reply = CustomerCorrespondence::toAnswer($rows->all(), $theirs);
+        // Their messages that a new email of ours answered: the sync still marks each as waiting in its old thread.
+        $elsewhere = array_flip(array_column(CustomerCorrespondence::answeredElsewhere($rows->all(), $theirs), 'id'));
+        $thread = $reply ? self::conversationSubject($reply) : '';
+        $sameThread = $thread !== '' ? $rows->filter(fn ($row) => self::conversationSubject($row) === $thread) : collect();
         // Fetch the target first even if it is buried under outgoing mail, then what we wrote in its thread: our
         // quotation is there, and in a long thread it lay beyond the few bodies that were read (a figure from
         // another thread then settled the currency). After those the newest mail, the original request and
@@ -225,8 +236,12 @@ class CrmMail
                     'direction' => $row['direction'],
                     'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $this->addressedTo($row, $email),
                     // Whether the message belongs to the thread being answered (EmailPricing: what we quoted there comes first).
-                    ...($thread !== '' ? ['same_thread' => $this->threadSubject($row) === $thread] : []),
-                    ...isset($row['reply_status']) ? ['reply_status' => $row['reply_status']] : [],
+                    ...($thread !== '' ? ['same_thread' => self::conversationSubject($row) === $thread] : []),
+                    // The message to answer, chosen from every message listed. What is asked again of the few
+                    // read below (CustomerCorrespondence::toAnswer) takes it from here: an answer whose body was
+                    // not read would leave its question looking unanswered.
+                    ...($reply && $row['id'] === $reply['id'] ? ['to_answer' => true] : []),
+                    ...isset($row['reply_status']) && ! isset($elsewhere[$row['id']]) ? ['reply_status' => $row['reply_status']] : [],
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),
                     'sent_at' => $row['sent_at'] ?? null,
                     'body' => is_string($body) ? mb_substr(trim($body), 0, 6000) : '',
@@ -243,11 +258,33 @@ class CrmMail
         ];
     }
 
+    /**
+     * The thread a message belongs to as the mail bridge keys it (its `subject_key` is this reading, mark for
+     * mark). What a lead has on record, the sync's reply marks and the badges are compared by that key, so this
+     * list changes only together with the bridge's. What the assistant takes for one exchange is
+     * conversationSubject().
+     */
     public static function threadSubject(array $row): string
     {
         $subject = mb_strtolower(trim((string) ($row['subject'] ?? '')));
 
         return trim(preg_replace('/^(?:(?:re|fw|fwd|aw|wg|sv|tr|rv)\s*:\s*)+/u', '', $subject));
+    }
+
+    /**
+     * The exchange a message belongs to as a reader takes it: its subject without the reply and forward marks mail
+     * programs write before one, in the languages customers write in. A Latvian Outlook answers our "Parker" with
+     * "Atb.: Parker", and some programs count the rounds ("Re[2]:"): read by the bridge's key those were two
+     * threads, so what we had quoted there was "another thread" and the customer's own reply took up nothing of
+     * ours. Wider than threadSubject() and never narrower: what that key keeps together stays together here.
+     * For what the assistant decides (whether we answered, which thread is being answered, what the customer
+     * quoted from us), never for whose thread a message is.
+     */
+    public static function conversationSubject(array $row): string
+    {
+        $subject = mb_strtolower(trim((string) ($row['subject'] ?? '')));
+
+        return trim(preg_replace(self::REPLY_MARKS, '', $subject));
     }
 
     /**

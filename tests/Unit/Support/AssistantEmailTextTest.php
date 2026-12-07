@@ -70,6 +70,8 @@ final class AssistantEmailTextTest extends TestCase
         self::assertSame($term, $extract($sent, $in));
         self::assertNull($extract([...$sent, 'from_verified_team_sender' => false], $in));
         self::assertNull($extract($sent, [...$in, 'subject' => 'Another order']));
+        // A reply headed as a Latvian mail program heads one is a reply in the same exchange.
+        self::assertSame($term, $extract($sent, [...$in, 'subject' => 'Atb.: Materials']));
         self::assertNull($extract($sent, [...$in, 'sent_at' => '2026-01-09']));
         self::assertNull($extract($sent, [...$in, 'body' => $term]));
     }
