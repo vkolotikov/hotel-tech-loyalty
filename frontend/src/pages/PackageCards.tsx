@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, Minus } from 'lucide-react'
 import { PACKAGE_NAMES, type ModulePlan, type PackageKey, type SignupProduct } from './productSignup'
-import { fromPrice, packageCards, packageWords, shownPeriod, tiersOf, yearlyOffered, type PackageCardModel, type Period, type TierRow } from './productPackages'
+import { fromPrice, packageCards, packageWords, shownPeriod, suiteCards, suiteFromPrice, suiteWords, suiteYearlySaving, tiersOf, yearlyOffered, type PackageCardModel, type Period, type SuitePlan, type TierRow } from './productPackages'
 
 /**
  * A product's packages side by side (owner 2026-12-04): what Lite, Standard and Pro cost and include, the same on a
@@ -38,34 +38,34 @@ const TONE: Record<Tone, { card: string; chosen: string; name: string; mark: str
   },
 }
 
-export interface PackageChoice {
+export interface PackageChoice<K extends string = PackageKey> {
   /** The radio group's name: one per product on a page. */
   name: string
   /** What the group asks, for assistive technology. */
   legend: string
-  value: PackageKey | null
-  onChange: (key: PackageKey) => void
+  value: K | null
+  onChange: (key: K) => void
   /** Packages that cannot be chosen, each with why ("not online yet"). */
-  unavailable?: Partial<Record<PackageKey, string>>
+  unavailable?: Partial<Record<K, string>>
   disabled?: boolean
 }
 
-export function PackageCards({ cards, tone, marks, choose, perMonth, notIncluded }: {
-  cards: PackageCardModel[]
+export function PackageCards<K extends string = PackageKey>({ cards, tone, marks, choose, perMonth, notIncluded }: {
+  cards: PackageCardModel<K>[]
   tone: Tone
   /** A small label on a card: "Your trial", "Current". */
-  marks?: Partial<Record<PackageKey, string>>
-  choose?: PackageChoice
+  marks?: Partial<Record<K, string>>
+  choose?: PackageChoice<K>
   /** After the price: "per month". */
   perMonth: string
   /** Said before a line the package does not include, for whoever cannot see the dash. */
   notIncluded: string
 }) {
   const c = TONE[tone]
-  const body = (card: PackageCardModel, why?: string) => (
+  const body = (card: PackageCardModel<K>, why?: string) => (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`text-sm font-semibold ${c.name}`}>{PACKAGE_NAMES[card.key]}</span>
+        <span className={`text-sm font-semibold ${c.name}`}>{card.name ?? PACKAGE_NAMES[card.key as PackageKey]}</span>
         {marks?.[card.key] && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${c.mark}`}>{marks[card.key]}</span>}
       </div>
       {card.price && (
@@ -213,6 +213,64 @@ export function ProductPackageCards({ product, tiers, period, onPeriod, discount
       )}
       <PackageCards tone="dark" marks={marks} perMonth={words.perMonth} notIncluded={words.notIncluded}
         cards={packageCards(product, tiers, period, t, i18n.language, words.billedYearly)} />
+    </>
+  )
+}
+
+/**
+ * Under the full suite's sign-up card (owner 2026-12-07: the same look as a product's page): what it costs after the
+ * trial and, on request, Starter, Growth and Enterprise. The card marked "Your trial" is the plan the trial starts on;
+ * choosing another card changes it. `plans` is null while the plans are read.
+ */
+export function SuitePlans({ plans, value, onChange, period, onPeriod, trialDays, startOpen = false }: {
+  plans: SuitePlan[] | null
+  value: string
+  onChange: (slug: string) => void
+  period: Period
+  onPeriod: (period: Period) => void
+  trialDays: number
+  startOpen?: boolean
+}) {
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState(startOpen)
+  const panel = useId()
+  const words = packageWords(t)
+  const suite = suiteWords(t)
+  const list = plans ?? []
+  const saving = suiteYearlySaving(list)
+  const shown: Period = saving == null ? 'MONTHLY' : period
+  const from = suiteFromPrice(list, i18n.language)
+  const chosen = list.find(plan => plan.slug === value)
+
+  return (
+    <>
+      <p className="relative z-10 mt-4 flex w-full max-w-[440px] flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm text-slate-400">
+        {from && <span data-from-price="">{words.thenFrom(from)}</span>}
+        <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(o => !o)}
+          className="inline-flex min-h-10 items-center gap-1 font-medium text-blue-400 hover:text-blue-300">
+          {open ? suite.hide : suite.see}
+          <ChevronDown size={14} aria-hidden="true" className={open ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        </button>
+      </p>
+      {open && (
+        <section id={panel} data-suite-plans="" aria-label={suite.title} className="relative z-10 mt-3 w-full max-w-4xl">
+          {plans === null
+            ? <div aria-hidden="true" className="h-56 animate-pulse rounded-xl bg-white/5" />
+            : (
+              <>
+                {saving != null && (
+                  <div className="mb-3 flex justify-center">
+                    <PeriodSwitch value={shown} onChange={onPeriod} tone="dark" label={words.billing} monthly={words.monthly} yearly={words.yearly} save={words.save(saving)} />
+                  </div>
+                )}
+                <PackageCards<string> tone="dark" perMonth={words.perMonth} notIncluded={words.notIncluded}
+                  cards={suiteCards(list, shown, t, i18n.language, words.billedYearly)} marks={{ [value]: words.trialMark }}
+                  choose={{ name: 'suite-plan', legend: suite.legend, value, onChange }} />
+                {chosen && <p className="mt-3 text-center text-[13px] text-slate-400">{suite.trialNote(trialDays, chosen.name)}</p>}
+              </>
+            )}
+        </section>
+      )}
     </>
   )
 }

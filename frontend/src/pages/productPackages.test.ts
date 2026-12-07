@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '../i18n'
 import type { ModulePlan } from './productSignup'
-import { fromAmount, fromPrice, packageCards, shownPeriod, tiersOf, wantsPackages, yearlyOffered, type TierRow } from './productPackages'
+import { fromAmount, fromPrice, packageCards, shownPeriod, suiteCards, suiteFromPrice, suitePlansOnly, suiteYearlySaving, tiersOf, wantsPackages, yearlyOffered, type SuitePlan, type TierRow } from './productPackages'
 
 const t = i18n.getFixedT('en')
 const plan = (slug: string, monthly: number | null, features: Record<string, string> = {}, more: Partial<ModulePlan> = {}): ModulePlan => ({
@@ -73,5 +73,42 @@ describe('a product\'s packages from the catalogue (owner 2026-12-04)', () => {
     expect(wantsPackages('?redirect=%2F&packages=1')).toBe(true)
     expect(wantsPackages('?packages=0')).toBe(false)
     expect(wantsPackages('')).toBe(false)
+  })
+})
+
+describe("the full suite's plans on its sign-up page (owner 2026-12-07)", () => {
+  const suite = (slug: string, name: string, monthly: number, yearly: number | null = monthly * 10): SuitePlan =>
+    ({ slug, name, monthlyAmount: monthly, yearlyAmount: yearly, currency: 'usd', trialDays: 7 })
+  // What GET /v1/plans answers: the Appointments plan the admin's Billing still sells comes with the three.
+  const answer = [suite('enterprise', 'Enterprise', 35900), suite('appointments', 'HexaTech Appointments', 8500),
+    suite('starter', 'Starter', 14900), suite('growth', 'Growth', 26900)]
+
+  it('keeps Starter, Growth and Enterprise alone, in that order', () => {
+    expect(suitePlansOnly(answer).map(p => p.slug)).toEqual(['starter', 'growth', 'enterprise'])
+    expect(suitePlansOnly([suite('appointments', 'HexaTech Appointments', 8500)])).toEqual([])
+  })
+
+  it('prices each plan by the month, and yearly as the month it works out at', () => {
+    const plans = suitePlansOnly(answer)
+    expect(suiteFromPrice(plans, 'en')).toBe('$149')
+    const monthly = suiteCards(plans, 'MONTHLY', t, 'en', price => `${price} billed yearly`)
+    expect(monthly.map(c => [c.key, c.name, c.price, c.note])).toEqual([
+      ['starter', 'Starter', '$149', null], ['growth', 'Growth', '$269', null], ['enterprise', 'Enterprise', '$359', null],
+    ])
+    const yearly = suiteCards(plans, 'YEARLY', t, 'en', price => `${price} billed yearly`)
+    expect(yearly[1].price).toBe('$224.17')
+    expect(yearly[1].note).toBe('$2,690 billed yearly')
+  })
+
+  it('lists what a plan includes and what it does not', () => {
+    const [starter, , enterprise] = suiteCards(suitePlansOnly(answer), 'MONTHLY', t, 'en', price => price)
+    expect(starter.lines.find(l => l.text.startsWith('Booking engine'))?.included).toBe(false)
+    expect(enterprise.lines.every(l => l.included)).toBe(true)
+  })
+
+  it("offers yearly with its saving only where every plan has a year's price", () => {
+    expect(suiteYearlySaving(suitePlansOnly(answer))).toBe(17)
+    expect(suiteYearlySaving([suite('starter', 'Starter', 14900, null), suite('growth', 'Growth', 26900)])).toBeNull()
+    expect(suiteYearlySaving([])).toBeNull()
   })
 })

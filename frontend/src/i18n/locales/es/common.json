@@ -453,6 +453,13 @@
         "tools_title": "Herramientas de HexaTech",
         "tools_heading": "Elija la herramienta que necesita",
         "tools_sub": "Cada una funciona por sí sola. Empiece una prueba gratuita y suscríbase después solo a esa herramienta. Puede añadir otra en cualquier momento."
+      },
+      "suite": {
+        "see": "Ver planes",
+        "hide": "Ocultar planes",
+        "title": "HexaTech: planes y precios",
+        "legend": "Elija el plan de su prueba",
+        "trial_note": "Su prueba de {{days}} días usa el plan {{plan}}. Elija otro plan arriba o cámbielo al suscribirse; antes no se le cobra nada."
       }
     }
   },

@@ -364,8 +364,9 @@ export function productTrialTerms(product: SignupProduct): { plan: string; billi
 /**
  * The order of the sign-up's business types for a product (owner 2026-11-04): its most likely customers first,
  * "Something else" always last. Each is a reordering of PICKER_INDUSTRIES (lib/industryCopy), which the test checks.
+ * The full suite's sign-up (no product) has the general order, as Content does.
  */
-export function industryOrder(product: SignupProduct): IndustryId[] {
+export function industryOrder(product?: SignupProduct): IndustryId[] {
   if (product === 'appointments') return ['beauty', 'medical', 'fitness', 'education', 'services', 'legal', 'real_estate', 'restaurant', 'hotel', 'other']
   if (product === 'loyalty') return ['hotel', 'beauty', 'restaurant', 'fitness', 'medical', 'education', 'services', 'legal', 'real_estate', 'other']
   if (product === 'crm') return ['hotel', 'beauty', 'medical', 'real_estate', 'legal', 'services', 'education', 'fitness', 'restaurant', 'other']

@@ -453,6 +453,13 @@
         "tools_title": "HexaTech tools",
         "tools_heading": "Pick the tool you need",
         "tools_sub": "Each one works on its own. Start a free trial, then subscribe to that tool alone. You can add another at any time."
+      },
+      "suite": {
+        "see": "See plans",
+        "hide": "Hide plans",
+        "title": "HexaTech plans and prices",
+        "legend": "Choose the plan for your trial",
+        "trial_note": "Your {{days}}-day trial runs on {{plan}}. Choose another plan above, or change it when you subscribe; nothing is charged before."
       }
     }
   },

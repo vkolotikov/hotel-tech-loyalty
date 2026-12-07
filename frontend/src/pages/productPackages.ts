@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { ALL_FEATURES, PLAN_DISPLAY_ORDER, PLAN_FEATURES, featureDetail, featureLabel } from '../lib/planFeatures'
 import { formatMonthly, packageLines, packageSlug, PACKAGES, type ModulePlan, type PackageKey, type PackageLine, type SignupProduct } from './productSignup'
 
 /**
@@ -20,8 +21,10 @@ export interface TierRow {
 /** How a plan is paid, as billing names it. */
 export type Period = 'MONTHLY' | 'YEARLY'
 
-export interface PackageCardModel {
-  key: PackageKey
+export interface PackageCardModel<K extends string = PackageKey> {
+  key: K
+  /** The card's title; a product's package is named by its key (Lite, Standard, Pro). */
+  name?: string
   /** The figure in large type: a month's price ("€85"; yearly: the month it works out at). Null: the server gave none. */
   price: string | null
   /** Under the price: the year's price for yearly ("€867 billed yearly"), else nothing. */
@@ -110,5 +113,79 @@ export function packageWords(t: TFunction) {
     toolsTitle: t('auth.product.packages.tools_title', 'HexaTech tools'),
     toolsHeading: t('auth.product.packages.tools_heading', 'Pick the tool you need'),
     toolsSub: t('auth.product.packages.tools_sub', 'Each one works on its own. Start a free trial, then subscribe to that tool alone. You can add another at any time.'),
+  }
+}
+
+/**
+ * The full suite's plans on its sign-up page (owner 2026-12-07): the same cards as a product's packages, one press
+ * away under the same two-step card. GET /v1/plans also lists plans the admin's Billing still sells (HexaTech
+ * Appointments on its own); a tool sold on its own has its own sign-up page, so this page keeps Starter, Growth and
+ * Enterprise alone, in that order.
+ */
+export interface SuitePlan {
+  slug: string
+  name: string
+  /** In cents, as billing gives them. */
+  monthlyAmount: number
+  yearlyAmount?: number | null
+  currency: string
+  trialDays?: number
+}
+
+export function suitePlansOnly<T extends { slug: string }>(plans: readonly T[]): T[] {
+  return PLAN_DISPLAY_ORDER.flatMap(slug => plans.filter(plan => plan.slug === slug).slice(0, 1))
+}
+
+/** Yearly is offered only where every plan has a year's price. */
+export function suiteYearlyOffered(plans: readonly SuitePlan[]): boolean {
+  return plans.length > 0 && plans.every(plan => plan.yearlyAmount != null && plan.yearlyAmount > 0)
+}
+
+/** What paying yearly saves, in whole percent, by the dearest plan's prices; null where yearly is not offered. */
+export function suiteYearlySaving(plans: readonly SuitePlan[]): number | null {
+  if (!suiteYearlyOffered(plans)) return null
+  const plan = plans.reduce((top, p) => (p.monthlyAmount > top.monthlyAmount ? p : top))
+  const percent = Math.round((1 - (plan.yearlyAmount as number) / (12 * plan.monthlyAmount)) * 100)
+  return percent > 0 ? percent : null
+}
+
+/** "Then from $149 a month": the cheapest plan's monthly price. */
+export function suiteFromPrice(plans: readonly SuitePlan[], locale: string): string | null {
+  if (plans.length === 0) return null
+  const cheapest = plans.reduce((least, p) => (p.monthlyAmount < least.monthlyAmount ? p : least))
+  return formatMonthly(cheapest.monthlyAmount, cheapest.currency, locale)
+}
+
+/** The suite's cards for a period: each plan's price and every feature line, included or not (lib/planFeatures). */
+export function suiteCards(plans: readonly SuitePlan[], period: Period, t: TFunction, locale: string, billedYearly: (price: string) => string): PackageCardModel<string>[] {
+  const yearly = period === 'YEARLY' && suiteYearlyOffered(plans)
+  return plans.map(plan => {
+    const features = PLAN_FEATURES[plan.slug] ?? {}
+    const year = yearly ? formatMonthly(plan.yearlyAmount as number, plan.currency, locale) : null
+    return {
+      key: plan.slug,
+      name: plan.name,
+      price: yearly
+        ? formatMonthly(Math.round((plan.yearlyAmount as number) / 12), plan.currency, locale)
+        : formatMonthly(plan.monthlyAmount, plan.currency, locale),
+      note: year ? billedYearly(year) : null,
+      lines: ALL_FEATURES.map(feature => {
+        const value = features[feature.key]
+        const included = value === true || typeof value === 'string'
+        const detail = typeof value === 'string' ? ` — ${featureDetail(plan.slug, feature.key, value, t)}` : ''
+        return { text: featureLabel(feature.key, t) + detail, included }
+      }),
+    }
+  })
+}
+
+/** The suite's plan words. Literal keys, so the locale sweep checks every one. */
+export function suiteWords(t: TFunction) {
+  return {
+    see: t('auth.product.suite.see', 'See plans'),
+    hide: t('auth.product.suite.hide', 'Hide plans'),
+    title: t('auth.product.suite.title', 'HexaTech plans and prices'),
+    legend: t('auth.product.suite.legend', 'Choose the plan for your trial'),
+    trialNote: (days: number, plan: string) => t('auth.product.suite.trial_note', { days, plan, defaultValue: 'Your {{days}}-day trial runs on {{plan}}. Choose another plan above, or change it when you subscribe; nothing is charged before.' }),
   }
 }

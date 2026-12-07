@@ -453,6 +453,13 @@
         "tools_title": "Outils HexaTech",
         "tools_heading": "Choisissez l’outil qu’il vous faut",
         "tools_sub": "Chacun fonctionne seul. Commencez un essai gratuit, puis abonnez-vous à cet outil uniquement. Vous pouvez en ajouter un autre à tout moment."
+      },
+      "suite": {
+        "see": "Voir les offres",
+        "hide": "Masquer les offres",
+        "title": "HexaTech : offres et tarifs",
+        "legend": "Choisissez l’offre de votre essai",
+        "trial_note": "Votre essai de {{days}} jours se fait avec l’offre {{plan}}. Choisissez une autre offre ci-dessus, ou changez-la au moment de vous abonner ; rien n’est débité avant."
       }
     }
   },

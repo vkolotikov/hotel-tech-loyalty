@@ -453,6 +453,13 @@
         "tools_title": "HexaTech-Tools",
         "tools_heading": "Wählen Sie das Tool, das Sie brauchen",
         "tools_sub": "Jedes funktioniert für sich. Testen Sie kostenlos und buchen Sie danach nur dieses Tool. Ein weiteres können Sie jederzeit hinzufügen."
+      },
+      "suite": {
+        "see": "Tarife ansehen",
+        "hide": "Tarife ausblenden",
+        "title": "HexaTech: Tarife und Preise",
+        "legend": "Wählen Sie den Tarif für Ihren Test",
+        "trial_note": "Ihr {{days}}-Tage-Test läuft im Tarif {{plan}}. Wählen Sie oben einen anderen Tarif oder wechseln Sie beim Abschluss; vorher wird nichts berechnet."
       }
     }
   },

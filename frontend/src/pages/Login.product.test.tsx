@@ -120,6 +120,32 @@ describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02
     expect(register).not.toContain('data-package-picker')
   })
 
+  it('starts the full suite\'s trial in the same two-step card (owner 2026-12-07)', () => {
+    const html = render('/register')
+    expect(html).toMatch(/data-trial-product="suite"[^>]*><p[^>]*>HexaTech<\/p><p[^>]*>AI-native service business suite<\/p>/)
+    expect(html).toContain('Start your 7-day free trial')
+    expect(html).toContain('data-trial-step="1"')
+    expect(html).toMatch(/autocomplete="email"/i)
+    expect(html).toMatch(/autocomplete="new-password"/i)
+    expect(html).toContain('>Continue<')
+    // Gone: the split-screen hero, the page of business types, its chip, the banner and the plan cards in the form.
+    expect(html).not.toContain('What kind of business do you run?')
+    expect(html).not.toContain('Configuring for')
+    expect(html).not.toContain('Welcome to your new')
+    expect(html).not.toContain('Verify Email &amp; Start Trial')
+    expect(html).not.toContain('HexaTech Appointments')
+    // The plans are one press away, as a product's packages are.
+    expect(html).toMatch(/aria-expanded="false"[^>]*>See plans/)
+    expect(html).not.toContain('data-suite-plans')
+  })
+
+  it('opens the full suite\'s plans from the first paint for ?packages=1', () => {
+    const html = render('/register?packages=1')
+    expect(html).toMatch(/aria-expanded="true"[^>]*>Hide plans/)
+    expect(html).toContain('data-suite-plans=""')
+    expect(html).toContain('data-trial-step="1"')
+  })
+
   it('leaves the full suite\'s sign-in as it was', () => {
     const html = render('/login')
     expect(html).toContain('One platform. More bookings. Stronger loyalty.')

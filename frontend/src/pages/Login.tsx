@@ -2,13 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  Lock, Mail, User, Building2, Check, X, Phone,
+  Lock, Mail, Check,
   ShieldCheck, Eye, EyeOff, ArrowLeft, Globe, ChevronDown,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import { SUPPORTED_LANGUAGES, type LangCode } from '../i18n'
-import { ALL_FEATURES, PLAN_FEATURES, POPULAR_PLAN_SLUG, PLAN_TAGLINES, featureLabel, featureDetail, planTagline } from '../lib/planFeatures'
 import { detectIndustryFromWindow, type IndustryId } from '../lib/industryHosts'
 import { localisedIndustryCopy, PICKER_INDUSTRIES, type IndustryCopy } from '../lib/industryCopy'
 import { landingPath, safeRedirect } from '../appointments/lib/landing'
@@ -17,8 +16,8 @@ import { sessionBoundTask } from '../lib/sessionBoundTask'
 import { IndustryTiles } from './IndustryTiles'
 import { accountStepProblem, authPath, emailFromFragment, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
 import { countryName, DIAL_CODES, flagOf, fullPhone, guessCountry } from '../lib/dialCodes'
-import { packageWords, wantsPackages } from './productPackages'
-import { ProductPackages } from './PackageCards'
+import { packageWords, suitePlansOnly, wantsPackages } from './productPackages'
+import { ProductPackages, SuitePlans } from './PackageCards'
 
 /**
  * Industry Platform Plan Phase 2 — registration captures industry at
@@ -47,74 +46,6 @@ function persistIndustry(industry: IndustryId | null): void {
     if (industry) localStorage.setItem(SIGNUP_INDUSTRY_KEY, industry)
     else localStorage.removeItem(SIGNUP_INDUSTRY_KEY)
   } catch { /* private mode, quota — silently skip */ }
-}
-
-const INDUSTRY_ICONS: Record<IndustryId, string> = {
-  hotel: '🏨',
-  beauty: '💅',
-  medical: '🩺',
-  restaurant: '🍽️',
-  legal: '⚖️',
-  real_estate: '🏘️',
-  education: '🎓',
-  fitness: '🏋️',
-  services: '🤝',
-  other: '🏢',
-}
-
-/**
- * Umbrella host industry picker. Renders when the user lands on
- * `app.hexa-tech.uk/register` (the umbrella SPA host has no fixed
- * industry — decision #8 of the Industry Platform Plan).
- */
-function IndustryPicker({
-  onPick,
-  onCancel,
-}: {
-  onPick: (industry: IndustryId) => void
-  onCancel?: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-white mb-1">{t('auth.picker.title', 'What kind of business do you run?')}</h2>
-        <p className="text-sm text-slate-400">
-          {t('auth.picker.subtitle', "We'll preconfigure your workspace with the right pipeline, planner, vocabulary and AI for your industry. You can change this later in Settings.")}
-        </p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {PICKER_INDUSTRIES.map((id) => {
-          const copy = localisedIndustryCopy(id, t)
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onPick(id)}
-              className="group text-left p-4 rounded-xl border border-white/10 bg-slate-950/40 hover:border-blue-500/40 hover:bg-blue-500/4 transition"
-            >
-              <div className="flex items-start gap-3">
-                <span className="text-2xl leading-none mt-0.5">{INDUSTRY_ICONS[id]}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-white text-[15px]">{copy.brand}</div>
-                  <div className="text-xs text-slate-400 mt-1 line-clamp-2">{copy.heroSub}</div>
-                </div>
-              </div>
-            </button>
-          )
-        })}
-      </div>
-      {onCancel && (
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-xs text-slate-400 hover:text-white transition flex items-center gap-1.5"
-        >
-          <ArrowLeft size={14} /> Back to sign in
-        </button>
-      )}
-    </div>
-  )
 }
 
 const BRAND_LOGO_URL =
@@ -322,17 +253,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const [plans, setPlans] = useState<PlanData[]>([])
   // A product's page: its catalogue rows from GET /v1/modules (the server's prices), null until they arrive.
   const [modulePlans, setModulePlans] = useState<ModulePlan[] | null>(null)
-  // Mobile plan cards render collapsed (included rows only) — three fully
-  // expanded cards put ~1,400px between the form and the submit button.
-  const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({})
-  const [isMobilePlanView, setIsMobilePlanView] = useState(
-    typeof window !== 'undefined' && window.innerWidth < 768
-  )
-  useEffect(() => {
-    const onResize = () => setIsMobilePlanView(window.innerWidth < 768)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -372,19 +292,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     if (persisted) return persisted
     return detectIndustryFromWindow(true) // strict
   })
-  // `pickedViaPicker` distinguishes a hostname-derived industry from an
-  // umbrella-picker-derived one. On sub-brand domains the chip stays
-  // hidden (the user already SEES the sub-brand via tab title + hero +
-  // form chrome — no need to re-confirm). On the umbrella OR after the
-  // user re-picks mid-flow, the chip renders with a "change" link so
-  // they can switch back. State-driven so the chip is consistent on the
-  // first render after picking (an earlier draft read localStorage in
-  // the render path, which lagged the effect that writes it).
-  const [pickedViaPicker, setPickedViaPicker] = useState<boolean>(() => {
-    // If localStorage holds a value but hostname doesn't, the user must
-    // have picked previously on the umbrella.
-    return readPersistedIndustry() !== null && detectIndustryFromWindow(true) === null
-  })
   const industryCopy: IndustryCopy = localisedIndustryCopy(pickedIndustry, t)
   const productWords = product ? productCopy(product, t) : null
   const productTabTitle = productWords?.tabTitle
@@ -400,14 +307,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const [phoneCountry, setPhoneCountry] = useState(() => guessCountry(typeof navigator !== 'undefined' ? navigator.languages : undefined))
   // A product's page asks the type of business in step 2 when neither the host nor an earlier visit named one
   // (it is sent as `industry`, so the workspace is set up as before); fixed at the first render so choosing one
-  // does not hide the field.
-  const [askIndustry] = useState(() => pickedIndustry === null)
+  // does not hide the field. The full suite's page asks it unless the host names one (owner 2026-12-07: the
+  // umbrella's own page of business types is gone); an earlier visit's choice is only pre-selected there.
+  const [hostIndustry] = useState(() => detectIndustryFromWindow(true))
+  const [askIndustry] = useState(() => (product ? pickedIndustry === null : hostIndustry === null))
   const [industryMissing, setIndustryMissing] = useState(false)
   // Billing was read and does not sell this product yet: no trial to start here.
   const productUnavailable = chosenPlan?.available === false
-  // Show the umbrella picker only when the user is on the trial view AND
-  // we don't have an industry from hostname or localStorage yet.
-  const needsPicker = pickedIndustry === null
 
   // Persist picked industry so closing + re-opening the tab mid-flow
   // doesn't re-prompt + so the verify-code round-trip preserves choice.
@@ -472,8 +378,10 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
         .catch(() => setModulePlans([]))
       return
     }
+    // The full suite's three plans alone: /v1/plans also lists what the admin's Billing sells on its own.
     api.get('/v1/plans').then(({ data }) => {
-      setPlans(data.plans?.length ? data.plans : FALLBACK_PLANS)
+      const suite = suitePlansOnly<PlanData>(Array.isArray(data?.plans) ? data.plans : [])
+      setPlans(suite.length ? suite : FALLBACK_PLANS)
     }).catch(() => setPlans(FALLBACK_PLANS))
   }, [product])
 
@@ -615,8 +523,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       const { data } = await api.post('/v1/auth/trial', {
         name,
         email,
-        // A product's page has a country-code picker beside the number; the server still takes one string.
-        phone: product ? fullPhone(phoneCountry, phone) : phone,
+        // The country-code picker sits beside the number; the server still takes one string.
+        phone: fullPhone(phoneCountry, phone),
         password,
         hotel_name: hotelName,
         // A product's page starts a trial of that product alone (its plan slug is the product's name).
@@ -693,19 +601,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     } finally {
       setLoading(false)
     }
-  }
-
-  const formatPrice = (cents: number, currency: string) => {
-    const amount = cents / 100
-    const symbol = currency === 'eur' ? '\u20AC' : '$'
-    return symbol + amount.toLocaleString()
-  }
-
-  const getPlanPrice = (plan: PlanData) => {
-    if (billingInterval === 'yearly') {
-      return formatPrice(Math.round(plan.yearlyAmount / 12), plan.currency)
-    }
-    return formatPrice(plan.monthlyAmount, plan.currency)
   }
 
   // ─── SSO handoff in progress ────────────────────────────────────────────────
@@ -810,8 +705,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     )
   }
 
-  // ─── A product's trial: one centred card in two steps (owner 2026-11-03) ──
-  if (view === 'trial' && product && productWords) {
+  // ─── Every trial: one centred card in two steps (a product's since 2026-11-03, the full suite's since 2026-12-07) ──
+  if (view === 'trial') {
+    // Who the trial is for: the product, else the full suite (a sub-brand's own name on its own host).
+    const trialBrand = productWords?.brand ?? (hostIndustry ? industryCopy.brand : 'HexaTech')
+    const trialMonogram = productWords?.monogram ?? (hostIndustry ? INDUSTRY_MONOGRAM[hostIndustry] : 'HX')
+    const trialBadge = productWords?.badge ?? t('auth.hero.badge', 'AI-native service business suite')
+    const days = product ? trialDays : (plans.find(p => p.slug === selectedPlan)?.trialDays || 7)
     const field = 'w-full px-3.5 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition'
     const label = 'block text-[13px] font-medium text-slate-300 mb-1.5'
     const primary = 'w-full py-3 rounded-lg text-sm font-semibold text-on-fill bg-linear-to-br from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 transition disabled:opacity-60 shadow-lg shadow-blue-500/25'
@@ -841,12 +741,12 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
           <InlineLangPicker i18n={i18n} />
         </div>
         <div className="relative z-10 mt-2 mb-3 flex justify-center">
-          <BrandMark onClick={() => navigate(authPath(product, 'login'))} compact brand={productWords.brand} monogram={productWords.monogram} />
+          <BrandMark onClick={() => navigate(authPath(product, 'login'))} compact brand={trialBrand} monogram={trialMonogram} />
         </div>
         {/* Which tool this trial is for: the logo is the suite's picture and named the product only to a screen reader. */}
-        <div data-trial-product={product} className="relative z-10 mb-5 text-center">
-          <p className="text-lg font-semibold leading-tight text-white">{productWords.brand}</p>
-          <p className="mt-0.5 text-sm text-slate-400">{productWords.badge}</p>
+        <div data-trial-product={product ?? 'suite'} className="relative z-10 mb-5 text-center">
+          <p className="text-lg font-semibold leading-tight text-white">{trialBrand}</p>
+          <p className="mt-0.5 text-sm text-slate-400">{trialBadge}</p>
         </div>
 
         <main className="relative z-10 w-full max-w-[440px] rounded-2xl border border-white/8 bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-8 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)]">
@@ -859,11 +759,11 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
           {trialStep === 1 ? (
             <>
               <div className="text-center mb-6">
-                <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.accountTitle(trialDays)}</h1>
+                <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.accountTitle(days)}</h1>
                 <p className="text-sm text-slate-400">{t('auth.register.subtitle', 'No credit card required. Cancel anytime.')}</p>
               </div>
               {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
-              {productUnavailable && <p className="text-[13px] text-amber-300 mb-4">{shared.unavailable(productWords.brand)}</p>}
+              {productUnavailable && <p className="text-[13px] text-amber-300 mb-4">{shared.unavailable(trialBrand)}</p>}
               <form onSubmit={toBusinessStep} noValidate className="space-y-4">
                 <div>
                   <label htmlFor="trial-email" className={label}>{t('auth.login.email', 'Email')}</label>
@@ -895,7 +795,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
             <>
               <div className="text-center mb-6">
                 <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.businessTitle}</h1>
-                <p className="text-sm text-slate-400">{signup.businessSubtitle(productWords.brand)}</p>
+                <p className="text-sm text-slate-400">{signup.businessSubtitle(trialBrand)}</p>
               </div>
               {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
               <form onSubmit={submitBusinessStep} className="space-y-4">
@@ -950,58 +850,57 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
             </>
           )}
         </main>
-        {!productUnavailable && (
-          <ProductPackages product={product} brand={productWords.brand} plans={modulePlans} trialDays={trialDays} startOpen={wantsPackages(location.search)} />
+        {product && !productUnavailable && (
+          <ProductPackages product={product} brand={trialBrand} plans={modulePlans} trialDays={trialDays} startOpen={wantsPackages(location.search)} />
         )}
-        <p className="relative z-10 mt-6 text-center text-xs text-slate-500">
-          <button onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300">{packageWords(t).allTools}</button>
-          <span aria-hidden="true"> · </span>
-          {shared.fullSuite}{' '}
-          <button onClick={() => { navigate('/register'); setError('') }} className="text-blue-400 hover:text-blue-300">{shared.seePlans}</button>
-        </p>
+        {!product && (
+          <SuitePlans plans={plans.length ? plans : null} value={selectedPlan} onChange={setSelectedPlan}
+            period={billingInterval === 'yearly' ? 'YEARLY' : 'MONTHLY'} onPeriod={p => setBillingInterval(p === 'YEARLY' ? 'yearly' : 'monthly')}
+            trialDays={days} startOpen={wantsPackages(location.search)} />
+        )}
+        {product ? (
+          <p className="relative z-10 mt-6 text-center text-xs text-slate-500">
+            <button onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300">{packageWords(t).allTools}</button>
+            <span aria-hidden="true"> · </span>
+            {shared.fullSuite}{' '}
+            <button onClick={() => { navigate('/register'); setError('') }} className="text-blue-400 hover:text-blue-300">{shared.seePlans}</button>
+          </p>
+        ) : (
+          // The full suite's sign-up names the tools sold on their own (owner 2026-12-04).
+          <p data-one-tool="" className="relative z-10 mt-6 text-center text-xs text-slate-500">
+            {packageWords(t).oneTool}{' '}
+            <button type="button" onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300">{packageWords(t).allTools}</button>
+          </p>
+        )}
       </div>
     )
   }
 
-  // ─── Login / Trial / Forgot / Reset Views — Split-screen premium ─────────
-  const isTrial = view === 'trial'
+  // ─── Login / Forgot / Reset Views — Split-screen premium (the trial is the centred card above) ─────────
   const isForgot = view === 'forgot'
   const isReset = view === 'reset'
 
-  // Phase 2 — sub-brand-aware hero copy on the trial view. When the
-  // visitor HAS picked an industry (sub-brand domain or umbrella
-  // picker), INDUSTRY_COPY drives the headline + bullets so they
-  // match the vertical they landed via. Otherwise (login / forgot /
-  // reset / umbrella host pre-pick) the copy is HexaTech-generic —
-  // service-business framing, not hotel-flavoured, because the
-  // umbrella covers hotel + beauty + medical + restaurant + 4 more.
+  // A product's sign-in speaks in the product's words; the full suite's is HexaTech-generic — service-business
+  // framing, not hotel-flavoured, because the umbrella covers hotel + beauty + medical + restaurant + 4 more.
   const heroTitle = productWords && !isForgot && !isReset
     ? productWords.hero
-    : isTrial
-    ? industryCopy.hero
     : isForgot || isReset
       ? t('auth.hero.locked_out_title', 'Locked out? No problem.')
       : t('auth.hero.default_title', 'One platform. More bookings. Stronger loyalty.')
   const heroSubtitle = productWords && !isForgot && !isReset
     ? productWords.heroSub
-    : isTrial
-    ? industryCopy.heroSub
     : isForgot
       ? 'Enter your email and we\'ll send a 6-digit reset code. Valid for 15 minutes.'
       : isReset
         ? 'Enter the code from your email and choose a new password.'
         : 'AI assistants, bookings, CRM, loyalty and analytics — for hotels, salons, clinics, restaurants and more.'
 
-  const formTitle = isTrial
-    ? (productWords ? productWords.registerTitle : t('auth.register.title', 'Start your free trial'))
-    : isForgot
+  const formTitle = isForgot
       ? 'Reset your password'
       : isReset
         ? 'Choose a new password'
         : t('auth.login.subtitle', 'Welcome back')
-  const formSubtitle = isTrial
-    ? t('auth.register.subtitle', 'No credit card required. Cancel anytime.')
-    : isForgot
+  const formSubtitle = isForgot
       ? 'We\'ll email you a 6-digit code.'
       : isReset
         ? `Code sent to ${email}`
@@ -1052,15 +951,9 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
           <p className="text-[16px] leading-[1.55] text-slate-400 max-w-[460px] mb-7">{heroSubtitle}</p>
 
           <ul className="space-y-3">
-            {/* Phase 2 — bullets reflect the industry the visitor is
-                signing up for. On the login / forgot / reset views fall
-                back to industry-neutral hospitality framing; INDUSTRY_COPY
-                always has 3 bullets per industry to keep the layout
-                visually consistent. */}
+            {/* A product's own bullets; the full suite's sign-in and recovery keep the industry-neutral three. */}
             {(productWords && !isForgot && !isReset
               ? productWords.bullets
-              : isTrial
-              ? industryCopy.heroBullets
               : [
                   'Unified CRM, loyalty and booking engine',
                   'AI copilot for staff, smart chatbot for guests',
@@ -1094,7 +987,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
           />
         </div>
 
-        <div className={`w-full mx-auto rounded-2xl border border-white/8 sm:bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-9 sm:shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)] ${isTrial ? (product ? 'max-w-[440px] lg:max-w-[620px]' : 'max-w-[440px] lg:max-w-[940px]') : 'max-w-[440px]'}`}>
+        <div className={`w-full mx-auto rounded-2xl border border-white/8 sm:bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-9 sm:shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)] max-w-[440px]`}>
           <div className="flex items-start justify-between gap-3 mb-6">
             <div className="min-w-0">
               {(isForgot || isReset) && (
@@ -1163,248 +1056,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 <button onClick={() => { navigate(authPath(product, 'register')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.login.create_account', 'Create one')}</button>
               </p>
             </>
-          )}
-
-          {/* ── Trial / Register ────────────────────────────── */}
-          {view === 'trial' && needsPicker && (
-            <IndustryPicker
-              onPick={(id) => { setPickedIndustry(id); setPickedViaPicker(true) }}
-              onCancel={() => { setView('login'); navigate(authPath(product, 'login')) }}
-            />
-          )}
-          {view === 'trial' && !needsPicker && (
-            <>
-              {/* Picked-industry chip: lets the user confirm + change mid-flow.
-                  Only renders when the umbrella picker actually fired
-                  (sub-brand-domain visitors are showing their own brand
-                  via tab title + hero + form chrome already, no
-                  re-confirmation needed). State-driven so the chip
-                  appears on the SAME render the picker dismisses on —
-                  reading localStorage in the render path lagged behind
-                  the persist-on-effect cycle. */}
-              {pickedViaPicker && (
-                <div className="flex items-center justify-between text-xs mb-3 px-3 py-2 rounded-lg bg-blue-500/8 border border-blue-500/20 text-blue-200">
-                  <span>{t('auth.register.configuring_for', 'Configuring for')} <strong>{industryCopy.brand}</strong></span>
-                  <button
-                    type="button"
-                    onClick={() => { setPickedIndustry(null); setPickedViaPicker(false) }}
-                    className="text-blue-300 hover:text-white transition underline-offset-2 hover:underline"
-                  >
-                    change
-                  </button>
-                </div>
-              )}
-              <div className="bg-green-500/10 border border-green-500/25 text-green-400 text-xs rounded-lg px-3.5 py-2.5 mb-4">
-                <strong className="font-semibold">{t('auth.register.welcome_banner_title', { noun: industryCopy.workspaceNoun, defaultValue: 'Welcome to your new {{noun}}:' })}</strong>{' '}{t('auth.register.welcome_banner_body', 'full access to CRM, Loyalty, Booking engine and AI Chatbot during your trial.')}
-              </div>
-              <form onSubmit={e => { e.preventDefault(); handleSendCode() }} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[13px] font-medium text-slate-300 mb-1.5">{t('auth.register.name', 'Your Name')}</label>
-                    <div className="relative">
-                      <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input type="text" value={name} onChange={e => setName(e.target.value)} required placeholder={t('auth.register.name_placeholder', 'John Smith')}
-                        className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[13px] font-medium text-slate-300 mb-1.5">{industryCopy.orgLabel}</label>
-                    <div className="relative">
-                      <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input type="text" value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100} required placeholder={industryCopy.orgPlaceholder}
-                        className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
-                    </div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[13px] font-medium text-slate-300 mb-1.5">Email</label>
-                    <div className="relative">
-                      <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input type="email" value={email} onChange={e => setEmail(e.target.value.trim().toLowerCase())} required placeholder={t('auth.common.email_placeholder', 'you@company.com')}
-                        className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[13px] font-medium text-slate-300 mb-1.5">{t('auth.register.phone', 'Phone')}</label>
-                    <div className="relative">
-                      <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                      <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} required placeholder={t('auth.register.phone_placeholder', '+1 234 567 8900')}
-                        className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-slate-300 mb-1.5">{t('auth.login.password', 'Password')}</label>
-                  <div className="relative">
-                    <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                    <input type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
-                      required minLength={8} placeholder={t('auth.common.password_placeholder', 'At least 8 characters')}
-                      className="w-full pl-9 pr-10 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition" />
-                    <button type="button" tabIndex={-1} onClick={() => setShowPassword(s => !s)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-white hover:bg-white/5 rounded-md transition">
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="block text-[13px] font-medium text-slate-300">{t('auth.plans.heading', 'Choose your plan')}</label>
-                    <div className="flex items-center gap-2">
-                      <span className={'text-xs ' + (billingInterval === 'monthly' ? 'text-white' : 'text-slate-500')}>{t('auth.plans.monthly', 'Monthly')}</span>
-                      <button type="button" onClick={() => setBillingInterval(b => b === 'monthly' ? 'yearly' : 'monthly')}
-                        className={'relative w-10 h-5 rounded-full transition-colors ' + (billingInterval === 'yearly' ? 'bg-blue-600' : 'bg-white/10')}>
-                        <div className={'absolute left-0 top-0.5 w-4 h-4 rounded-full bg-on-fill transition-transform ' + (billingInterval === 'yearly' ? 'translate-x-5' : 'translate-x-0.5')} />
-                      </button>
-                      <span className={'text-xs ' + (billingInterval === 'yearly' ? 'text-white' : 'text-slate-500')}>
-                        {t('auth.plans.yearly', 'Yearly')} <span className="text-green-400 text-[10px]">{t('auth.plans.save_pct', 'Save ~17%')}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Full feature comparison — same taxonomy as the admin
-                      Billing page so prospects see exactly what they'll
-                      get once they sign in. Click any card to select. */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {plans.length === 0
-                      ? [0, 1, 2].map((i) => (
-                          <div key={i} className="rounded-xl border border-white/8 bg-slate-950/50 p-4 animate-pulse">
-                            <div className="h-4 w-20 bg-white/10 rounded-sm" />
-                            <div className="h-6 w-24 bg-white/10 rounded-sm mt-3" />
-                            <div className="space-y-2 mt-4">
-                              {Array.from({ length: 6 }).map((_, j) => (
-                                <div key={j} className="h-3 w-full bg-white/5 rounded-sm" />
-                              ))}
-                            </div>
-                          </div>
-                        ))
-                      : plans.map((p) => {
-                          const isSelected = selectedPlan === p.slug
-                          const isPopular = p.slug === POPULAR_PLAN_SLUG
-                          const features = PLAN_FEATURES[p.slug] || {}
-                          // Phase 2 — on the popular plan card, industry-
-                          // aware tagline ("For growing salons + spas")
-                          // overrides the hotel-flavoured PLAN_TAGLINES
-                          // default. Non-popular cards keep the
-                          // plan-specific PLAN_TAGLINES copy (Starter /
-                          // Enterprise) because the sub-brand framing
-                          // doesn't apply to every tier.
-                          // The industry-aware tagline ("For growing
-                          // studios + gyms") takes priority on the popular
-                          // card — previously p.description always shadowed
-                          // it, so the per-industry line was dead code.
-                          const tagline = (isPopular ? industryCopy.planTagline : null)
-                            || p.description
-                            || PLAN_TAGLINES[p.slug]
-                            || ''
-                          return (
-                            <button
-                              key={p.slug}
-                              type="button"
-                              onClick={() => setSelectedPlan(p.slug)}
-                              className={
-                                'relative rounded-xl border p-4 text-left transition-all flex flex-col ' +
-                                (isSelected
-                                  ? 'border-blue-500 bg-blue-500/6 ring-1 ring-blue-500/30'
-                                  : isPopular
-                                    ? 'border-blue-500/30 bg-blue-500/2 hover:border-blue-500/60'
-                                    : 'border-white/8 bg-slate-950/50 hover:border-white/25')
-                              }
-                            >
-                              {isPopular && !isSelected && (
-                                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-blue-500 text-on-fill text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                                  {t('auth.plans.most_popular', 'Most Popular')}
-                                </div>
-                              )}
-                              {isSelected && (
-                                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-blue-500 text-on-fill text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1">
-                                  <Check size={10} /> {t('auth.plans.selected', 'Selected')}
-                                </div>
-                              )}
-
-                              <div className="font-semibold text-white text-sm">{p.name}</div>
-                              <div className="mt-1.5 mb-0.5">
-                                <span className="text-xl font-bold text-white">{getPlanPrice(p)}</span>
-                                <span className="text-slate-400 text-[11px]">{t('auth.plans.per_month', '/mo')}{billingInterval === 'yearly' ? ' ' + t('auth.plans.billed_yearly', 'billed yearly') : ''}</span>
-                              </div>
-                              {tagline && (
-                                <p className="text-[11px] leading-snug text-slate-400 mb-3 mt-1 line-clamp-4">{planTagline(p.slug, tagline, t)}</p>
-                              )}
-
-                              <div className="space-y-1 mb-3 flex-1">
-                                {ALL_FEATURES
-                                  // On phones the three stacked cards put
-                                  // ~1,400px of feature rows between the form
-                                  // and the submit button. Collapsed cards
-                                  // show only what the plan INCLUDES; the
-                                  // full comparison stays on sm+ screens.
-                                  .filter((f) => {
-                                    if (expandedPlans[p.slug] || !isMobilePlanView) return true
-                                    const v = features[f.key]
-                                    return v === true || typeof v === 'string'
-                                  })
-                                  .map((f) => {
-                                  const val = features[f.key]
-                                  // Explicit inclusion only. `val !== false`
-                                  // rendered every row as included for any
-                                  // slug missing from PLAN_FEATURES —
-                                  // an unknown SaaS plan showed a full
-                                  // green-tick column of features it never
-                                  // granted.
-                                  const included = val === true || typeof val === 'string'
-                                  const detail = typeof val === 'string' ? val : null
-                                  return (
-                                    <div key={f.key} className={'flex items-start gap-1.5 text-[11px] ' + (!included ? 'opacity-40' : '')}>
-                                      {included
-                                        ? <Check size={10} className="text-green-400 shrink-0 mt-0.5" />
-                                        : <X size={10} className="text-slate-500 shrink-0 mt-0.5" />}
-                                      <span className={included ? 'text-slate-300' : 'text-slate-500 line-through'}>
-                                        {featureLabel(f.key, t)}{detail ? ` — ${featureDetail(p.slug, f.key, detail, t)}` : ''}
-                                      </span>
-                                    </div>
-                                  )
-                                })}
-                                {isMobilePlanView && (
-                                  <span
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={(e) => { e.stopPropagation(); setExpandedPlans(x => ({ ...x, [p.slug]: !x[p.slug] })) }}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setExpandedPlans(x => ({ ...x, [p.slug]: !x[p.slug] })) } }}
-                                    className="inline-block text-[11px] text-blue-400 hover:text-blue-300 pt-1 cursor-pointer"
-                                  >
-                                    {expandedPlans[p.slug] ? t('auth.plans.show_less', 'Show less') : t('auth.plans.show_all', 'See everything included')}
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="text-[10px] text-slate-500 text-center pt-2 border-t border-white/5">
-                                {t('auth.plans.trial_included', { days: p.trialDays, defaultValue: '{{days}}-day free trial included' })}
-                              </div>
-                            </button>
-                          )
-                        })}
-                  </div>
-                </div>
-                <button type="submit" disabled={loading}
-                  className="w-full py-3 rounded-lg text-sm font-medium text-on-fill bg-linear-to-br from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 transition disabled:opacity-60 shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2">
-                  {loading ? 'Sending code…' : (<><ShieldCheck size={16} /> {t('auth.register.submit', 'Verify Email & Start Trial')}</>)}
-                </button>
-                <p className="text-[11px] text-slate-500 text-center">{t('auth.register.verification_hint', "We'll send a verification code to your email. No credit card required.")}</p>
-              </form>
-              <p className="mt-6 text-center text-sm text-slate-400">
-                {t('auth.register.have_account', 'Already have an account?')}{' '}
-                <button onClick={() => { navigate(authPath(product, 'login')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.register.sign_in', 'Sign in')}</button>
-              </p>
-            </>
-          )}
-          {/* The full suite's sign-up names the tools sold on their own (owner 2026-12-04), at the business-type step too. */}
-          {view === 'trial' && !product && (
-            <p data-one-tool="" className="mt-3 text-center text-sm text-slate-400">
-              {packageWords(t).oneTool}{' '}
-              <button type="button" onClick={() => { navigate('/tools'); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{packageWords(t).allTools}</button>
-            </p>
           )}
 
           {/* ── Forgot password ─────────────────────────────── */}
