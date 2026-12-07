@@ -617,6 +617,18 @@ or add the next dated one, at the end of a session.
   threads, a value read from a message) keeps `forGuests`. The note about an unseen attachment is a draft's only.
   Nothing is sent by the assistant, and a gate for sending without a reader is not built: the runbook lists what it
   would have to check.
+- The message to answer (2026-12-07, the final check's second holdout; `docs/crm-workspace.md` "The second holdout:
+  which message is the one to answer"): it is chosen once, by `CustomerCorrespondence::toAnswer()` on every message
+  the mailbox listed, and carried on its row (`to_answer`); whoever holds only the sixteen messages that were read
+  asks `toAnswer()` and never works it out from them again. An answer stands in the message's own thread. The one
+  other place is a new email of ours the customer then wrote back in (`answeredElsewhere()`: the thread's first
+  message is ours, later than theirs, heads no reply, and they have written in it since) — never widen it to "we
+  wrote later somewhere": a reminder answers nothing, and our answer in a thread the customer began says nothing
+  about what they asked in another. A subject is read in two ways that are never mixed: `CrmMail::threadSubject()`
+  is the mail bridge's own key, mark for mark (the reply badges, what a lead has on record, whose thread a message
+  is: change it only together with the bridge's `subject_key`), and `CrmMail::conversationSubject()` is the wider
+  reading (other languages' reply marks, "Atb.:", a count of the rounds) for what the assistant decides — whether we
+  answered, which thread is being answered, what the customer quoted from us.
 - Round 6, the home screen (owner 2026-12-05, "modern, animated … full width … KPI and useful info";
   `docs/crm-workspace.md` "Round 6: the home screen"): Today (`/crm`) is modules in `crm/today/` that `TodayPage.tsx`
   only reads and places, each with its own loading and failure state — `crm/home` failing never takes "Needs you now"
