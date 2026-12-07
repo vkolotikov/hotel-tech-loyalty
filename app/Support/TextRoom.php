@@ -26,9 +26,12 @@ final class TextRoom
         if ($line !== false && $line >= intdiv($room, 2)) {
             return rtrim(mb_substr($cut, 0, $line));
         }
-        if (preg_match_all('/[.!?。！？](?=\s)/u', $cut, $ends, PREG_OFFSET_CAPTURE) && ($last = end($ends[0])) && $last[1] > 0) {
-            // The offset is in bytes: the sentence ends one character after it.
-            return rtrim(substr($cut, 0, $last[1] + strlen($last[0])));
+        if (preg_match_all('/[.!?。！？](?=\s)/u', $cut, $ends, PREG_OFFSET_CAPTURE)) {
+            [$mark, $at] = $ends[0][count($ends[0]) - 1];
+            if ($at > 0) {
+                // The offset is in bytes: the sentence ends one character after it.
+                return rtrim(substr($cut, 0, $at + strlen($mark)));
+            }
         }
         if ($line !== false && $line > 0) {
             return rtrim(mb_substr($cut, 0, $line));
