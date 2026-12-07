@@ -168,7 +168,7 @@ final class LeadAssistantContext
                     'other_logged_customer_emails' => $previous,
                     'recent_chat_messages' => $chat, 'recent_whatsapp_messages' => $whatsapp['messages'],
                     'whatsapp_capture_state' => $whatsapp['state'],
-                    'verified_latest' => $lead->latest_correspondence ?? [],
+                    'verified_latest' => self::verifiedLatest($lead->latest_correspondence ?? [], $email['messages']),
                     ...$correspondence,
                 ],
                 'our_business' => (array) $profile['fields'],
@@ -215,6 +215,23 @@ final class LeadAssistantContext
         ];
     }
 
+
+    /**
+     * What the sync knows of each channel's last message, without an out-of-office notice: the sync has such a
+     * notice as the customer's last word, and counted so we owed them an answer to it and no follow-up was due.
+     * The dates then come from the messages that were read, the newest of which always are.
+     *
+     * @param array<string, array{at?: string, direction?: string}> $latest
+     * @param array<array-key, array<string, mixed>> $emails the captured emails (CrmMail::assistantHistory's rows)
+     */
+    private static function verifiedLatest(array $latest, array $emails): array
+    {
+        $at = strtotime((string) ($latest['email']['at'] ?? '')) ?: 0;
+        $automatic = $at > 0 && array_any($emails, fn (array $row) => ($row['automatic'] ?? false) === true
+            && (strtotime((string) ($row['sent_at'] ?? '')) ?: 0) === $at);
+
+        return $automatic ? Arr::except($latest, 'email') : $latest;
+    }
 
     /** A saved draft can be checked from authorised local records without opening mail bodies or invoking AI. */
     public function currentMessageTimes(Inquiry $lead, Brand $brand, User $user): array
