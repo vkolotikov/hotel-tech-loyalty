@@ -218,6 +218,62 @@ final class EmailDraftBriefTest extends TestCase
         self::assertSame(['already_answered', 'customer'], [$state['reply_is'], $state['next_message_owed_by']]);
     }
 
+    public function test_a_message_from_an_exchange_the_customer_left_behind_is_not_the_one_to_answer(): void
+    {
+        $theirs = fn (array $row) => $row['direction'] === 'from_customer';
+        $row = fn (string $direction, string $subject, string $at, ?string $status = null) => array_filter(
+            ['direction' => $direction, 'subject' => $subject, 'sent_at' => $at, 'reply_status' => $status]);
+        // Twenty months ago they replied to an email of ours and nobody wrote back. Now a new order, which they began
+        // and we answered message for message.
+        $old = $row('from_customer', 'RE: Metal cards', '2025-04-09T10:58:00Z', 'needs_reply');
+        $returned = [
+            $row('to_customer', 'RE: FW: Invoice 30817', '2026-12-01T11:34:00Z', 'awaiting_customer'),
+            $row('from_customer', 'RE: FW: Invoice 30817', '2026-12-01T10:41:00Z'),
+            $row('to_customer', 'Re: FW: Invoice 30817', '2026-11-23T12:32:00Z'),
+            $row('from_customer', 'FW: Invoice 30817', '2026-11-23T11:27:00Z'),
+            $old,
+            $row('to_customer', 'RE: Metal cards', '2025-04-04T15:05:00Z'),
+            $row('from_customer', 'RE: Metal cards', '2025-04-04T15:04:00Z'),
+            $row('to_customer', 'Metal cards', '2025-04-04T07:53:00Z'),
+        ];
+        self::assertSame('2026-12-01T10:41:00Z', CustomerCorrespondence::toAnswer($returned, $theirs)['sent_at']);
+        // Their newest message of the new exchange without our answer is the one, as ever.
+        self::assertSame('2026-12-01T10:41:00Z', CustomerCorrespondence::toAnswer(array_slice($returned, 1), $theirs)['sent_at']);
+        // And an older one of the new exchange that nobody answered is found before the silence is reached.
+        $open = [...array_slice($returned, 0, 2), $row('from_customer', 'Delivery address', '2026-11-27T09:00:00Z'), ...array_slice($returned, 2)];
+        self::assertSame('Delivery address', CustomerCorrespondence::toAnswer($open, $theirs)['subject']);
+        // With nothing of theirs after it the old message is still the one: age alone leaves nothing behind,
+        self::assertSame($old, CustomerCorrespondence::toAnswer(array_slice($returned, 4), $theirs));
+        // and neither does a later email of ours that they never took up.
+        self::assertSame($old, CustomerCorrespondence::toAnswer([$row('to_customer', 'Our winter offer', '2026-11-01T09:00:00Z'), ...array_slice($returned, 4)], $theirs));
+
+        // A question in one email and, twelve days later, an order in another that we answered: one exchange, and
+        // the question still waits.
+        $question = $row('from_customer', 'Access to the builder', '2026-10-30T09:00:00Z', 'needs_reply');
+        $after = fn (int $days) => [$row('to_customer', 'Re: Order 12', '2026-12-05T12:00:00Z'),
+            $row('from_customer', 'Order 12', gmdate('Y-m-d\TH:i:s\Z', strtotime('2026-10-30T09:00:00Z') + $days * 86400)), $question];
+        self::assertSame($question, CustomerCorrespondence::toAnswer($after(12), $theirs));
+        // A day short of the silence is one exchange; the silence itself makes two.
+        self::assertSame($question, CustomerCorrespondence::toAnswer($after(CustomerCorrespondence::LEFT_BEHIND_DAYS - 1), $theirs));
+        self::assertSame('Order 12', CustomerCorrespondence::toAnswer($after(CustomerCorrespondence::LEFT_BEHIND_DAYS), $theirs)['subject']);
+        // The silence is theirs alone: what we wrote in between shortens nothing.
+        $reminded = $after(CustomerCorrespondence::LEFT_BEHIND_DAYS);
+        array_splice($reminded, 2, 0, [$row('to_customer', 'A reminder about your basket', '2026-11-15T07:00:00Z')]);
+        self::assertSame('Order 12', CustomerCorrespondence::toAnswer($reminded, $theirs)['subject']);
+
+        // Without dates no silence is known: the rows' order and the sync's mark decide, as before.
+        $undated = array_map(fn (array $message) => array_diff_key($message, ['sent_at' => true]), $returned);
+        self::assertSame(array_diff_key($old, ['sent_at' => true]), CustomerCorrespondence::toAnswer($undated, $theirs));
+
+        // The state then says what the dates say: their latest has our answer, and nothing is owed.
+        $mail = fn (string $from, string $at, string $subject) => ['from' => $from, 'at' => $at, 'channel' => 'email', 'subject' => $subject, 'body' => 'x'];
+        $timeline = [$mail('customer', '2025-04-09T10:58:00Z', 'RE: Metal cards'), $mail('customer', '2026-12-01T10:41:00Z', 'RE: FW: Invoice 30817'),
+            $mail('us', '2026-12-01T11:34:00Z', 'RE: FW: Invoice 30817')];
+        $target = ['channel' => 'email', 'at' => '2026-12-01T10:41:00Z', 'subject' => 'RE: FW: Invoice 30817', 'body' => 'x'];
+        $state = EmailDraftBrief::state($timeline, [], null, strtotime('2026-12-07T12:00:00Z'), $target);
+        self::assertSame(['already_answered', 'customer'], [$state['reply_is'], $state['next_message_owed_by']]);
+    }
+
     public function test_a_reply_headed_in_another_language_belongs_to_the_exchange_it_replies_to(): void
     {
         $read = fn (string $subject) => CrmMail::conversationSubject(['subject' => $subject]);

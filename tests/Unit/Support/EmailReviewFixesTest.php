@@ -175,8 +175,12 @@ final class EmailReviewFixesTest extends TestCase
         $rows = [$row('other', 'Re: Artwork', '2026-11-30T12:00:00Z'), $row('from_customer', 'Re: Artwork', '2026-11-30T09:00:00Z'),
             $row('to_customer', 'Re: Artwork', '2026-11-29T09:00:00Z'), $row('from_customer', 'Thanks, received!', '2026-05-30T09:00:00Z')];
         $this->assertSame(['Re: Artwork', '2026-11-30T09:00:00Z'], array_values(array_slice(CustomerCorrespondence::toAnswer($rows, $theirs), 1)));
-        // Our own later message does answer it, and then the older unanswered one is next.
+        // Our own later message does answer it. The six-month-old one is then from an exchange they left behind
+        // (CustomerCorrespondence::LEFT_BEHIND_DAYS): their newest stands, answered.
         $rows[0]['direction'] = 'to_customer';
+        $this->assertSame(['Re: Artwork', '2026-11-30T09:00:00Z'], array_values(array_slice(CustomerCorrespondence::toAnswer($rows, $theirs), 1)));
+        // An older unanswered one of the same exchange is next, as before.
+        $rows[3]['sent_at'] = '2026-11-20T09:00:00Z';
         $this->assertSame('Thanks, received!', CustomerCorrespondence::toAnswer($rows, $theirs)['subject']);
         // Rows that name no direction are read as before: whatever the customer did not send is ours.
         $plain = [['from' => 'us', 'subject' => 'Re: Proof', 'sent_at' => '2026-11-30T12:00:00Z'], ['from' => 'customer', 'subject' => 'Proof', 'sent_at' => '2026-11-30T09:00:00Z'],
