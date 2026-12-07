@@ -97,11 +97,20 @@ class FdsBuilderKnowledgeTest extends TestCase
         // A boxed order in euros had no packaging price to state: every currency of the builder, per card.
         $this->assertStringContainsString('Branded — GBP 7.00 / EUR 8.19 per card.', $rows['fds-builder.metal.packaging']->answer);
         $this->assertStringContainsString('Holder — GBP 5.00 / EUR 5.85 per card.', $rows['fds-builder.classic.packaging']->answer);
-        // Each service's price is said with its own production time, and a quantity between two listed ones has an answer.
+        // Each service's price is said with its own production time, the service the builder selects by itself is named
+        // as that, and a quantity between two listed ones has an answer.
         $this->assertStringContainsString('Standard service: production usually takes 5–7 working days', $standard);
-        $this->assertStringContainsString('Priority service: production usually takes 1 working day once', $rows['fds-builder.metal.nfc.priority']->answer);
-        $this->assertStringContainsString('give the listed quantity below it and the one above it with their totals', $standard);
-        $this->assertStringNotContainsString('service: production', $rows['fds-builder.classic.plastic']->answer);
+        $this->assertStringContainsString('Priority service (the builder\'s default): production usually takes 1 working day after',
+            $rows['fds-builder.metal.nfc.priority']->answer);
+        $this->assertStringNotContainsString('default', $standard);
+        $this->assertStringContainsString('give the listed quantities below and above it with their totals', $standard);
+        // A bespoke shape at the listed price is the metal cards' alone: plastic has one price list and no through-cut.
+        $this->assertStringContainsString('A custom shape, through-cut or embossing costs the same', $standard);
+        $plastic = $rows['fds-builder.classic.plastic']->answer;
+        $this->assertStringNotContainsString('service', $plastic);
+        $this->assertStringNotContainsString('through-cut', $plastic);
+        $this->assertStringContainsString('Match product, quantity and currency exactly.', $plastic);
+        $this->assertStringContainsString('give the listed quantities below and above it', $plastic);
         $this->assertStringContainsString('per profile per month, including applicable VAT. GBP 8.00', $rows['fds-builder.digital.monthly']->answer);
         $this->assertStringNotContainsString('Retired pen', $rows->pluck('answer')->implode(' '));
         $knowledge = app(KnowledgeService::class);
@@ -128,8 +137,9 @@ class FdsBuilderKnowledgeTest extends TestCase
         $this->feeds['v2/config']['service']['priority']['production'] = [3, 2];
         $this->sync();
         $rows = KnowledgeItem::withoutGlobalScopes()->whereNotNull('source_key')->get()->keyBy('source_key');
-        $this->assertStringNotContainsString('service: production', $rows['fds-builder.metal.metal.standard']->answer);
-        $this->assertStringNotContainsString('service: production', $rows['fds-builder.metal.metal.priority']->answer);
+        $this->assertStringNotContainsString('production usually takes', $rows['fds-builder.metal.metal.standard']->answer);
+        $this->assertStringNotContainsString('production usually takes', $rows['fds-builder.metal.metal.priority']->answer);
+        $this->assertStringNotContainsString('default', $rows['fds-builder.metal.metal.priority']->answer);
         $this->assertStringContainsString('100 cards — GBP 249.00 / EUR 292.00', $rows['fds-builder.metal.metal.standard']->answer);
     }
 
