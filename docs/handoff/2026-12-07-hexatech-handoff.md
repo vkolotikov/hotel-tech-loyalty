@@ -343,3 +343,20 @@ Fifth part (round seven):
    months old on leads the team had most likely dealt with outside the mailbox.
 8. **The house currency.** A customer with no country on record and no earlier quotation is quoted in it, and it is
    USD today.
+
+## The full suite's sign-up page (7 December, a separate session)
+
+The owner, with a screenshot of `app.hexa-tech.uk/register`: "no need HexaTech Appointments package in main trial
+page", and the page should look like the products' own sign-up pages.
+
+- `/register` is now the products' centred card in two steps (`Login.tsx`, `view === 'trial'` for every trial):
+  email and password, then name, business, type of business (tiles, unless the host names one) and phone with its
+  country code. Gone: the split-screen hero, the page of business types and its "Configuring for … change" chip,
+  the green banner and the plan cards inside the form.
+- The plans sit under the card, one press away ("See plans", `?packages=1` opens them), in the products' package
+  cards (`SuitePlans` in `PackageCards.tsx`; `PackageCards` now takes any key and an optional name). The trial still
+  starts on Growth unless another card is chosen; monthly or yearly as before.
+- The page keeps Starter, Growth and Enterprise alone (`suitePlansOnly` in `productPackages.ts`): `GET /v1/plans`
+  still lists the Appointments plan for the admin's Billing, unchanged.
+- Five new strings, `auth.product.suite.*`, in all five languages; the German, French, Spanish and Russian want a
+  native speaker's read. Frontend only: `npx tsc -b` and the whole frontend suite (540 files, 7991 tests) passed.
