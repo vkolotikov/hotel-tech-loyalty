@@ -53,7 +53,10 @@ final class LeadAssistantContext
         $mailbox = $guest ? $this->mail->connection($user, $lead->brand_id ? (int) $lead->brand_id : null) : null;
         $onWhatsApp = $guest && (int) $lead->brand_id === CrmWhatsApp::BRAND && $this->whatsapp->available($user);
         if ($mailbox) {
-            $email = $this->mail->assistantHistory($guest, $mailbox, $multiple ? $this->projectSubjects($lead, $brand) : null);
+            // A contact with several opportunities: the threads another of them has on record are left out. A thread
+            // nobody recorded is the contact's, and this opportunity's too (LeadProjectSubjects::heldBackFrom).
+            $email = $this->mail->assistantHistory($guest, $mailbox, $multiple
+                ? LeadProjectSubjects::heldBackFrom((int) $brand->organization_id, (int) $lead->guest_id, (int) $lead->id) : null);
         }
         if ($draft && ($mailbox || $onWhatsApp)) {
             LeadReplyBadges::attach(collect([$lead]), $user);
@@ -262,11 +265,6 @@ final class LeadAssistantContext
                 'direction' => $row->direction, 'at' => $row->occurred_at->toISOString(),
                 'subject' => $this->text($row->subject, 240), 'body' => $this->text($row->body, 1500),
             ])->all();
-    }
-
-    private function projectSubjects(Inquiry $lead, Brand $brand): array
-    {
-        return LeadProjectSubjects::forGuests((int) $brand->organization_id, [$lead->guest_id])[$lead->guest_id][$lead->id] ?? [];
     }
 
     private function chat(Inquiry $lead, Brand $brand, bool $multiple): array

@@ -258,9 +258,13 @@ final class LeadAssistantWriter
             $result = $this->noted($result, trans('crm_email.check_market', ['market' => $conflict['market'], 'listed' => implode(', ', $conflict['listed'])], $run['language']), $run['language']);
         }
         // The customer says a file came with their message and no attachment can be opened here: staff look before sending.
+        // The note is a draft's ("before this goes out"); a wait or a stop sends nothing, and the note took the place of
+        // one of the writer's three. That a file went unseen is recorded with the sources whatever was decided.
         if ($email && (EmailDraftBrief::from($input)['conversation']['state']['unseen_attachment'] ?? false)) {
             $meta['coverage'] += ['unseen_attachment' => true];
-            $result = $this->noted($result, trans('crm_email.check_attachment', [], $run['language']), $run['language']);
+            if ($result['decision'] === 'draft') {
+                $result = $this->noted($result, trans('crm_email.check_attachment', [], $run['language']), $run['language']);
+            }
         }
         if (! empty($learns) && $result['decision'] === 'draft' && ($lesson = $this->text($raw['lesson'] ?? '', 300)) !== ''
             && ($learned = $this->lessons->learn($brand, $user, $lead, $lesson)) !== null) {

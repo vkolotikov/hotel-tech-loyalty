@@ -36,7 +36,7 @@
     "project_files": "Projektdateien",
     "recorded_tasks": "Aufgaben und Ergebnisse",
     "prior_orders": "Frühere gewonnene Projekte",
-    "project_history_limited": "Dieser Kontakt hat mehrere Projekte. Für die aktuelle Anfrage wurden nur zugeordnete Nachrichten verwendet.",
+    "project_history_limited": "Dieser Kontakt hat mehrere Projekte. Nachrichten, die einem anderen Projekt zugeordnet sind, sowie Chats und WhatsApp ohne Zuordnung zu diesem Projekt wurden nicht verwendet.",
     "title": "Verwendete Quellen",
     "customer_fields": "Geprüfte Kundenprofilfelder",
     "business_fields": "Felder zum eigenen Unternehmen",

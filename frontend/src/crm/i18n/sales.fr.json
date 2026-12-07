@@ -36,7 +36,7 @@
     "project_files": "Fichiers du projet",
     "recorded_tasks": "Tâches et résultats",
     "prior_orders": "Affaires gagnées précédentes",
-    "project_history_limited": "Ce contact a plusieurs projets. Seuls les messages liés à ce projet ont servi à identifier la demande actuelle.",
+    "project_history_limited": "Ce contact a plusieurs projets. Les messages enregistrés sous un autre projet, ainsi que les chats et WhatsApp non liés à celui-ci, n’ont pas été utilisés.",
     "title": "Sources utilisées",
     "customer_fields": "Champs du profil client validés",
     "business_fields": "Champs sur notre entreprise",
