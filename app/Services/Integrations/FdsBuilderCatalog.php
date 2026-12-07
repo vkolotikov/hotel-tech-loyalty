@@ -50,7 +50,7 @@ final class FdsBuilderCatalog
         $out = [];
         foreach (['metal' => 'Metal business cards', 'nfc' => 'NFC metal business cards'] as $type => $name) {
             foreach (['standard', 'priority'] as $service) {
-                $terms = $tax.$this->production($service, $services[$service]['production'] ?? null);
+                $terms = $tax.$this->production($service, $services[$service]['production'] ?? null, ($services['default'] ?? null) === $service);
                 if ($service === 'priority') {
                     $terms .= ' Confirm priority availability for the selected finish, quantity and destination in the builder.';
                 }
@@ -67,7 +67,7 @@ final class FdsBuilderCatalog
                     }
                     $lines[$quantity] = implode(' / ', $amounts);
                 }
-                $out['metal.'.$type.'.'.$service] = $this->cardTable($name.' · '.ucfirst($service), $lines, $terms, '/v2', [$type, $service]);
+                $out['metal.'.$type.'.'.$service] = $this->cardTable($name.' · '.ucfirst($service), $lines, $terms, '/v2', [$type, $service], true);
             }
         }
         $factors = [];
@@ -125,14 +125,20 @@ final class FdsBuilderCatalog
         return $out;
     }
 
-    private function cardTable(string $title, array $lines, string $terms, string $path, array $keywords): array
+    /**
+     * @param  bool  $metal  the metal cards' lists: they come in two services, and a bespoke shape is made at the listed
+     *                       price. Neither is said of plastic, which has one price list and no through-cut at all.
+     */
+    private function cardTable(string $title, array $lines, string $terms, string $path, array $keywords, bool $metal = false): array
     {
         $this->check($lines !== []);
         ksort($lines, SORT_NUMERIC);
         // A quantity between two listed ones was answered with "no entry for exactly six" and no figure at all (the
         // final check of 2026-12-06): the two listed quantities around it are the answer, the builder has the exact one.
         $body = 'Net total for the whole run at the listed quantity, before optional packaging or other extras. '.$terms
-            .' Match product, quantity, service and currency exactly. For a quantity between two listed ones, give the listed quantity below it and the one above it with their totals, and the builder link for the exact figure: never work out a price in between. A custom shape, through-cut or embossing costs the same: it changes the production time and the minimum quantity, not the price. Access-control cards and custom chips need their own quote. An agreed customer quote takes precedence.';
+            .' Match product, quantity'.($metal ? ', service' : '').' and currency exactly. For a quantity between two listed ones, give the listed quantities below and above it with their totals and the builder link for the exact figure: never work out a price in between.'
+            .($metal ? ' A custom shape, through-cut or embossing costs the same: it changes the production time and the minimum quantity, not the price.' : '')
+            .' Access-control cards and custom chips need their own quote. An agreed customer quote takes precedence.';
         foreach ($lines as $quantity => $values) {
             $body .= "\n".$quantity.' cards — '.$values;
         }
@@ -161,15 +167,21 @@ final class FdsBuilderCatalog
         return $this->item($product.' card packaging', implode("\n", $lines), $path, ['packaging', 'box', 'holder', strtolower($product)]);
     }
 
-    /** " Standard service: production usually takes 5–7 working days …", or nothing when the builder names no time for it. */
-    private function production(string $service, mixed $days): string
+    /**
+     * " Standard service: production usually takes 5–7 working days …", or nothing when the builder names no time for it.
+     *
+     * The service the builder selects by itself is named as such, so a quote can lead with it (the final check of
+     * 2026-12-06: drafts stated the other service's lower price beside the faster one's production time).
+     */
+    private function production(string $service, mixed $days, bool $default = false): string
     {
         if (! is_array($days) || count($days) !== 2 || ! is_int($days[0]) || ! is_int($days[1]) || $days[0] < 1 || $days[1] < $days[0]) {
             return '';
         }
         $time = $days[0] === $days[1] ? $days[0].' working '.($days[0] === 1 ? 'day' : 'days') : $days[0].'–'.$days[1].' working days';
 
-        return ' '.ucfirst($service).' service: production usually takes '.$time.' once the proof is approved and the order is paid, on card bases we hold in stock; courier transit comes after it. This price and this production time belong together: a faster service has its own price list.';
+        return ' '.ucfirst($service).' service'.($default ? ' (the builder\'s default)' : '').': production usually takes '.$time
+            .' after proof approval and payment, on card bases in stock; courier transit comes after. This price and this production time belong together: the other service has its own.';
     }
 
     private function dinner(array $config): array
