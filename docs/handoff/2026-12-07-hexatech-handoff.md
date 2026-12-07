@@ -31,9 +31,9 @@ On production, the FDS Cards brand, through the CRM's own endpoint (`POST crm/le
 | Five | six leads the third part concerns, after it was live | 6 |
 | Third holdout | ten more leads not looked at before, with the third part live | 10 |
 | Six | the lead the fourth part concerns, after it was live | 1 |
-| Seven | four leads the fifth part concerns or must leave alone, after it was live | see "After the deploy" |
+| Seven | four leads the fifth part concerns or must leave alone, after it was live | 4 |
 
-108 results before round seven, on 62 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
+112 results on 62 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
 "The final check before the assistant answers alone"; the rules for a coder are CLAUDE.md's bullets "The final check"
 and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lists of the enquiry's product".
 
@@ -112,7 +112,7 @@ and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lis
   has it worse (`docs/crm-workspace.md`, Known limits, has the reasoning).
 - Four source files and two test files; no frontend change, no route, no migration, no setting.
 
-**Fifth part** (goes out with this update; found by round six).
+**Fifth part** (on `main` since 7 December: `fd286c34a`, `4f619e3b8`; found by round six).
 
 - **An exchange the customer left behind.** With the notice out of the way, the message to answer on that lead was
   not the customer's newest, as this handoff had expected. It was a reply of theirs from twenty months before, in a
@@ -219,7 +219,14 @@ two services at two prices with two production times. Drafts therefore put the l
   longer the notice, and it was the wrong one all the same: a reply twenty months old (the fifth part). Before the
   fourth part the result on that lead was a wait, from the writer's own reading; with it, a draft in answer to the
   old message, held only by the writer's note. A person reads every draft, so nothing could go out; the result was
-  worse than the one it replaced until the fifth part.
+  worse than the one it replaced until the fifth part, which went live an hour later.
+- **Round seven, with the fifth part live.** Four results, each as the fifth part meant. The lead with the notice:
+  the message to answer is the customer's newest of this autumn's order, and the result waits, naming our answer of
+  1 December and one thing for staff to check. The other long mailbox: the message to answer is the customer's
+  newest of the newer conversation (before: an acknowledgement four months old), and the result waits, with what
+  staff have to verify before the customer hears more. The lead whose unanswered question is twelve days older than
+  the customer's next email: the same message and the same holding draft as in the third holdout. The lead of the
+  third part: the same message and the same draft as in round five, with the same two prices and production times.
 
 ## Checks
 
@@ -242,10 +249,15 @@ two services at two prices with two production times. Drafts therefore put the l
   `CrmMailTest`, `LeadCorrespondenceTest` and `EmailSettingsTest` on PostgreSQL (34, 16, 6, 14, 6, 8 and 13 passed);
   Larastan no errors. On the deploy tree: the whole PHP suite (83 directories, 8435 passed, 46 skipped, none
   failed), the same seven files on PostgreSQL with the same counts, Larastan no errors; no frontend change, so no
-  build.
+  build. All eight jobs of GitHub CI green on `495eb006b`.
 - Fifth part, on the feature branch: `tests/Feature/CrmWorkspace/` 303 passed and 2 skipped; `tests/Unit/Support/`
   265 passed; `tests/Feature/Crm/` 268 passed; the same seven files on PostgreSQL (35, 16, 6, 14, 6, 8 and 13
-  passed); Larastan no errors. The whole PHP suite is run on the deploy tree before the push, as the recipe has it.
+  passed); Larastan no errors. On the deploy tree: the whole PHP suite (83 directories, 8437 passed, 46 skipped,
+  none failed), the seven files on PostgreSQL with the same counts, Larastan no errors; no frontend change of this
+  job's, so no build. `main` moved while that suite ran (another session's sign-up page: frontend source, a build
+  and a section of this handoff), so the deploy tree was built again on the new `main`, the handoff taking that
+  section as it stood, and the whole suite run again on the tree that was pushed, with the same totals. All eight
+  jobs of GitHub CI green on `4f619e3b8`.
 
 ## After the deploy
 
@@ -272,7 +284,7 @@ Fourth part (done, round six above):
 - A reply on the lead whose mailbox holds the out-of-office notice: `coverage.reply_to.subject` is not the notice.
   It was expected to be the customer's own newest message; it was a twenty-month-old one (the fifth part).
 
-Fifth part (round seven):
+Fifth part (done, round seven above; the four mailboxes had not changed since the earlier rounds):
 
 - A reply on that lead: `coverage.reply_to.subject` is the customer's own newest message, in the thread of this
   autumn's order, and the result waits (we answered it).
@@ -287,7 +299,8 @@ Fifth part (round seven):
 - **Reply badges for a contact with two leads.** Such a contact shows no badge on either lead and is missing from
   "needs a reply" (`docs/crm-workspace.md`, Known limits). Which lead an unrecorded message should mark, and whether
   it may count twice, is the owner's to decide; it matters before anything answers by itself, because "needs a reply"
-  is what would start it.
+  is what would start it. A separate session was started on this on 7 December ("Show reply badges for a contact
+  with two leads"): it is that session's job.
 - **WhatsApp and unlinked website chats** stay out of the assistant's reading for a contact with several leads.
 - **A gate for sending without a reader** is not built. What it would check is at the end of the runbook's section,
   with what the second holdout added (not `already_answered`; the message not old) and the third (no note of any
@@ -322,7 +335,9 @@ Fifth part (round seven):
 - **The mailbox lists a replay reads** were this session's own working files and are not kept. A list is read again
   through `GET /api/v1/admin/inquiries/<lead id>/email-history?brand_id=<brand id>&page=<page>`, pages 1 to 4, which
   is what the assistant reads; a mailbox longer than a hundred messages is read up to the hundredth by both.
-- **Document passages** can split a figure at their edge (Known limits). FDS Cards is not affected.
+- **Document passages** can split a figure at their edge (Known limits). FDS Cards is not affected. A separate
+  session was started on this on 7 December ("Cut knowledge-document passages at a word edge"): it is that
+  session's job.
 - The new sentence in Russian, German, French and Spanish wants a native speaker's read.
 - Everything in the earlier parts' "Open".
 
