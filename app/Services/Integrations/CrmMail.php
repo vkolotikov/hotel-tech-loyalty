@@ -129,8 +129,15 @@ class CrmMail
             'timezone' => VenueClock::zone((int) $guest->organization_id)];
     }
 
-    /** Only already-captured messages for the saved CRM contact can go into the lead assistant. */
-    public function assistantHistory(Guest $guest, ?CrmMailConnection $connection, ?array $projectSubjects = null): array
+    /**
+     * Only already-captured messages for the saved CRM contact can go into the lead assistant.
+     *
+     * $heldBack: the thread subjects that are another opportunity's of this contact (LeadProjectSubjects::heldBackFrom),
+     * left out before any body is read; null where the contact has one opportunity.
+     *
+     * @param array<string, true>|null $heldBack
+     */
+    public function assistantHistory(Guest $guest, ?CrmMailConnection $connection, ?array $heldBack = null): array
     {
         $deadline = microtime(true) + 25;
         try {
@@ -171,8 +178,8 @@ class CrmMail
         }
         $email = strtolower(trim((string) $guest->email));
         $rows = collect($rows)->filter(fn ($row) => is_array($row) && Str::isUuid($row['id'] ?? ''))->unique('id')->values();
-        if ($projectSubjects !== null) {
-            $rows = $rows->filter(fn ($row) => isset($projectSubjects[self::threadSubject($row)]))->values();
+        if ($heldBack) {
+            $rows = $rows->reject(fn ($row) => isset($heldBack[self::threadSubject($row)]))->values();
         }
         $page = LeadReplyBadges::emailPage($guest, null, ['connected' => true, 'messages' => $rows->all()], (int) $connection?->brand_id);
         $rows = collect($page['messages']);

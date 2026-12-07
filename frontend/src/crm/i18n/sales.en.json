@@ -36,7 +36,7 @@
     "project_files": "Project files",
     "recorded_tasks": "Tasks and outcomes",
     "prior_orders": "Earlier won opportunities",
-    "project_history_limited": "This contact has several projects. Only messages linked to this project were used for the current request.",
+    "project_history_limited": "This contact has several projects. Messages recorded under another project, and chats and WhatsApp not linked to this one, were left out.",
     "title": "Sources used",
     "customer_fields": "Reviewed customer profile fields",
     "business_fields": "Our business fields",

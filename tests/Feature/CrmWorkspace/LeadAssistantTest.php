@@ -613,6 +613,68 @@ class LeadAssistantTest extends TestCase
             ->assertJsonPath('results.reply.coverage.reply_to.subject', 'AW: Studio fit-out')->assertJsonPath('results.reply.coverage.project_history_limited', true);
     }
 
+    /**
+     * The final check of 2026-12-07: an enquiry by email became an order through the builder, which made a second
+     * record for the same customer. The team answers from its mailbox, so neither record had an email logged, and
+     * "only the subjects this record logged" handed both assistants an empty mailbox of twenty messages.
+     */
+    public function test_a_customers_second_record_does_not_empty_the_mailbox_their_assistants_read(): void
+    {
+        $brand = $this->brand(23);
+        $enquiry = $this->lead(['brand_id' => $brand, 'source' => 'Email']);
+        $guest = DB::table('inquiries')->where('id', $enquiry)->value('guest_id');
+        $email = DB::table('guests')->where('id', $guest)->value('email');
+        $order = $this->lead(['guest_id' => $guest, 'brand_id' => $brand, 'source' => 'fds_card_builder', 'notes' => 'Builder order FDS2-000001, paid.']);
+        $ids = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+        $headers = [
+            ['id' => $ids[0], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Payment received — FDS2-000001', 'sent_at' => now()->subHours(2)->toISOString()],
+            ['id' => $ids[1], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Re: Metal cards', 'sent_at' => now()->subDay()->toISOString()],
+            ['id' => $ids[2], 'participants' => ['from' => [$email]], 'subject' => 'Re: Metal cards', 'sent_at' => now()->subDays(2)->toISOString()],
+        ];
+        $bodies = [$ids[0] => 'We have received your payment for order FDS2-000001.', $ids[1] => 'Yes, pay the saved order and we start production.',
+            $ids[2] => 'The design is confirmed. Do I pay the saved order?'];
+        $handed = [];
+        config(['crm_mail.token' => str_repeat('x', 40)]);
+        Http::fake([
+            'contacts.hexa-tech.uk/api/integrations/crm-mail/*' => fn (Request $req) => $req['action'] === 'list'
+                ? Http::response(['connected' => true, 'total' => 3, 'messages' => $headers]) : Http::response(['body' => $bodies[$req['message_id']]]),
+            'api.openai.com/v1/responses' => function (Request $request) use (&$handed) {
+                $handed[] = json_decode($request['input'], true)['conversation'];
+
+                return Http::response($this->providerOutput(['decision' => 'wait', 'reason' => 'They have paid and we answered.', 'subject' => '', 'body' => '', 'review_notes' => []]));
+            },
+        ]);
+        $this->asStaffMember();
+        foreach ([$enquiry, $order] as $index => $lead) {
+            $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+            $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+            $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.emails', 3)
+                ->assertJsonPath('results.reply.coverage.email_state', 'captured')->assertJsonPath('results.reply.coverage.project_history_limited', true);
+            // The writer reads the whole conversation on either record, the payment included, and that it was answered.
+            $said = implode("\n", array_column($handed[$index]['timeline'], 'body'));
+            $this->assertStringContainsString('Do I pay the saved order?', $said);
+            $this->assertStringContainsString('We have received your payment', $said);
+            $this->assertSame('already_answered', $handed[$index]['state']['reply_is']);
+        }
+
+        // A thread one record has on file is that record's: the other's assistant is not shown it, and keeps the rest.
+        DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $enquiry, 'brand_id' => $brand,
+            'type' => 'email', 'direction' => 'outbound', 'subject' => 'Metal cards', 'occurred_at' => now()->subDay()]);
+        foreach ([[$enquiry, 3], [$order, 1]] as [$lead, $emails]) {
+            $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+            $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+            $this->runLatest();
+            $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.emails', $emails);
+        }
+        $this->assertSame(['We have received your payment for order FDS2-000001.'],
+            array_values(array_filter(array_column(end($handed)['timeline'], 'body'), fn ($body) => in_array($body, $bodies, true))));
+        // What counts keeps the stricter reading: a thread is one record's or nobody's (reply badges, team threads, values).
+        $subjects = \App\Services\Crm\LeadProjectSubjects::forGuests((int) $this->org->id, [$guest])[$guest];
+        $this->assertSame([$enquiry => ['metal cards' => true], $order => []], $subjects);
+        $this->assertNull(\App\Services\Crm\LeadProjectSubjects::heldBackFrom((int) $this->org->id, DB::table('inquiries')->where('id', $this->lead())->value('guest_id'), 0));
+    }
+
     public function test_linked_reservations_obey_booking_entitlement_and_the_opportunity_contact(): void
     {
         $id = $this->lead();

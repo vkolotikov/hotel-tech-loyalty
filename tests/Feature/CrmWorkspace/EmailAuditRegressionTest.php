@@ -332,10 +332,14 @@ class EmailAuditRegressionTest extends TestCase
     public function test_a_file_the_customer_says_they_sent_is_named_to_the_writer_and_to_staff_as_unseen(): void
     {
         $requests = [];
-        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests) {
+        $waits = false;
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$requests, &$waits) {
             $requests[] = ['instructions' => $request['instructions'], 'input' => json_decode($request['input'], true)];
 
-            return Http::response($this->provider(['subject' => 'Re: Steel cards', 'body' => 'Thanks, we have the file and are checking it for the proof.', 'review_notes' => [], 'email_language' => 'en']));
+            return Http::response($this->provider($waits
+                ? ['decision' => 'wait', 'reason' => 'They are checking the size with their printer.', 'subject' => '', 'body' => '',
+                    'review_notes' => ['Ask the studio whether the PDF opened.', 'Check the proof queue.', 'Look at the size they named.']]
+                : ['subject' => 'Re: Steel cards', 'body' => 'Thanks, we have the file and are checking it for the proof.', 'review_notes' => [], 'email_language' => 'en']));
         }]);
         $note = trans('crm_email.check_attachment', [], 'en');
         foreach ([['Here is the artwork again as a PDF. Let me know if it works.', true], ['Thanks. When will the proof be ready?', false]] as $index => [$theirs, $expected]) {
@@ -355,6 +359,20 @@ class EmailAuditRegressionTest extends TestCase
         }
         // The owner's own rule (2026-12-05): a file is not said to have arrived or been looked at unless that is confirmed.
         $this->assertStringContainsString('do not ask for it again, do not say what it shows and do not confirm that it arrived or was looked at', $requests[0]['instructions']);
+
+        // The note is a draft's: it says "before this goes out". A wait sends nothing (the final check of 2026-12-07:
+        // the note stood on three waits of 31 results; beside three notes of the writer's own it takes the place of one),
+        // and the record stays.
+        $waits = true;
+        $lead = $this->lead(['notes' => 'Steel cards with our logo.'], 'Buyer who waits');
+        DB::table('activities')->insert(['organization_id' => $this->org->id, 'inquiry_id' => $lead, 'brand_id' => $this->brandId,
+            'type' => 'email', 'direction' => 'inbound', 'subject' => 'Steel cards', 'body' => 'Here is the artwork again as a PDF. We will come back about the size.', 'occurred_at' => now()->subDay()]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember()->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $waiting = $this->getJson($path)->assertOk()->assertJsonPath('results.reply.decision', 'wait')->json('results.reply');
+        $this->assertTrue($waiting['coverage']['unseen_attachment']);
+        $this->assertSame(['Ask the studio whether the PDF opened.', 'Check the proof queue.', 'Look at the size they named.'], $waiting['review_notes']);
     }
 
     public function test_an_enquiry_through_the_brands_site_for_a_market_without_prices_is_given_no_price_from_another_markets_list(): void
