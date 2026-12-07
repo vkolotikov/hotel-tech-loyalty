@@ -28,9 +28,11 @@ On production, the FDS Cards brand, through the CRM's own endpoint (`POST crm/le
 | Three | three of round two again, after one more knowledge edit | 3 |
 | Four | the two leads of one contact and one wait, after the second part was live | 3 |
 | Second holdout | fourteen more leads not looked at before, with everything live | 14 |
-| Five | the leads the third part concerns, after it was live | see "After the deploy" |
+| Five | six leads the third part concerns, after it was live | 6 |
+| Third holdout | ten more leads not looked at before, with the third part live | 10 |
+| Six | the leads the fourth part concerns, after it was live | see "After the deploy" |
 
-91 results before round five, on 52 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
+107 results before round six, on 62 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
 "The final check before the assistant answers alone"; the rules for a coder are CLAUDE.md's bullets "The final check"
 and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lists of the enquiry's product".
 
@@ -61,7 +63,7 @@ and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lis
   (fails on the old rule with "0 is identical to 3"), and a wait with an unseen file in `EmailAuditRegressionTest`.
 - No route, no migration, no setting.
 
-**Third part** (goes out with this update; found by the second holdout).
+**Third part** (on `main` since 7 December: `f28617506`, `3136f7267`; found by the second holdout).
 
 - **Which message is the one to answer.** The team answers a first email by writing a new one ("metal cards"), and
   the customer carries on there. The first email then waits for a reply in its own thread for good, and once
@@ -84,6 +86,30 @@ and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lis
 - Replayed on the forty mailbox lists saved during the check: the message to answer changes on the two faulty ones,
   a third is spared the same fault, and the other thirty-seven are as before.
 - Five source files and three test files; no frontend change, no route, no migration, no setting.
+
+**Fourth part** (goes out with this update; found by the third holdout).
+
+- **An out-of-office notice is nobody's message.** On one lead the "message to answer" was the customer's mail
+  program's own reply ("Automatic reply: …"): every real message had our answer, and the notice stands in a thread
+  nobody answers. The writer waited all the same, from its own reading. Had the notice been the newest message, the
+  dates would have said the customer wrote last and had been waiting for us, and no follow-up could have been due.
+- `CrmMail::automatic()` tells a notice by the heading at the very start of its subject (`CrmMail::AUTOMATIC`, in
+  the languages customers' programs speak; then a colon, a dash or nothing). `CrmMail::direction()` answers `other`
+  for it, whichever mailbox sent it; its row is marked `automatic` and carries no reply mark of the sync's; the
+  timeline has it as `automatic_reply`, from `unknown`; `LeadAssistantContext::verifiedLatest()` leaves the sync's
+  newest-message mark out when it is the notice's. One sentence of `EmailDraftPrompt` beside that fact: what a
+  notice is, and that a follow-up which would reach the person before the day they are back can wait.
+- **Tests:** `EmailDraftBriefTest::test_an_out_of_office_notice_is_nobodys_message` (26 headings, ten subjects
+  that are not one, the timeline, the dates with and without it, the message to answer) and
+  `LeadAssistantTest::test_an_out_of_office_notice_is_not_the_customers_message_and_leaves_the_dates_alone` (through
+  the mailbox reading and the sync's marks, a follow-up and a reply). Each of the three pieces taken out makes the
+  feature test fail.
+- Replayed on the fifty mailboxes on file that hold messages: the message to answer changes on the one that has a
+  notice and on no other.
+- Looked at and **not changed**: a subject a company's mail gateway tags ("[EXTERNAL]"). Simulated on every mailbox
+  on file with and without a narrower rule for a new email of ours; reading the tag away made the one mailbox that
+  has it worse (`docs/crm-workspace.md`, Known limits, has the reasoning).
+- Four source files and two test files; no frontend change, no route, no migration, no setting.
 
 ## What was changed in FDS Cards' own settings
 
@@ -140,6 +166,23 @@ two services at two prices with two production times. Drafts therefore put the l
   answered. What it showed besides: eleven of the twelve drafts name something still open or a file nobody saw (a
   tracking number, a proof to draw, a quotation by hand), so they are a colleague's to finish; and three answered a
   message 26 days old on leads the team had most likely dealt with outside the mailbox.
+- **Round five, with the third part live.** Six results, each as the third part meant. The lead whose first enquiry
+  we had answered with a new email: the reply names the conversation's thread (before: the first enquiry, eighteen
+  messages back), and its draft gives what our last message had promised for that Monday — the price of the three
+  extra cards on both services, each with its own production time, both figures the lists' — with three notes for
+  its reader. The two leads of the one contact: both name the conversation's thread (before: the reply to a payment
+  reminder) and both wait, the payment received and nothing owed. The lead whose customer's newest message stands
+  unanswered beside a later reminder of ours: a draft that answers that message. The lead answered under "Atb.:" and
+  the lead the rule spared: the same message and the same decision as before.
+- **Third holdout, ten more leads nobody had looked at.** No wrong price, no price beside another service's time, the
+  customer's language in each (Latvian, Estonian, French, English). Two stops (a customer who chose another supplier;
+  a follow-up on an order the customer had cancelled) and one wait, all right; seven drafts, each right for a
+  colleague to finish (a dispatch to look up, a production status, a file nobody saw). What it found is the fourth
+  part: the wait's "message to answer" was an out-of-office notice. What it showed besides: one draft answered a
+  message four months old on a lead marked won, with the writer's own note to check first; one answered a
+  five-week-old question nobody had answered with a holding reply; one was a promise and nothing else with
+  `unanswered` empty, so a gate has to read the writer's notes too; and one draft's language came back as a name
+  ("Latvian") where the others are codes.
 
 ## Checks
 
@@ -153,8 +196,14 @@ two services at two prices with two production times. Drafts therefore put the l
   content: the live CRM bundle carries the new sentence about a contact's several projects and not the old one.
 - Third part, on the feature branch: `tests/Feature/CrmWorkspace/` 301 passed and 2 skipped; `tests/Unit/Support/`
   263 passed; `LeadAssistantTest`, `EmailAuditRegressionTest`, `EmailReviewFixesTest`, `MailConnectionsTest`,
-  `CrmMailTest` and `LeadCorrespondenceTest` on PostgreSQL (33, 16, 6, 14, 6 and 8 passed); Larastan no errors. The
-  whole PHP suite is run on the deploy tree before the push, as the recipe has it.
+  `CrmMailTest` and `LeadCorrespondenceTest` on PostgreSQL (33, 16, 6, 14, 6 and 8 passed); Larastan no errors. On
+  the deploy tree: the whole PHP suite (83 directories, 8433 passed, 46 skipped, none failed), the same six files on
+  PostgreSQL with the same counts, Larastan no errors; no frontend change, so no build. All eight jobs of GitHub CI
+  green on `3136f7267`.
+- Fourth part, on the feature branch: `tests/Feature/CrmWorkspace/` 302 passed and 2 skipped; `tests/Unit/Support/`
+  264 passed; `LeadAssistantTest`, `EmailAuditRegressionTest`, `EmailReviewFixesTest`, `MailConnectionsTest`,
+  `CrmMailTest`, `LeadCorrespondenceTest` and `EmailSettingsTest` on PostgreSQL (34, 16, 6, 14, 6, 8 and 13 passed);
+  Larastan no errors. The whole PHP suite is run on the deploy tree before the push, as the recipe has it.
 
 ## After the deploy
 
@@ -165,7 +214,8 @@ Second part (done, round four above):
 - Any result that is not a draft carries no note about an attachment.
 - The hourly `php artisan crm:sync-fds-builder-prices` keeps the lists as the first part wrote them.
 
-Third part (round five):
+Third part (done, round five above; the mailboxes had not changed between the rounds, so the comparison is like for
+like):
 
 - A reply on the lead whose first enquiry we answered with a new email: `coverage.reply_to.subject` is the thread
   the conversation is in, not the first enquiry's, and the result fulfils what our last message promised or waits.
@@ -175,6 +225,13 @@ Third part (round five):
   that answers that message.
 - A reply on the lead whose customer wrote back headed "Atb.:": decided as before.
 
+Fourth part (round six):
+
+- A reply on the lead whose mailbox holds the out-of-office notice: `coverage.reply_to.subject` is the customer's own
+  newest message, not the notice, and the result still waits (we answered it).
+- A reply on the lead of the third part and on the one with the tagged subjects: the same message and the same kind
+  of result as in round five and the third holdout.
+
 ## Open, for a next session
 
 - **Reply badges for a contact with two leads.** Such a contact shows no badge on either lead and is missing from
@@ -183,8 +240,21 @@ Third part (round five):
   is what would start it.
 - **WhatsApp and unlinked website chats** stay out of the assistant's reading for a contact with several leads.
 - **A gate for sending without a reader** is not built. What it would check is at the end of the runbook's section,
-  with what the second holdout added (not `already_answered`; the message not old). One thing it needs is not a
-  field yet: whether the draft promises something a person must do first.
+  with what the second holdout added (not `already_answered`; the message not old) and the third (no note of any
+  kind, the writer's included). One thing it needs is not a field yet: whether the draft promises something a
+  person must do first.
+- **An out-of-office notice in the lists.** The assistant reads it as nobody's message; the reply badge and "needs a
+  reply" still count its thread as waiting, because they are the sync's marks (Known limits). The mail bridge sees a
+  message's headers and could say that a message is automatic; the CRM sees a subject. A responder that answers under
+  a plain "Re:" is told from a person nowhere.
+- **A subject a mail gateway tags** ("[EXTERNAL]") is read as written (Known limits, with the simulation).
+- **The language of a draft** (`email_language`) is the writer's own word, once a name where the others are codes.
+  Where the server writes a sentence itself (a fallback body or subject) a name falls back to English.
+- **The market note without a price.** A customer whose market has no price list gets the note to quote by hand on
+  every draft, also where no price is asked for (one draft of the third holdout, about a delivery date).
+- **No country on record.** A customer the record places nowhere, with no earlier quotation, is settled on the
+  house currency. One draft of the third holdout, in Estonian, was (it stated no price). The house currency is the
+  organisation's setting.
 - **The reply badge of an enquiry answered by a new email** stays "Needs reply" (Known limits): the badge is the
   bridge's mark per thread. The assistant reads past it; the lists do not.
 - **A customer's two emails, one answered.** A file sent in a second email, or two enquiries on one day, of which we
@@ -208,4 +278,9 @@ Third part (round five):
 4. **One custom sample:** the saved answer says EUR 50; the lists price one card between EUR 46 and EUR 81, by
    product and service.
 5. **Cards in several finishes in one order:** priced on the total quantity, or each finish as its own run.
-6. The box's dimensions, and Pantone or metallic gold on plastic: asked by customers, in no answer.
+6. The box's dimensions, and Pantone or metallic gold on plastic: asked by customers, in no answer (the gold on
+   plastic again in round five).
+7. **What age makes a message too old to answer without a look.** Drafts were written to messages 26 days and four
+   months old on leads the team had most likely dealt with outside the mailbox.
+8. **The house currency.** A customer with no country on record and no earlier quotation is quoted in it, and it is
+   USD today.

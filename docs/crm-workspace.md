@@ -372,6 +372,16 @@ Still open:
   is the customer's for good. The lead assistant reads past it once the customer has written back in our email
   (`CustomerCorrespondence::answeredElsewhere()`); the badge would need the bridge to say which thread answers which.
   Replying to the customer's own email, or logging the answer on the lead, avoids it.
+- An out-of-office notice keeps **Needs reply** on its lead for the same reason: the sync has the notice's thread
+  with the customer's word last. The lead assistant reads a notice as nobody's message (`CrmMail::automatic()`, by
+  the heading at the start of its subject); the lists do not. A responder that answers under a plain "Re:" is not
+  told from a person anywhere.
+- A subject a company's mail gateway tags ("[EXTERNAL]") is read as written, so the customer's replies to an email we
+  began stand in a thread of their own: our first email is then "another thread" for what we quoted, and such a
+  customer's first enquiry, answered by a new email of ours, is not passed over by `answeredElsewhere()`. One of the
+  fifty mailboxes on file has the tag; reading it away made that one worse (the final check's third holdout).
+- The language of a draft (`email_language`) is the writer's own word for it, usually a code ("lv") and once a name
+  ("Latvian"): the server's own sentences (a fallback body or subject) are then written in English.
 - Document passages (`KnowledgeService::excerpts()`, `SalesQuestionSearch`) are cut every 1,100 characters with 300 of
   the next: a figure at a passage's edge can be split. FDS Cards holds one document, kept as reference only, so no
   price is taken from it; a brand that prices from a document would need the passages cut at a line or a sentence.
@@ -776,7 +786,8 @@ The owner: "final check … almost 100% quality response, so I can in the future
 the live FDS Cards brand with draft-only generations, each read against its mailbox thread; nothing was sent and no
 stage changed. Round one read 30 results on 28 leads. Round two repeated them after the changes (31 results), a
 holdout took ten results on ten leads not looked at before, and three were asked a third time after a knowledge edit.
-With all of that live, a second holdout took fourteen results on fourteen more leads nobody had looked at.
+With all of that live, a second holdout took fourteen results on fourteen more leads nobody had looked at, and after
+what it found was live, a third took ten on ten more: 62 of the brand's 100 newest leads in all.
 
 **What round one found, and what follows from it**
 
@@ -870,6 +881,38 @@ its own reading), on the other it would have been the first enquiry as soon as t
 - Not changed: the reply badge. It is the sync's mark on the last message of each thread, so a lead whose first
   email was answered by a new one keeps "Needs reply" (Known limits).
 
+**The third holdout: a mail program's own reply.** Ten results on ten more leads nobody had looked at, with all of
+the above live: no wrong price, no price beside another service's time, the customer's language in each (Latvian,
+Estonian, French, English), two stops and a wait that were right, and seven drafts right for a colleague to finish.
+The wait was right for a reason the writer had to find by itself: the "message to answer" it was handed was an
+**out-of-office notice**. Every message of the customer's had our answer, the notice stands in a thread of its own
+("Automatic reply: …") which nobody answers, and so the rule returned it. Had the notice been the newest message
+(their mail program answering our quotation a minute after it arrived), the dates would have said that the customer
+wrote last, that they had been waiting for us since, and that no follow-up could be due.
+
+- `CrmMail::automatic()` tells such a notice by the heading a mail program writes at the very start of the subject
+  ("Automatic reply:", "Out of Office:", "Automatische Antwort:", "Réponse automatique :", "Automātiskā atbilde:",
+  "Автоответ:" and their like: the list is `CrmMail::AUTOMATIC`), followed by a colon, a dash or nothing. A person's
+  reply to a notice begins with their program's reply mark and is theirs.
+- It is nobody's message. `CrmMail::direction()` answers `other` for it, whichever mailbox sent it, so it is never
+  the message to answer, answers nothing of theirs, takes up no email of ours and is not counted in who owes the
+  next message. Its row is marked `automatic` and carries no mark of the sync's; in the timeline it is
+  `automatic_reply`, from `unknown`. The writer is told what that means, and that what the notice says about the
+  person's return is a fact: a follow-up that would reach them before that day can wait.
+- The sync's newest-message mark (`latest_correspondence`) is left out for email when it is that notice's
+  (`LeadAssistantContext::verifiedLatest()`): the dates then come from the messages that were read, the newest of
+  which always are.
+- Not changed: the sync and the badges, which still show a notice's thread as waiting for a reply (Known limits). A
+  responder that keeps the plain "Re:" cannot be told from a person by its subject: the writer reads it, as before.
+- Replayed on the fifty mailboxes on file that hold messages: the message to answer changes on the one that has a
+  notice and on no other.
+
+The same holdout met a subject that a company's mail gateway had tagged (`RE: [EXTERNAL] new enquiries` in answer to
+our `new enquiries`). Read as written, the customer's replies stand in a thread of their own beside our first
+email. Reading the tag away was simulated on every mailbox on file and **not done**: on the one mailbox that has
+it, our new email was about another matter, and the rule above would then have passed over a question of the
+customer's that nobody had answered (Known limits).
+
 **What changed in the brand's own knowledge** (FDS Cards' settings through the admin API, not code; the sentences
 before and after are in `docs/handoff/2026-12-07-hexatech-handoff.md`): the answer "How long does production take?"
 and the profile's guidance give the production time by service (Priority 1–2 working days, Standard 5–7), say that a
@@ -897,6 +940,14 @@ complete answers (a price from the lists, a production time, how to order). Two 
 and the message to answer is not old. Three drafts answered a message 26 days old on leads the team had most likely
 dealt with since, outside the mailbox: right by the record, and the record was stale.
 `conversation.state.customer_waiting_days` is the number; what is too old is the owner's to say.
+
+The third holdout agrees and adds one. Of its ten results three were stops or waits. Of the seven drafts, five named
+something still open (`unanswered`), one of them in answer to a message four months old on a lead marked won, with
+the writer's own note to check first. The other two had `unanswered` empty and were held by the note of a file
+nobody had seen, and one of those is why `unanswered` and the server's notes are not enough: "I'll check the file
+you sent and get back to you", a promise and nothing else, with two notes of the writer's saying what to verify.
+Until what a draft promises is a field, the gate reads **every** note, the writer's as well as the server's: a draft
+with any note is a colleague's.
 
 ### Lead navigation and FDS Cards pricing
 

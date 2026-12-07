@@ -628,7 +628,13 @@ or add the next dated one, at the end of a session.
   is the mail bridge's own key, mark for mark (the reply badges, what a lead has on record, whose thread a message
   is: change it only together with the bridge's `subject_key`), and `CrmMail::conversationSubject()` is the wider
   reading (other languages' reply marks, "Atb.:", a count of the rounds) for what the assistant decides — whether we
-  answered, which thread is being answered, what the customer quoted from us.
+  answered, which thread is being answered, what the customer quoted from us. An out-of-office notice is nobody's
+  message (the third holdout): `CrmMail::automatic()` tells it by the heading at the very start of its subject
+  (`CrmMail::AUTOMATIC`; a new language's heading goes there, never a reading of the body), `direction()` answers
+  `other` for it whichever mailbox sent it, its row is marked `automatic` (the timeline's `automatic_reply`) without
+  the sync's reply mark, and the sync's newest-message mark is left out when it is the notice's
+  (`LeadAssistantContext::verifiedLatest()`). Never count one as the customer's word or as our answer. A gateway's
+  tag in a subject ("[EXTERNAL]") is read as written on purpose: `docs/crm-workspace.md`, Known limits.
 - Round 6, the home screen (owner 2026-12-05, "modern, animated … full width … KPI and useful info";
   `docs/crm-workspace.md` "Round 6: the home screen"): Today (`/crm`) is modules in `crm/today/` that `TodayPage.tsx`
   only reads and places, each with its own loading and failure state — `crm/home` failing never takes "Needs you now"
