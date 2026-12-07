@@ -26,10 +26,13 @@ On production, the FDS Cards brand, through the CRM's own endpoint (`POST crm/le
 | Two | the same leads after the first deploy and the knowledge edits | 31 |
 | Holdout | ten leads not looked at before | 10 |
 | Three | three of round two again, after one more knowledge edit | 3 |
+| Four | the two leads of one contact and one wait, after the second part was live | 3 |
+| Second holdout | fourteen more leads not looked at before, with everything live | 14 |
+| Five | the leads the third part concerns, after it was live | see "After the deploy" |
 
-The write-up, fault by fault, is `docs/crm-workspace.md` "The final check before the assistant answers alone"; the rule
-for a coder is CLAUDE.md's bullet "The final check". `docs/crm-knowledge-controls.md` has "The price lists of the
-enquiry's product".
+91 results before round five, on 52 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
+"The final check before the assistant answers alone"; the rules for a coder are CLAUDE.md's bullets "The final check"
+and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lists of the enquiry's product".
 
 ## What was done in code
 
@@ -45,7 +48,7 @@ enquiry's product".
   currency and what to say for a quantity between two tiers (`FdsBuilderCatalog`).
 - Six sentences of `EmailDraftPrompt`, each beside the fact it rests on.
 
-**Second part** (goes out with this handoff).
+**Second part** (on `main` since 7 December: `5c5f6f4d4`, `2c6cb08c5` and the build `52092ae87`).
 
 - **A customer's second record.** With two leads for one contact, both assistants were handed an empty mailbox. The
   assistant now reads by `LeadProjectSubjects::heldBackFrom()`: only a thread another lead has on record is left out.
@@ -57,6 +60,30 @@ enquiry's product".
 - **Tests:** `LeadAssistantTest::test_a_customers_second_record_does_not_empty_the_mailbox_their_assistants_read`
   (fails on the old rule with "0 is identical to 3"), and a wait with an unseen file in `EmailAuditRegressionTest`.
 - No route, no migration, no setting.
+
+**Third part** (goes out with this update; found by the second holdout).
+
+- **Which message is the one to answer.** The team answers a first email by writing a new one ("metal cards"), and
+  the customer carries on there. The first email then waits for a reply in its own thread for good, and once
+  everything newer had our answer it was "the message to answer": eighteen messages and nearly three weeks old on
+  one lead, a five-week-old reply to a reminder on another. `CustomerCorrespondence::answeredElsewhere()` passes such
+  a message over: a thread we began after it (first message ours, heading no reply) in which the customer has
+  written since. A reminder nobody answered and a thread the customer began change nothing.
+- **Chosen once.** `CrmMail::assistantHistory()` chooses on every message the mailbox listed and marks the row
+  (`to_answer`); `toAnswer()` asked again of the sixteen read messages takes it from there. The sync's `needs_reply`
+  is not handed on for a message answered this way.
+- **Reply marks of other languages.** `CrmMail::conversationSubject()` reads "Atb.:" (Latvian), "Antw:", "Odp:",
+  "Res:", "Re[2]:" and the like as replies in the same exchange, for what the assistant decides.
+  `CrmMail::threadSubject()` is unchanged: it is the mail bridge's own key, which the reply badges and a lead's
+  recorded threads are compared with.
+- **Tests:** `EmailDraftBriefTest` (the rule on the shapes found, each shape that must stay as it was, the carried
+  choice, the subject's two readings), `AssistantEmailTextTest` (a Latvian reply confirms what it quotes),
+  `LeadAssistantTest::test_an_enquiry_answered_by_a_new_email_of_ours_is_not_the_message_to_answer_once_they_wrote_back_in_it`
+  (through the mailbox reading: the target, `already_answered`, the mark not handed on, `same_thread`). Without the
+  rule the new unit test fails; without its "heads no reply" condition an older test fails too.
+- Replayed on the forty mailbox lists saved during the check: the message to answer changes on the two faulty ones,
+  a third is spared the same fault, and the other thirty-seven are as before.
+- Five source files and three test files; no frontend change, no route, no migration, no setting.
 
 ## What was changed in FDS Cards' own settings
 
@@ -104,23 +131,49 @@ two services at two prices with two production times. Drafts therefore put the l
   record above): a contentless holding email on one, a first answer to a customer who had paid on the other.
 - Counted: 38 of 41 results of round two and the holdout were right as decided; the three others are the two faults
   above. One brand, one week of leads, one reader.
+- **Round four, with the second part live.** Both leads of the one contact were handed the mailbox (16 messages
+  read, `captured`) and both waited, naming the corrected mock-up, the approval and the payment; a wait with a file
+  nobody had seen carried no attachment note.
+- **Second holdout, fourteen leads nobody had looked at.** No wrong price, no price beside another service's time,
+  the customer's language in each (Latvian, French, English), no second answer to an answered message. Two waits and
+  twelve drafts. What it found is the third part: one draft right in what it said and wrong in which message it
+  answered. What it showed besides: eleven of the twelve drafts name something still open or a file nobody saw (a
+  tracking number, a proof to draw, a quotation by hand), so they are a colleague's to finish; and three answered a
+  message 26 days old on leads the team had most likely dealt with outside the mailbox.
 
 ## Checks
 
 - First part: the whole PHP suite by directory under CI's environment on the deploy tree (8429 passed, 46 skipped,
   none failed), the touched suites on PostgreSQL, Larastan clean, and all eight jobs of GitHub CI green on the
   deployed commit.
-- Second part: `tests/Feature/CrmWorkspace/` 300 passed and 2 skipped; `tests/Unit/Support/` 261 passed;
-  `LeadAssistantTest`, `EmailAuditRegressionTest`, `MailConnectionsTest` and `EmailReviewFixesTest` on PostgreSQL
-  (32, 16, 14 and 6 passed); Larastan no errors; `npx tsc -b` and the whole frontend suite passed.
+- Second part, on the deploy tree: the whole PHP suite (8430 passed, 46 skipped, none failed); `LeadAssistantTest`,
+  `EmailAuditRegressionTest`, `MailConnectionsTest` and `EmailReviewFixesTest` on PostgreSQL (32, 16, 14 and 6
+  passed); Larastan no errors; `npx tsc -b` and the whole frontend suite (540 files, 7985 tests) passed; a fresh
+  build, and the two Landing tests that read the built shell. All eight jobs of GitHub CI green on `52092ae87`. By
+  content: the live CRM bundle carries the new sentence about a contact's several projects and not the old one.
+- Third part, on the feature branch: `tests/Feature/CrmWorkspace/` 301 passed and 2 skipped; `tests/Unit/Support/`
+  263 passed; `LeadAssistantTest`, `EmailAuditRegressionTest`, `EmailReviewFixesTest`, `MailConnectionsTest`,
+  `CrmMailTest` and `LeadCorrespondenceTest` on PostgreSQL (33, 16, 6, 14, 6 and 8 passed); Larastan no errors. The
+  whole PHP suite is run on the deploy tree before the push, as the recipe has it.
 
 ## After the deploy
 
-- Generate a reply on each of the two leads of one contact (an enquiry by email and the order the builder recorded for
-  it): `coverage.emails` is the mailbox's messages and not 0, `coverage.email_state` is `captured`, and neither draft
-  asks what the thread already answered.
+Second part (done, round four above):
+
+- A reply on each of the two leads of one contact: `coverage.emails` is the mailbox's messages and not 0,
+  `coverage.email_state` is `captured`, and neither draft asks what the thread already answered.
 - Any result that is not a draft carries no note about an attachment.
 - The hourly `php artisan crm:sync-fds-builder-prices` keeps the lists as the first part wrote them.
+
+Third part (round five):
+
+- A reply on the lead whose first enquiry we answered with a new email: `coverage.reply_to.subject` is the thread
+  the conversation is in, not the first enquiry's, and the result fulfils what our last message promised or waits.
+- A reply on each of the two leads of the one contact: `coverage.reply_to.subject` is the conversation's thread, not
+  the reply to a reminder, and both still wait.
+- A reply on a lead whose customer's newest message stands unanswered beside a later reminder of ours: still a draft
+  that answers that message.
+- A reply on the lead whose customer wrote back headed "Atb.:": decided as before.
 
 ## Open, for a next session
 
@@ -129,8 +182,17 @@ two services at two prices with two production times. Drafts therefore put the l
   it may count twice, is the owner's to decide; it matters before anything answers by itself, because "needs a reply"
   is what would start it.
 - **WhatsApp and unlinked website chats** stay out of the assistant's reading for a contact with several leads.
-- **A gate for sending without a reader** is not built. What it would check is at the end of the runbook's section.
-  One thing it needs is not a field yet: whether the draft promises something a person must do first.
+- **A gate for sending without a reader** is not built. What it would check is at the end of the runbook's section,
+  with what the second holdout added (not `already_answered`; the message not old). One thing it needs is not a
+  field yet: whether the draft promises something a person must do first.
+- **The reply badge of an enquiry answered by a new email** stays "Needs reply" (Known limits): the badge is the
+  bridge's mark per thread. The assistant reads past it; the lists do not.
+- **A customer's two emails, one answered.** A file sent in a second email, or two enquiries on one day, of which we
+  answered one: the other stays the message to answer, and the writer decides from what we wrote since (right in
+  every case of this check). A rule from the dates alone cannot tell a file that belongs to the answered email from
+  a second question; a sender's mark for automated emails from the mail bridge would help here and with reminders.
+- **An old message on a lead dealt with elsewhere** is answered from the record as it stands. What is too old to
+  answer without a look is not decided (`conversation.state.customer_waiting_days` holds the number).
 - **Document passages** can split a figure at their edge (Known limits). FDS Cards is not affected.
 - The new sentence in Russian, German, French and Spanish wants a native speaker's read.
 - Everything in the earlier parts' "Open".

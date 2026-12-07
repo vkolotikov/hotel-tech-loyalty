@@ -367,6 +367,11 @@ Still open:
   the lead whose logged emails name its subject (`LeadProjectSubjects::forGuests`). The lead's own Messages tab lists
   the whole mailbox all the same, and since 2026-12-07 the lead assistant reads it too (`heldBackFrom`). Which lead a
   customer's unrecorded message should mark, and whether it may be counted on two, is not decided.
+- A first email the team answered by writing a new one (not by replying) keeps **Needs reply** on the lead: the badge
+  is the sync's mark on the last message of each thread as the mail bridge keys them, and that thread's last message
+  is the customer's for good. The lead assistant reads past it once the customer has written back in our email
+  (`CustomerCorrespondence::answeredElsewhere()`); the badge would need the bridge to say which thread answers which.
+  Replying to the customer's own email, or logging the answer on the lead, avoids it.
 - Document passages (`KnowledgeService::excerpts()`, `SalesQuestionSearch`) are cut every 1,100 characters with 300 of
   the next: a figure at a passage's edge can be split. FDS Cards holds one document, kept as reference only, so no
   price is taken from it; a brand that prices from a document would need the passages cut at a line or a sentence.
@@ -771,6 +776,7 @@ The owner: "final check … almost 100% quality response, so I can in the future
 the live FDS Cards brand with draft-only generations, each read against its mailbox thread; nothing was sent and no
 stage changed. Round one read 30 results on 28 leads. Round two repeated them after the changes (31 results), a
 holdout took ten results on ten leads not looked at before, and three were asked a third time after a knowledge edit.
+With all of that live, a second holdout took fourteen results on fourteen more leads nobody had looked at.
 
 **What round one found, and what follows from it**
 
@@ -832,6 +838,38 @@ would be counted twice. So a contact with two records still shows **no reply bad
 send nothing, in the place of one of the writer's three notes. It is added to a draft only;
 `coverage.unseen_attachment` is recorded whatever was decided.
 
+**The second holdout: which message is the one to answer.** Fourteen results, no wrong price, no price beside
+another service's time, the customer's language in every one (Latvian, French, English) and no second answer. One
+draft was right in what it said and wrong in what it answered: the "message to answer" was the customer's first
+email, nearly three weeks and eighteen messages old. The team had answered that email by writing a **new** one
+("metal cards") instead of replying to it, and the conversation went on there, so the first email waits for a reply
+in its own thread for good: the sync marks it, and the rule returned it once everything newer had an answer. The
+writer was told `first_answer` about a customer we had been writing to for weeks, and what we had quoted in the real
+conversation was "another thread". Of the forty mailboxes on file two more have the shape: on one the message to
+answer was already the customer's five-week-old reply to a payment reminder (the writer waited all the same, from
+its own reading), on the other it would have been the first enquiry as soon as the newest message had its answer.
+
+- The rule is `CustomerCorrespondence::answeredElsewhere()`, read from the dates and narrowly: a message of the
+  customer's is passed over when a thread that **we** began after it (its first message is ours and heads no reply:
+  a "Re:" on the first message captured means the thread began where we cannot see) has a message of **theirs**
+  since. That they took it up is what makes it the conversation. It is asked before the sync's mark is honoured.
+- What stays as it was: a reminder nobody answered begins nothing, so what they asked still waits; a thread the
+  customer began is theirs, and our answer there says nothing about a question in another thread of theirs (a file
+  sent in a second email, two enquiries on one day). There the writer reads what we wrote since, as before.
+- The choice is made once, on every message the mailbox listed, and carried on the row (`to_answer`):
+  `toAnswer()` asked again of the sixteen messages whose bodies are read takes it from there, because an answer left
+  unread among them would make its question look open. The sync's `needs_reply` is not handed on for a message
+  answered this way (the timeline's `awaiting_our_reply`).
+- A thread, for these decisions, is an exchange as a reader takes it: `CrmMail::conversationSubject()` also reads
+  the reply and forward marks of other languages' mail programs ("Atb.:" from a Latvian Outlook, "Antw:", "Odp:",
+  "Res:") and a count of the rounds ("Re[2]:"). `CrmMail::threadSubject()` is unchanged and stays the mail bridge's
+  own key, mark for mark: what a lead has on record and the reply badges are compared with the bridge's
+  `subject_key`, so that list changes only together with the bridge's. Whether we answered
+  (`EmailDraftBrief::state()`), which thread is being answered (`same_thread`, what we quoted there) and what the
+  customer quoted from us (`AssistantEmailText`) use the wider reading; whose thread a message is does not.
+- Not changed: the reply badge. It is the sync's mark on the last message of each thread, so a lead whose first
+  email was answered by a new one keeps "Needs reply" (Known limits).
+
 **What changed in the brand's own knowledge** (FDS Cards' settings through the admin API, not code; the sentences
 before and after are in `docs/handoff/2026-12-07-hexatech-handoff.md`): the answer "How long does production take?"
 and the profile's guidance give the production time by service (Priority 1–2 working days, Standard 5–7), say that a
@@ -848,6 +886,17 @@ is not built, and would need a gate that every one of these holds: the decision 
 (price, terms, market, attachment, never-say, open points); `coverage.unseen_attachment` is not set; `unanswered` is
 empty; and the draft promises nothing a person has to do first ("I'll check and come back to you" is right for a
 colleague to send and wrong for a machine). The last is not a field yet: it is the writer's `next_step` in words.
+
+The second holdout says how much such a gate would let through today. Two of its fourteen results were waits. Of
+the twelve drafts, eleven named something still open (`unanswered`) or a file nobody had seen, so the gate holds
+them: they are right for a colleague, who supplies the tracking number, draws the proof or works out the quotation
+by hand, and wrong for a machine. The twelfth, a follow-up, carried the writer's own note to check a payment first.
+In this mailbox most open messages wait for a fact only a person has, so answering alone can begin only with the
+complete answers (a price from the lists, a production time, how to order). Two more conditions came out of it:
+`conversation.state.reply_is` is not `already_answered` (then only what our last message promised may be written),
+and the message to answer is not old. Three drafts answered a message 26 days old on leads the team had most likely
+dealt with since, outside the mailbox: right by the record, and the record was stale.
+`conversation.state.customer_waiting_days` is the number; what is too old is the owner's to say.
 
 ### Lead navigation and FDS Cards pricing
 
