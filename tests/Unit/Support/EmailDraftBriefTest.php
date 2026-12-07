@@ -250,6 +250,60 @@ final class EmailDraftBriefTest extends TestCase
         self::assertSame('already_answered', $state['reply_is']);
     }
 
+    /** The final check's third holdout: an out-of-office notice was "the message to answer". */
+    public function test_an_out_of_office_notice_is_nobodys_message(): void
+    {
+        $automatic = fn (string $subject) => CrmMail::automatic(['subject' => $subject]);
+        foreach (['Automatic reply: FW: Invoice 30817', ' AUTOMATIC REPLY: Quote', 'Out of Office: Re: metal cards', 'Out of office', 'Out of the office - back on 5 January',
+            'Out of Office AutoReply: metal cards', 'Auto-Reply: order', 'Autoreply – order', 'Auto Response: order', 'Automatische Antwort: Angebot',
+            'Abwesenheitsnotiz: Angebot', 'Réponse automatique : devis', 'Respuesta automática: presupuesto', 'Risposta automatica: preventivo',
+            'Resposta automática: orçamento', 'Automatisch antwoord: offerte', 'Autosvar: offert', 'Automaattinen vastaus: tarjous',
+            'Automātiskā atbilde: Parker', 'Automātiska atbilde: Parker', 'Automaatvastus: Metallkaardid', 'Automatinis atsakymas: kortelės',
+            'Автоответ: Заказ', 'Автоматический ответ: Заказ', 'Odpowiedź automatyczna: oferta', 'Otomatik yanıt: teklif'] as $subject) {
+            self::assertTrue($automatic($subject), $subject);
+        }
+        // A person who answers such a notice writes a message; a subject that only begins like a heading is a subject.
+        foreach (['Re: Automatic reply: Quote', 'Atb.: Automātiskā atbilde: Parker', 'Automatic replies from your form', 'Out of office hours support',
+            'Out of office furniture: a quote', 'Auto parts order', 'Autoreplying to your quote', 'Abwesenheitsvertretung: Angebot', 'metal cards', ''] as $subject) {
+            self::assertFalse($automatic($subject), $subject);
+        }
+        self::assertFalse(CrmMail::automatic([]));
+
+        // In the timeline it is marked and from nobody; a message of theirs is as it was.
+        $timeline = EmailDraftBrief::timeline(['recent_matched_emails' => [
+            ['direction' => 'from_customer', 'subject' => 'metal cards', 'sent_at' => '2026-11-20T09:00:00Z', 'body' => 'What would 100 cards cost?'],
+            ['direction' => 'to_customer', 'subject' => 'Re: metal cards', 'sent_at' => '2026-11-24T09:00:00Z', 'body' => '100 cards are EUR 292.'],
+            ['direction' => 'other', 'automatic' => true, 'subject' => 'Automatic reply: Re: metal cards', 'sent_at' => '2026-11-24T09:01:00Z', 'body' => 'I am away until 8 December.'],
+        ]]);
+        self::assertSame(['customer', 'us', 'unknown'], array_column($timeline, 'from'));
+        self::assertTrue($timeline[2]['automatic_reply']);
+        self::assertArrayNotHasKey('automatic_reply', $timeline[0]);
+        self::assertArrayNotHasKey('awaiting_our_reply', $timeline[2]);
+
+        // The dates leave it out: we wrote last, a week ago, so a follow-up is due and nobody waits for us.
+        $target = ['channel' => 'email', 'at' => '2026-11-20T09:00:00Z', 'subject' => 'metal cards', 'body' => 'What would 100 cards cost?'];
+        $state = EmailDraftBrief::state($timeline, [], '2026-11-20T09:00:00Z', strtotime(self::NOW), $target);
+        self::assertSame(['already_answered', 'customer', ['number' => 1, 'due' => true]], [$state['reply_is'], $state['next_message_owed_by'], $state['follow_up']]);
+        self::assertArrayNotHasKey('customer_waiting_days', $state);
+        // Counted as their message, as it was: we owed them an answer to a notice, and no follow-up could be due.
+        $counted = $timeline;
+        $counted[2]['from'] = 'customer';
+        $before = EmailDraftBrief::state($counted, [], '2026-11-20T09:00:00Z', strtotime(self::NOW), $target);
+        self::assertSame(['us', 7], [$before['next_message_owed_by'], $before['customer_waiting_days']]);
+        self::assertArrayNotHasKey('follow_up', $before);
+
+        // It is no message of theirs to answer and takes up no email of ours: the enquiry our new email answered waits
+        // until they write in it themselves.
+        $theirs = fn (array $row) => $row['direction'] === 'from_customer';
+        $rows = [
+            ['direction' => 'other', 'automatic' => true, 'subject' => 'Automatic reply: metal cards', 'sent_at' => '2026-11-20T09:50:00Z'],
+            ['direction' => 'to_customer', 'subject' => 'metal cards', 'sent_at' => '2026-11-20T09:49:00Z', 'reply_status' => 'awaiting_customer'],
+            ['direction' => 'from_customer', 'subject' => 'Bespoke metal business cards', 'sent_at' => '2026-11-17T21:47:00Z', 'reply_status' => 'needs_reply'],
+        ];
+        self::assertSame('Bespoke metal business cards', CustomerCorrespondence::toAnswer($rows, $theirs)['subject']);
+        self::assertSame([], CustomerCorrespondence::answeredElsewhere($rows, $theirs));
+    }
+
     /** A lead written up from the mailbox after we had answered: its own date was read as the customer's newest message. */
     public function test_a_lead_written_up_after_we_answered_does_not_count_its_own_date_as_the_customers_message(): void
     {

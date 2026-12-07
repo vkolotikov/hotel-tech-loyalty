@@ -170,6 +170,8 @@ final class EmailDraftBrief
                 'customer_quoted_our_words' => $row['customer_quoted_team_text'] ?? '',
                 'quoted_earlier_message' => $row['quoted_context'] ?? '',
                 'awaiting_our_reply' => ($row['reply_status'] ?? '') === 'needs_reply',
+                // An out-of-office notice (CrmMail::automatic): nobody's message, so "from" is unknown and state() leaves it out.
+                'automatic_reply' => ($row['automatic'] ?? false) === true,
                 'attachments' => $files ?: null,
                 // A customer's message came with a file when the mail service names one; a service that names none
                 // hands over the message's words alone, and then their words say a file came.

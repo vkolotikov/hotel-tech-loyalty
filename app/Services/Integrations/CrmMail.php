@@ -46,6 +46,18 @@ class CrmMail
      */
     private const REPLY_MARKS = '/^(?:(?:re|fwd?|aw|wg|sv|tr|rv|antw|atb|ats|odp|vs|res|rif|ynt|enc|vb|vl|doorst|pārs|prs)\.?(?:\s*[\[(]\d{1,3}[\])])?\s*[:：]\s*)+/u';
 
+    /**
+     * What a mail program writes at the very start of the subject when it answers by itself (an out-of-office
+     * notice), on a lower-cased subject, in the languages customers' programs speak: the heading, then a colon, a
+     * dash or nothing. A person's reply to such a notice begins with their program's reply mark and is theirs; a
+     * responder that keeps the plain "Re:" cannot be told from a person by its subject, and is left as it was.
+     */
+    private const AUTOMATIC = '/^(?:automatic reply|auto[- ]?(?:reply|response)|out of (?:the )?office(?: auto[- ]?reply)?|automatische antwort'
+        .'|abwesenheitsnotiz|abwesenheit|réponse automatique|absence du bureau|respuesta automática|fuera de (?:la )?oficina|risposta automatica'
+        .'|fuori sede|resposta automática|automatisch antwoord|afwezigheid|autosvar|automatiskt? svar|automaattinen vastaus'
+        .'|automātisk[aā] atbilde|automaatvastus|automatinis atsakymas|автоответ|автоматический ответ|odpowiedź automatyczna'
+        .'|autoodpowiedź|otomatik yanıt)(?=\s*(?:[:：–—-]|$))/u';
+
     /** Mailbox providers: two addresses there are not colleagues. */
     private const PUBLIC_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com',
         'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'gmx.de', 'gmx.net', 'gmx.com', 'web.de',
@@ -241,7 +253,10 @@ class CrmMail
                     // read below (CustomerCorrespondence::toAnswer) takes it from here: an answer whose body was
                     // not read would leave its question looking unanswered.
                     ...($reply && $row['id'] === $reply['id'] ? ['to_answer' => true] : []),
-                    ...isset($row['reply_status']) && ! isset($elsewhere[$row['id']]) ? ['reply_status' => $row['reply_status']] : [],
+                    // An out-of-office notice: marked, so that the writer reads it as one, and without the sync's
+                    // mark, which has its thread waiting for our reply.
+                    ...($automatic = self::automatic($row)) ? ['automatic' => true] : [],
+                    ...isset($row['reply_status']) && ! $automatic && ! isset($elsewhere[$row['id']]) ? ['reply_status' => $row['reply_status']] : [],
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),
                     'sent_at' => $row['sent_at'] ?? null,
                     'body' => is_string($body) ? mb_substr(trim($body), 0, 6000) : '',
@@ -285,6 +300,16 @@ class CrmMail
         $subject = mb_strtolower(trim((string) ($row['subject'] ?? '')));
 
         return trim(preg_replace(self::REPLY_MARKS, '', $subject));
+    }
+
+    /**
+     * Whether a mail program sent the message by itself: an out-of-office notice, told by its subject. Nobody
+     * wrote it, so it is neither the customer's message nor ours (direction()): it asks for no answer and is none.
+     * The sync and the badges know nothing of this: they still show its thread waiting for a reply.
+     */
+    public static function automatic(array $row): bool
+    {
+        return preg_match(self::AUTOMATIC, mb_strtolower(trim((string) ($row['subject'] ?? '')))) === 1;
     }
 
     /**
@@ -351,11 +376,16 @@ class CrmMail
      * the customer nor us (`other`): "another supplier offered us £1,100" was kept as our quotation, and the reply
      * counted as our answer. A sender is told apart from us by a verified team sender (the sync's outbound mark)
      * and by the customer's own company domain; with neither to go on the message stays ours, as before.
+     * An out-of-office notice is nobody's, whichever mailbox sent it (automatic()): counted as the customer's it
+     * was "the message to answer", and the dates said they had been waiting for us since it came.
      *
      * @param list<string> $team addresses the sync verified as ours
      */
     private function direction(array $row, string $email, array $team, bool $weWriteFromElsewhere): string
     {
+        if (self::automatic($row)) {
+            return 'other';
+        }
         $from = $this->addresses($row['participants']['from'] ?? []);
         if (in_array($email, $from, true)) {
             return 'from_customer';
