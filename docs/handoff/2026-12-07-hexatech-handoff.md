@@ -257,7 +257,9 @@ two services at two prices with two production times. Drafts therefore put the l
   job's, so no build. `main` moved while that suite ran (another session's sign-up page: frontend source, a build
   and a section of this handoff), so the deploy tree was built again on the new `main`, the handoff taking that
   section as it stood, and the whole suite run again on the tree that was pushed, with the same totals. All eight
-  jobs of GitHub CI green on `4f619e3b8`.
+  jobs of GitHub CI green on `4f619e3b8`. The commits after it change this file alone and have no CI run of their
+  own: the workflow is not started for a push that touches only `docs/` or a Markdown file (`ci.yml`,
+  `paths-ignore`), so the newest run to read is that commit's.
 
 ## After the deploy
 
@@ -300,7 +302,9 @@ Fifth part (done, round seven above; the four mailboxes had not changed since th
   "needs a reply" (`docs/crm-workspace.md`, Known limits). Which lead an unrecorded message should mark, and whether
   it may count twice, is the owner's to decide; it matters before anything answers by itself, because "needs a reply"
   is what would start it. A separate session was started on this on 7 December ("Show reply badges for a contact
-  with two leads"): it is that session's job.
+  with two leads"): it is that session's job. It stopped unfinished at 09:45 UTC (the account's usage limit) with no
+  branch pushed, and had not been taken up again when this handoff was closed (13:00 UTC): whoever continues lists
+  the account's sessions and the newest `claude/*` branches first (CLAUDE.md, "One job, one session").
 - **WhatsApp and unlinked website chats** stay out of the assistant's reading for a contact with several leads.
 - **A gate for sending without a reader** is not built. What it would check is at the end of the runbook's section,
   with what the second holdout added (not `already_answered`; the message not old) and the third (no note of any
@@ -337,7 +341,7 @@ Fifth part (done, round seven above; the four mailboxes had not changed since th
   is what the assistant reads; a mailbox longer than a hundred messages is read up to the hundredth by both.
 - **Document passages** can split a figure at their edge (Known limits). FDS Cards is not affected. A separate
   session was started on this on 7 December ("Cut knowledge-document passages at a word edge"): it is that
-  session's job.
+  session's job. It stopped on the same limit at 09:49 UTC, with no branch pushed either.
 - The new sentence in Russian, German, French and Spanish wants a native speaker's read.
 - Everything in the earlier parts' "Open".
 
