@@ -2,9 +2,11 @@
 
 namespace Tests\Unit\Support;
 
+use App\Services\Crm\CustomerCorrespondence;
 use App\Services\Crm\EmailDraftBrief;
 use App\Services\Crm\EmailDraftPrompt;
 use App\Services\Crm\EmailPriceCheck;
+use App\Services\Integrations\CrmMail;
 use PHPUnit\Framework\TestCase;
 
 final class EmailDraftBriefTest extends TestCase
@@ -131,6 +133,121 @@ final class EmailDraftBriefTest extends TestCase
         $written = EmailDraftBrief::from(['lead' => ['source' => 'Email', 'received_at' => '2026-11-27T10:00:00Z'],
             'conversation' => ['recent_matched_emails' => [$emails[0]], 'reply_target' => null]], $now);
         self::assertSame(['already_answered', 'customer'], [$written['conversation']['state']['reply_is'], $written['conversation']['state']['next_message_owed_by']]);
+    }
+
+    /**
+     * The final check's second holdout (2026-12-07). The team answered a first enquiry with a new email ("metal
+     * cards"), the customer carried on there, and eighteen messages later the first enquiry, still marked as waiting
+     * in its own thread, was "the message to answer": a first answer to somebody we had been writing to for weeks.
+     */
+    public function test_a_new_email_of_ours_the_customer_wrote_back_in_answers_what_they_asked_before_it(): void
+    {
+        $theirs = fn (array $row) => $row['direction'] === 'from_customer';
+        $row = fn (string $direction, string $subject, string $at, ?string $status = null) => array_filter(
+            ['direction' => $direction, 'subject' => $subject, 'sent_at' => $at, 'reply_status' => $status]);
+        $enquiry = $row('from_customer', 'Bespoke metal business cards', '2026-11-17T21:47:00Z', 'needs_reply');
+        $moved = [
+            $row('to_customer', 'Re: metal cards', '2026-12-05T16:29:00Z', 'awaiting_customer'),
+            $row('from_customer', 'Re: metal cards', '2026-12-04T22:52:00Z'),
+            $row('to_customer', 'Re: metal cards', '2026-11-20T13:47:00Z'),
+            $row('from_customer', 'Re: metal cards', '2026-11-20T13:29:00Z'),
+            $row('to_customer', 'metal cards', '2026-11-20T09:49:00Z'),
+            $enquiry,
+        ];
+        // Everything is answered: their latest stands, and the enquiry is what our new email answered.
+        self::assertSame('2026-12-04T22:52:00Z', CustomerCorrespondence::toAnswer($moved, $theirs)['sent_at']);
+        self::assertSame([5 => $enquiry], CustomerCorrespondence::answeredElsewhere($moved, $theirs));
+        // Their latest without our answer is the one, as it always was.
+        self::assertSame('2026-12-04T22:52:00Z', CustomerCorrespondence::toAnswer(array_slice($moved, 1), $theirs)['sent_at']);
+        // Until they write back in it, our new email is not known to be the conversation: the enquiry waits.
+        self::assertSame($enquiry, CustomerCorrespondence::toAnswer(array_slice($moved, 4), $theirs));
+        self::assertSame([], CustomerCorrespondence::answeredElsewhere(array_slice($moved, 4), $theirs));
+
+        // A reminder nobody answered begins nothing: what they asked still waits.
+        $reminded = [$row('to_customer', 'A reminder about your order', '2026-12-05T07:00:00Z', 'awaiting_customer'),
+            $row('from_customer', 'Re: Your enquiry', '2026-12-04T16:36:00Z', 'needs_reply'), $row('to_customer', 'Re: Your enquiry', '2026-12-04T08:52:00Z')];
+        self::assertSame('Re: Your enquiry', CustomerCorrespondence::toAnswer($reminded, $theirs)['subject']);
+        self::assertSame([], CustomerCorrespondence::answeredElsewhere($reminded, $theirs));
+
+        // A thread they began is theirs: our answers there say nothing about what they asked in another.
+        $parallel = [$row('to_customer', 'Re: Artwork', '2026-12-02T10:00:00Z'), $row('from_customer', 'Re: Artwork', '2026-12-02T09:00:00Z'),
+            $row('to_customer', 'Re: Artwork', '2026-12-01T12:00:00Z'), $row('from_customer', 'Artwork', '2026-12-01T09:00:00Z'),
+            $row('from_customer', 'Delivery address', '2026-11-28T09:00:00Z')];
+        self::assertSame('Delivery address', CustomerCorrespondence::toAnswer($parallel, $theirs)['subject']);
+        // "Re:" on the first message captured: that thread began where we cannot see, so it proves nothing.
+        unset($parallel[3]);
+        self::assertSame('Delivery address', CustomerCorrespondence::toAnswer($parallel, $theirs)['subject']);
+        self::assertSame([], CustomerCorrespondence::answeredElsewhere($parallel, $theirs));
+
+        // Our new email was there before they asked: it cannot be the answer.
+        $earlier = [$row('from_customer', 'Another question', '2026-11-25T09:00:00Z', 'needs_reply'), $row('from_customer', 'Re: metal cards', '2026-11-21T09:00:00Z'),
+            $row('to_customer', 'metal cards', '2026-11-20T09:49:00Z')];
+        self::assertSame('Another question', CustomerCorrespondence::toAnswer($earlier, $theirs)['subject']);
+        // A colleague of theirs began the thread, or the dates are missing: nothing is read from it.
+        $colleague = [$row('to_customer', 'Re: Order', '2026-11-22T09:00:00Z'), $row('from_customer', 'Re: Order', '2026-11-21T09:00:00Z'),
+            $row('other', 'Order', '2026-11-20T09:00:00Z'), $enquiry];
+        self::assertSame($enquiry, CustomerCorrespondence::toAnswer($colleague, $theirs));
+        $undated = array_map(fn (array $message) => array_diff_key($message, ['sent_at' => true]), $moved);
+        self::assertSame($enquiry['subject'], CustomerCorrespondence::toAnswer($undated, $theirs)['subject']);
+
+        // They wrote back from a Latvian mail program, which heads a reply "Atb.:": it is our thread all the same.
+        $latvian = [$row('to_customer', 'RE: Atb.: metal cards', '2026-12-05T16:29:00Z', 'awaiting_customer'),
+            $row('from_customer', 'Atb.: metal cards', '2026-12-04T22:52:00Z'), $row('to_customer', 'metal cards', '2026-11-20T09:49:00Z'), $enquiry];
+        self::assertSame('Atb.: metal cards', CustomerCorrespondence::toAnswer($latvian, $theirs)['subject']);
+        // And we answered it by replying to our own email rather than to theirs.
+        $latvian[0]['subject'] = 'Re: metal cards';
+        self::assertSame('Atb.: metal cards', CustomerCorrespondence::toAnswer($latvian, $theirs)['subject']);
+
+        // The mailbox reading chose from every message it listed; of the few read afterwards the answer to an older
+        // question may be missing, and the question then looks open. The choice is carried on the row.
+        $read = [$row('to_customer', 'Re: Proof', '2026-12-03T10:00:00Z'), $row('from_customer', 'Re: Proof', '2026-12-03T09:00:00Z') + ['to_answer' => true],
+            $row('from_customer', 'Re: Quote', '2026-11-20T09:00:00Z')];
+        self::assertSame('Re: Proof', CustomerCorrespondence::toAnswer($read, $theirs)['subject']);
+        unset($read[1]['to_answer']);
+        self::assertSame('Re: Quote', CustomerCorrespondence::toAnswer($read, $theirs)['subject']);
+        // A mark on a message that is not theirs chooses nothing.
+        $read[0]['to_answer'] = true;
+        self::assertSame('Re: Quote', CustomerCorrespondence::toAnswer($read, $theirs)['subject']);
+
+        // The state then says what the dates say: their latest has our answer, in the thread we began.
+        $mail = fn (string $from, string $at, string $subject) => ['from' => $from, 'at' => $at, 'channel' => 'email', 'subject' => $subject, 'body' => 'x'];
+        $timeline = [$mail('customer', '2026-11-17T21:47:00Z', 'Bespoke metal business cards'), $mail('us', '2026-11-20T09:49:00Z', 'metal cards'),
+            $mail('customer', '2026-12-04T22:52:00Z', 'Atb.: metal cards'), $mail('us', '2026-12-05T16:29:00Z', 'Re: metal cards')];
+        $target = ['channel' => 'email', 'at' => '2026-12-04T22:52:00Z', 'subject' => 'Atb.: metal cards', 'body' => 'x'];
+        $state = EmailDraftBrief::state($timeline, [], null, strtotime('2026-12-07T12:00:00Z'), $target);
+        self::assertSame(['already_answered', 'customer'], [$state['reply_is'], $state['next_message_owed_by']]);
+    }
+
+    public function test_a_reply_headed_in_another_language_belongs_to_the_exchange_it_replies_to(): void
+    {
+        $read = fn (string $subject) => CrmMail::conversationSubject(['subject' => $subject]);
+        foreach (['Parker', ' RE: Parker ', 'Atb.: Parker', 'ATB: RE: Parker', 'Re: Atb.: Parker', 'Antw: Parker', 'Odp.: Parker', 'ATS: Parker', 'VS: Parker',
+            'Res: Parker', 'RIF: Parker', 'YNT: Parker', 'Fwd: Parker', 'ENC: Parker', 'Pārs.: Parker', 'PRS: Parker', 'Doorst: Parker', 'VB: VL: Parker',
+            'Re[2]: Parker', 'RE (3) : Parker', 'Re：Parker', 'AW: WG: SV: TR: RV: Parker'] as $subject) {
+            self::assertSame('parker', $read($subject), $subject);
+        }
+        // A word that only begins like a mark, a mark without its colon and a count without its mark are the subject.
+        foreach (['Reservation: 12 cards', 'Response: Parker', 'Vsetin: Parker', 'Re Parker', '[2]: Parker', 'Results: Parker'] as $subject) {
+            self::assertSame(mb_strtolower($subject), $read($subject), $subject);
+        }
+        self::assertSame('', $read(''));
+        self::assertSame('', CrmMail::conversationSubject([]));
+
+        // The bridge's key is the narrower reading and stays as the bridge computes it: reply badges and what a lead
+        // has on record are compared with its `subject_key`.
+        self::assertSame('atb.: parker', CrmMail::threadSubject(['subject' => 'Atb.: Parker']));
+        self::assertSame('re[2]: parker', CrmMail::threadSubject(['subject' => 'Re[2]: Parker']));
+        // What that key keeps together stays together here.
+        foreach (['RE: FW: AW: Parker', 'Re: Atb.: Parker', 'FWD: Re[2]: Parker', 'tr : rv: Res: Parker'] as $subject) {
+            self::assertSame($read(CrmMail::threadSubject(['subject' => $subject])), $read($subject), $subject);
+        }
+
+        // An answer of ours in the exchange is an answer, whichever of the two messages we replied to.
+        $mail = fn (string $from, string $at, string $subject) => ['from' => $from, 'at' => $at, 'channel' => 'email', 'subject' => $subject, 'body' => 'x'];
+        $target = ['channel' => 'email', 'at' => '2026-11-25T11:00:00Z', 'subject' => 'Atb.: Parker', 'body' => 'x'];
+        $state = EmailDraftBrief::state([$mail('us', '2026-11-24T09:00:00Z', 'Parker'), $mail('customer', '2026-11-25T11:00:00Z', 'Atb.: Parker'),
+            $mail('us', '2026-11-26T09:00:00Z', 'RE: Parker')], [], null, strtotime(self::NOW), $target);
+        self::assertSame('already_answered', $state['reply_is']);
     }
 
     /** A lead written up from the mailbox after we had answered: its own date was read as the customer's newest message. */

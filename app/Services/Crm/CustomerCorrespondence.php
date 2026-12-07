@@ -66,23 +66,41 @@ final class CustomerCorrespondence
      * Only a message of ours answers: a row that names its direction and is not `to_customer` (a colleague of the
      * customer replying to all, a forward) leaves their message unanswered, however late it came.
      *
+     * An answer stands in the message's own thread, with one exception read from the dates: a new email of ours
+     * the customer then wrote back in (answeredElsewhere()). A thread is an exchange as a reader takes it
+     * (CrmMail::conversationSubject()), so a reply headed "Atb.:" belongs with what it replies to.
+     *
+     * A row the mailbox reading marked `to_answer` is the one. It was chosen from every message the mailbox
+     * listed; the few whose bodies were read afterwards say less, and an answer left unread among them would make
+     * its question look unanswered.
+     *
      * @param array<array-key, array<string, mixed>> $rows captured emails, newest first where they carry no date
      */
     public static function toAnswer(array $rows, callable $fromCustomer): ?array
     {
         $rows = array_values($rows);
+        foreach ($rows as $row) {
+            if (($row['to_answer'] ?? false) === true && $fromCustomer($row)) {
+                return $row;
+            }
+        }
         $time = fn (array $row): int => strtotime((string) ($row['sent_at'] ?? '')) ?: 0;
         $theirs = array_filter($rows, $fromCustomer);
         uksort($theirs, fn ($a, $b) => [$time($rows[$b]), $a] <=> [$time($rows[$a]), $b]);
+        $elsewhere = self::answeredElsewhere($rows, $fromCustomer);
         foreach ($theirs as $index => $row) {
+            // Before the sync's mark: in its own thread such a message waits for a reply for good.
+            if (isset($elsewhere[$index])) {
+                continue;
+            }
             if (($row['reply_status'] ?? '') === 'needs_reply') {
                 return $row;
             }
-            $thread = CrmMail::threadSubject($row);
+            $thread = CrmMail::conversationSubject($row);
             $answered = false;
             foreach ($rows as $other => $candidate) {
                 if ($fromCustomer($candidate) || ($candidate['direction'] ?? 'to_customer') !== 'to_customer'
-                    || $thread === '' || CrmMail::threadSubject($candidate) !== $thread) {
+                    || $thread === '' || CrmMail::conversationSubject($candidate) !== $thread) {
                     continue;
                 }
                 [$ours, $asked] = [$time($candidate), $time($row)];
@@ -97,6 +115,57 @@ final class CustomerCorrespondence
         }
 
         return $theirs ? reset($theirs) : null;
+    }
+
+    /**
+     * The customer's messages whose answer is a new email of ours that they then wrote back in, by their place in
+     * the rows. The team often answers a first enquiry by writing a new email ("metal cards") instead of replying
+     * to it, and the customer carries on there: their earlier message then waits for a reply in its own thread for
+     * good, and was taken for the one to answer eighteen messages and nearly three weeks later (the final check's
+     * second holdout). Read from the dates alone, and narrowly. The thread's first message is ours, later than theirs and
+     * heads no reply (a "Re:" on the first row captured means the thread began somewhere we cannot see), and the
+     * customer has written in it since: that they took it up is what makes it the conversation. A reminder nobody
+     * answered begins nothing. A thread the customer began is theirs, and our answer there says nothing about what
+     * they asked in another: that question is still the one to answer.
+     *
+     * @param array<array-key, array<string, mixed>> $rows captured emails
+     * @return array<int, array<string, mixed>> the passed-over rows, keyed as array_values($rows) keys them
+     */
+    public static function answeredElsewhere(array $rows, callable $fromCustomer): array
+    {
+        $rows = array_values($rows);
+        $time = fn (array $row): int => strtotime((string) ($row['sent_at'] ?? '')) ?: 0;
+        $threads = [];
+        foreach ($rows as $row) {
+            if (($thread = CrmMail::conversationSubject($row)) !== '') {
+                $threads[$thread][] = $row;
+            }
+        }
+        // The threads we began and they took up: subject => when we began it.
+        $begun = [];
+        foreach ($threads as $thread => $messages) {
+            usort($messages, fn (array $a, array $b) => $time($a) <=> $time($b));
+            [$first, $at] = [$messages[0], $time($messages[0])];
+            // Undated, or two messages at the same moment: which came first is not known.
+            if ($at === 0 || $at === $time($messages[1] ?? [])) {
+                continue;
+            }
+            $ours = ! $fromCustomer($first) && ($first['direction'] ?? 'to_customer') === 'to_customer';
+            $fresh = CrmMail::conversationSubject($first) === mb_strtolower(trim((string) ($first['subject'] ?? '')));
+            if ($ours && $fresh && array_any($messages, fn (array $message) => $fromCustomer($message) && $time($message) > $at)) {
+                $begun[$thread] = $at;
+            }
+        }
+        if (! $begun) {
+            return [];
+        }
+
+        return array_filter($rows, function (array $row) use ($begun, $fromCustomer, $time) {
+            $asked = $time($row);
+            $own = CrmMail::conversationSubject($row);
+
+            return $asked > 0 && $fromCustomer($row) && array_any($begun, fn ($at, $thread) => (string) $thread !== $own && $at > $asked);
+        });
     }
 
     /** Dates actually supplied to this draft, by channel. Separate clocks keep a later email from hiding a new chat. */

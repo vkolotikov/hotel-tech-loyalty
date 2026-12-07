@@ -34,7 +34,7 @@ final class AssistantEmailText
         // Retain only text that the customer actually quoted from an earlier verified sender in the same thread.
         $receipts = [];
         foreach ($messages as $i => $row) {
-            $subject = CrmMail::threadSubject($row);
+            $subject = CrmMail::conversationSubject($row);
             if ($row['direction'] === 'from_customer' && $subject !== '' && $quoted[$i] !== '' && ($at = strtotime((string) $row['sent_at']))) {
                 $receipts[$subject][] = ['at' => $at, 'text' => self::fingerprint($quoted[$i])];
             }
@@ -49,7 +49,7 @@ final class AssistantEmailText
             }
             $seenMessages[$key] = true;
             if (($message['from_verified_team_sender'] ?? false) && $message['direction'] !== 'from_customer' && ($at = strtotime((string) $message['sent_at']))) {
-                $later = array_filter($receipts[CrmMail::threadSubject($message)] ?? [], fn ($r) => $r['at'] > $at);
+                $later = array_filter($receipts[CrmMail::conversationSubject($message)] ?? [], fn ($r) => $r['at'] > $at);
                 $confirmed = [];
                 $remaining = 2200;
                 foreach (preg_split('/\R+/u', $message['body']) as $line) {

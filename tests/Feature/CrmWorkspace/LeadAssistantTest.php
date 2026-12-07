@@ -675,6 +675,69 @@ class LeadAssistantTest extends TestCase
         $this->assertNull(\App\Services\Crm\LeadProjectSubjects::heldBackFrom((int) $this->org->id, DB::table('inquiries')->where('id', $this->lead())->value('guest_id'), 0));
     }
 
+    /**
+     * The final check's second holdout (2026-12-07). The team answered a first enquiry with a new email of its own
+     * and the conversation went on there; the enquiry waits for a reply in its own thread for good, so three weeks
+     * later it was handed to the writer as the message to answer, marked as waiting, and what we had quoted in the
+     * real conversation was "another thread".
+     */
+    public function test_an_enquiry_answered_by_a_new_email_of_ours_is_not_the_message_to_answer_once_they_wrote_back_in_it(): void
+    {
+        $brand = $this->brand(23);
+        $lead = $this->lead(['brand_id' => $brand, 'source' => 'Email']);
+        $guest = DB::table('inquiries')->where('id', $lead)->value('guest_id');
+        $email = DB::table('guests')->where('id', $guest)->value('email');
+        $ids = array_map(fn () => (string) Str::uuid(), range(0, 3));
+        $at = fn (int $days) => now()->subDays($days)->toISOString();
+        $headers = [
+            ['id' => $ids[0], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'RE: Atb.: metal cards', 'sent_at' => $at(1)],
+            // They wrote back in our email, from a mail program that heads a reply "Atb.:".
+            ['id' => $ids[1], 'participants' => ['from' => [$email]], 'subject' => 'Atb.: metal cards', 'sent_at' => $at(2)],
+            ['id' => $ids[2], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'metal cards', 'sent_at' => $at(10)],
+            ['id' => $ids[3], 'participants' => ['from' => [$email]], 'subject' => 'Bespoke metal business cards', 'sent_at' => $at(12)],
+        ];
+        $bodies = [$ids[0] => 'The proof follows on Monday.', $ids[1] => 'Black, please, with the logo engraved.',
+            $ids[2] => 'Thank you for your enquiry. 100 cards are EUR 292.', $ids[3] => 'What would 100 bespoke metal cards cost?'];
+        // The sync marks the last message of each thread as the bridge keys them: the enquiry still waits in its own.
+        $head = fn (int $i, string $key, string $direction) => ['subject_key' => hash('sha256', $key), 'message_id' => $ids[$i], 'direction' => $direction, 'at' => $headers[$i]['sent_at']];
+        DB::table('crm_correspondence_syncs')->insert(['organization_id' => $this->org->id, 'brand_id' => $brand, 'guest_id' => $guest, 'due_at' => now()->addHour(),
+            'email' => json_encode(['identity' => hash('sha256', strtolower($email)), 'threads' => [$head(0, 'atb.: metal cards', 'outbound'),
+                $head(2, 'metal cards', 'outbound'), $head(3, 'bespoke metal business cards', 'inbound')]])]);
+        $handed = [];
+        config(['crm_mail.token' => str_repeat('x', 40)]);
+        Http::fake([
+            'contacts.hexa-tech.uk/api/integrations/crm-mail/*' => fn (Request $req) => $req['action'] === 'list'
+                ? Http::response(['connected' => true, 'total' => 4, 'messages' => $headers]) : Http::response(['body' => $bodies[$req['message_id']]]),
+            'api.openai.com/v1/responses' => function (Request $request) use (&$handed) {
+                $handed[] = json_decode($request['input'], true)['conversation'];
+
+                return Http::response($this->providerOutput(['decision' => 'wait', 'reason' => 'We answered on the proof.', 'subject' => '', 'body' => '', 'review_notes' => []]));
+            },
+        ]);
+        $this->asStaffMember();
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->postJson($path, ['mode' => 'reply', 'language' => 'en'])->assertAccepted();
+        $this->runLatest();
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.emails', 4)
+            ->assertJsonPath('results.reply.coverage.reply_to.subject', 'Atb.: metal cards');
+
+        // Their latest is the message to answer and has our answer; the enquiry is a part of the conversation.
+        $this->assertSame(['Atb.: metal cards', 'Black, please, with the logo engraved.'], [$handed[0]['reply_target']['subject'], $handed[0]['reply_target']['body']]);
+        $this->assertSame(['already_answered', 'customer'], [$handed[0]['state']['reply_is'], $handed[0]['state']['next_message_owed_by']]);
+        $enquiry = collect($handed[0]['timeline'])->firstWhere('body', 'What would 100 bespoke metal cards cost?');
+        $this->assertSame('customer', $enquiry['from']);
+        $this->assertArrayNotHasKey('awaiting_our_reply', $enquiry);
+
+        // The mailbox reading itself: the choice is carried on the row, the sync's mark on the enquiry is not handed on,
+        // and our own email that began the exchange belongs to the thread being answered.
+        $rows = collect(app(\App\Services\Integrations\CrmMail::class)->assistantHistory(\App\Models\Guest::withoutGlobalScopes()->findOrFail($guest),
+            app(\App\Services\Crm\MailConnections::class)->active((int) $this->org->id, $brand))['messages'])->keyBy('subject');
+        $this->assertSame(['Atb.: metal cards'], $rows->where('to_answer', true)->keys()->all());
+        $this->assertSame(['RE: Atb.: metal cards' => 'awaiting_customer', 'metal cards' => 'awaiting_customer'], $rows->pluck('reply_status', 'subject')->filter()->all());
+        $this->assertSame(['RE: Atb.: metal cards' => true, 'Atb.: metal cards' => true, 'metal cards' => true, 'Bespoke metal business cards' => false],
+            $rows->pluck('same_thread', 'subject')->all());
+    }
+
     public function test_linked_reservations_obey_booking_entitlement_and_the_opportunity_contact(): void
     {
         $id = $this->lead();

@@ -81,9 +81,9 @@ final class LeadAssistantContext
         // A short follow-on ("per box?", "without NFC") often names only the change. Retrieve against the
         // previous customer's specification for the same subject, leaving the latest request first.
         $background = [];
-        if (($target['channel'] ?? '') === 'email' && mb_strlen($target['body']) < 420 && ($subject = CrmMail::threadSubject($target)) !== '') {
+        if (($target['channel'] ?? '') === 'email' && mb_strlen($target['body']) < 420 && ($subject = CrmMail::conversationSubject($target)) !== '') {
             $background = collect($email['messages'])->where('direction', 'from_customer')
-                ->filter(fn ($row) => $row['body'] !== $target['body'] && CrmMail::threadSubject($row) === $subject
+                ->filter(fn ($row) => $row['body'] !== $target['body'] && CrmMail::conversationSubject($row) === $subject
                     && strtotime((string) $row['sent_at']) <= strtotime((string) $target['at']))
                 ->take(2)->map(fn ($row) => mb_substr($row['body'], 0, 900))->all();
         }

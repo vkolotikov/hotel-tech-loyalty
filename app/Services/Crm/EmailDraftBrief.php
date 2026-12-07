@@ -229,13 +229,13 @@ final class EmailDraftBrief
     private static function answered(array $timeline, array $target, int $asked): bool
     {
         $channel = match ($target['channel'] ?? '') { 'email' => 'email', 'whatsapp' => 'whatsapp', 'chat' => 'website_chat', default => null };
-        $thread = CrmMail::threadSubject($target);
+        $thread = CrmMail::conversationSubject($target);
         if ($channel === null || $asked === 0 || ($channel === 'email' && $thread === '')) {
             return false;
         }
 
         return array_any($timeline, fn (array $row) => $row['from'] === 'us' && ($row['channel'] ?? '') === $channel
-            && (strtotime((string) ($row['at'] ?? '')) ?: 0) > $asked && ($channel !== 'email' || CrmMail::threadSubject($row) === $thread));
+            && (strtotime((string) ($row['at'] ?? '')) ?: 0) > $asked && ($channel !== 'email' || CrmMail::conversationSubject($row) === $thread));
     }
 
     /**
