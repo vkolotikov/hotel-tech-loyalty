@@ -30,9 +30,10 @@ On production, the FDS Cards brand, through the CRM's own endpoint (`POST crm/le
 | Second holdout | fourteen more leads not looked at before, with everything live | 14 |
 | Five | six leads the third part concerns, after it was live | 6 |
 | Third holdout | ten more leads not looked at before, with the third part live | 10 |
-| Six | the leads the fourth part concerns, after it was live | see "After the deploy" |
+| Six | the lead the fourth part concerns, after it was live | 1 |
+| Seven | four leads the fifth part concerns or must leave alone, after it was live | see "After the deploy" |
 
-107 results before round six, on 62 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
+108 results before round seven, on 62 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
 "The final check before the assistant answers alone"; the rules for a coder are CLAUDE.md's bullets "The final check"
 and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lists of the enquiry's product".
 
@@ -87,7 +88,7 @@ and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lis
   a third is spared the same fault, and the other thirty-seven are as before.
 - Five source files and three test files; no frontend change, no route, no migration, no setting.
 
-**Fourth part** (goes out with this update; found by the third holdout).
+**Fourth part** (on `main` since 7 December: `770aee015`, `495eb006b`; found by the third holdout).
 
 - **An out-of-office notice is nobody's message.** On one lead the "message to answer" was the customer's mail
   program's own reply ("Automatic reply: …"): every real message had our answer, and the notice stands in a thread
@@ -105,11 +106,42 @@ and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lis
   the mailbox reading and the sync's marks, a follow-up and a reply). Each of the three pieces taken out makes the
   feature test fail.
 - Replayed on the fifty mailboxes on file that hold messages: the message to answer changes on the one that has a
-  notice and on no other.
+  notice and on no other. That was true of the lists on file and not of the mailbox: see the fifth part.
 - Looked at and **not changed**: a subject a company's mail gateway tags ("[EXTERNAL]"). Simulated on every mailbox
   on file with and without a narrower rule for a new email of ours; reading the tag away made the one mailbox that
   has it worse (`docs/crm-workspace.md`, Known limits, has the reasoning).
 - Four source files and two test files; no frontend change, no route, no migration, no setting.
+
+**Fifth part** (goes out with this update; found by round six).
+
+- **An exchange the customer left behind.** With the notice out of the way, the message to answer on that lead was
+  not the customer's newest, as this handoff had expected. It was a reply of theirs from twenty months before, in a
+  thread nobody had answered, beside an order they began this autumn and we answered message for message; and the
+  draft answered the old message, with the writer's note to check first. One other long mailbox had had the shape all
+  along: a four-month-old acknowledgement from an earlier order was its message to answer, and the writer had decided
+  from the newer conversation by itself in both rounds.
+- **Why the replay had not shown it.** The mailbox lists on file held the newest page of each mailbox (25 messages);
+  the assistant reads up to four (`CrmMail::HEADER_PAGES`). Five of the fifty mailboxes are longer than a page. For
+  those five the replay now reads four pages, and CLAUDE.md's bullet "The message to answer" says so for the next
+  rule.
+- **The rule.** `CustomerCorrespondence::toAnswer()` looks in the customer's current exchange only: going back from
+  their newest message, the search ends at their first silence of `LEFT_BEHIND_DAYS` (30) or more, and their newest
+  message stands (`already_answered`). The number is read from the mailboxes: a second email that rightly stayed the
+  one to answer came 1.6, 2.8 and 12 days after the first; on the two mailboxes above the customer came back after 63
+  and 562 days. A message with nothing of theirs after it is never left behind, however old it is; the old message
+  keeps the sync's mark and is still read.
+- **Tests:** `EmailDraftBriefTest::test_a_message_from_an_exchange_the_customer_left_behind_is_not_the_one_to_answer`
+  (the shape found, each shape that stays, a day short of the silence and the silence itself, an email of ours in
+  between, rows without dates, the state) and
+  `LeadAssistantTest::test_a_message_from_an_exchange_the_customer_left_behind_is_not_the_message_to_answer` (through
+  the mailbox reading: the target, `already_answered`, the old message still read and still marked, and the one to
+  answer when nothing of theirs follows it). With the rule switched off both fail.
+  `EmailReviewFixesTest::test_only_a_message_of_ours_answers_the_customers_email` had a six-month-old message next
+  in line once the newest was answered: it now says what the rule says, and keeps its own point with a message of
+  the same exchange.
+- Replayed on the lists as the assistant reads them: the message to answer changes on those two mailboxes and on no
+  other.
+- One source file and three test files; no frontend change, no route, no migration, no setting.
 
 ## What was changed in FDS Cards' own settings
 
@@ -183,6 +215,11 @@ two services at two prices with two production times. Drafts therefore put the l
   five-week-old question nobody had answered with a holding reply; one was a promise and nothing else with
   `unanswered` empty, so a gate has to read the writer's notes too; and one draft's language came back as a name
   ("Latvian") where the others are codes.
+- **Round six, with the fourth part live.** One result, on the lead with the notice. The message to answer was no
+  longer the notice, and it was the wrong one all the same: a reply twenty months old (the fifth part). Before the
+  fourth part the result on that lead was a wait, from the writer's own reading; with it, a draft in answer to the
+  old message, held only by the writer's note. A person reads every draft, so nothing could go out; the result was
+  worse than the one it replaced until the fifth part.
 
 ## Checks
 
@@ -203,7 +240,12 @@ two services at two prices with two production times. Drafts therefore put the l
 - Fourth part, on the feature branch: `tests/Feature/CrmWorkspace/` 302 passed and 2 skipped; `tests/Unit/Support/`
   264 passed; `LeadAssistantTest`, `EmailAuditRegressionTest`, `EmailReviewFixesTest`, `MailConnectionsTest`,
   `CrmMailTest`, `LeadCorrespondenceTest` and `EmailSettingsTest` on PostgreSQL (34, 16, 6, 14, 6, 8 and 13 passed);
-  Larastan no errors. The whole PHP suite is run on the deploy tree before the push, as the recipe has it.
+  Larastan no errors. On the deploy tree: the whole PHP suite (83 directories, 8435 passed, 46 skipped, none
+  failed), the same seven files on PostgreSQL with the same counts, Larastan no errors; no frontend change, so no
+  build.
+- Fifth part, on the feature branch: `tests/Feature/CrmWorkspace/` 303 passed and 2 skipped; `tests/Unit/Support/`
+  265 passed; `tests/Feature/Crm/` 268 passed; the same seven files on PostgreSQL (35, 16, 6, 14, 6, 8 and 13
+  passed); Larastan no errors. The whole PHP suite is run on the deploy tree before the push, as the recipe has it.
 
 ## After the deploy
 
@@ -225,12 +267,20 @@ like):
   that answers that message.
 - A reply on the lead whose customer wrote back headed "Atb.:": decided as before.
 
-Fourth part (round six):
+Fourth part (done, round six above):
 
-- A reply on the lead whose mailbox holds the out-of-office notice: `coverage.reply_to.subject` is the customer's own
-  newest message, not the notice, and the result still waits (we answered it).
-- A reply on the lead of the third part and on the one with the tagged subjects: the same message and the same kind
-  of result as in round five and the third holdout.
+- A reply on the lead whose mailbox holds the out-of-office notice: `coverage.reply_to.subject` is not the notice.
+  It was expected to be the customer's own newest message; it was a twenty-month-old one (the fifth part).
+
+Fifth part (round seven):
+
+- A reply on that lead: `coverage.reply_to.subject` is the customer's own newest message, in the thread of this
+  autumn's order, and the result waits (we answered it).
+- A reply on the other long mailbox with the shape: `coverage.reply_to.subject` is the customer's newest message of
+  the newer conversation, and the result is decided from that conversation, as the writer did by itself before.
+- A reply on the lead with the tagged subjects, whose unanswered question is twelve days older than the customer's
+  next email: the same message and the same kind of result as in the third holdout.
+- A reply on the lead of the third part: the same message and the same kind of result as in round five.
 
 ## Open, for a next session
 
@@ -262,7 +312,16 @@ Fourth part (round six):
   every case of this check). A rule from the dates alone cannot tell a file that belongs to the answered email from
   a second question; a sender's mark for automated emails from the mail bridge would help here and with reminders.
 - **An old message on a lead dealt with elsewhere** is answered from the record as it stands. What is too old to
-  answer without a look is not decided (`conversation.state.customer_waiting_days` holds the number).
+  answer without a look is not decided (`conversation.state.customer_waiting_days` holds the number). The fifth
+  part's rule is narrower than that question: it passes over a message only when the customer has written again
+  after a silence of thirty days or more and been answered. A message with nothing of theirs after it is the one to
+  answer at any age.
+- **The thirty days** (`CustomerCorrespondence::LEFT_BEHIND_DAYS`) are read from one brand's mailboxes, where the
+  nearest cases on either side were 12 and 63 days. A brand whose customers write a second email about the same
+  matter after more than a month would want it longer; it is a constant, not a setting.
+- **The mailbox lists a replay reads** were this session's own working files and are not kept. A list is read again
+  through `GET /api/v1/admin/inquiries/<lead id>/email-history?brand_id=<brand id>&page=<page>`, pages 1 to 4, which
+  is what the assistant reads; a mailbox longer than a hundred messages is read up to the hundredth by both.
 - **Document passages** can split a figure at their edge (Known limits). FDS Cards is not affected.
 - The new sentence in Russian, German, French and Spanish wants a native speaker's read.
 - Everything in the earlier parts' "Open".

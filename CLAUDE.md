@@ -634,7 +634,13 @@ or add the next dated one, at the end of a session.
   `other` for it whichever mailbox sent it, its row is marked `automatic` (the timeline's `automatic_reply`) without
   the sync's reply mark, and the sync's newest-message mark is left out when it is the notice's
   (`LeadAssistantContext::verifiedLatest()`). Never count one as the customer's word or as our answer. A gateway's
-  tag in a subject ("[EXTERNAL]") is read as written on purpose: `docs/crm-workspace.md`, Known limits.
+  tag in a subject ("[EXTERNAL]") is read as written on purpose: `docs/crm-workspace.md`, Known limits. The message
+  to answer is looked for in the customer's current exchange only (round six): going back from their newest message
+  the search ends at their first silence of `CustomerCorrespondence::LEFT_BEHIND_DAYS` — a reply nobody answered
+  twenty months before was the one to answer beside a new order answered message for message. The silence is theirs,
+  never ours, and it is no limit on the age of a message with nothing of theirs after it. A replay of any of these
+  rules reads a mailbox as the assistant does (`CrmMail::HEADER_PAGES` pages of its list), never its first page
+  alone: the replay that missed this held one page.
 - Round 6, the home screen (owner 2026-12-05, "modern, animated … full width … KPI and useful info";
   `docs/crm-workspace.md` "Round 6: the home screen"): Today (`/crm`) is modules in `crm/today/` that `TodayPage.tsx`
   only reads and places, each with its own loading and failure state — `crm/home` failing never takes "Needs you now"
