@@ -32,8 +32,10 @@ On production, the FDS Cards brand, through the CRM's own endpoint (`POST crm/le
 | Third holdout | ten more leads not looked at before, with the third part live | 10 |
 | Six | the lead the fourth part concerns, after it was live | 1 |
 | Seven | four leads the fifth part concerns or must leave alone, after it was live | 4 |
+| Eight | the one lead, of the 38 never sampled, that the last replay had first shown as open | 1 |
 
-112 results on 62 of the brand's 100 newest leads. The write-up, fault by fault, is `docs/crm-workspace.md`
+113 results on 63 of the brand's 100 newest leads, and the mailboxes of all 38 that no round had sampled until then
+read and replayed (Results, the last replay). The write-up, fault by fault, is `docs/crm-workspace.md`
 "The final check before the assistant answers alone"; the rules for a coder are CLAUDE.md's bullets "The final check"
 and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lists of the enquiry's product".
 
@@ -127,7 +129,7 @@ and "The message to answer". `docs/crm-knowledge-controls.md` has "The price lis
 - **The rule.** `CustomerCorrespondence::toAnswer()` looks in the customer's current exchange only: going back from
   their newest message, the search ends at their first silence of `LEFT_BEHIND_DAYS` (30) or more, and their newest
   message stands (`already_answered`). The number is read from the mailboxes: a second email that rightly stayed the
-  one to answer came 1.6, 2.8 and 12 days after the first; on the two mailboxes above the customer came back after 63
+  one to answer came 1.6 and 12 days after the first; on the two mailboxes above the customer came back after 63
   and 562 days. A message with nothing of theirs after it is never left behind, however old it is; the old message
   keeps the sync's mark and is still read.
 - **Tests:** `EmailDraftBriefTest::test_a_message_from_an_exchange_the_customer_left_behind_is_not_the_one_to_answer`
@@ -227,6 +229,18 @@ two services at two prices with two production times. Drafts therefore put the l
   staff have to verify before the customer hears more. The lead whose unanswered question is twelve days older than
   the customer's next email: the same message and the same holding draft as in the third holdout. The lead of the
   third part: the same message and the same draft as in round five, with the same two prices and production times.
+- **The last replay, and round eight** (after the owner's report, the same day; reads, and one draft-only result).
+  The mailbox lists of the 38 leads no round had sampled were read as the assistant reads them, and the rule was
+  replayed on all 96 lists then on file, with whose message a row is decided as `CrmMail::direction()` does. Of the
+  38: seven empty mailboxes, fourteen with our own emails alone, and seventeen in which the message to answer is
+  the customer's newest and has our answer after it. On the 96: the fourth part's rule changes the one mailbox and
+  the fifth's the two, as recorded, and the four mailboxes whose message to answer is not simply the customer's
+  newest, or stands unanswered beside a later email of ours, had each been read in a round. Round eight is one
+  result, on the unsampled lead the replay had first shown as open: a wait, and right (we had answered the same day
+  from another of our addresses, and the payment came in a week later). What it corrected: the earlier replays told
+  our messages by our own domains, which made a colleague's reply the customer's on two mailboxes; one of them was
+  the 2.8-day gap this handoff and the runbook had named beside 1.6 and 12, now taken out. No conclusion changes:
+  the nearest cases on either side of the thirty days are 12 and 63, as before.
 
 ## Checks
 
@@ -303,7 +317,7 @@ Fifth part (done, round seven above; the four mailboxes had not changed since th
   it may count twice, is the owner's to decide; it matters before anything answers by itself, because "needs a reply"
   is what would start it. A separate session was started on this on 7 December ("Show reply badges for a contact
   with two leads"): it is that session's job. It stopped unfinished at 09:45 UTC (the account's usage limit) with no
-  branch pushed, and had not been taken up again when this handoff was closed (13:00 UTC): whoever continues lists
+  branch pushed, and had not been taken up again when this handoff was closed (13:50 UTC): whoever continues lists
   the account's sessions and the newest `claude/*` branches first (CLAUDE.md, "One job, one session").
 - **WhatsApp and unlinked website chats** stay out of the assistant's reading for a contact with several leads.
 - **A gate for sending without a reader** is not built. What it would check is at the end of the runbook's section,
@@ -338,7 +352,9 @@ Fifth part (done, round seven above; the four mailboxes had not changed since th
   matter after more than a month would want it longer; it is a constant, not a setting.
 - **The mailbox lists a replay reads** were this session's own working files and are not kept. A list is read again
   through `GET /api/v1/admin/inquiries/<lead id>/email-history?brand_id=<brand id>&page=<page>`, pages 1 to 4, which
-  is what the assistant reads; a mailbox longer than a hundred messages is read up to the hundredth by both.
+  is what the assistant reads; a mailbox longer than a hundred messages is read up to the hundredth by both. Whose
+  message a row is, a replay decides from the customer's address (the list's `email`), as `CrmMail::direction()`
+  does, and not from our own domains (CLAUDE.md, "The message to answer").
 - **Document passages** can split a figure at their edge (Known limits). FDS Cards is not affected. A separate
   session was started on this on 7 December ("Cut knowledge-document passages at a word edge"): it is that
   session's job. It stopped on the same limit at 09:49 UTC, with no branch pushed either.
