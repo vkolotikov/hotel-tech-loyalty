@@ -1473,3 +1473,9 @@ places. A section that moves again gets its line in `setupMoves.ts` and its test
 (the profile, the email writer and the mailbox in their new places, the links, the guard), `widget/WidgetPage.test.tsx`
 (pop-ups), `integrations/IntegrationsPage.test.tsx` (usage on the AI's page), `settings/SettingsPage.test.tsx`.
 
+
+## Creating a lead or deal from email
+
+Select **From email** on Leads or Deals, paste the customer’s email address and choose a conversation in the selected brand’s mailbox. Review the customer details and summary in the usual creation form. A matching contact is selected automatically. Empty contact details can be edited before saving. To add a summary to an existing record, open its actions, choose **Summarize email conversation**, and save the draft in Activity.
+
+See the [mailbox runbook](crm-mailboxes.md#finding-a-conversation-from-leads-or-deals) for search scope and coverage.

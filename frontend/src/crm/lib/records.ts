@@ -8,7 +8,7 @@
 export const RECORD_KINDS = ['lead', 'contact', 'company'] as const
 export type RecordKind = (typeof RECORD_KINDS)[number]
 
-export const CREATE_KINDS = ['lead', 'deal', 'capture', 'deal_capture', 'contact', 'company', 'task'] as const
+export const CREATE_KINDS = ['lead', 'deal', 'capture', 'deal_capture', 'mail_capture', 'deal_mail_capture', 'contact', 'company', 'task'] as const
 export type CreateKind = (typeof CREATE_KINDS)[number]
 
 /** The address key of the record panel's tab. */

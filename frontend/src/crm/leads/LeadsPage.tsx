@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CalendarClock, Plus, Sparkles, Target, TrendingUp, UserPlus } from 'lucide-react'
+import { CalendarClock, Mail, Plus, Sparkles, Target, TrendingUp, UserPlus } from 'lucide-react'
 import { useRecordList, useRecords } from '../lib/useRecords'
 import { Button } from '../../workspace/ui/Button'
 import { useBoot } from '../CrmProvider'
@@ -111,6 +111,9 @@ export function LeadsPage() {
       actions={(
         <>
           {/* The AI capture is every staff member's (the server's `ai_capture`, the same answer its route gives). */}
+          {boot.features.ai_capture && <Button variant="secondary" onClick={() => records.create('mail_capture')} title={t('crm.mail.capture.from')}>
+            <Mail size={15} aria-hidden /><span className="hidden sm:inline">{t('crm.mail.capture.from')}</span><span className="sr-only sm:hidden">{t('crm.mail.capture.from')}</span>
+          </Button>}
           {boot.features.ai_capture && (
             <button type="button" onClick={() => records.create('capture')} title={t('crm.leads.capture_long', 'A lead from a message, read by the AI')}
               className="crm-ai-soft inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent">

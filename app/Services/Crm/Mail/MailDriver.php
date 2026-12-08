@@ -29,6 +29,9 @@ interface MailDriver
     /** Whether this installation holds what the service needs (its credentials). */
     public function ready(): bool;
 
+    /** Search the selected mailbox, or read the chosen conversation, with a CRM-issued lookup permit. */
+    public function lookup(CrmMailConnection $connection, string $email, ?string $thread, string $permit): array;
+
     /**
      * The mailboxes a connection may name, or null when the service cannot say (not set up, no answer, or it
      * does not list them). `default` marks the one a connection that names none is read from, where the service

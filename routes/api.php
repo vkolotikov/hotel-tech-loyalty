@@ -309,6 +309,8 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
     Route::get('integrations/contacts-feed', \App\Http\Controllers\Api\V1\Integrations\ContactsFeedController::class)
         ->middleware('throttle:60,1,contacts-feed');
     // The mail service's check of a contact of another brand whose mailbox it reads (the feed keeps its one brand).
+    Route::post('integrations/contacts-feed/mail-lookup', [\App\Http\Controllers\Api\V1\Integrations\MailIdentityController::class, 'lookup'])
+        ->middleware('throttle:120,1,mail-lookup-permit');
     Route::get('integrations/contacts-feed/mail-identity', \App\Http\Controllers\Api\V1\Integrations\MailIdentityController::class)
         ->middleware('throttle:240,1,mail-identity');
 
@@ -1836,6 +1838,7 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
             // organisation with the CRM workspace on, as well as a plan with `admin_ai` (owner, 2026-11-08;
             // RequireAiCapture). The month's AI allowance still stops it (CrmAiController).
             Route::middleware('ai.capture')->group(function () {
+                Route::post('crm-ai/capture-mailbox', [CrmAiController::class, 'captureMailbox'])->middleware(['workspace:crm', 'throttle:20,1,crm-mail-lookup']);
                 Route::post('crm-ai/capture-lead',            [CrmAiController::class, 'captureLead']);
                 Route::post('crm-ai/capture-member',          [CrmAiController::class, 'captureMember']);
                 Route::post('crm-ai/capture-corporate',       [CrmAiController::class, 'captureCorporate']);

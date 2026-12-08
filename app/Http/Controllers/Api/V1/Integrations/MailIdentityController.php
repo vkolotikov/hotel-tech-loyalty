@@ -7,6 +7,7 @@ use App\Models\Brand;
 use App\Models\Guest;
 use App\Scopes\TenantScope;
 use App\Services\Crm\MailConnections;
+use App\Services\Crm\MailboxCapture;
 use App\Services\Integrations\CrmMail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,17 +22,32 @@ use Illuminate\Support\Facades\Validator;
  */
 class MailIdentityController extends Controller
 {
-    public function __invoke(Request $request, MailConnections $connections, CrmMail $mail): JsonResponse
+    private function organization(Request $request): int
     {
         // The contacts application's own bearer, as for the feed: only its digest is kept here.
         $hash = (string) config('contacts_feed.token_hash');
         $token = $request->bearerToken();
         abort_unless(strlen($hash) === 64 && is_string($token) && strlen($token) >= 32
             && hash_equals($hash, hash('sha256', $token)), 401, 'Feed authentication required.');
-        $data = $request->validate(['guest_id' => 'required|integer|min:1|max:9223372036854775807', 'brand_id' => 'required|integer|min:1|max:9223372036854775807']);
         $home = Brand::withoutGlobalScope(TenantScope::class)->find((int) config('contacts_feed.brand_id'));
         abort_unless($home !== null, 403, 'The export brand is unavailable.');
-        $organization = (int) $home->organization_id;
+        return (int) $home->organization_id;
+    }
+
+    public function lookup(Request $request, MailboxCapture $capture): JsonResponse
+    {
+        $org = $this->organization($request);
+        $data = $request->validate(['permit' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'], 'brand' => 'required|integer|min:1',
+            'mailbox' => 'nullable|email:rfc|max:320', 'email' => 'required|email:rfc|max:150', 'thread' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/D']]);
+
+        return response()->json(['authorized' => $capture->authorized($org, (int) $data['brand'], $data['mailbox'] ?? null,
+            $data['email'], $data['thread'] ?? null, $data['permit'])])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function __invoke(Request $request, MailConnections $connections, CrmMail $mail): JsonResponse
+    {
+        $organization = $this->organization($request);
+        $data = $request->validate(['guest_id' => 'required|integer|min:1|max:9223372036854775807', 'brand_id' => 'required|integer|min:1|max:9223372036854775807']);
         $brand = (int) $data['brand_id'];
         // Another organisation's brand, a brand with no mailbox and one switched off all answer alike.
         $connection = $connections->active($organization, $brand);

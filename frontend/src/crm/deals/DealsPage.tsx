@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownUp, Settings2, Archive, BriefcaseBusiness, CheckCircle2, Columns3, CreditCard, Filter, PackageCheck, Plus, Sparkles, Trophy, type LucideIcon } from 'lucide-react'
+import { ArrowDownUp, Settings2, Archive, BriefcaseBusiness, CheckCircle2, Columns3, CreditCard, Filter, PackageCheck, Mail, Plus, Sparkles, Trophy, type LucideIcon } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Field } from '../../workspace/ui/Field'
 import { useBoot } from '../CrmProvider'
@@ -118,6 +118,9 @@ export function DealsPage() {
       actions={(
         <>
           {/* The AI capture is every staff member's (the server's `ai_capture`, the same answer its route gives). */}
+          {boot.features.ai_capture && <Button variant="secondary" onClick={() => records.create('deal_mail_capture')} title={t('crm.mail.capture.from')}>
+            <Mail size={15} aria-hidden /><span className="hidden sm:inline">{t('crm.mail.capture.from')}</span><span className="sr-only sm:hidden">{t('crm.mail.capture.from')}</span>
+          </Button>}
           {boot.features.ai_capture && (
             <button type="button" onClick={() => records.create('deal_capture')} title={t('crm.deals.capture_long', 'A deal from a message, read by the AI')}
               className="crm-ai-soft inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-a-accent">

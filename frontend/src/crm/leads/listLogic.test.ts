@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { errorKey } from '../lib/errors'
-import { NO_FILTERS } from './leadLogic'
+import { leadBody, NO_FILTERS } from './leadLogic'
 import {
   activeChips, aiSignal, captureText, closeEach, columnsBody, contactLinks, contactPatch, daysBetween, draftFromCapture, dueIn,
   filtersFromView, freshness, hasViewState, leadColumnChoices, leadColumns, orderedViews, ownerColumns, phoneOwner, previewDoc,
@@ -155,6 +155,15 @@ describe('a lead from a pasted message (crm-ai/capture-lead)', () => {
       contact: 'new', name: 'Ada Lovelace', email: 'ada@example.test', company: 'Engines', owner: 'Anna', value: '1200.5',
       priority: 'High', source: 'Email', notes: 'Wants a quote\n\nVegan lunch', checkIn: '', rooms: '', requests: '',
     })
+  })
+
+  it('links an exact mailbox contact and saves only reviewed missing details', () => {
+    const draft = draftFromCapture({ success: true, brand_id: 8, subject: 'Print order', read: 2, total: 3,
+      guest: { id: 11, full_name: 'Jana', email: 'j@example.com', phone: '123', company: null, country: null },
+      data: { email: 'j@example.com', company: 'Studio', phone: '456', notes: 'Waiting for the proof' } }, opts)!
+    expect(draft).toMatchObject({ contact: 'existing', guestId: 11, mailbox: { brandId: 8, missing: ['company'] } })
+    expect(leadBody(draft, 11, { stay: false, fields: [] }).captured_contact).toEqual({ email: 'j@example.com', company: 'Studio' })
+    expect(leadBody(draft, 12, { stay: false, fields: [] })).not.toHaveProperty('captured_contact')
   })
 
   it('keeps a hotel\'s stay, and a type only from the organisation\'s list', () => {

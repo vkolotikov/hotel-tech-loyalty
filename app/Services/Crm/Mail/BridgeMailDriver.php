@@ -71,6 +71,29 @@ final class BridgeMailDriver implements MailDriver
         return array_values($mailboxes);
     }
 
+    public function lookup(CrmMailConnection $connection, string $email, ?string $thread, string $permit): array
+    {
+        try {
+            $response = $this->client($thread === null ? 16 : 55, 4)->post(self::ENDPOINT.self::NO_CONTACT,
+                $this->body($connection, $email, ['action' => 'lookup', 'thread' => $thread, 'permit' => $permit]));
+        } catch (Throwable) {
+            return ['code' => 'mail_unavailable'];
+        }
+        $code = $response->json('code');
+        if (in_array($code, ['mail_own_address', 'crm_contact_review_required', 'mail_thread_changed'], true)) {
+            return ['code' => $code];
+        }
+        if (in_array($response->status(), [401, 403, 422], true)) {
+            return ['code' => 'mail_setup_required'];
+        }
+        $key = $thread === null ? 'threads' : 'messages';
+        if (! $response->successful() || ! is_array($response->json($key))) {
+            return ['code' => 'mail_unavailable'];
+        }
+
+        return $response->json();
+    }
+
     public function read(CrmMailConnection $connection, Guest $guest, string $email, array $input, int $timeout): array
     {
         if (! $this->ready()) {

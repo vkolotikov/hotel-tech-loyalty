@@ -28,6 +28,7 @@ import { dealActions, dealState } from '../deals/dealLogic'
 import { dealStateLabel } from '../deals/dealWords'
 import { useStep } from '../deals/useStep'
 import { DealTab } from './LeadDeal'
+import { MailboxCaptureDialog } from './MailboxCaptureDialog'
 import { LostDialog, WonDialog } from './LeadClose'
 import { LeadEditPanel } from './LeadFacts'
 import { useLeadChanged, useLeadSettings, usePipelines } from './leadData'
@@ -114,6 +115,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   const [closing, setClosing] = useState<'won' | 'lost' | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [mailing, setMailing] = useState(false)
+  const [capturingMail, setCapturingMail] = useState(false)
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -204,6 +206,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   ]
   const more: (MenuItem | 'divider')[] = [
     { key: 'edit', label: t('crm.leads.edit', 'Edit the lead'), icon: Pencil, onSelect: () => setEditing(true) },
+    ...(boot.features.ai_capture && lead.guest?.email && lead.brand_id ? [{ key: 'capture-mail', label: t('crm.mail.capture.record'), icon: Mail, onSelect: () => setCapturingMail(true) }] : []),
     { key: 'task', label: t('crm.leads.task_add_short', 'Add a task'), icon: ListPlus, onSelect: () => setAddingTask(true) },
     ...(dealCan?.complete ? [{ key: 'deal-complete', label: t('crm.deals.complete', 'Mark completed'), icon: CircleCheckBig, disabled: step.busy(lead.id), onSelect: () => step.set(lead.id, 'completed') }] : []),
     ...(dealCan?.cancel ? [{ key: 'deal-cancel', label: t('crm.deals.cancel', 'Cancel the deal'), icon: Ban, onSelect: () => setCancelling(true) }] : []),
@@ -283,6 +286,13 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
       {closing === 'won' && <WonDialog leadId={lead.id} name={name} onClose={() => setClosing(null)} onDone={() => onTab('deal')} />}
       {closing === 'lost' && <LostDialog leadId={lead.id} name={name} onClose={() => setClosing(null)} />}
       {deleting && <DeleteLead leadId={lead.id} name={name} back={back} onDeleted={onDeleted} onClose={() => setDeleting(false)} />}
+      {capturingMail && lead.guest?.email && <MailboxCaptureDialog key={lead.id} customer={lead.guest.email} recordBrand={lead.brand_id} deal={Boolean(deal)}
+        onClose={() => setCapturingMail(false)} onRead={draft => {
+          const details = [draft.name, draft.company, draft.email, draft.phone, draft.country].filter(Boolean).join(' · ')
+          setSeed({ n: Date.now(), type: 'note', subject: (draft.mailbox?.subject || t('crm.mail.capture.record')).slice(0, 200),
+            body: [draft.notes, details].filter(Boolean).join('\n\n') })
+          setCapturingMail(false); onTab('activity')
+        }} />}
       {mailing && <SendTemplate lead={lead} name={name} onClose={() => setMailing(false)} />}
       {editing && <LeadEditPanel lead={lead} onClose={() => setEditing(false)} />}
       {cancelling && <CancelDealDialog dealId={lead.id} name={name} onClose={() => setCancelling(false)} />}

@@ -24,6 +24,25 @@ class LeadsAndDealsTest extends TestCase
     /** @var array<string, int> */
     private array $stages = [];
 
+    public function test_reviewed_mail_capture_only_fills_empty_contact_details_on_the_matching_address(): void
+    {
+        $lead = $this->lead([]);
+        $guest = DB::table('inquiries')->where('id', $lead)->value('guest_id');
+        DB::table('guests')->where('id', $guest)->update(['email' => 'known@example.test', 'phone' => 'Existing phone']);
+        $input = ['guest_id' => $guest, 'notes' => 'Reviewed summary', 'captured_contact' => [
+            'email' => 'known@example.test', 'phone' => 'Another phone', 'company' => 'Sample Studio']];
+        $this->asStaffMember()->postJson($this->adminApi('inquiries'), $input)->assertCreated();
+        $this->assertDatabaseHas('guests', ['id' => $guest, 'company' => 'Sample Studio', 'phone' => 'Existing phone']);
+        DB::table('guests')->where('id', $guest)->update(['phone' => null]);
+        $input['captured_contact']['phone'] = '+371 2000 0000';
+        $this->postJson($this->adminApi('inquiries'), $input)->assertCreated();
+        $this->assertDatabaseHas('guests', ['id' => $guest, 'phone_key' => \App\Models\Guest::normalizePhoneKey('+371 2000 0000')]);
+        $before = DB::table('inquiries')->count();
+        $input['captured_contact']['email'] = 'changed@example.test';
+        $this->postJson($this->adminApi('inquiries'), $input)->assertConflict();
+        $this->assertSame($before, DB::table('inquiries')->count());
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -181,6 +200,7 @@ class LeadsAndDealsTest extends TestCase
     {
         foreach ([
             'mobile' => fn ($t) => $t->string('mobile')->nullable(),
+            'phone_key' => fn ($t) => $t->string('phone_key')->nullable(),
             'vip_level' => fn ($t) => $t->string('vip_level')->nullable(),
             'nationality' => fn ($t) => $t->string('nationality')->nullable(),
         ] as $column => $add) {
@@ -189,6 +209,7 @@ class LeadsAndDealsTest extends TestCase
             }
         }
         foreach ([
+            'notes' => fn ($t) => $t->text('notes')->nullable(),
             'priority' => fn ($t) => $t->string('priority', 20)->nullable(),
             'inquiry_type' => fn ($t) => $t->string('inquiry_type', 50)->nullable(),
             'property_id' => fn ($t) => $t->unsignedBigInteger('property_id')->nullable(),

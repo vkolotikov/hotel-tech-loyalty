@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Exceptions\AiHelperRefused;
+use App\Exceptions\BrandNotAllowed;
+use App\Services\Crm\MailboxCapture;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Services\CrmAiService;
@@ -82,6 +84,24 @@ class CrmAiController extends Controller
                 'error'    => true,
             ], 200); // Return 200 so frontend can display the message
         }
+    }
+
+    public function captureMailbox(Request $request, MailboxCapture $capture): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email:rfc', 'max:150', 'not_regex:/[\s"\\\\:]/'],
+            'thread' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/D'],
+            'kind' => 'required|in:lead,deal', 'language' => 'nullable|in:en,de,fr,es,ru',
+        ]);
+
+        // Other CRM lists can fall back when a saved brand disappears. A mailbox lookup must stay in the one requested.
+        $brand = $request->query('brand_id');
+        if ($brand !== null && $brand !== 'all' && (! is_scalar($brand) || ! app()->bound('current_brand_id') || (string) $brand !== (string) app('current_brand_id'))) {
+            throw new BrandNotAllowed;
+        }
+
+        return response()->json($capture->preview($request->user(), $data['email'], $data['thread'] ?? null,
+            $data['kind'], $data['language'] ?? 'en'))->header('Cache-Control', 'private, no-store');
     }
 
     public function captureLead(Request $request): JsonResponse

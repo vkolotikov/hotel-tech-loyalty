@@ -233,6 +233,19 @@ records every request it is sent:
 The tests that used to rely on the constants now create the connection row first
 (`Tests\Concerns\SetsUpCrmWorkspace::connectMailbox()`).
 
+## Finding a conversation from Leads or Deals
+
+**From email** searches the mailbox connected to the selected brand. In All brands the person chooses a brand first.
+The mail service checks the most recent 50 search results for direct correspondence with the exact customer address.
+The first response gives subjects, dates and counts. After a person chooses a conversation, the service reads up to
+six messages from it. For longer conversations it includes the earliest match and the five most recent. The preview
+shows how many messages contributed. Attachments are outside this search.
+
+The CRM can look up a first enquiry before a contact exists. It uses the current brand connection and an expiring
+request permit. The mail service verifies the permit with the CRM before each search and each selected thread read.
+Both services use their existing connection settings. Ambiguous customer identities require contact review. AI usage
+is charged to the organisation on summarization. Only saving the reviewed form or activity note adds a CRM record.
+
 ## Known limits
 
 - One mailbox a brand, and one driver. A brand that answers customers from two addresses reads one of them.

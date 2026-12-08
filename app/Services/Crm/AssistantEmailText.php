@@ -9,7 +9,7 @@ final class AssistantEmailText
 {
     private const QUOTE_HEADER = '/^(?:[-_]{2,} *(?:original message|forwarded message|message d.origine|ursprüngliche nachricht) *[-_]*|begin forwarded message:|(?:On|Am|Le|El) [^\n]{3,300}(?:\n{1,2}[^\n]{1,200})? (?:wrote|schrieb(?: [^:\n]+)?|a écrit|escribió) *:|(?:From|Von|De|От) *:[^\n]*\n+(?:Sent|Date|To|Gesendet|An|Envoyé|À|Para|Enviado|Отправлено|Кому) *:[^\n]*)/imu';
 
-    public static function messages(array $messages): array
+    public static function messages(array $messages, bool $keepCustomerSignatures = false): array
     {
         $quoted = [];
         $authored = [];
@@ -22,7 +22,7 @@ final class AssistantEmailText
             // Inline replies after > lines are still the sender's own words.
             preg_match_all('/^>.*$/m', $new, $lines);
             $new = preg_replace('/^>.*(?:\n|$)/m', '', $new);
-            $messages[$index]['body'] = self::withoutFooter($new);
+            $messages[$index]['body'] = self::withoutFooter($new, $keepCustomerSignatures && $message['direction'] === 'from_customer');
             $authored[] = self::fingerprint($messages[$index]['body']);
             // Exclude the remaining Outlook address headers from quoted evidence.
             $old = preg_replace('/^(?:(?:From|Sent|To|Cc|Subject|Date|Von|An|Betreff|De|À|Objet|Asunto|Кому|Тема) *:[^\n]*\n+)*/iu', '', ltrim($old));
@@ -117,7 +117,7 @@ final class AssistantEmailText
         .'|see\s+e-?kiri\b[^\n]{0,160}\bkonfidentsiaal|ta\s+wiadomość\b[^\n]{0,160}\bpoufn|(?:это|данное)\s+(?:сообщение|письмо)\b[^\n]{0,160}\bконфиденциальн'
         .')/imu';
 
-    private static function withoutFooter(string $body): string
+    private static function withoutFooter(string $body, bool $keepSignature = false): string
     {
         $body = preg_split('/^(?:Sent from my (?:iPhone|iPad|Android)\b|Get Outlook for (?:iOS|Android)\b)/imu', $body, 2)[0];
         // A question below such a line is the sender's own, and stays: a notice asks nothing.
@@ -125,7 +125,7 @@ final class AssistantEmailText
             $body = substr($body, 0, $notice[0][1]);
         }
         $closing = '/^(?:(?:best|kind|warm(?:est)?) regards|regards|best wishes|sincerely|cordialement|bien à vous|mit freundlichen grüßen|saludos(?: cordiales)?|thanks(?: again)?|thank you(?: very much)?|merci(?: beaucoup)?|lugupidamisega|parimate soovidega)[,.! ]*$/imu';
-        if (preg_match($closing, $body, $match, PREG_OFFSET_CAPTURE)) {
+        if (!$keepSignature && preg_match($closing, $body, $match, PREG_OFFSET_CAPTURE)) {
             $tail = substr($body, $match[0][1] + strlen($match[0][0]));
             // Keep postscript questions, instructions and specifications below an apparent sign-off.
             if (! preg_match('/[?？]|^(?:P\.?S\.?\b|\d+[.)]\s)|[.!](?:\s|$)|\b(?:please|confirm|attach\w*|quantity|deadline|need|must|should|prefer|size|units?|mm|cm|pcs|pieces|merci de|bitte)\b/imu', $tail)) {

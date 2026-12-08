@@ -95,15 +95,15 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
       if (!lead) {
         let guestId = draft.contact === 'existing' ? draft.guestId : madeGuest
         if (!guestId) {
-          const guest = await send<{ id: number }>('post', 'guests', guestBody(draft))
+          const guest = await send<{ id: number }>('post', 'guests', guestBody(draft), draft.mailbox?.brandId)
           guestId = guest.id
           setMadeGuest(guest.id)
         }
-        lead = await send<LeadDetail>('post', 'inquiries', leadBody({ ...draft, status }, guestId, { stay, fields }))
+        lead = await send<LeadDetail>('post', 'inquiries', leadBody({ ...draft, status }, guestId, { stay, fields }), draft.mailbox?.brandId)
       }
       if (deal) {
         setMadeLead(lead)
-        await send('post', `inquiries/${lead.id}/won`, { deal_custom_data: dealValues })
+        await send('post', `inquiries/${lead.id}/won`, { deal_custom_data: dealValues }, draft.mailbox?.brandId)
       }
       return lead
     },
@@ -133,7 +133,7 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
   const serverBad = new Set(Object.keys(failure.fields ?? {}).map(k => SERVER_FIELDS[k]).filter(Boolean))
   const problem = (field: LeadField) => (tried ? problemText(t, errors[field]) : undefined) ?? (serverBad.has(field) ? t('crm.leads.problem_check', 'Check this.') : undefined)
   const owners = ownerOptions(boot.staff.name, settings.owners, team.data ?? [], null)
-  const pickedName = guestName ?? preset.data?.full_name ?? null
+  const pickedName = guestName ?? preset.data?.full_name ?? (draft.guestId === draft.mailbox?.guestId ? draft.mailbox?.guestName : null) ?? null
 
   return (
     <SidePanel title={deal ? t('crm.deals.new_title', 'Add a deal') : t('crm.leads.new_title', 'Add a lead')} onClose={onClose}
@@ -144,7 +144,9 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
         </div>
       )}>
       <form ref={formRef} id={formId} onSubmit={submit} noValidate className="space-y-5">
-        {initial && <Notice tone="info"><span className="inline-flex items-start gap-2"><Sparkles size={15} aria-hidden className="crm-ai-text mt-0.5 shrink-0" />{deal
+        {initial?.mailbox && <Notice tone="info"><strong>{initial.mailbox.subject || t('crm.mail.capture.no_subject')}</strong>
+          <div>{t('crm.mail.capture.review', { read: initial.mailbox.read, total: initial.mailbox.total })}</div></Notice>}
+        {initial && !initial.mailbox && <Notice tone="info"><span className="inline-flex items-start gap-2"><Sparkles size={15} aria-hidden className="crm-ai-text mt-0.5 shrink-0" />{deal
           ? t('crm.deals.capture_filled', 'Filled in by the AI from the message. Check it before you add the deal.')
           : t('crm.leads.capture_filled', 'Filled in by the AI from the message. Check it before you add the lead.')}</span></Notice>}
         {create.isError && <Notice tone="danger">{errorText(t, create.error)}</Notice>}
@@ -183,6 +185,12 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
             <GuestPicker picked={draft.guestId} name={pickedName}
               onPick={g => { set({ guestId: g.id }); setGuestName(g.full_name || g.email || null) }}
               onClear={() => { set({ guestId: null }); setGuestName(null) }} />
+          )}
+          {draft.contact === 'existing' && draft.guestId && draft.mailbox?.guestId === draft.guestId && draft.mailbox.missing.length > 0 && (
+            <fieldset className="space-y-2"><legend className="text-sm font-medium text-a-text">{t('crm.mail.capture.contact_details')}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">{draft.mailbox.missing.map(key => <Field key={key} label={t(key === 'phone' ? 'crm.leads.field_phone' : key === 'company' ? 'crm.leads.field_company' : 'crm.leads.field_country_opt')}>
+                <TextInput value={draft[key]} maxLength={key === 'phone' ? 50 : key === 'company' ? 200 : 100} onChange={event => set({ [key]: event.target.value })} />
+              </Field>)}</div></fieldset>
           )}
           {draft.contact === 'existing' && problem('guest') && <p className="text-xs text-a-danger">{t('crm.leads.problem_guest', 'Choose who the lead is for.')}</p>}
         </section>

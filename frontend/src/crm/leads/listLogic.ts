@@ -294,7 +294,14 @@ export function draftFromCapture(answer: CaptureAnswer | null | undefined, opts:
   const notes = [text(d.notes), opts.hotel ? '' : text(d.special_requests)].filter(Boolean).join('\n\n')
   return {
     ...EMPTY_LEAD,
-    contact: 'new',
+    contact: answer?.guest ? 'existing' : 'new',
+    guestId: answer?.guest?.id ?? null,
+    ...(answer?.brand_id ? { mailbox: {
+      brandId: answer.brand_id, subject: answer.subject ?? '', read: answer.read ?? 0, total: answer.total ?? 0,
+      guestId: answer.guest?.id, guestName: answer.guest?.full_name || answer.guest?.email,
+      address: text(d.email),
+      missing: (['company', 'phone', 'country'] as const).filter(key => answer.guest && !answer.guest[key]?.trim() && text(d[key])),
+    } } : {}),
     name: text(d.customer_name).slice(0, 200),
     email: text(d.email),
     phone: text(d.phone),

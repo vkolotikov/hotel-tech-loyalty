@@ -34,11 +34,11 @@ const AREA_SET = new Set<string>(AREAS)
  * otherwise add the brand someone last picked there. The server decides what each brand shows, and holds a staff
  * member restricted to their brands (BrandMiddleware).
  */
-export function crmUrl(path: string): string {
+export function crmUrl(path: string, brandId?: number): string {
   const clean = path.replace(/^\/+/, '')
   const area = clean.split(/[/?]/)[0]
   if (!AREA_SET.has(area)) throw new Error(`HexaTech CRM does not call /v1/admin/${area}`)
-  return `/v1/admin/${clean}${clean.includes('?') ? '&' : '?'}brand_id=${encodeURIComponent(brandParam())}`
+  return `/v1/admin/${clean}${clean.includes('?') ? '&' : '?'}brand_id=${encodeURIComponent(brandId ?? brandParam())}`
 }
 
 /** Query parameters with nothing empty in them: what the list endpoints take. */
@@ -105,8 +105,8 @@ export function get<T>(path: string): Promise<T> {
 }
 
 /** POST, PUT, PATCH or DELETE /v1/admin/<path>. A FormData body is sent as a multipart upload. */
-export function send<T>(method: 'post' | 'put' | 'patch' | 'delete', path: string, body?: unknown): Promise<T> {
-  const url = crmUrl(path)
+export function send<T>(method: 'post' | 'put' | 'patch' | 'delete', path: string, body?: unknown, brandId?: number): Promise<T> {
+  const url = crmUrl(path, brandId)
   if (method === 'delete') return watched(api.delete<T>(url, body === undefined ? undefined : { data: body }))
   return watched(api[method]<T>(url, body))
 }

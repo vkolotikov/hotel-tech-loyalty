@@ -330,6 +330,7 @@ export const CLEAR_NEXT_STEP = { next_task_type: null, next_task_due: null, next
 /* ─── The create form ────────────────────────────────────────────────────── */
 
 export interface LeadDraft {
+  mailbox?: { brandId: number; subject: string; read: number; total: number; guestId?: number; guestName?: string; address: string; missing: ('company' | 'phone' | 'country')[] }
   contact: 'new' | 'existing'
   guestId: number | null
   name: string
@@ -408,6 +409,10 @@ export function guestBody(draft: LeadDraft): Record<string, string> {
 /** `POST inquiries`: the contact, the stage's name, and only what was filled in. Stay fields only where they are shown. */
 export function leadBody(draft: LeadDraft, guestId: number, opts: { stay: boolean; fields: readonly CustomField[] }): Record<string, unknown> {
   const body: Record<string, unknown> = { guest_id: guestId }
+  if (draft.contact === 'existing' && draft.mailbox?.guestId === guestId) {
+    const details = Object.fromEntries(draft.mailbox.missing.filter(key => draft[key].trim()).map(key => [key, draft[key].trim()]))
+    if (Object.keys(details).length) body.captured_contact = { email: draft.mailbox.address, ...details }
+  }
   const put = (key: string, value: string) => { if (value.trim()) body[key] = value.trim() }
   put('status', draft.status)
   put('source', draft.source)
