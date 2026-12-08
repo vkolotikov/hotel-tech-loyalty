@@ -1,1 +1,0 @@
-import{mr as e}from"./index-k86rGh0G.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
