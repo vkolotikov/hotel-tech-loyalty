@@ -1,1 +1,0 @@
-import{dr as e}from"./index-LPr4dcMG.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
