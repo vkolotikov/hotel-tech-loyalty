@@ -28,6 +28,7 @@ type Profile = {
   groups: Record<string, Record<string, FieldType>>
   fields: Fields
   sources: Sources
+  suggested_website?: string | null
   suggested_company: string | null
   revision: number
   discovery: Discovery | null
@@ -43,7 +44,7 @@ function fieldText(value: FieldValue | undefined) {
 
 function formFields(profile: Profile) {
   return Object.fromEntries(Object.values(profile.groups).flatMap(group => Object.keys(group)).map(key =>
-    [key, fieldText(profile.fields[key] ?? (key === 'company_name' ? profile.suggested_company ?? '' : ''))],
+    [key, fieldText(profile.fields[key] ?? (key === 'company_name' ? profile.suggested_company ?? '' : key === 'website_url' ? profile.suggested_website ?? '' : ''))],
   ))
 }
 
@@ -72,32 +73,34 @@ function ProfileForm({ path, queryKey, profile }: { path: string; queryKey: read
   const id = useId()
   const cache = useQueryClient()
   const toast = useToast()
-  const [draft, setDraft] = useState(() => formFields(profile))
-  const [baseline, setBaseline] = useState(draft)
-  const [revision, setRevision] = useState(profile.revision)
+  const [edits, setEdits] = useState<{ draft: Record<string, string>; baseline: Record<string, string>; revision: number } | null>(null)
+  const baseline = edits?.baseline ?? formFields(profile)
+  const draft = edits?.draft ?? baseline
+  const revision = edits?.revision ?? profile.revision
   const discovery = profile.discovery
   const progress = busy(discovery)
   const dirty = Object.keys(draft).some(key => draft[key] !== baseline[key])
   const update = (key: string, value: string) => setDraft(previous => ({ ...previous, [key]: value }))
 
-  function load(next: Profile) {
-    const fields = formFields(next)
-    setRevision(next.revision)
-    setDraft(fields)
-    setBaseline(fields)
+  function setDraft(change: (previous: Record<string, string>) => Record<string, string>) {
+    setEdits(previous => ({ baseline: previous?.baseline ?? baseline, revision: previous?.revision ?? revision,
+      draft: change(previous?.draft ?? baseline) }))
   }
 
   const save = useMutation({
     mutationFn: () => send<Profile>(saveMethod, path, {
       revision,
       discovery_id: discovery?.id,
-      fields: Object.fromEntries(Object.values(profile.groups).flatMap(group => Object.entries(group)).map(([key, type]) =>
+      fields: Object.fromEntries(Object.values(profile.groups).flatMap(group => Object.entries(group)).filter(([key]) => draft[key] !== baseline[key]).map(([key, type]) =>
         [key, type === 'list' ? draft[key].split(/\r?\n/).map(line => line.trim()).filter(Boolean) : draft[key].trim() || null],
       )),
     }),
     onSuccess: next => {
       cache.setQueryData(queryKey, next)
-      load(next)
+      setEdits(null)
+      void cache.invalidateQueries({ queryKey: ['crm', 'contacts'] })
+      void cache.invalidateQueries({ queryKey: ['crm', 'leads'] })
+      void cache.invalidateQueries({ queryKey: ['crm', 'business-profile'] })
       toast(t('crm.business.saved'))
     },
   })
@@ -189,14 +192,14 @@ function ProfileForm({ path, queryKey, profile }: { path: string; queryKey: read
 
       {failed && <div role="alert"><Notice tone="danger">{error}</Notice></div>}
       {revision !== profile.revision && (
-        <Button type="button" size="sm" variant="secondary" onClick={() => { load(profile); save.reset() }}>{t('crm.business.reload')}</Button>
+        <Button type="button" size="sm" variant="secondary" onClick={() => { setEdits(null); save.reset() }}>{t('crm.business.reload')}</Button>
       )}
       {code === 'profile_changed' && revision === profile.revision && (
         <Button type="button" size="sm" variant="secondary" onClick={async () => {
           try {
             const next = await get<Profile>(path)
             cache.setQueryData(queryKey, next)
-            load(next)
+            setEdits(null)
             save.reset()
           } catch (error) { toast(errorText(t, error), 'danger') }
         }}>{t('crm.business.reload')}</Button>

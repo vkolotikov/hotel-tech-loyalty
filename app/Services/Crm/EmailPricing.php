@@ -40,9 +40,6 @@ final class EmailPricing
         '971' => 'AE', '65' => 'SG', '852' => 'HK', '81' => 'JP', '91' => 'IN', '27' => 'ZA', '972' => 'IL',
     ];
 
-    /** Country domains that businesses everywhere use for their sound: they say nothing about the country. */
-    private const BORROWED_DOMAINS = ['io', 'co', 'ai', 'me', 'tv', 'cc', 'ly', 'fm', 'gg', 'to', 'sh', 'so', 'la', 'ws', 'vc', 'im', 'is', 'in', 'us'];
-
     private const DOLLARS = ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'];
 
     /** What the lead intake and the model write where nobody named a currency: a default, not a choice. */
@@ -415,7 +412,7 @@ final class EmailPricing
             return null;
         }
         $domain = strtolower((string) substr(strrchr($found[1], '.') ?: '', 1));
-        if (strlen($domain) !== 2 || in_array($domain, self::BORROWED_DOMAINS, true)) {
+        if (strlen($domain) !== 2 || in_array($domain, CustomerIdentity::BORROWED_DOMAINS, true)) {
             return null;
         }
         $region = $domain === 'uk' ? 'GB' : strtoupper($domain);
@@ -432,7 +429,7 @@ final class EmailPricing
             return $code;
         }
         $domain = strtolower((string) substr(strrchr((string) $guest->email, '.') ?: '', 1));
-        if (strlen($domain) === 2 && ! in_array($domain, self::BORROWED_DOMAINS, true)) {
+        if (strlen($domain) === 2 && ! in_array($domain, CustomerIdentity::BORROWED_DOMAINS, true)) {
             $region = $domain === 'uk' ? 'GB' : strtoupper($domain);
             if (isset(self::REGION_CURRENCY[$region])) {
                 return $region;

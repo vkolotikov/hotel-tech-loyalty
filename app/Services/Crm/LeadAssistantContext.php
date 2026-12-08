@@ -129,6 +129,9 @@ final class LeadAssistantContext
             $knowledge = $this->knowledge->withPinned($knowledge, $brand, $market);
         }
         $company = Arr::only($customer->fields ?? [], array_keys(BusinessProfile::definitions()));
+        if (isset($company['website_url']) && $guest && $company['website_url'] !== $guest->website) {
+            unset($company['website_url']);
+        }
         $research = $draft ? BusinessProfile::sourcedDiscovery($customer, $company) : [];
         $enquiry = $lead->only([
             'inquiry_type', 'source', 'status', 'priority', 'num_nights', 'num_rooms', 'num_adults', 'num_children', 'room_type_requested',

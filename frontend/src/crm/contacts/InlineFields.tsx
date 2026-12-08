@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Pencil, X, type LucideIcon } from 'lucide-react'
+import { Check, ExternalLink, Pencil, X, type LucideIcon } from 'lucide-react'
 import { errorText } from '../lib/errors'
 import { IconButton } from '../ui/IconButton'
 import { Select, TextArea, TextInput } from '../ui/inputs'
@@ -82,6 +82,7 @@ export function InlineFields({ idPrefix, groups, check, save }: {
               <Pencil size={13} aria-hidden className="mt-1 shrink-0 text-a-text-2 opacity-0 transition-opacity group-hover/val:opacity-100 group-focus-visible/val:opacity-100" />
             </button>
           </dd>
+          {field.kind === 'url' && /^https?:\/\//i.test(field.value) && <a href={field.value} target="_blank" rel="noopener noreferrer" aria-label={field.value} title={field.value} className="rounded p-1.5 text-a-accent-text hover:bg-a-surface-2"><ExternalLink size={14} aria-hidden /></a>}
         </div>
       )
     }

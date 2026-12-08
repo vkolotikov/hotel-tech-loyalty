@@ -14,6 +14,7 @@ import { CustomFieldInputs } from './CustomFieldsCard'
 import { refreshAfterContactChange, useContactLists, useCustomFields, useFacets } from './queries'
 import { customDraft, customErrorKeys, customPayload, missingRequired, type CustomValues } from './recordLogic'
 import type { Guest } from './types'
+import { CountryInput } from '../ui/CountryInput'
 import { FieldWithError } from './parts'
 import { useFormErrorText } from './formWords'
 
@@ -79,6 +80,12 @@ export function NewContactPanel({ onClose, onCreated }: { onClose: () => void; o
           </FieldWithError>
           <FieldWithError label={t('crm.contacts.field.company', 'Company')} error={errorOf(shown.company)}>
             <TextInput aria-invalid={!!shown.company} value={form.company} onChange={e => set('company')(e.target.value)} autoComplete="off" />
+          </FieldWithError>
+          <FieldWithError label={t('crm.business.fields.website_url')} error={errorOf(shown.website)}>
+            <TextInput value={form.website} onChange={e => set('website')(e.target.value)} inputMode="url" maxLength={2048} placeholder="https://" />
+          </FieldWithError>
+          <FieldWithError label={t('crm.contacts.field.country', 'Country')} error={errorOf(shown.country)}>
+            <CountryInput value={form.country} onChange={e => set('country')(e.target.value)} />
           </FieldWithError>
           <FieldWithError label={t('crm.contacts.field.position_title', 'Job title')} error={errorOf(shown.position_title)}>
             <TextInput aria-invalid={!!shown.position_title} value={form.position_title} onChange={e => set('position_title')(e.target.value)} autoComplete="off" />

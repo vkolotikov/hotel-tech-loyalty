@@ -29,6 +29,7 @@ type GuestPayload = {
   email?: string
   phone?: string
   company?: string
+  website?: string
   position_title?: string
   guest_type?: string
   nationality?: string
@@ -232,6 +233,7 @@ export function NewCustomerDrawer({ onClose, onCreated }: { onClose: () => void;
                 {formCfg.phone && <Field label="Phone" type="tel"   value={form.phone ?? ''} onChange={v => set('phone', v)} />}
               </Row>
             )}
+            <Row><Field label="Website" value={form.website ?? ''} onChange={v => set('website', v)} /></Row>
             {(formCfg.company || formCfg.position_title) && (
               <Row>
                 {formCfg.company        && <Field label="Company"  value={form.company ?? ''} onChange={v => set('company', v)} />}

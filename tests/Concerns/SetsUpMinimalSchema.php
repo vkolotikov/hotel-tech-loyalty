@@ -73,6 +73,9 @@ trait SetsUpMinimalSchema
                 $table->string('phone')->nullable();
                 $table->string('company')->nullable();
                 $table->string('country', 64)->nullable();
+                $table->string('website', 2048)->nullable();
+                $table->boolean('website_inferred')->default(false);
+                $table->boolean('country_inferred')->default(false);
                 $table->string('lifecycle_status', 32)->nullable();
                 $table->string('importance', 16)->nullable();
                 $table->string('lead_source', 64)->nullable();

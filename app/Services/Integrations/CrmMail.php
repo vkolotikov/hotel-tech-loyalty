@@ -58,12 +58,6 @@ class CrmMail
         .'|automātisk[aā] atbilde|automaatvastus|automatinis atsakymas|автоответ|автоматический ответ|odpowiedź automatyczna'
         .'|autoodpowiedź|otomatik yanıt)(?=\s*(?:[:：–—-]|$))/u';
 
-    /** Mailbox providers: two addresses there are not colleagues. */
-    private const PUBLIC_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com',
-        'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'gmx.de', 'gmx.net', 'gmx.com', 'web.de',
-        't-online.de', 'mail.ru', 'yandex.ru', 'yandex.com', 'proton.me', 'protonmail.com', 'zoho.com', 'mail.com', 'orange.fr',
-        'free.fr', 'btinternet.com', 'inbox.lv'];
-
     public function __construct(private readonly MailConnections $connections) {}
 
     /**
@@ -393,7 +387,7 @@ class CrmMail
         if (! $this->addressedTo($row, $email)) {
             return 'other';
         }
-        $private = fn (string $address): ?string => in_array($this->domain($address), self::PUBLIC_DOMAINS, true) ? null : $this->domain($address);
+        $private = fn (string $address): ?string => \App\Services\Crm\CustomerIdentity::personalHost($this->domain($address)) ? null : $this->domain($address);
         $teamDomains = array_filter(array_map($private, $team));
         $ours = fn (string $address): bool => in_array($address, $team, true) || in_array($private($address), $teamDomains, true);
         if (array_filter($from, $ours)) {

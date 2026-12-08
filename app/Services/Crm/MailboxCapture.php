@@ -33,6 +33,36 @@ final class MailboxCapture
             && hash_equals($expected, self::fingerprint($connection, $email, $thread));
     }
 
+    public static function contactRules(): array
+    {
+        return [
+            'captured_contact' => 'sometimes|array:email,phone,company,country,website',
+            'captured_contact.email' => 'required_with:captured_contact|email:rfc|max:150',
+            'captured_contact.phone' => 'sometimes|string|max:50', 'captured_contact.company' => 'sometimes|string|max:200',
+            'captured_contact.website' => CustomerIdentity::websiteRules(),
+            'captured_contact.country' => 'sometimes|string|max:100',
+        ];
+    }
+
+    /** Called inside the same transaction as the lead or activity staff are saving. */
+    public static function fillContact(int $guestId, array $details): void
+    {
+        $guest = Guest::query()->lockForUpdate()->findOrFail($guestId);
+        abort_unless(strcasecmp(trim((string) $guest->email), $details['email']) === 0, 409, 'The contact email changed. Read the conversation again.');
+        foreach (['company', 'phone', 'country', 'website'] as $field) {
+            $replaceable = in_array($field, ['website', 'country'], true) && $guest->getAttribute($field.'_inferred');
+            if (isset($details[$field]) && (blank($guest->getAttribute($field)) || $replaceable)) {
+                $guest->setAttribute($field, $details[$field]);
+            }
+        }
+        if ($guest->isDirty('phone')) {
+            $guest->phone_key = Guest::normalizePhoneKey($guest->phone);
+        }
+        if ($guest->isDirty()) {
+            $guest->save();
+        }
+    }
+
     public function preview(User $user, string $email, ?string $thread, string $kind, string $language): array
     {
         $email = strtolower(trim($email));
@@ -58,7 +88,7 @@ final class MailboxCapture
         }
         // Contacts are shared across this organisation. An exact ambiguous address must be resolved by a person.
         $guests = Guest::query()->where('organization_id', $connection->organization_id)->whereRaw('LOWER(TRIM(email)) = ?', [$email])
-            ->limit(2)->get(['id', 'full_name', 'email', 'phone', 'company', 'country']);
+            ->limit(2)->get(['id', 'full_name', 'email', 'phone', 'company', 'country', 'website', 'website_inferred', 'country_inferred']);
         if ($guests->count() > 1) {
             return ['code' => 'crm_contact_review_required'];
         }
@@ -101,8 +131,20 @@ final class MailboxCapture
             throw AiHelperRefused::failed();
         }
         $result['data']['email'] = $email;
+        $customerMessages = array_filter($evidence, fn ($row) => $row['direction'] === 'from_customer');
+        $customerText = implode("\n", array_column($customerMessages, 'body'));
+        $statedCountry = CustomerIdentity::statedCountry($result['data']['country'] ?? null, $customerText);
+        $result['data'] = CustomerIdentity::capture($result['data'], $customerText);
+        $guest = $guests->first();
+        $replaceable = [];
+        if ($guest?->website_inferred) {
+            $replaceable[] = 'website';
+        }
+        if ($guest?->country_inferred && $statedCountry) {
+            $replaceable[] = 'country';
+        }
         $result['data']['source'] = 'Email';
-        return $result + ['brand_id' => $connection->brand_id, 'guest' => $guests->first()?->only(['id', 'full_name', 'email', 'phone', 'company', 'country']),
+        return $result + ['brand_id' => $connection->brand_id, 'replaceable' => $replaceable, 'guest' => $guest?->only(['id', 'full_name', 'email', 'phone', 'company', 'country', 'website']),
             'subject' => $evidence[0]['subject'], 'read' => count($evidence), 'total' => (int) $reply['total']];
     }
 }

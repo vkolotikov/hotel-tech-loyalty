@@ -425,7 +425,14 @@ exclusions take precedence. Conversations with a shared or reassigned number sta
 Use **Review matches** in **Integrations → Channels** to open the Contacts DB queue directly. Search by the full
 number or its last four digits. Only conversations containing captured messages count toward the review total.
 
-**AI Discovery.** Open a lead or contact and select **AI Discovery**. Enter the company or its official website and press
+**Customer website and country.** Contacts, leads and deals share the same editable customer details. A customer’s
+own website in a message or signature takes precedence over a site inferred from their business email. Personal
+mailboxes supply no website. A country-specific domain or a valid international phone number can fill Country.
+Conflicting signals leave it blank. A later change of email or phone updates inferred values. Staff edits take
+precedence. Existing contacts receive the same suggestions, with previously reviewed websites preserved.
+
+**AI Discovery.** Open a lead or contact and select **AI Discovery**. The official website is prefilled from the
+contact. Review the site or enter the company name, then press
 **Research with AI**. Discovery queues a public-company search, then returns field-level sources, possible follow-up
 services and questions to confirm. Staff choose which suggestions to use and save their edits to the shared contact
 profile. **Proposal** reads the saved business profile together with the lead request. **Export profile** downloads

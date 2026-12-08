@@ -37,6 +37,7 @@ export interface LeadGuest {
   phone?: string | null
   mobile?: string | null
   country?: string | null
+  website?: string | null
   nationality?: string | null
   position_title?: string | null
   vip_level?: string | null
@@ -246,12 +247,13 @@ export interface EmailTemplate {
 /** `POST crm-ai/capture-lead`: what the AI read from a pasted message (CrmAiService::extractLead); 200 with `success`. */
 export interface MailboxThread { key: string; subject: string; latest: string | null; count: number }
 export interface CaptureAnswer {
+  replaceable?: string[]
   success: boolean
   brand_id?: number
   subject?: string
   read?: number
   total?: number
-  guest?: { id: number; full_name: string | null; email: string; phone: string | null; country: string | null; company: string | null } | null
+  guest?: { id: number; full_name: string | null; email: string; phone: string | null; website?: string | null; country: string | null; company: string | null } | null
   error?: string
   data?: {
     customer_name?: string | null
@@ -259,6 +261,7 @@ export interface CaptureAnswer {
     phone?: string | null
     company?: string | null
     country?: string | null
+    website?: string | null
     inquiry_type?: string | null
     check_in?: string | null
     check_out?: string | null

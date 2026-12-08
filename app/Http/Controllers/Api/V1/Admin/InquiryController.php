@@ -133,10 +133,7 @@ class InquiryController extends Controller
     {
         $v = $request->validate([
             'guest_id'             => ['required', 'integer', OwnRows::rule('guests')],
-            'captured_contact' => 'sometimes|array:email,phone,company,country',
-            'captured_contact.email' => 'required_with:captured_contact|email:rfc|max:150',
-            'captured_contact.phone' => 'sometimes|string|max:50', 'captured_contact.company' => 'sometimes|string|max:200',
-            'captured_contact.country' => 'sometimes|string|max:100',
+            ...\App\Services\Crm\MailboxCapture::contactRules(),
             'currency'             => ['sometimes', 'required', \Illuminate\Validation\Rule::in(\App\Services\Crm\EmailPriceCheck::currencyCodes())],
             'corporate_account_id' => ['nullable', 'integer', OwnRows::rule('corporate_accounts')],
             'property_id'          => ['nullable', 'integer', OwnRows::rule('properties')],
@@ -178,19 +175,7 @@ class InquiryController extends Controller
             if (isset($v['captured_contact'])) {
                 $details = $v['captured_contact'];
                 unset($v['captured_contact']);
-                $guest = Guest::query()->lockForUpdate()->findOrFail($v['guest_id']);
-                abort_unless(strcasecmp(trim((string) $guest->email), $details['email']) === 0, 409, 'The contact email changed. Read the conversation again.');
-                foreach (['company', 'phone', 'country'] as $field) {
-                    if (isset($details[$field]) && blank($guest->getAttribute($field))) {
-                        $guest->setAttribute($field, $details[$field]);
-                    }
-                }
-                if ($guest->isDirty('phone')) {
-                    $guest->phone_key = Guest::normalizePhoneKey($guest->phone);
-                }
-                if ($guest->isDirty()) {
-                    $guest->save();
-                }
+                \App\Services\Crm\MailboxCapture::fillContact((int) $v['guest_id'], $details);
             }
             $inquiry = Inquiry::create($v);
             $this->placeInDefaultPipeline($inquiry, $v['status'] ?? null);

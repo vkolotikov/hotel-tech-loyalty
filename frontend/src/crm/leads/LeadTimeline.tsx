@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CalendarDays, CheckCircle2, FileText, Loader2, Mail, MessageCircle, MessageSquare, Mic, Phone, Plus, Square, StickyNote, Tag } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
@@ -9,6 +9,7 @@ import { useBoot } from '../CrmProvider'
 import { send } from '../lib/api'
 import { errorText } from '../lib/errors'
 import { dateTime, dayLabel } from '../lib/format'
+import { Field } from '../../workspace/ui/Field'
 import { TextArea, TextInput } from '../ui/inputs'
 import { Pager } from '../ui/Pager'
 import { QueryState } from '../ui/QueryState'
@@ -23,7 +24,7 @@ import { canRecord, useVoiceNote } from './useVoiceNote'
 import { appendWords } from './voice'
 import { activityLabel, activityTypeLabel, channelLabel, timelineKindLabel } from './leadWords'
 
-export interface ComposerSeed { n: number; type: ActivityType; subject: string; body: string }
+export interface ComposerSeed { n: number; type: ActivityType; subject: string; body: string; contact?: { email: string; website?: string; country?: string; phone?: string; company?: string } }
 
 const ICON: Record<string, typeof StickyNote> = {
   note: StickyNote, call: Phone, email: Mail, meeting: CalendarDays, chat: MessageSquare, status_change: Tag,
@@ -95,6 +96,8 @@ function Composer({ leadId, seed }: { leadId: number; seed: ComposerSeed | null 
   const toast = useToast()
   const changed = useLeadChanged()
   const [type, setType] = useState<ActivityType>(seed?.type ?? 'note')
+  const cache = useQueryClient()
+  const [contact, setContact] = useState(seed?.contact)
   const [subject, setSubject] = useState(seed?.subject ?? '')
   const [body, setBody] = useState(seed?.body ?? '')
   const [minutes, setMinutes] = useState('')
@@ -110,10 +113,17 @@ function Composer({ leadId, seed }: { leadId: number; seed: ComposerSeed | null 
   const add = useMutation({
     mutationFn: () => {
       if (!payload) throw new Error('empty')
-      return send<Activity>('post', `inquiries/${leadId}/activities`, payload)
+      const details = Object.fromEntries(Object.entries(contact ?? {}).filter(([key, value]) => key !== 'email' && value.trim()))
+      return send<Activity>('post', `inquiries/${leadId}/activities`, { ...payload,
+        ...(contact && Object.keys(details).length ? { captured_contact: { email: contact.email, ...details } } : {}) })
     },
     onSuccess: () => {
       changed()
+      if (contact) {
+        void cache.invalidateQueries({ queryKey: ['crm', 'contacts'] })
+        void cache.invalidateQueries({ queryKey: ['crm', 'business-profile'] })
+        setContact(undefined)
+      }
       setSubject('')
       setBody('')
       setMinutes('')
@@ -154,6 +164,14 @@ function Composer({ leadId, seed }: { leadId: number; seed: ComposerSeed | null 
           onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }}
           placeholder={type === 'note' ? t('crm.leads.timeline_note_hint', 'Write a note for the team…') : t('crm.leads.timeline_body', 'What happened')} />
       </label>
+      {contact && Object.keys(contact).length > 1 && <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">{t('crm.mail.capture.contact_details')}</legend>
+        <div className="grid gap-3 sm:grid-cols-2">{(['website', 'country', 'company', 'phone'] as const).filter(key => key in contact).map(key =>
+          <Field key={key} label={t(key === 'website' ? 'crm.business.fields.website_url' : 'crm.contacts.field.' + key)}>
+            <TextInput value={contact[key] ?? ''} maxLength={{ website: 2048, country: 100, company: 200, phone: 50 }[key]}
+              onChange={event => setContact({ ...contact, [key]: event.target.value })} />
+          </Field>)}</div>
+      </fieldset>}
       {add.isError && <Notice tone="danger">{errorText(t, add.error)}</Notice>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {mic.state !== 'idle' && <span className="mr-auto text-xs text-a-text-2" role="status">{mic.state === 'recording' ? t('crm.leads.voice_recording', 'Recording… press stop when you are done.') : t('crm.leads.voice_writing', 'Writing it down…')}</span>}

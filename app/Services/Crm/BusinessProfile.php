@@ -42,7 +42,7 @@ final class BusinessProfile
             $limit = self::limit($type);
             $rules["fields.$key"] = match ($type) {
                 'url' => ['nullable', 'string', "max:$limit", 'url:http,https', function ($attribute, $value, $fail) {
-                    if (! self::publicUrl($value)) {
+                    if (! CustomerIdentity::website($value)) {
                         $fail('Enter a public website URL.');
                     }
                 }],
@@ -111,11 +111,18 @@ final class BusinessProfile
             $discovery = ['status' => 'failed', 'error' => 'discovery_timed_out'];
         }
 
+        $fields = $profile->fields ?? [];
+        $sources = $profile->sources ?? [];
+        if (($fields['website_url'] ?? null) !== $guest->website) {
+            unset($fields['website_url'], $sources['website_url']);
+        }
+
         return [
             'groups' => self::GROUPS,
-            'fields' => (object) ($profile->fields ?? []),
+            'fields' => (object) $fields,
+            'suggested_website' => $guest->website,
             'suggested_company' => $company ?: $guest->company,
-            'sources' => (object) ($profile->sources ?? []),
+            'sources' => (object) $sources,
             'revision' => $profile->revision ?? 0,
             'updated_at' => $profile?->updated_at?->toISOString(),
             'discovery' => $discovery ? array_diff_key($discovery, array_flip(['identity', 'requested_by'])) : null,
@@ -163,6 +170,9 @@ final class BusinessProfile
                     unset($sources[$key]);
                 }
                 $fields[$key] = $clean;
+            }
+            if (array_key_exists('website_url', $input['fields'])) {
+                $guest->update(['website' => $fields['website_url']]);
             }
             $profile->update(['fields' => array_filter($fields), 'sources' => $sources, 'revision' => $profile->revision + 1]);
         });

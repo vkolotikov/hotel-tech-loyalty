@@ -330,13 +330,14 @@ export const CLEAR_NEXT_STEP = { next_task_type: null, next_task_due: null, next
 /* ─── The create form ────────────────────────────────────────────────────── */
 
 export interface LeadDraft {
-  mailbox?: { brandId: number; subject: string; read: number; total: number; guestId?: number; guestName?: string; address: string; missing: ('company' | 'phone' | 'country')[] }
+  mailbox?: { brandId: number; subject: string; read: number; total: number; guestId?: number; guestName?: string; address: string; missing: ('company' | 'phone' | 'country' | 'website')[] }
   contact: 'new' | 'existing'
   guestId: number | null
   name: string
   email: string
   phone: string
   company: string
+  website: string
   country: string
   status: string
   source: string
@@ -358,7 +359,7 @@ export interface LeadDraft {
 }
 
 export const EMPTY_LEAD: LeadDraft = {
-  contact: 'new', guestId: null, name: '', email: '', phone: '', company: '', country: '', status: '', source: '', value: '',
+  contact: 'new', guestId: null, name: '', email: '', phone: '', company: '', website: '', country: '', status: '', source: '', value: '',
   priority: '', owner: '', type: '', notes: '', checkIn: '', checkOut: '', rooms: '', adults: '', children: '', requests: '', custom: {},
 }
 
@@ -400,7 +401,7 @@ export function validateLead(draft: LeadDraft): Partial<Record<LeadField, LeadPr
 /** `POST guests` for a new contact: the name and what was typed, nothing empty. */
 export function guestBody(draft: LeadDraft): Record<string, string> {
   const body: Record<string, string> = { full_name: draft.name.trim() }
-  for (const [key, value] of [['email', draft.email], ['phone', draft.phone], ['company', draft.company], ['country', draft.country]] as const) {
+  for (const [key, value] of [['email', draft.email], ['phone', draft.phone], ['company', draft.company], ['website', draft.website], ['country', draft.country]] as const) {
     if (value.trim()) body[key] = value.trim()
   }
   return body

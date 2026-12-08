@@ -300,12 +300,13 @@ export function draftFromCapture(answer: CaptureAnswer | null | undefined, opts:
       brandId: answer.brand_id, subject: answer.subject ?? '', read: answer.read ?? 0, total: answer.total ?? 0,
       guestId: answer.guest?.id, guestName: answer.guest?.full_name || answer.guest?.email,
       address: text(d.email),
-      missing: (['company', 'phone', 'country'] as const).filter(key => answer.guest && !answer.guest[key]?.trim() && text(d[key])),
+      missing: (['company', 'phone', 'country', 'website'] as const).filter(key => answer.guest && text(d[key]) && (!answer.guest[key]?.trim() || (answer.replaceable?.includes(key) && answer.guest[key] !== text(d[key])))),
     } } : {}),
     name: text(d.customer_name).slice(0, 200),
     email: text(d.email),
     phone: text(d.phone),
     company: text(d.company),
+    website: text(d.website),
     country: text(d.country),
     owner: opts.owner,
     value: value !== null && value >= 0 ? String(value) : '',
@@ -370,12 +371,12 @@ export function searchTemplates<T extends Pick<EmailTemplate, 'name' | 'subject'
 
 /* ─── A contact's details, changed from a lead ──────────────────────────── */
 
-export interface ContactDraft { name: string; company: string; email: string; phone: string; country: string }
+export interface ContactDraft { name: string; company: string; email: string; phone: string; country: string; website: string }
 
-export function contactDraft(guest: { full_name?: string | null; company?: string | null; email?: string | null; phone?: string | null; mobile?: string | null; country?: string | null } | null | undefined): ContactDraft {
+export function contactDraft(guest: { full_name?: string | null; company?: string | null; email?: string | null; phone?: string | null; mobile?: string | null; country?: string | null; website?: string | null } | null | undefined): ContactDraft {
   return {
     name: guest?.full_name ?? '', company: guest?.company ?? '', email: guest?.email ?? '',
-    phone: guest?.phone ?? '', country: guest?.country ?? '',
+    phone: guest?.phone ?? '', country: guest?.country ?? '', website: guest?.website ?? '',
   }
 }
 
@@ -388,7 +389,7 @@ export function contactPatch(guest: Parameters<typeof contactDraft>[0], draft: C
   if (draft.email.trim() && !EMAIL.test(draft.email.trim())) return { body: null, problem: 'email' }
   const before = contactDraft(guest)
   const body: Record<string, string | null> = {}
-  for (const [key, field] of [['full_name', 'name'], ['company', 'company'], ['email', 'email'], ['phone', 'phone'], ['country', 'country']] as const) {
+  for (const [key, field] of [['full_name', 'name'], ['company', 'company'], ['email', 'email'], ['phone', 'phone'], ['country', 'country'], ['website', 'website']] as const) {
     const next = draft[field].trim()
     if (next !== before[field].trim()) body[key] = next || null
   }

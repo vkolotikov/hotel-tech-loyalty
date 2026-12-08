@@ -217,7 +217,7 @@ export function optionsWith(list: string[], current?: string | null): string[] {
 
 /** The fields a contact's page edits in place (GuestController::update's rules for them). */
 export const FIELD_MAX = {
-  full_name: 200, email: 150, phone: 50, mobile: 50, company: 200, position_title: 100, country: 100, city: 100,
+  full_name: 200, email: 150, phone: 50, mobile: 50, website: 2048, company: 200, position_title: 100, country: 100, city: 100,
   address: 0, lead_source: 100, owner_name: 150, lifecycle_status: 50, importance: 30, notes: 0,
   guest_type: 30, vip_level: 30, nationality: 100, preferred_language: 30,
 } as const
@@ -259,7 +259,7 @@ export function fieldPatch(key: FieldKey, draft: string, current: string | null 
 }
 
 /** How a field is edited in place: a line, an address, a list to choose from, a number or a day. */
-export type FieldKind = 'text' | 'email' | 'tel' | 'textarea' | 'select' | 'number' | 'date'
+export type FieldKind = 'text' | 'url' | 'email' | 'tel' | 'textarea' | 'select' | 'number' | 'date'
 
 /** The lists a contact's fields choose from (the venue's CRM settings, else their defaults). */
 export type ContactList = 'lifecycle' | 'importance' | 'guestTypes' | 'vipLevels'
@@ -272,7 +272,7 @@ export interface ContactFieldDef { key: FieldKey; kind: FieldKind; list?: Contac
  */
 export const CONTACT_GROUPS: { key: 'reach' | 'work' | 'standing' | 'place' | 'notes'; fields: ContactFieldDef[] }[] = [
   { key: 'reach', fields: [{ key: 'full_name', kind: 'text' }, { key: 'email', kind: 'email' }, { key: 'phone', kind: 'tel' }, { key: 'mobile', kind: 'tel' }] },
-  { key: 'work', fields: [{ key: 'company', kind: 'text' }, { key: 'position_title', kind: 'text' }, { key: 'owner_name', kind: 'text', suggest: 'owners' }] },
+  { key: 'work', fields: [{ key: 'company', kind: 'text' }, { key: 'website', kind: 'url' }, { key: 'position_title', kind: 'text' }, { key: 'owner_name', kind: 'text', suggest: 'owners' }] },
   {
     key: 'standing', fields: [
       { key: 'lifecycle_status', kind: 'select', list: 'lifecycle' }, { key: 'importance', kind: 'select', list: 'importance' },
@@ -406,6 +406,8 @@ export interface NewContactForm {
   full_name: string
   email: string
   phone: string
+  website: string
+  country: string
   company: string
   position_title: string
   lifecycle_status: string
@@ -415,7 +417,7 @@ export interface NewContactForm {
 }
 
 export const EMPTY_CONTACT: NewContactForm = {
-  full_name: '', email: '', phone: '', company: '', position_title: '', lifecycle_status: '', importance: '', lead_source: '', notes: '',
+  full_name: '', email: '', phone: '', website: '', country: '', company: '', position_title: '', lifecycle_status: '', importance: '', lead_source: '', notes: '',
 }
 
 export type FormError = 'required' | 'bad_email' | 'too_long' | 'bad_number'

@@ -119,7 +119,7 @@ class GuestMergeService
             // 3) Profile merge — winner wins, loser fills blanks only.
             app(\App\Services\Crm\BusinessProfile::class)->merge($winner, $loser);
             $fillIfBlank = [
-                'email', 'phone', 'mobile', 'company', 'position_title',
+                'email', 'phone', 'mobile', 'company', 'website', 'position_title',
                 'nationality', 'country', 'city', 'address', 'postal_code',
                 'date_of_birth', 'passport_no', 'id_number',
                 'salutation', 'first_name', 'last_name',

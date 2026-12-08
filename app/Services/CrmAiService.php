@@ -112,6 +112,8 @@ class CrmAiService
 
         $system = "You extract {$endUserNoun} inquiry information from raw text (emails, WhatsApp, phone notes, booking requests). "
             . "This is a {$crmFlavour}. Extract {$endUserNoun} and inquiry details. "
+            . "Only name a country if the customer states where they or their company are based. Nationality or a destination is separate. "
+            . "Identify the customer's official website only if present in their own words or signature. "
             . "Room types: " . implode(', ', $roomTypes) . ". "
             . "Inquiry types: " . implode(', ', $inquiryTypes) . ". "
             . "Sources: " . implode(', ', $sources) . ".";
@@ -133,7 +135,8 @@ class CrmAiService
                     'email'            => ['type' => 'string', 'description' => 'Email if found'],
                     'phone'            => ['type' => 'string', 'description' => 'Phone if found'],
                     'company'          => ['type' => 'string', 'description' => 'Company name'],
-                    'country'          => ['type' => 'string', 'description' => 'Country of residence'],
+                    'website'          => ['type' => 'string', 'description' => 'Official customer website as written in their message or signature'],
+                    'country'          => ['type' => 'string', 'description' => 'Explicitly stated customer location'],
                     'nationality'      => ['type' => 'string', 'description' => 'Nationality if explicitly mentioned'],
                     'guest_type'       => ['type' => 'string', 'description' => 'Guest type (Individual, Corporate, Group, etc.)'],
                     'vip_level'        => ['type' => 'string', 'description' => 'VIP level if mentioned (Standard, Silver, Gold, Platinum, Diamond)'],
@@ -181,8 +184,11 @@ class CrmAiService
                 if (isset($data['guest_name']) && empty($data['customer_name'])) {
                     $data['customer_name'] = $data['guest_name'];
                 }
-                if (empty($data['country']) && !empty($data['nationality'])) {
-                    $data['country'] = $data['nationality'];
+                if ($mailKind === null) {
+                    $authored = \App\Services\Crm\AssistantEmailText::messages([[
+                        'direction' => 'from_customer', 'body' => $text, 'sent_at' => null, 'subject' => '',
+                    ]], keepCustomerSignatures: true);
+                    $data = \App\Services\Crm\CustomerIdentity::capture($data, $authored[0]['body'] ?? '');
                 }
                 return ['success' => true, 'data' => $data];
             }
@@ -303,6 +309,7 @@ class CrmAiService
                     'phone'            => ['type' => 'string', 'description' => 'Phone mentioned in the conversation'],
                     'company'          => ['type' => 'string', 'description' => 'Company / brand name the visitor represents'],
                     'position_title'   => ['type' => 'string', 'description' => 'Job title / role (e.g. Founder, Marketing Manager)'],
+                    'website'          => ['type' => 'string', 'description' => 'Official visitor website as supplied in their own message'],
                     'country'          => ['type' => 'string', 'description' => 'Country if EXPLICITLY mentioned (do not infer from language)'],
                     'guest_type'       => ['type' => 'string', 'enum' => ['Individual', 'Corporate', 'Travel Agent', 'Group'], 'description' => 'Best-fit category'],
                     'inquiry_type'     => ['type' => 'string', 'description' => 'Quote, Booking, Support, Partnership, Information, Other'],
@@ -327,7 +334,9 @@ class CrmAiService
 
         foreach ($res['content'] ?? [] as $block) {
             if (($block['type'] ?? '') === 'tool_use' && ($block['name'] ?? '') === 'save_chat_lead') {
-                return ['success' => true, 'data' => (array) ($block['input'] ?? [])];
+                $data = (array) ($block['input'] ?? []);
+                $data['website'] = \App\Services\Crm\CustomerIdentity::messageWebsite(preg_replace('/^\[\d+\] /m', '', $conversationText), $data['website'] ?? null);
+                return ['success' => true, 'data' => $data];
             }
         }
 
@@ -393,8 +402,7 @@ class CrmAiService
             . "This is for a {$crmFlavour}. Focus on people the {$orgNoun} does (or might do) business with. "
             . $distinctionClause
             . "When in doubt about VIP / importance, leave them blank — never invent. "
-            . "Phone numbers should be normalised to international format with the country code when "
-            . "the surrounding context implies one.";
+            . "Keep phone numbers as provided. Include a country only if stated as the customer’s location.";
 
         $tools = [[
             'name' => 'save_extracted_guest',
@@ -411,7 +419,8 @@ class CrmAiService
                     'position_title'  => ['type' => 'string', 'description' => 'Job title / role (e.g. Director, Manager)'],
                     'guest_type'      => ['type' => 'string', 'description' => 'Individual or Corporate', 'enum' => ['Individual', 'Corporate']],
                     'nationality'     => ['type' => 'string', 'description' => 'Nationality if mentioned'],
-                    'country'         => ['type' => 'string', 'description' => 'Country of residence'],
+                    'website'         => ['type' => 'string', 'description' => 'Customer website explicitly supplied in the message or signature'],
+                    'country'         => ['type' => 'string', 'description' => 'Explicitly stated customer location'],
                     'city'            => ['type' => 'string', 'description' => 'City'],
                     'vip_level'       => ['type' => 'string', 'description' => 'VIP level only if explicitly mentioned', 'enum' => ['Standard', 'VIP', 'VVIP', 'Platinum']],
                     'importance'      => ['type' => 'string', 'description' => 'Importance only if explicitly mentioned', 'enum' => ['Normal', 'High', 'Critical']],
@@ -426,7 +435,7 @@ class CrmAiService
 
         foreach ($res['content'] ?? [] as $block) {
             if (($block['type'] ?? '') === 'tool_use' && $block['name'] === 'save_extracted_guest') {
-                return ['success' => true, 'data' => $block['input']];
+                return ['success' => true, 'data' => \App\Services\Crm\CustomerIdentity::capture($block['input'], $text)];
             }
         }
 

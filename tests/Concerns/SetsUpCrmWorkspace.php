@@ -77,6 +77,11 @@ trait SetsUpCrmWorkspace
                 $table->string('subject')->nullable();
                 $table->text('body')->nullable();
                 $table->timestamp('occurred_at');
+                $table->foreignId('corporate_account_id')->nullable();
+                $table->foreignId('created_by')->nullable();
+                $table->integer('duration_minutes')->nullable();
+                $table->json('metadata')->nullable();
+                $table->timestamps();
             });
         }
         if (! Schema::hasTable('guest_business_profiles')) {

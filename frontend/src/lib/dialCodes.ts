@@ -32,6 +32,9 @@ export function countryName(country: string, lang: string): string {
   }
 }
 
+/** English names keep the contact country and its reporting filters consistent across workspace languages. */
+export const countryOptions = DIAL_CODES.map(({ country }) => countryName(country, 'en')).sort()
+
 /** The visitor's country from the browser's languages (en-GB → GB), else the United Kingdom. */
 export function guessCountry(languages: readonly string[] | undefined): string {
   for (const l of languages ?? []) {

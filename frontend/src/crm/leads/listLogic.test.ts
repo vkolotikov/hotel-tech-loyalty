@@ -160,9 +160,9 @@ describe('a lead from a pasted message (crm-ai/capture-lead)', () => {
   it('links an exact mailbox contact and saves only reviewed missing details', () => {
     const draft = draftFromCapture({ success: true, brand_id: 8, subject: 'Print order', read: 2, total: 3,
       guest: { id: 11, full_name: 'Jana', email: 'j@example.com', phone: '123', company: null, country: null },
-      data: { email: 'j@example.com', company: 'Studio', phone: '456', notes: 'Waiting for the proof' } }, opts)!
-    expect(draft).toMatchObject({ contact: 'existing', guestId: 11, mailbox: { brandId: 8, missing: ['company'] } })
-    expect(leadBody(draft, 11, { stay: false, fields: [] }).captured_contact).toEqual({ email: 'j@example.com', company: 'Studio' })
+      data: { email: 'j@example.com', company: 'Studio', website: 'https://studio-kite.lv', country: 'Latvia', phone: '456', notes: 'Waiting for the proof' } }, opts)!
+    expect(draft).toMatchObject({ contact: 'existing', guestId: 11, mailbox: { brandId: 8, missing: ['company', 'country', 'website'] } })
+    expect(leadBody(draft, 11, { stay: false, fields: [] }).captured_contact).toEqual({ email: 'j@example.com', company: 'Studio', country: 'Latvia', website: 'https://studio-kite.lv' })
     expect(leadBody(draft, 12, { stay: false, fields: [] })).not.toHaveProperty('captured_contact')
   })
 
@@ -210,10 +210,10 @@ describe('email templates to a contact', () => {
 describe('a contact changed from a lead, and reaching them', () => {
   const guest = { full_name: 'Ada', company: 'Engines', email: 'ada@example.test', phone: null, country: 'Latvia' }
   it('sends only what changed; an emptied box clears it; a name is needed', () => {
-    expect(contactPatch(guest, { name: 'Ada', company: '', email: 'ada@example.test', phone: ' +371 2 ', country: 'Latvia' })).toEqual({ body: { company: null, phone: '+371 2' } })
-    expect(contactPatch(guest, { name: ' ', company: '', email: '', phone: '', country: '' })).toEqual({ body: null, problem: 'name' })
-    expect(contactPatch(guest, { name: 'Ada', company: 'Engines', email: 'nope', phone: '', country: 'Latvia' })).toEqual({ body: null, problem: 'email' })
-    expect(contactPatch(guest, { name: 'Ada', company: 'Engines', email: 'ada@example.test', phone: '', country: 'Latvia' })).toEqual({ body: null })
+    expect(contactPatch(guest, { website: '', name: 'Ada', company: '', email: 'ada@example.test', phone: ' +371 2 ', country: 'Latvia' })).toEqual({ body: { company: null, phone: '+371 2' } })
+    expect(contactPatch(guest, { website: '', name: ' ', company: '', email: '', phone: '', country: '' })).toEqual({ body: null, problem: 'name' })
+    expect(contactPatch(guest, { website: '', name: 'Ada', company: 'Engines', email: 'nope', phone: '', country: 'Latvia' })).toEqual({ body: null, problem: 'email' })
+    expect(contactPatch(guest, { website: '', name: 'Ada', company: 'Engines', email: 'ada@example.test', phone: '', country: 'Latvia' })).toEqual({ body: null })
   })
 
   it('offers email, a call to the phone and messages to the mobile', () => {

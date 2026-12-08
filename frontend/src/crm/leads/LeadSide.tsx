@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BedDouble, ExternalLink, FileText, FileUp, ListChecks, Mail, MessagesSquare, Pencil, Phone, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { BedDouble, ExternalLink, FileText, FileUp, Globe, ListChecks, Mail, MessagesSquare, Pencil, Phone, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
+import { CountryInput } from '../ui/CountryInput'
 import { Field } from '../../workspace/ui/Field'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../CrmProvider'
@@ -39,13 +40,20 @@ export function ContactCard({ lead }: { lead: LeadDetail }) {
   const records = useRecords()
   const toast = useToast()
   const changed = useLeadChanged()
+  const cache = useQueryClient()
   const g = lead.guest
   const phone = g?.phone || g?.mobile
   const [draft, setDraft] = useState<ContactDraft | null>(null)
   const [problem, setProblem] = useState<'name' | 'email' | null>(null)
   const save = useMutation({
     mutationFn: (body: Record<string, string | null>) => send('put', `guests/${g?.id}`, body),
-    onSuccess: () => { changed(); setDraft(null); toast(t('crm.common.saved', 'Saved')) },
+    onSuccess: () => {
+      changed()
+      void cache.invalidateQueries({ queryKey: ['crm', 'contacts'] })
+      void cache.invalidateQueries({ queryKey: ['crm', 'business-profile'] })
+      setDraft(null)
+      toast(t('crm.common.saved', 'Saved'))
+    },
   })
   const submit = () => {
     if (!draft) return
@@ -80,8 +88,11 @@ export function ContactCard({ lead }: { lead: LeadDetail }) {
           <Field label={t('crm.leads.field_phone', 'Phone (optional)')}>
             <TextInput type="tel" value={draft.phone} onChange={e => set({ phone: e.target.value })} maxLength={50} />
           </Field>
+          <Field label={t('crm.business.fields.website_url')}>
+            <TextInput value={draft.website} onChange={e => set({ website: e.target.value })} maxLength={2048} inputMode="url" placeholder="https://" />
+          </Field>
           <Field label={t('crm.leads.field_country_opt', 'Country (optional)')}>
-            <TextInput value={draft.country} onChange={e => set({ country: e.target.value })} maxLength={100} />
+            <CountryInput value={draft.country} onChange={e => set({ country: e.target.value })} maxLength={100} />
           </Field>
           {save.isError && <Notice tone="danger">{errorText(t, save.error)}</Notice>}
           <div className="flex justify-end gap-2">
@@ -98,6 +109,7 @@ export function ContactCard({ lead }: { lead: LeadDetail }) {
               {(g?.company || g?.country) && <p className="truncate text-a-text-2">{[g?.company, g?.country].filter(Boolean).join(' · ')}</p>}
             </div>
           </div>
+          {g?.website && /^https?:\/\//i.test(g.website) && <a href={g.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 break-all text-a-accent-text hover:underline"><Globe size={14} aria-hidden className="shrink-0" />{g.website}</a>}
           {g?.email && <a href={`mailto:${g.email}`} className="flex items-center gap-2 break-all text-a-accent-text hover:underline"><Mail size={14} aria-hidden className="shrink-0" />{g.email}</a>}
           {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-a-accent-text hover:underline"><Phone size={14} aria-hidden className="shrink-0" />{phone}</a>}
           {!g?.email && !phone && <p className="text-a-text-2">{t('crm.leads.no_contact', 'No email or phone yet.')}</p>}

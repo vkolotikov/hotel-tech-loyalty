@@ -288,9 +288,11 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
       {deleting && <DeleteLead leadId={lead.id} name={name} back={back} onDeleted={onDeleted} onClose={() => setDeleting(false)} />}
       {capturingMail && lead.guest?.email && <MailboxCaptureDialog key={lead.id} customer={lead.guest.email} recordBrand={lead.brand_id} deal={Boolean(deal)}
         onClose={() => setCapturingMail(false)} onRead={draft => {
-          const details = [draft.name, draft.company, draft.email, draft.phone, draft.country].filter(Boolean).join(' · ')
+          const details = [draft.name, draft.company, draft.email, draft.phone, draft.country, draft.website].filter(Boolean).join(' · ')
           setSeed({ n: Date.now(), type: 'note', subject: (draft.mailbox?.subject || t('crm.mail.capture.record')).slice(0, 200),
-            body: [draft.notes, details].filter(Boolean).join('\n\n') })
+            body: [draft.notes, details].filter(Boolean).join('\n\n'),
+            contact: draft.mailbox?.guestId === lead.guest_id ? { email: draft.email,
+              ...Object.fromEntries((draft.mailbox?.missing ?? []).map(key => [key, draft[key]])) } : undefined })
           setCapturingMail(false); onTab('activity')
         }} />}
       {mailing && <SendTemplate lead={lead} name={name} onClose={() => setMailing(false)} />}

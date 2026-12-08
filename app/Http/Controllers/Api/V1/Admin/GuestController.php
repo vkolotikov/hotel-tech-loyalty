@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\Crm\SalesRecordSearch;
+use App\Services\Crm\CustomerIdentity;
 use App\Models\AuditLog;
 use App\Models\CustomField;
 use App\Models\Guest;
@@ -17,6 +18,7 @@ use App\Services\XlsxWriter;
 use Illuminate\Http\JsonResponse;
 use App\Services\Booking\Setup\OwnRows;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -111,6 +113,7 @@ class GuestController extends Controller
             'guest_type'         => 'nullable|string|max:30',
             'nationality'        => 'nullable|string|max:100',
             'country'            => 'nullable|string|max:100',
+            'website'            => CustomerIdentity::websiteRules(),
             'city'               => 'nullable|string|max:100',
             'address'            => 'nullable|string',
             'postal_code'        => 'nullable|string|max:20',
@@ -265,6 +268,7 @@ class GuestController extends Controller
             'guest_type'         => 'nullable|string|max:30',
             'nationality'        => 'nullable|string|max:100',
             'country'            => 'nullable|string|max:100',
+            'website'            => CustomerIdentity::websiteRules(),
             'city'               => 'nullable|string|max:100',
             'address'            => 'nullable|string',
             'postal_code'        => 'nullable|string|max:20',
@@ -318,7 +322,11 @@ class GuestController extends Controller
         }
 
         try {
-            $guest->update($v);
+            $guest = DB::transaction(function () use ($id, $v) {
+                $current = Guest::query()->lockForUpdate()->findOrFail($id);
+                $current->update($v);
+                return $current;
+            });
         } catch (\Throwable $e) {
             \Log::error('Guest update failed', ['id' => $id, 'error' => $e->getMessage()]);
             return response()->json(['message' => 'Failed to update guest: ' . $e->getMessage()], 500);
@@ -357,7 +365,7 @@ class GuestController extends Controller
     /** The update's fields whose `guests` column may be empty (guest_type, vip_level, the consents, lifecycle_status, importance and full_name may not). */
     private const CLEARABLE_FIELDS = [
         'salutation', 'first_name', 'last_name', 'email', 'phone', 'mobile', 'company', 'position_title',
-        'nationality', 'country', 'city', 'address', 'postal_code', 'date_of_birth', 'passport_no', 'id_number',
+        'nationality', 'country', 'website', 'city', 'address', 'postal_code', 'date_of_birth', 'passport_no', 'id_number',
         'loyalty_tier', 'loyalty_id', 'preferred_language', 'preferred_room_type', 'preferred_floor',
         'dietary_preferences', 'special_needs', 'lead_source', 'owner_name', 'notes',
     ];

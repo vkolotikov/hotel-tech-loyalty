@@ -65,7 +65,7 @@ class AiCaptureTest extends TestCase
                     return Http::response(['threads' => [['key' => $thread, 'subject' => 'Launch', 'latest' => null, 'count' => 1, 'body' => 'private']]]);
                 }
                 return Http::response(['total' => 1, 'messages' => [['direction' => 'from_customer', 'subject' => 'Launch',
-                    'sent_at' => '2026-11-03T10:00:00Z', 'sender_name' => 'Jana', 'body' => "Please quote for launch.\nRegards,\nJana\nSample Studio\nPassword: hidden-test-code"]]]);
+                    'sent_at' => '2026-11-03T10:00:00Z', 'sender_name' => 'Jana', 'body' => "Please quote for launch.\nRegards,\nJana\nSample Studio\nWebsite: studio-kite.lv\nPassword: hidden-test-code"]]]);
             }
             $prompt = json_encode($request['messages']);
             $this->assertStringContainsString('Sample Studio', $prompt);
@@ -79,7 +79,7 @@ class AiCaptureTest extends TestCase
         $this->asStaffMember()->postJson($url, $input)->assertOk()->assertJsonPath('threads.0.key', $thread)->assertJsonMissingPath('threads.0.body');
         $this->assertFalse($service->authorized($this->org->id, $this->brandId, $box, $email, null, $permit));
         $this->postJson($url, $input + ['thread' => $thread])->assertOk()->assertJsonPath('guest', null)
-            ->assertJsonPath('data.email', $email)->assertJsonPath('data.company', 'Sample Studio')->assertJsonPath('data.notes', 'A launch quote is pending.')
+            ->assertJsonPath('data.email', $email)->assertJsonPath('data.website', 'https://studio-kite.lv')->assertJsonPath('data.country', 'Latvia')->assertJsonPath('data.company', 'Sample Studio')->assertJsonPath('data.notes', 'A launch quote is pending.')
             ->assertJsonPath('data.source', 'Email')->assertJsonPath('read', 1)->assertJsonMissingPath('messages');
         $this->assertSame($knownGuests, DB::table('guests')->count());
         $this->assertSame($knownLeads, DB::table('inquiries')->count());

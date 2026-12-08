@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Traits\BelongsToOrganization;
+use App\Services\Crm\CustomerIdentity;
 
 /**
  * @property int|null $organization_id
@@ -17,7 +18,7 @@ class Guest extends Model
 
     protected $fillable = [
         'organization_id', 'member_id', 'salutation', 'first_name', 'last_name', 'full_name', 'email', 'phone', 'mobile',
-        'company', 'position_title', 'guest_type', 'nationality', 'country', 'city',
+        'company', 'website', 'position_title', 'guest_type', 'nationality', 'country', 'city',
         'address', 'postal_code', 'date_of_birth', 'passport_no', 'id_number',
         'vip_level', 'loyalty_tier', 'loyalty_id', 'preferred_language',
         'preferred_room_type', 'preferred_floor', 'dietary_preferences', 'special_needs',
@@ -30,7 +31,7 @@ class Guest extends Model
         'custom_data',
     ];
 
-    protected $hidden = ['passport_no', 'id_number'];
+    protected $hidden = ['passport_no', 'id_number', 'website_inferred', 'country_inferred'];
 
     protected $appends = ['passport_masked', 'id_number_masked'];
 
@@ -102,6 +103,7 @@ class Guest extends Model
      */
     protected static function booted(): void
     {
+        static::saving(CustomerIdentity::fill(...));
         static::created(function (Guest $guest) {
             // Default lifecycle to Prospect so the Members list can
             // distinguish form-fill leads from real customers.

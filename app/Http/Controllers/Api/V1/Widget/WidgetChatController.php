@@ -1225,6 +1225,7 @@ class WidgetChatController extends Controller
         // non-fatal -- the regex-extracted email/phone still get
         // captured below.
         $extracted = $this->aiExtractChatLead($conv, $message);
+        $website = $extracted['website'] ?? \App\Services\Crm\CustomerIdentity::messageWebsite($message);
 
         // Prefer an existing guest matched by email — avoids polluting the
         // CRM with duplicates when the same person chats multiple times.
@@ -1263,6 +1264,7 @@ class WidgetChatController extends Controller
                 'company'          => $this->niceOrNull($extracted['company'] ?? null),
                 'position_title'   => $this->niceOrNull($extracted['position_title'] ?? null),
                 'country'          => $countryToSave,
+                'website'          => $website,
                 'guest_type'       => $this->niceOrNull($extracted['guest_type'] ?? null) ?: 'Individual',
                 'lead_source'      => 'Chat Widget',
                 'lifecycle_status' => 'Lead',
@@ -1273,6 +1275,7 @@ class WidgetChatController extends Controller
             // staff-curated data. Same fill-blank semantics CrmAiService::
             // extractGuest uses on the admin side.
             $updates = [];
+            if ((!$guest->website || $guest->website_inferred) && $website) $updates['website'] = $website;
             if (!$guest->phone && $phone) $updates['phone'] = $phone;
             if (!$guest->email && $email) $updates['email'] = $email;
             if (!$guest->company       && !empty($extracted['company']))        $updates['company']        = $this->niceOrNull($extracted['company']);
@@ -1478,6 +1481,7 @@ class WidgetChatController extends Controller
                 ->first();
         }
 
+        $website = \App\Services\Crm\CustomerIdentity::messageWebsite($validated['message'] ?? '');
         if (!$guest) {
             $nameParts = explode(' ', $validated['name'] ?? 'Widget Visitor', 2);
             $guest = \App\Models\Guest::create([
@@ -1486,6 +1490,7 @@ class WidgetChatController extends Controller
                 'last_name'        => $nameParts[1] ?? '',
                 'full_name'        => $validated['name'] ?? 'Widget Visitor',
                 'email'            => $validated['email'] ?? null,
+                'website'          => $website,
                 'phone'            => $validated['phone'] ?? null,
                 'guest_type'       => 'Individual',
                 'lead_source'      => 'Chat Widget',
@@ -1494,6 +1499,8 @@ class WidgetChatController extends Controller
                 // hook (GuestLifecycleService::initialize) so it stays in sync
                 // with the canonical lifecycle vocabulary.
             ]);
+        } elseif ($website && (!$guest->website || $guest->website_inferred)) {
+            $guest->update(['website' => $website]);
         }
 
         $inquiry = \App\Models\Inquiry::create([

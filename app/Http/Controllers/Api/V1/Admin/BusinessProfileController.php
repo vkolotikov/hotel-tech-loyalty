@@ -49,7 +49,7 @@ class BusinessProfileController extends Controller
             $current = $this->profiles->data($guest, $company);
             $identity = [
                 'company_name' => $input['company_name'] ?? $current['fields']->company_name ?? $current['suggested_company'],
-                'website_url' => $input['website_url'] ?? $current['fields']->website_url ?? null,
+                'website_url' => array_key_exists('website_url', $input) ? $input['website_url'] : $current['suggested_website'],
                 'language' => $input['language'],
             ];
             if (! $identity['company_name'] && ! $identity['website_url']) {

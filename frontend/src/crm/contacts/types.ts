@@ -25,6 +25,7 @@ export interface Guest {
   mobile: string | null
   company: string | null
   position_title: string | null
+  website?: string | null
   country: string | null
   city: string | null
   address?: string | null

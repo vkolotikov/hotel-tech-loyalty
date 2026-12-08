@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Inquiry;
+use App\Services\Crm\MailboxCapture;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -62,22 +64,28 @@ class ActivityController extends Controller
             'duration_minutes' => 'nullable|integer|min:0|max:1440',
             'occurred_at'      => 'nullable|date',
             'metadata'         => 'nullable|array',
+            ...MailboxCapture::contactRules(),
         ]);
 
-        $activity = $inquiry->activities()->create([
-            'organization_id'   => $inquiry->organization_id,
-            'brand_id'          => $inquiry->brand_id,
-            'guest_id'          => $inquiry->guest_id,
-            'corporate_account_id' => $inquiry->corporate_account_id,
-            'type'              => $data['type'],
-            'subject'           => $data['subject'] ?? null,
-            'body'              => $data['body'] ?? null,
-            'direction'         => $data['direction'] ?? null,
-            'duration_minutes'  => $data['duration_minutes'] ?? null,
-            'metadata'          => $data['metadata'] ?? null,
-            'created_by'        => $request->user()->id,
-            'occurred_at'       => $data['occurred_at'] ?? now(),
-        ]);
+        $activity = DB::transaction(function () use ($data, $inquiry, $request) {
+            if (isset($data['captured_contact'])) {
+                MailboxCapture::fillContact((int) $inquiry->guest_id, $data['captured_contact']);
+            }
+            return $inquiry->activities()->create([
+                'organization_id'   => $inquiry->organization_id,
+                'brand_id'          => $inquiry->brand_id,
+                'guest_id'          => $inquiry->guest_id,
+                'corporate_account_id' => $inquiry->corporate_account_id,
+                'type'              => $data['type'],
+                'subject'           => $data['subject'] ?? null,
+                'body'              => $data['body'] ?? null,
+                'direction'         => $data['direction'] ?? null,
+                'duration_minutes'  => $data['duration_minutes'] ?? null,
+                'metadata'          => $data['metadata'] ?? null,
+                'created_by'        => $request->user()->id,
+                'occurred_at'       => $data['occurred_at'] ?? now(),
+            ]);
+        });
 
         if ($data['type'] === 'email' && in_array($data['direction'] ?? null, ['inbound', 'outbound'], true)) {
             \App\Services\Crm\LeadMessageValue::fromLoggedEmail($inquiry, (string) ($data['body'] ?? ''), $data['direction'] === 'inbound');

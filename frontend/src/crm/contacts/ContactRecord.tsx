@@ -30,6 +30,7 @@ import { CustomFieldsCard } from './CustomFieldsCard'
 import { InlineFields, type InlineCheck, type InlineGroup } from './InlineFields'
 import { MergeConfirm } from './MergeConfirm'
 import { ICON_LINK, PRIMARY_LINK, StandingPills } from './parts'
+import { countryOptions } from '../../lib/dialCodes'
 import { CONTACTS, useContact, useContactLeads, useContactLists, useCustomFields, useDuplicates, useFacets, useTimeline } from './queries'
 import { contactPageHref, contactTab, filledCount, type ContactTab } from './recordLogic'
 import type { DuplicatePair, Guest } from './types'
@@ -52,6 +53,7 @@ function useFieldLabels(): Record<FieldKey, string> {
     vip_level: t('crm.contacts.field.vip_level', 'VIP level'),
     lead_source: t('crm.contacts.field.lead_source', 'Source'),
     owner_name: t('crm.contacts.field.owner_name', 'Owner'),
+    website: t('crm.business.fields.website_url'),
     country: t('crm.contacts.field.country', 'Country'),
     city: t('crm.contacts.field.city', 'City'),
     nationality: t('crm.contacts.field.nationality', 'Nationality'),
@@ -227,7 +229,7 @@ function ContactOverview({ guest, idPrefix }: { guest: Guest; idPrefix: string }
     notes: t('crm.contacts.group.notes', 'Notes'),
   }
   const value = (key: FieldKey): string => String((guest as unknown as Record<string, unknown>)[key] ?? '')
-  const suggest = { sources: facets.data?.lead_source, countries: facets.data?.country, nationalities: facets.data?.nationality, owners: facets.data?.owner_name }
+  const suggest = { sources: facets.data?.lead_source, countries: [...new Set([...(facets.data?.country ?? []), ...countryOptions])], nationalities: facets.data?.nationality, owners: facets.data?.owner_name }
   const groups: InlineGroup[] = CONTACT_GROUPS.map(group => ({
     key: group.key, title: titles[group.key], icon: GROUP_ICON[group.key],
     fields: group.fields.map(def => ({
@@ -253,6 +255,8 @@ function ContactOverview({ guest, idPrefix }: { guest: Guest; idPrefix: string }
     qc.setQueryData<Guest>([...CONTACTS, 'one', guest.id], old => (old ? { ...old, ...body, ...saved, tags: old.tags } : saved))
     void qc.invalidateQueries({ queryKey: [...CONTACTS, 'list'] })
     void qc.invalidateQueries({ queryKey: [...CONTACTS, 'facets'] })
+    void qc.invalidateQueries({ queryKey: ['crm', 'leads'] })
+    void qc.invalidateQueries({ queryKey: ['crm', 'business-profile'] })
     toast(Object.values(body).some(v => v === null) ? t('crm.contacts.cleared', 'Cleared') : t('crm.common.saved', 'Saved'))
   }
   const lang = i18n.language

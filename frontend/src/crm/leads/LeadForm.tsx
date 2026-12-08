@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Search, Sparkles, X } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
+import { CountryInput } from '../ui/CountryInput'
 import { Field } from '../../workspace/ui/Field'
 import { Notice } from '../../workspace/ui/Notice'
 import { useBoot } from '../CrmProvider'
@@ -177,8 +178,11 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
               <Field label={t('crm.leads.field_phone', 'Phone (optional)')}>
                 <TextInput type="tel" value={draft.phone} onChange={e => set({ phone: e.target.value })} maxLength={50} disabled={Boolean(madeGuest)} autoComplete="off" />
               </Field>
+              <Field label={t('crm.business.fields.website_url')}>
+                <TextInput value={draft.website} onChange={e => set({ website: e.target.value })} maxLength={2048} inputMode="url" placeholder="https://" disabled={Boolean(madeGuest)} />
+              </Field>
               <Field label={t('crm.leads.field_country_opt', 'Country (optional)')}>
-                <TextInput value={draft.country} onChange={e => set({ country: e.target.value })} maxLength={100} disabled={Boolean(madeGuest)} autoComplete="off" />
+                <CountryInput value={draft.country} onChange={e => set({ country: e.target.value })} maxLength={100} disabled={Boolean(madeGuest)} autoComplete="off" />
               </Field>
             </div>
           ) : (
@@ -188,8 +192,8 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
           )}
           {draft.contact === 'existing' && draft.guestId && draft.mailbox?.guestId === draft.guestId && draft.mailbox.missing.length > 0 && (
             <fieldset className="space-y-2"><legend className="text-sm font-medium text-a-text">{t('crm.mail.capture.contact_details')}</legend>
-              <div className="grid gap-3 sm:grid-cols-2">{draft.mailbox.missing.map(key => <Field key={key} label={t(key === 'phone' ? 'crm.leads.field_phone' : key === 'company' ? 'crm.leads.field_company' : 'crm.leads.field_country_opt')}>
-                <TextInput value={draft[key]} maxLength={key === 'phone' ? 50 : key === 'company' ? 200 : 100} onChange={event => set({ [key]: event.target.value })} />
+              <div className="grid gap-3 sm:grid-cols-2">{draft.mailbox.missing.map(key => <Field key={key} label={t(key === 'website' ? 'crm.business.fields.website_url' : key === 'phone' ? 'crm.leads.field_phone' : key === 'company' ? 'crm.leads.field_company' : 'crm.leads.field_country_opt')}>
+                <TextInput value={draft[key]} maxLength={key === 'website' ? 2048 : key === 'phone' ? 50 : key === 'company' ? 200 : 100} onChange={event => set({ [key]: event.target.value })} />
               </Field>)}</div></fieldset>
           )}
           {draft.contact === 'existing' && problem('guest') && <p className="text-xs text-a-danger">{t('crm.leads.problem_guest', 'Choose who the lead is for.')}</p>}
