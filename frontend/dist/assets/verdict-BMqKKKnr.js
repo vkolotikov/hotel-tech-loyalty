@@ -1,0 +1,1 @@
+import{dr as e}from"./index-B9u0MKvr.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
