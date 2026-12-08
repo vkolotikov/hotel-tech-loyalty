@@ -185,10 +185,7 @@ class CrmAiService
                     $data['customer_name'] = $data['guest_name'];
                 }
                 if ($mailKind === null) {
-                    $authored = \App\Services\Crm\AssistantEmailText::messages([[
-                        'direction' => 'from_customer', 'body' => $text, 'sent_at' => null, 'subject' => '',
-                    ]], keepCustomerSignatures: true);
-                    $data = \App\Services\Crm\CustomerIdentity::capture($data, $authored[0]['body'] ?? '');
+                    $data = \App\Services\Crm\CustomerIdentity::pasted($data, $text);
                 }
                 return ['success' => true, 'data' => $data];
             }
@@ -435,7 +432,7 @@ class CrmAiService
 
         foreach ($res['content'] ?? [] as $block) {
             if (($block['type'] ?? '') === 'tool_use' && $block['name'] === 'save_extracted_guest') {
-                return ['success' => true, 'data' => \App\Services\Crm\CustomerIdentity::capture($block['input'], $text)];
+                return ['success' => true, 'data' => \App\Services\Crm\CustomerIdentity::pasted($block['input'], $text)];
             }
         }
 

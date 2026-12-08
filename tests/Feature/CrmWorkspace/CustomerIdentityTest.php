@@ -80,6 +80,8 @@ class CustomerIdentityTest extends TestCase
         $this->assertSame('https://www.kite-studio.lv', CustomerIdentity::messageWebsite("Best regards,\nRita\nwww.kite-studio.lv"));
         $this->assertSame(['email' => $data['email']], CustomerIdentity::capture($data + ['country' => 'France', 'phone' => '+371 21234567'], 'Please send a quote.'));
         $this->assertSame('https://xn--bcher-kva.de', CustomerIdentity::website('bücher.de'));
+        $pasted = CustomerIdentity::pasted(['email' => 'wrong@other.fr'], "From: Rita <rita@studio-kite.lv>\nSent: Monday\nTo: sales@team.de\n\nWebsite: studio-kite.lv\n\nOn Monday sales wrote:\nWebsite: team.de");
+        $this->assertSame(['email' => 'rita@studio-kite.lv', 'website' => 'https://studio-kite.lv', 'country' => 'Latvia'], $pasted);
         $this->assertSame('France', CustomerIdentity::capture($data + ['country' => 'France'], "We are based in France.\nWebsite: kite-studio.lv")['country']);
         $this->assertNull(CustomerIdentity::messageWebsite('Website: https://drive.google.com/folder'));
     }

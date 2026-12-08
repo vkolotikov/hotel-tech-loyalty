@@ -196,6 +196,32 @@ final class CustomerIdentity
         return null;
     }
 
+    /** Mail copied from an email client can start with the original headers before the customer's message. */
+    public static function pasted(array $data, string $text): array
+    {
+        $text = trim(str_replace(["\r\n", "\r"], "\n", $text));
+        $text = preg_replace('/\A[- ]*forwarded message[- :]*\n/i', '', $text);
+        $header = '(?:From|To|Cc|Sent|Date|Subject|Von|An|Gesendet|Betreff|De|À|Envoyé|Objet|Para|Asunto|От|Кому|Тема)';
+        preg_match('/\A(?:'.$header.'\h*:[^\n]*\n)+/iu', $text, $headers);
+        $envelope = $headers[0] ?? '';
+        $authored = AssistantEmailText::messages([[
+            'direction' => 'from_customer', 'body' => substr($text, strlen($envelope)), 'sent_at' => null, 'subject' => '',
+        ]], keepCustomerSignatures: true);
+        $body = $authored[0]['body'] ?? '';
+        preg_match('/^(?:From|Von|De|От)\h*:\h*(.+)$/imu', $envelope, $sender);
+        preg_match_all('/[\pL\pN._%+\-]+@[\pL\pN-]+(?:\.[\pL\pN-]+)+/iu', ($sender[1] ?? '')."\n".$body, $matches);
+        $emails = array_unique(array_map('mb_strtolower', $matches[0]));
+        $picked = is_string($data['email'] ?? null) ? mb_strtolower(trim($data['email'])) : '';
+        if (! in_array($picked, $emails, true)) {
+            unset($data['email']);
+            if (count($emails) === 1) {
+                $data['email'] = reset($emails);
+            }
+        }
+
+        return self::capture($data, $body);
+    }
+
     public static function capture(array $data, string $customerText): array
     {
         if (isset($data['email']) && ! is_string($data['email'])) {
