@@ -24,7 +24,7 @@ export function Popover({ label, title, button, className = '', align = 'right',
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
-  const portal = open && box.current?.closest('[data-crm-menu-scroll]') ? box.current.closest('[data-crm]') : null
+  const [portal, setPortal] = useState<Element | null>(null)
   useLayoutEffect(() => {
     if (!open) return
     const fit = () => {
@@ -66,7 +66,11 @@ export function Popover({ label, title, button, className = '', align = 'right',
   </div>
   return (
     <div ref={box} className="relative inline-block" onKeyDown={onKey}>
-      <button ref={trigger} type="button" aria-label={label} title={title} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(o => !o)} className={className}>
+      <button ref={trigger} type="button" aria-label={label} title={title} aria-expanded={open} aria-controls={open ? id : undefined} onClick={e => {
+        const anchor = e.currentTarget
+        setPortal(anchor.closest('[data-crm-menu-scroll]') ? anchor.closest('[data-crm]') : null)
+        setOpen(o => !o)
+      }} className={className}>
         {button}
       </button>
       {portal ? createPortal(content, portal) : content}
