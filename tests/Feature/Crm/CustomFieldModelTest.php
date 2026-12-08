@@ -21,8 +21,7 @@ use Tests\TestCase;
  * Why this matters:
  *
  *   ENTITIES + TYPES are the documented enum surfaces. The
- *   migration's CHECK constraint enforces them at the DB layer;
- *   the constants surface them to the SPA's field-type picker
+ *   controller validates definitions against them and surfaces them to the SPA's field-type picker
  *   and the CustomFieldService::validate type coercion match
  *   expression. A regression in EITHER constant silently
  *   miscategorises new fields.
@@ -34,7 +33,7 @@ use Tests\TestCase;
  *
  * Contract:
  *
- *   - ENTITIES constant frozen at 4 documented values
+ *   - ENTITIES includes the supported lead, deal, contact, company and task records
  *   - TYPES constant frozen at 10 documented values
  *   - Casts: config array, required + is_active + show_in_list
  *     all bool, sort_order int
@@ -83,19 +82,11 @@ class CustomFieldModelTest extends TestCase
 
     /* ─── ENTITIES constant ─── */
 
-    public function test_entities_constant_is_locked_at_4_documented_values(): void
+    public function test_entities_constant_includes_all_supported_records(): void
     {
-        // Lock the public surface. Adding a 5th entity requires
-        // updating BOTH this constant AND
-        // (1) the migration's CHECK constraint
-        // (2) the SPA's entity-tab list in FieldManagerPanel
-        // (3) the entity's model's $fillable for `custom_data`
-        // This test catches the omission.
         $this->assertSame(
-            ['inquiry', 'guest', 'corporate_account', 'task'],
+            ['inquiry', 'deal', 'guest', 'corporate_account', 'task'],
             CustomField::ENTITIES,
-            'CRITICAL: ENTITIES locked at 4 documented values. '
-            . 'Adding a 5th requires migration + SPA + model updates.',
         );
     }
 

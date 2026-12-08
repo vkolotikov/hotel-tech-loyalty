@@ -20,7 +20,7 @@ final class DealSteps
 
     public static function current(): array
     {
-        return CrmSetting::where('key', 'deal_steps')->first()?->value ?? self::defaults();
+        return CrmSetting::where('key', 'deal_steps')->first()->value ?? self::defaults();
     }
 
     // Both changing the workflow and moving a deal take this lock. It exists even before the first settings save.

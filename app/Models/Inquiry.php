@@ -14,6 +14,7 @@ use App\Traits\BelongsToOrganization;
 /**
  * @property int $organization_id
  * @property int|null $brand_id
+ * @property array<string, mixed>|null $deal_custom_data
  */
 class Inquiry extends Model
 {

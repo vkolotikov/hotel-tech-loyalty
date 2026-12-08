@@ -92,7 +92,7 @@ class DealController extends Controller
 
         return response()->json([
             'total'              => $total,
-            'step_counts'        => $byStage->map(fn ($row) => (int) $row->cnt),
+            'step_counts'        => $byStage->map(fn ($row) => (int) $row->getAttribute('cnt')),
             // Deals not paid in full, whatever their step (the full admin's figure, kept as it was).
             'awaiting_payment'   => $figure($awaitingPay),
             // The step "Awaiting payment" itself (2026-11-08): what `?stage=payment_pending` lists, so its pill can count.
