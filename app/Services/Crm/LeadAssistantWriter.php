@@ -83,20 +83,31 @@ final class LeadAssistantWriter
         }
 
         if ($email) {
+            if (isset($run['source_message'])) {
+                if ($run['source_contact_id'] !== $lead->guest_id) {
+                    EmailDraftRevision::changed();
+                }
+                $input['conversation']['pasted_correspondence'] = $run['source_message'];
+                $meta['source_message'] = $run['source_message'];
+            }
             $guidance = isset($run['revise']) ? ($run['prior_guidance'] ?? []) : [];
             $focus = trim($run['focus'] ?? '');
-            if ($focus !== '' && CrmAccess::isManager($user)) {
+            $managerFocus = $focus !== '' && CrmAccess::isManager($user);
+            if ($managerFocus) {
                 $guidance[] = AssistantEmailText::redact($focus);
             }
             $input['manager_guidance'] = array_slice($guidance, -6);
             $meta['manager_guidance'] = $input['manager_guidance'];
             // A manager's comment may also teach the writer for every later draft (EmailLessons): asked for with the comment.
-            $learns = ! empty($run['learn']) && $focus !== '' && CrmAccess::isManager($user);
+            $learns = ! empty($run['learn']) && $managerFocus;
             if ($learns) {
                 $input['learn_from_comment'] = true;
             }
             // One currency for the email and for every note beside it, settled before anything is written.
             $input['pricing'] = EmailPricing::settle($input);
+            $stateOffer = $managerFocus && isset($input['pricing']['manager_offer'])
+                && str_contains(AssistantEmailText::redact($focus), $input['pricing']['manager_offer']['scope'])
+                && in_array($mode, ['proposal', 'reply'], true);
             // The brand's price policy is enforced where every amount is checked (EmailPriceCheck::supported), not
             // by instruction alone. The writer is told it in words (writing_style.email_settings), never as this key.
             if ($settings['price_policy'] !== EmailSettings::DEFAULTS['price_policy']) {
@@ -242,7 +253,7 @@ final class LeadAssistantWriter
             $meta['coverage'] += ['model' => $writingModel, 'effort' => $wrote['effort']];
         }
         if ($email && $result['decision'] === 'draft') {
-            $result = $this->notedOtherQuote($this->notedOpenPoints($this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand),
+            $result = $this->notedOtherQuote($this->notedOpenPoints($this->validatedEmail($result, $input, $raw, $run, $write, $org, $brand, $stateOffer),
                 $input, $run['language']), $input, $run['language']);
             // Wording the brand asked never to use is named for staff. The email itself is not edited for it.
             if ($banned = EmailSettings::bannedIn($result['subject']."\n".$result['body'], $settings)) {
@@ -299,18 +310,21 @@ final class LeadAssistantWriter
             && $response->json('incomplete_details.reason') === 'max_output_tokens' ? 'cut_off' : null;
     }
 
-    private function validatedEmail(array $original, array $input, array $raw, array $run, \Closure $write, Organization $org, Brand $brand): array
+    private function validatedEmail(array $original, array $input, array $raw, array $run, \Closure $write, Organization $org, Brand $brand, bool $stateOffer): array
     {
         $priced = $this->pricedDraft($original, $input);
         $unsafe = $this->text($raw['unsafe_statement'] ?? '', 1200);
         // A payment hold, a refund, a cancellation or a waiver nobody authorised is an unsafe sentence too, and it
         // is looked for whatever the writer reported about itself: a draft that owned up to one sentence shipped another.
         $terms = $this->refusedTerms($original['subject']."\n".$original['body'], $input);
-        if ($priced !== null && $unsafe === '' && ! $terms) {
+        $offer = $stateOffer ? $input['pricing']['manager_offer'] : null;
+        $missing = $offer && !$this->statesOffer($original, $offer);
+        if ($priced !== null && $unsafe === '' && ! $terms && !$missing) {
             return $this->notedProjectPrice($priced, $input, $run['language']);
         }
-        if (empty($input['project_evidence']['approved_quote']) || $terms) {
-            $corrections = array_values(array_filter([$priced === null ? $this->priceCorrection($original, $input) : '', $unsafe,
+        if (empty($input['project_evidence']['approved_quote']) || $terms || $missing) {
+            $corrections = array_values(array_filter([$priced === null ? $this->priceCorrection($original, $input) : '',
+                $missing ? 'The manager supplied the final offer in pricing.manager_offer for this batch. State its total and quantity in the body. If the buyer asked for the unit price, give the supplied unit_equivalent when present. Keep the scope and any conditions; there is no need to promise a later quote.' : '', $unsafe,
                 $terms ? self::TERMS_CORRECTION.' '.implode(' ', $terms) : '']));
             try {
                 $edit = $write($input + ['corrections' => $corrections, 'candidate_to_correct' => $original['body']], true);
@@ -318,7 +332,7 @@ final class LeadAssistantWriter
                 if ($candidate['decision'] === 'draft' && trim($edit['unsafe_statement'] ?? '') === ''
                     && ! $this->refusedTerms($candidate['subject']."\n".$candidate['body'], $input)) {
                     $corrected = $this->pricedDraft($candidate, $input);
-                    if ($corrected !== null) {
+                    if ($corrected !== null && (!$offer || $this->statesOffer($corrected, $offer))) {
                         return $this->notedProjectPrice($corrected, $input, $run['language']);
                     }
                 }
@@ -332,7 +346,22 @@ final class LeadAssistantWriter
             }
         }
 
-        return $this->safeRemainder($original, $input, array_values(array_filter([$unsafe, ...$terms])), $run['language'], (bool) $terms);
+        $safe = $priced !== null && $unsafe === '' && !$terms ? $priced
+            : $this->safeRemainder($original, $input, array_values(array_filter([$unsafe, ...$terms])), $run['language'], (bool) $terms);
+        if ($offer && !$this->statesOffer($safe, $offer)) {
+            return $this->noted($safe, trans('crm_email.check_missing_offer', ['total' => $offer['currency'].' '.$offer['total'],
+                'quantity' => $offer['quantity']], $run['language']), $run['language']);
+        }
+
+        return $safe;
+    }
+
+    private function statesOffer(array $draft, array $offer): bool
+    {
+        $stated = EmailPriceCheck::amountsIn($draft['body'], $offer['currency'], true);
+
+        return in_array($offer['currency'].' '.$offer['total'], $stated, true) && (empty($offer['unit_requested'])
+            || in_array($offer['currency'].' '.$offer['unit_equivalent'], $stated, true));
     }
 
     /** Every sentence the terms guard refuses, not the first alone: a refund kept beside a removed payment hold is no fix. */
@@ -516,7 +545,7 @@ final class LeadAssistantWriter
         // The provider writes the fields in this order: the reading of the buyer comes before the email it leads to.
         $fields = $email
             ? ['decision' => ['type' => 'string', 'enum' => $mode === 'follow_up' ? ['draft', 'wait', 'internal_action', 'stop'] : ['draft', 'wait', 'stop']], 'reason' => $str,
-                'email_language' => $str, 'intent' => $str, 'unanswered' => $reviewNotes, 'next_step' => $str,
+                'email_language' => $str, 'intent' => $str, 'confirmed_points' => $reviewNotes, 'unanswered' => $reviewNotes, 'next_step' => $str,
                 'subject' => $str, 'body' => $str, 'review_notes' => $reviewNotes, 'unsafe_statement' => $str]
             : ['summary' => $str, 'sections' => ['type' => 'array', 'items' => $this->object(['title' => $str, 'body' => $str])], 'review_notes' => $reviewNotes];
         $learn = ! empty($context['learn_from_comment']) && ! $retry;
@@ -563,7 +592,7 @@ PROMPT;
 
         [$tokens, $seconds] = ! $email ? [4000, 65] : (! $retry && EmailSettings::above($effort) ? self::LONGER_ROOM : self::EMAIL_ROOM);
 
-        return $ask($instructions."\n".$task, $email ? EmailDraftBrief::from($payload) : $payload,
+        return $ask($instructions."\n".$task, $email ? EmailDraftBrief::from($payload, mode: $mode) : $payload,
             $this->object($fields), $effort, $tokens, $seconds);
     }
     private function result(array $result, string $mode, bool $email, string $language, string $stage = 'draft'): array

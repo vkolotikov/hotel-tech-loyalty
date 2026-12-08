@@ -3,6 +3,7 @@
 namespace App\Services\Crm;
 
 use Brick\Math\BigDecimal;
+use Brick\Math\Exception\RoundingNecessaryException;
 
 /** Check explicit monetary amounts in an email before exposing it to the composer. */
 final class EmailPriceCheck
@@ -15,6 +16,9 @@ final class EmailPriceCheck
 
     /** Codes that are no word in the languages we read, so people's lower-case "500 eur" still names a currency. */
     private const NEVER_A_WORD = '/^(?:usd|eur|gbp|aud|nzd|chf|sek|nok|dkk|pln|czk|huf|isk|bgn|jpy|cny|krw|thb|inr|sgd|hkd|aed|ils|zar|uah|mxn|brl)$/i';
+
+    /** Product counts only. A period of months or a number of people is not a batch unit price. */
+    private const UNITS = 'units?|pieces?|items?|cards?|badges?|tags?|kits?|boxes|copies|sets?|packs?|pcs|cartes?|pièces?|unités?|exemplaires?|tarjetas?|unidades?|piezas?|cartons?|karten?|stück|einheiten|карт(?:а|ы|у|е)?|штук\pL*|единиц\pL*';
 
     public static function currencyCodes(): array
     {
@@ -70,6 +74,12 @@ final class EmailPriceCheck
         $rates = self::commercialRates($text);
         [$managerAmounts, $managerRates] = self::managerTerms($context['manager_guidance'] ?? [], $currency);
         $currentQuote = ($quote['status'] ?? null) === 'valid';
+        $offer = $context['pricing']['manager_offer'] ?? null;
+        if (!$currentQuote && isset($offer['unit_equivalent']) && in_array($currency.' '.$offer['total'], $claims, true)
+            && preg_match(self::countPattern($offer['quantity']), $text)
+            && self::unitPriceInScope($text, $currency, $offer)) {
+            $managerAmounts[$currency.' '.$offer['unit_equivalent']] = true;
+        }
         // The brand's own price policy (EmailSettings `price_policy`, handed over as pricing.policy): `link_only`
         // keeps every list price out of an email — the price page is linked instead — and leaves the approved
         // quote, a manager's instruction and what we already told this customer; `manager_only` leaves the approved
@@ -189,6 +199,89 @@ final class EmailPriceCheck
         return [$amounts, $rates];
     }
 
+    /**
+     * A manager gave one firm batch total and its quantity in the same clause. The unit equivalent is exact
+     * arithmetic on that offer, never a tier to apply at another quantity. Ambiguity leaves the written terms alone.
+     */
+    public static function managerOffer(string $note, string $currency): ?array
+    {
+        $money = self::amounts($note, $currency, true);
+        if ($currency === '' || count($money) !== 1 || !str_starts_with($money[0], $currency.' ')
+            || preg_match('/\b(?:budget|internal|confidential|tentative|estimate\pL*|old|previous|expired|instead of|(?:do not|don[’\']t|never) (?:quote|offer|mention|share|disclose|state|include|send)|(?:omit|withhold) (?:this |the )?price|without (?:a |the )?price|presupuesto del cliente|ancien prix|früher\pL*|бюджет\pL*)\b/iu', $note)) {
+            return null;
+        }
+        foreach (preg_split('/\R|;|(?<=[.!?])\h+|,(?!\d)\h*/u', $note) ?: [] as $clause) {
+            if (!self::amounts($clause, $currency, true)
+                || !preg_match('/\b(?:total|final (?:price|amount)|quote|offer|prix final|gesamt\pL*|precio final|итого|итоговая цена)\b/iu', $clause)
+                || preg_match('/[?%]|\b(?:if|maybe|perhaps|around|approx\pL*|starting|from|up to|not|per (?:card|unit)|each|deposit|subtotal|discount|si|environ|ab|примерно)\b|\d\h*(?:[-–\/]|to|or|à)\h*\d/iu', $clause)
+                || preg_match_all(self::countPattern(), $clause, $counts) !== 1) {
+                continue;
+            }
+            $quantity = (int) $counts[1][0];
+            $total = substr($money[0], 4);
+            if ($quantity < 2 || !preg_match('/^[1-9]\d{0,9}(?:\.\d{1,4})?$|^0\.\d{1,4}$/D', $total)) {
+                return null;
+            }
+            $offer = ['currency' => $currency, 'quantity' => $quantity, 'total' => $total, 'scope' => trim($clause)];
+            try {
+                $offer['unit_equivalent'] = (string) BigDecimal::of($total)->dividedBy($quantity, 2)->strippedOfTrailingZeros();
+            } catch (RoundingNecessaryException) {
+                // A rounded per-unit amount can misstate the agreed total. Keep only the total.
+            }
+
+            return $offer;
+        }
+
+        return null;
+    }
+
+    /** A wording edit may keep the same authorised batch the original email already quoted. */
+    public static function offerForDraft(array $guidance, string $currency, string $editableBody): ?array
+    {
+        foreach (array_reverse($guidance) as $index => $note) {
+            if ($offer = self::managerOffer($note, $currency)) {
+                if ($index === 0 || (preg_match(self::countPattern($offer['quantity']), $editableBody)
+                    && in_array($currency.' '.$offer['total'], self::amounts($editableBody, $currency, true), true))) {
+                    return $offer;
+                }
+
+                return null;
+            }
+            if ($editableBody === '' || preg_match('/\d|\b(?:price|cost|offer|amount|quantity|instead|withdraw|replace|different|scope|finish|material|change (?:the )?order|prix|tarif|quantité|precio|cantidad|preis|menge|цен\pL*|количеств\pL*)\b/iu', $note)) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static function countPattern(?int $quantity = null): string
+    {
+        $number = $quantity === null ? '[1-9]\d{0,6}' : (string) $quantity;
+
+        return '/(?<![\pL\d.,\/-])('.$number.')\h+(?:[\pL-]+\h+){0,4}(?:'.self::UNITS.')\b/iu';
+    }
+
+    private static function unitPriceInScope(string $text, string $currency, array $offer): bool
+    {
+        $unit = $currency.' '.$offer['unit_equivalent'];
+        $found = false;
+        foreach (preg_split('/\R|(?<=[.!?;])\h+/u', $text) ?: [] as $sentence) {
+            $claims = self::amounts($sentence, $currency);
+            if (!in_array($unit, $claims, true)) {
+                continue;
+            }
+            preg_match_all(self::countPattern(), $sentence, $counts);
+            if (array_diff($counts[1], [(string) $offer['quantity']])
+                || count(array_keys($claims, $unit, true)) !== count(array_keys(self::amounts($sentence, $currency, unitOnly: true), $unit, true))) {
+                return false;
+            }
+            $found = true;
+        }
+
+        return $found;
+    }
+
     /** Passages of documents that hold today. A background document (history, marketing) supports no figure. */
     private static function currentDocuments(array $context): array
     {
@@ -238,7 +331,7 @@ final class EmailPriceCheck
         return $out;
     }
 
-    private static function amounts(string $text, string $currency, bool $asWritten = false): array
+    private static function amounts(string $text, string $currency, bool $asWritten = false, bool $unitOnly = false): array
     {
         // "All 100 printed cards" is a quantity. Keep ALL 100, 100 ALL and "all 100 per card" as currency claims.
         $counted = 'cards|units|items|pieces|copies|profiles|pens|products|orders|seats|guests|rooms|nights|tickets|people|licen[cs]es';
@@ -248,10 +341,19 @@ final class EmailPriceCheck
         $symbols = implode('|', array_map(fn ($s) => preg_quote($s, '~'), array_keys(self::SYMBOLS)));
         $marker = '(?:(?<![\pL])(?:'.str_replace(' ', '|', self::CODES).'|'.implode('|', array_keys($aliases)).')(?![\pL])|'.$symbols.'|[$¥]|\p{Sc})';
         $number = '\d+(?:(?:[.,]\d+)|(?:[ \x{00a0}\x{202f}]\d{3}(?!\d)))*';
-        preg_match_all('~('.$marker.')[\h]*('.$number.')|('.$number.')[\h]*('.$marker.')~iu', $text, $matches, PREG_SET_ORDER);
+        preg_match_all('~('.$marker.')[\h]*('.$number.')|('.$number.')[\h]*('.$marker.')~iu', $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $out = [];
         foreach ($matches as $row) {
-            $symbol = $row[1] ?: $row[4];
+            if ($unitOnly) {
+                [$literal, $offset] = $row[0];
+                $before = substr($text, 0, $offset);
+                $after = substr($text, $offset + strlen($literal));
+                if (!preg_match('/(?:\b(?:unit price|per unit|each|prix unitaire|stückpreis|einzelpreis|precio unitario|цена за единицу))\h*[:=–-]?\h*$/iu', $before)
+                    && !preg_match('/^\h*(?:each\b|apiece\b|(?:(?:per|par|por|pro|за)\h+|\/\h*)(?:'.self::UNITS.')\b|l[’\']unité\b|la unidad\b|je Stück\b)/iu', $after)) {
+                    continue;
+                }
+            }
+            $symbol = $row[1][0] ?: $row[4][0];
             if ($asWritten && preg_match('/^[A-Za-z]{3}$/', $symbol) && $symbol !== strtoupper($symbol) && ! preg_match(self::NEVER_A_WORD, $symbol)) {
                 continue;
             }
@@ -266,7 +368,7 @@ final class EmailPriceCheck
             } elseif ($code === '¥') {
                 $code = in_array($currency, ['CNY', 'JPY'], true) ? $currency : '¥';
             }
-            $value = preg_replace('/\h/u', '', $row[2] ?: $row[3]);
+            $value = preg_replace('/\h/u', '', $row[2][0] !== '' ? $row[2][0] : $row[3][0]);
             if (str_contains($value, ',') && str_contains($value, '.')) {
                 $group = strrpos($value, ',') < strrpos($value, '.') ? ',' : '.';
                 $value = str_replace($group, '', $value);

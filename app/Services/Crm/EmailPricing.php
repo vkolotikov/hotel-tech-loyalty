@@ -226,6 +226,19 @@ final class EmailPricing
             $pricing['listed_currencies'], $pricing['enquiry_site_currency'], $pricing['market_conflict'], $pricing['no_price_for_this_market']);
         // To staff the default is what the lead records: one reason on the screen, two places in the order.
         $settled = ['currency' => $currency, 'currency_basis' => $basis === 'recorded_on_lead_by_default' ? 'recorded_on_lead' : ($basis ?? 'not_established')];
+        // Only a current manager instruction supplies a batch offer; neither CRM values nor customer budgets do.
+        unset($pricing['manager_offer']);
+        $instructions = $input['manager_guidance'] ?? [];
+        if (($quote['status'] ?? null) !== 'valid' && $currency && $instructions
+            && ($offer = EmailPriceCheck::offerForDraft($instructions, $currency, $input['editable_draft']['body'] ?? ''))) {
+            $conversation = $input['conversation'] ?? [];
+            $request = ($conversation['latest_customer_update']['body'] ?? $conversation['reply_target']['body']
+                ?? ($input['lead']['requests'] ?? '').' '.($input['lead']['notes'] ?? '')).' '.($conversation['pasted_correspondence'] ?? '');
+            if (isset($offer['unit_equivalent']) && preg_match('/\b(?:unit (?:price|pricing|cost)|per[- ](?:unit|card) (?:price|pricing|cost)|unit and (?:batch|total)|prix unitaire|precio unitario|stückpreis|einzelpreis|цен[ау] за (?:штуку|единицу))\b/iu', $request)) {
+                $offer['unit_requested'] = true;
+            }
+            $settled['manager_offer'] = $offer;
+        }
         if ($conflict) {
             // For the server's check and the staff note, with the currencies named; for the writer, without them.
             $settled['market_conflict'] = $conflict;

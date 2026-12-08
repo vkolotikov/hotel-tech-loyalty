@@ -577,6 +577,14 @@ the instructions) and `LeadAssistantTest` (the plan fields and their order, the 
 On 1 December the old and the new code were run with the production model on synthetic leads (the handoff of that day
 has the drafts' differences); the writing on real correspondence is for the people who send it to judge.
 
+### First drafts with manager instructions
+
+In Leads, **Add conversation context** accepts an earlier exchange, such as a WhatsApp discussion that the contact’s mailbox history does not contain. Include who said what. The text belongs to this lead and draft and carries into revisions. Staff can edit or clear it. The writer uses it for the buyer’s requirements and prior answers. A manager enters the current offer and directions in the focus or revision field.
+
+A manager’s explicit batch total and quantity travel together in the pricing evidence. The server can divide that total exactly to give the unit equivalent for the quoted batch. A customer budget or a CRM deal value cannot supply it. Where an instructed reply or proposal drops that total, or drops a requested exact unit price, the writer gets one correction pass. Staff see a review note if the omission persists.
+
+A staff-directed knowledge search looks up the questions still relevant to the current message. The writer identifies the confirmed answers before the open questions. Follow-ups receive the buyer’s message, our first answer and the most recent reminder in the same exchange when available. They distinguish a decision left with the buyer from work our team promised to do.
+
 ### The live audit of 1 December: money, the latest message, documents, the search
 
 Seven drafts on four FDS Cards leads were read against their correspondence (owner, 2026-12-01). What each showed,

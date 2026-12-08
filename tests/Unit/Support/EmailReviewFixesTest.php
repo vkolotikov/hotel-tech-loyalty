@@ -17,6 +17,28 @@ final class EmailReviewFixesTest extends TestCase
 {
     private const LISTED = ['brand_knowledge' => ['answers' => [['answer' => "100 cards — GBP 249.00 / EUR 292.00\n250 cards — GBP 549.00 / EUR 640.00"]], 'documents' => []]];
 
+    public function test_the_exact_unit_equivalent_belongs_only_to_its_authorised_batch(): void
+    {
+        $context = ['manager_guidance' => ['Final price: 496eur for 80 badges.']];
+        $context['pricing'] = EmailPricing::settle($context);
+        $this->assertTrue(EmailPriceCheck::supported('80 badges, EUR 496 total (EUR 6.20 each).', $context));
+        $this->assertTrue(EmailPriceCheck::supported('Les 80 badges coûtent 496 € au total, soit 6,20 € par badge.', $context));
+        foreach (['EUR 6.20 each.', 'The 40 badges are EUR 496 (EUR 6.20 each).',
+            '80 badges cost EUR 496. For 30 badges we can offer EUR 6.20 each.',
+            '80 badges cost EUR 496. The maintenance subscription is EUR 6.20 per month.',
+            'For 80 badges: EUR 496 each and EUR 6.20 total.', '80 badges cost EUR 496, EUR 7.20 each.'] as $wrong) {
+            $this->assertFalse(EmailPriceCheck::supported($wrong, $context), $wrong);
+        }
+        foreach (['Their budget is EUR 496 for 80 badges.', 'Final price EUR 496 for 60–80 badges.',
+            'Example: if the total were EUR 496 for 80 badges.', 'Old total: EUR 496 for 80 badges.', 'Final price EUR 496 for 80 badges. Do not share it.',
+            'Final price EUR 496 for 80 badges, plus EUR 5 shipping.'] as $unclear) {
+            $this->assertArrayNotHasKey('manager_offer', EmailPricing::settle(['manager_guidance' => [$unclear]]), $unclear);
+        }
+        $this->assertArrayNotHasKey('unit_equivalent', EmailPriceCheck::managerOffer('Final price EUR 100 for 3 badges.', 'EUR'));
+        $this->assertNull(EmailPriceCheck::offerForDraft([...$context['manager_guidance'], 'Withdraw the offer.'], 'EUR', '80 badges at EUR 496.'));
+        $this->assertNull(EmailPriceCheck::offerForDraft([...$context['manager_guidance'], 'A warmer tone.'], 'EUR', '40 badges at EUR 496.'));
+    }
+
     public function test_an_english_word_before_a_number_is_not_a_currency_when_the_enquirys_is_settled(): void
     {
         // "all 3", "the top 3" and "try 2" were read as lek, pa'anga and lira and settled as the enquiry's currency.

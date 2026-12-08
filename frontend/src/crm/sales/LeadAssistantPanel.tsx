@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -48,7 +48,7 @@ export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onE
         }))} />
       <div id={panel} role="tabpanel" aria-labelledby={`${id}-${mode}`}>
         <QueryState loading={query.isLoading} error={query.data ? null : query.error} rows={3} onRetry={() => void query.refetch()}>
-          {query.data && <AssistantMode key={`${leadId}:${mode}`} data={query.data} leadId={leadId} mode={mode}
+          {query.data && <AssistantMode key={`${leadId}:${recipient ?? ''}:${mode}`} data={query.data} leadId={leadId} mode={mode}
             recipient={recipient} onEmails={onEmails} onUse={onUse} />}
         </QueryState>
       </div>
@@ -65,10 +65,12 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
   const { t, i18n } = useTranslation()
   const cache = useQueryClient()
   const [focus, setFocus] = useState('')
+  const [sourceEdit, setSourceEdit] = useState<string | null>(null)
   const key = assistantKey(leadId)
   const generating = working(data.run)
   const result = data.results[mode]
   const emailMode = mode === 'proposal' || mode === 'reply' || mode === 'follow_up'
+  const sourceMessage = sourceEdit ?? result?.source_message ?? ''
   const held = result?.decision && result.decision !== 'draft'
   const review = data.reviews?.[mode]
   const showSetup = !emailMode || !result || held
@@ -79,12 +81,19 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
     onMutate: () => cache.cancelQueries({ queryKey: key }),
     mutationFn: (action?: DraftAction) => send<Assistant>('post', `crm/leads/${leadId}/assistant`, {
       mode, language: (i18n.resolvedLanguage ?? 'en').split('-')[0], ...(action ?? { focus: focus.trim() }),
+      ...(emailMode && (sourceMessage.trim() || result?.source_message) ? { source_message: sourceMessage.trim() } : {}),
     }),
     onSuccess: next => cache.setQueryData(key, next),
     onError: error => {
       if (failureOf(error).code === 'strategy_changed') void cache.invalidateQueries({ queryKey: key })
     },
   })
+  const sourceField = emailMode && <details className="text-sm text-a-text-2">
+    <summary className="w-fit cursor-pointer font-medium">{t('crm.sales.source_message')}</summary>
+    <textarea aria-label={t('crm.sales.source_message')} className={`${SALES_FIELD} mt-2`} rows={4} maxLength={6000}
+      disabled={generating || generate.isPending} value={sourceMessage} placeholder={t('crm.sales.source_message_hint')}
+      onChange={event => setSourceEdit(event.target.value)} />
+  </details>
   const failure = !generate.isPending && data.run?.mode === mode && data.run.status === 'failed' ? data.run.error : null
   return (
     <div className="space-y-4">
@@ -93,9 +102,10 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
           <p className="text-sm text-a-text-2">{t(`crm.sales.describe.${mode}`)}</p>
           {(!emailMode || !result || held) && <label className="block space-y-1 text-sm font-medium text-a-text">
             <span>{t('crm.sales.focus')}</span>
-            <textarea className={SALES_FIELD} rows={2} maxLength={600} value={focus} onChange={event => setFocus(event.target.value)}
+            <textarea className={SALES_FIELD} rows={2} maxLength={emailMode ? 2000 : 600} value={focus} onChange={event => setFocus(event.target.value)}
               placeholder={t(`crm.sales.examples.${mode}`)} />
           </label>}
+          {sourceField}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link to={businessLink('profile', data.brand.id)} className="inline-flex items-center gap-1.5 text-sm font-medium text-a-accent-text hover:underline">
               <ArrowUpRight size={15} aria-hidden />{t('crm.sales.profile.title')}
@@ -118,7 +128,7 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
             {held ? <p role="status" className={OUTPUT_TEXT}>{result.reason}</p> : emailMode
               ? <DraftEditor key={result.id} initial={review?.source_id === result.id ? review : { subject: result.subject ?? '', body: result.body ?? '' }}
                 recipient={recipient} onUse={onUse} leadId={leadId} mode={mode} resultId={result.id} data={data}
-                busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
+                sourceField={sourceField} busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
               : <Insight result={result} />}
           </Card>
           {emailMode && !held && result.coverage.style_fields === 0 && <Notice tone="info">
@@ -288,9 +298,9 @@ function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage
   )
 }
 
-function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, busy, onGenerate }: {
+function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, busy, sourceField, onGenerate }: {
   initial: Email; recipient?: string | null; onUse: Actions['onUse']; leadId: number; resultId: string; mode: Mode; data: Assistant
-  busy: boolean; onGenerate: (action: DraftAction) => void
+  busy: boolean; sourceField: ReactNode; onGenerate: (action: DraftAction) => void
 }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -348,9 +358,10 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
       <div className="space-y-2 rounded-xl border border-a-border p-3">
         <label className="block space-y-1 text-sm font-medium text-a-text">
           <span>{t('inquiryDetail.proposal.comment')}</span>
-          <textarea className={SALES_FIELD} rows={2} maxLength={600} value={comment} disabled={busy}
+          <textarea className={SALES_FIELD} rows={2} maxLength={2000} value={comment} disabled={busy}
             placeholder={t('inquiryDetail.proposal.comment_hint')} onChange={event => setComment(event.target.value)} />
         </label>
+        {sourceField}
         {data.can_review && <label className="flex cursor-pointer items-center gap-2 text-sm text-a-text">
           <input type="checkbox" className="h-4 w-4 rounded border-a-border accent-a-accent" checked={learn} disabled={busy} onChange={event => chooseLearn(event.target.checked)} />
           <span>{t('crm.sales.lessons.remember')}</span>

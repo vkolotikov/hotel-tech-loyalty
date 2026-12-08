@@ -40,15 +40,14 @@ final class EmailQuestionPlan
      *                              looked up first; what a topic is (a sample, a reseller's price) is still read by
      *                              the patterns below, from the customer's words and the phrase alike.
      */
-    public static function searches(string $request, string $background = '', array $phrases = []): array
+    public static function searches(string $request, string $background = '', array $phrases = [], bool $plannedOnly = false): array
     {
         $partner = self::partner($request.' '.$background.' '.implode(' ', $phrases));
         $questions = [];
         $lines = preg_split('/\R+|;\h*|(?<=[?!？。!])\h*|(?<=\.)\h+/u', mb_substr($request, 0, 12000), -1, PREG_SPLIT_NO_EMPTY);
-        $lines = [...$phrases, ...$lines];
-        if ($background !== '') {
-            $lines[] = mb_substr($background, 0, 600);
-        }
+        // A successful plan for a staff-directed email already selected its topics. Turning every sentence of
+        // the entire thread into another search here undid that choice. Without a plan the local search stands.
+        $lines = $plannedOnly && $phrases ? $phrases : [...$phrases, ...$lines, mb_substr($background, 0, 600)];
         foreach (array_unique(array_map('trim', $lines)) as $line) {
             if (mb_strlen($line) < 4) {
                 continue;

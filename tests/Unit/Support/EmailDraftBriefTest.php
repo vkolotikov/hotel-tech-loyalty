@@ -13,6 +13,25 @@ final class EmailDraftBriefTest extends TestCase
 {
     private const NOW = '2026-12-01T12:00:00Z';
 
+    public function test_a_reminder_sees_the_answer_and_last_nudge_in_its_own_thread(): void
+    {
+        $messages = [
+            ['direction' => 'from_customer', 'sent_at' => '2026-11-18', 'subject' => 'Badges', 'body' => 'A soft finish, please.'],
+            ['direction' => 'to_customer', 'sent_at' => '2026-11-19', 'subject' => 'Re: Badges', 'body' => 'The satin proof is ready. Could you approve the finish?'],
+            ['direction' => 'to_customer', 'sent_at' => '2026-11-20', 'subject' => 'Unrelated order', 'body' => 'We will send an invoice.'],
+            ['direction' => 'to_customer', 'sent_at' => '2026-11-25', 'subject' => 'Re: Badges', 'body' => 'Have you seen the proof?'],
+        ];
+        $input = ['conversation' => ['recent_matched_emails' => $messages]];
+        $time = strtotime(self::NOW);
+        $brief = EmailDraftBrief::from($input, $time, 'follow_up');
+        $this->assertSame($messages[0]['body'], $brief['conversation']['follow_up_exchange']['customer_said']['body']);
+        $this->assertSame($messages[1]['body'], $brief['conversation']['follow_up_exchange']['our_first_answer']['body']);
+        $this->assertSame($messages[3]['body'], $brief['conversation']['follow_up_exchange']['our_last_message']['body']);
+        $this->assertArrayNotHasKey('follow_up_exchange', EmailDraftBrief::from($input, $time, 'reply')['conversation']);
+        $input['conversation']['verified_latest'][] = ['at' => '2026-11-28', 'direction' => 'outbound'];
+        $this->assertArrayNotHasKey('follow_up_exchange', EmailDraftBrief::from($input, $time, 'follow_up')['conversation']);
+    }
+
     public function test_every_channel_becomes_one_conversation_in_time_order_with_its_side_named(): void
     {
         $timeline = EmailDraftBrief::timeline([

@@ -1,6 +1,8 @@
 {
   "title": "KI-Assistent",
   "open_brief": "Kurzbriefing öffnen",
+  "source_message": "Gesprächsverlauf ergänzen",
+  "source_message_hint": "Fügen Sie den relevanten Austausch mit Absendern ein, etwa eine frühere WhatsApp-Nachricht des Kunden mit der Stückzahl.",
   "focus": "Schwerpunkt (optional)",
   "generate": "Erstellen",
   "regenerate": "Erneut erstellen",

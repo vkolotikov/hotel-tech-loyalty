@@ -74,6 +74,13 @@ describe('response email sources', () => {
     for (const word of ['crm.sales.email.unanswered_hint', 'crm.sales.email.no_style']) expect(held).not.toContain(word)
   })
 
+  it('keeps pasted correspondence editable alongside the instructions on a saved draft', () => {
+    const html = render(original, 'draft', { source_message: 'Buyer on WhatsApp: about 40 badges each month.' })
+    expect(html).toContain('crm.sales.source_message')
+    expect(html).toContain('about 40 badges each month.')
+    expect(html).toMatch(/maxLength="6000"/i)
+  })
+
   it('lets a manager have a comment remembered, and shows what a draft taught with a way back', () => {
     const learned = { id: 7, text: 'Lead with the price and the production time.' }
     // Teaching the writer is a manager's: staff are not offered the choice.

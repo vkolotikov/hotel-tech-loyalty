@@ -1,6 +1,8 @@
 {
   "title": "Asistente de IA",
   "open_brief": "Abrir resumen",
+  "source_message": "Añadir contexto de la conversación",
+  "source_message_hint": "Pega el intercambio e indica quién dijo qué. Por ejemplo, un WhatsApp anterior con la cantidad que necesita el cliente.",
   "focus": "Enfoque (opcional)",
   "generate": "Generar",
   "regenerate": "Volver a generar",

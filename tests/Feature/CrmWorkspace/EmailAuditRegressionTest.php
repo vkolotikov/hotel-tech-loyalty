@@ -655,6 +655,52 @@ class EmailAuditRegressionTest extends TestCase
         $this->assertStringContainsString('EUR 1,900', $seen['pricing']['quoted_by_us'][0]['said']);
     }
 
+    public function test_a_proposal_recovers_an_omitted_batch_offer_and_keeps_the_customers_words_separate(): void
+    {
+        $lead = $this->lead(['notes' => 'Please quote individually printed badges, with unit and batch pricing.']);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $source = 'Customer: We expect 20–40 badges a month. Our budget was EUR 180.';
+        $instruction = 'Final price: 496eur for 80 badges. Shipping is included. Ask for the event date.';
+        $good = 'The 80 badges are EUR 496 in total (EUR 6.20 each), including shipping. What is the event date?';
+        $seen = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$seen, $good) {
+            $seen[] = json_decode($request['input'], true);
+
+            return Http::response($this->provider(['subject' => 'Printed badges', 'body' => count($seen) === 1
+                ? 'I will confirm the unit price and the total for your badges.' : $good, 'review_notes' => [], 'email_language' => 'en']));
+        }]);
+
+        $this->asManager()->postJson($path, ['mode' => 'proposal', 'language' => 'en', 'focus' => $instruction,
+            'source_message' => $source])->assertAccepted();
+        $this->runLatest();
+        $draft = $this->getJson($path)->assertOk()->assertJsonPath('results.proposal.body', $good)->json('results.proposal');
+        $this->assertCount(2, $seen);
+        $this->assertSame([$instruction], $seen[0]['manager_guidance']);
+        $this->assertSame($source, $seen[0]['conversation']['pasted_correspondence']);
+        $this->assertSame('6.2', $seen[0]['pricing']['manager_offer']['unit_equivalent']);
+        $this->assertStringContainsString('final offer', implode(' ', $seen[1]['corrections']));
+        $this->assertFalse(EmailPriceCheck::supported('The price is EUR 180.', $seen[0]));
+
+        $this->postJson($path, ['mode' => 'proposal', 'language' => 'en', 'focus' => 'Make the greeting warmer.',
+            'revise' => ['source_id' => $draft['id'], 'revision' => 0, 'subject' => $draft['subject'], 'body' => $draft['body']]])->assertAccepted();
+        $this->runLatest();
+        $this->assertSame($source, $seen[2]['conversation']['pasted_correspondence']);
+        $this->getJson($path)->assertJsonPath('results.proposal.body', $good);
+        $this->assertCount(3, $seen);
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_staff_directed_search_keeps_only_the_requested_topics_with_a_local_fallback(): void
+    {
+        $request = 'Our customer is a reseller. Can we quote the badges including delivery?';
+        $context = 'Older discussion of logo and packaging options.';
+        $plan = EmailQuestionPlan::searches($request, $context, ['Badge dimensions'], plannedOnly: true);
+        $this->assertSame(['Badge dimensions'], array_column($plan['questions'], 'need'));
+        $this->assertTrue($plan['partner_purchase']);
+        $fallback = EmailQuestionPlan::searches($request, $context);
+        $this->assertContains($context, array_column($fallback['questions'], 'need'));
+    }
+
     private function answer(string $question, string $answer): void
     {
         DB::table('knowledge_items')->insert(['organization_id' => $this->org->id, 'brand_id' => $this->brandId,

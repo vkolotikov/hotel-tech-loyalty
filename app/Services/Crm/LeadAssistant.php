@@ -117,10 +117,13 @@ final class LeadAssistant
                     'prior_guidance' => $original['manager_guidance'] ?? [],
                     'quote_stamp' => $original['quote_stamp'] ?? LeadEmailEvidence::quoteStamp(null, (int) $brand->organization_id)];
             }
+            $source = array_key_exists('source_message', $input) ? $input['source_message'] : ($original['source_message'] ?? '');
             $id = (string) Str::uuid();
             $state->fill(['run' => [
                 'id' => $id, 'status' => 'queued', 'mode' => $input['mode'], 'language' => $input['language'],
                 'focus' => $input['focus'] ?? '', 'requested_by' => $userId, 'started_at' => now()->toISOString(), ...$revision,
+                ...(in_array($input['mode'], self::EMAIL_MODES, true) && filled($source)
+                    ? ['source_message' => AssistantEmailText::redact(trim($source)), 'source_contact_id' => $current->guest_id] : []),
                 // The comment is also to be remembered for later emails (EmailLessons); the writer checks who asked.
                 ...(! empty($input['learn']) && in_array($input['mode'], self::EMAIL_MODES, true) && trim($input['focus'] ?? '') !== '' ? ['learn' => true] : []),
             ]])->save();

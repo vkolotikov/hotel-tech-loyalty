@@ -7,6 +7,7 @@ return [
     'check_price' => 'Confirm the applicable price and currency before quoting a figure.',
     'check_specification' => 'Confirm the outstanding specification or timing before making a commitment.',
     'check_terms' => 'A sentence about payment or agreed terms was removed: nobody authorised it. Add an instruction in the comment if it should be said.',
+    'check_missing_offer' => 'Check that the draft gives the approved :total for :quantity units and any requested unit price.',
     'check_project_price' => 'A price was already given for this enquiry, and this draft states a different figure. Check which applies.',
     'check_open_points' => 'This draft is long and names many open points. Keep the two or three that decide the order; the rest can go with the proof or the quotation.',
     // The brand set how many open points an email names (EmailSettings `open_points_named`): one or two.

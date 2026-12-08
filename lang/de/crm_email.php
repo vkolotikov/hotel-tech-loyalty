@@ -7,6 +7,7 @@ return [
     'check_price' => 'Preis und Währung vor der Preisangabe bestätigen.',
     'check_specification' => 'Offene Spezifikationen oder Termine vor einer Zusage bestätigen.',
     'check_terms' => 'Ein Satz zu Zahlung oder vereinbarten Bedingungen wurde entfernt: Niemand hat ihn freigegeben. Ergänzen Sie eine Anweisung im Kommentar, wenn er gesagt werden soll.',
+    'check_missing_offer' => 'Prüfen Sie die bestätigte Gesamtsumme von :total für :quantity Stück und einen angefragten Stückpreis im Entwurf.',
     'check_project_price' => 'Für diese Anfrage wurde bereits ein Preis genannt, und dieser Entwurf nennt einen anderen Betrag. Prüfen Sie, welcher gilt.',
     'check_open_points' => 'Dieser Entwurf ist lang und nennt viele offene Punkte. Behalten Sie die zwei oder drei, die über den Auftrag entscheiden; der Rest kann mit dem Korrekturabzug oder dem Angebot folgen.',
     'check_other_quote' => 'Eine andere Nachricht von uns an diesen Kunden nennt einen Betrag in einer anderen Währung (:figure). Prüfen Sie, welcher gilt, bevor dieser Preis hinausgeht.',

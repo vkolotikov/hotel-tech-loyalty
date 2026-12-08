@@ -1153,7 +1153,7 @@ class LeadAssistantTest extends TestCase
         foreach ($captured as $request) {
             // The provider fills the fields in schema order: the reading of the buyer comes before the email.
             $fields = array_keys($request['text']['format']['schema']['properties']);
-            $this->assertSame(['decision', 'reason', 'email_language', 'intent', 'unanswered', 'next_step', 'subject', 'body', 'review_notes', 'unsafe_statement'], $fields);
+            $this->assertSame(['decision', 'reason', 'email_language', 'intent', 'confirmed_points', 'unanswered', 'next_step', 'subject', 'body', 'review_notes', 'unsafe_statement'], $fields);
             $this->assertSame($fields, $request['text']['format']['schema']['required']);
             $this->assertStringContainsString('Plan before you write.', $request['instructions']);
             $input = json_decode($request['input'], true);

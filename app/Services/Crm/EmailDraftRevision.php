@@ -13,7 +13,8 @@ final class EmailDraftRevision
     public static function rules(bool $queued): array
     {
         return [
-            'focus' => 'required_with:revise|nullable|string|max:600',
+            'focus' => 'required_with:revise|nullable|string|max:'.($queued ? 2000 : 600),
+            ...($queued ? ['source_message' => 'sometimes|nullable|string|max:6000'] : []),
             'revise' => 'sometimes|required|array:source_id,subject,body'.($queued ? ',revision' : ''),
             ...($queued ? ['revise.revision' => 'required_with:revise|integer|min:0'] : []),
             'revise.source_id' => 'required_with:revise|string|'.($queued ? 'uuid' : 'min:64|max:32768'),

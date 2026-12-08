@@ -1,6 +1,8 @@
 {
   "title": "AI assistant",
   "open_brief": "Open brief",
+  "source_message": "Add conversation context",
+  "source_message_hint": "Paste the relevant exchange, including who said what. For example, an earlier WhatsApp message with the customer’s quantity.",
   "focus": "Focus (optional)",
   "generate": "Generate",
   "regenerate": "Generate again",

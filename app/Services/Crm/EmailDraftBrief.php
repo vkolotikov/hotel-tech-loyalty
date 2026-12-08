@@ -38,7 +38,7 @@ final class EmailDraftBrief
     private const DROPPED = ['recent_matched_emails', 'recent_activities', 'recent_chat_messages', 'recent_whatsapp_messages',
         'inbound_email_subject', 'verified_latest', 'email_capture_state', 'whatsapp_capture_state'];
 
-    public static function from(array $input, ?int $now = null): array
+    public static function from(array $input, ?int $now = null, string $mode = ''): array
     {
         $now ??= now()->getTimestamp();
         $conversation = $input['conversation'] ?? [];
@@ -90,7 +90,7 @@ final class EmailDraftBrief
             'project_evidence' => $evidence,
             // The writer is told what was settled and why, never the candidates that lost: the organisation's own
             // currency named anywhere in what it reads is how a UK enquiry came to be quoted in it.
-            'pricing' => Arr::only($input['pricing'] ?? [], ['currency', 'currency_basis', 'no_price_for_this_market', 'record_differs', 'quoted_by_us', 'crm_record_not_a_quotation']),
+            'pricing' => Arr::only($input['pricing'] ?? [], ['currency', 'currency_basis', 'no_price_for_this_market', 'record_differs', 'manager_offer', 'quoted_by_us', 'crm_record_not_a_quotation']),
             'lead' => $lead,
             'contact' => self::present($input['contact'] ?? []),
             'customer_account' => self::present($input['customer_account'] ?? []),
@@ -110,6 +110,10 @@ final class EmailDraftBrief
                 'reply_target' => $target,
             ],
         ];
+        if ($mode === 'follow_up' && isset($brief['conversation']['state']['follow_up'])
+            && ($exchange = self::followUpExchange($timeline, $conversation['verified_latest'] ?? []))) {
+            $brief['conversation']['follow_up_exchange'] = $exchange;
+        }
         if (self::unseenAttachment($timeline, $target)) {
             $brief['conversation']['state']['unseen_attachment'] = true;
         }
@@ -155,6 +159,41 @@ final class EmailDraftBrief
         }
 
         return $said;
+    }
+
+    /** The exchange a reminder continues. Keep our actual offer when our latest message was already a short nudge. */
+    private static function followUpExchange(array $timeline, array $verified): array
+    {
+        $messages = array_filter($timeline, fn ($row) => in_array($row['from'], ['us', 'customer'], true)
+            && empty($row['automatic_reply']) && !empty($row['body']));
+        $last = end($messages);
+        if (!$last || $last['from'] !== 'us' || empty($last['at'])) {
+            return [];
+        }
+        // The sync can see a newer message whose body was not read. An older one cannot stand in for it.
+        foreach ($verified as $row) {
+            if (strtotime((string) ($row['at'] ?? '')) > strtotime($last['at'])) {
+                return [];
+            }
+        }
+        $email = in_array($last['channel'], ['email', 'crm_email'], true);
+        $subject = $email ? CrmMail::conversationSubject($last) : '';
+        $buyer = $answer = null;
+        foreach ($messages as $row) {
+            if ($email ? (!in_array($row['channel'], ['email', 'crm_email'], true) || $subject === '' || CrmMail::conversationSubject($row) !== $subject)
+                : $row['channel'] !== $last['channel']) {
+                continue;
+            }
+            if ($row['from'] === 'customer') {
+                $buyer = $row;
+                $answer = null;
+            } elseif ($answer === null) {
+                $answer = $row;
+            }
+        }
+        $exchange = array_filter(['customer_said' => $buyer, 'our_first_answer' => $answer !== $last ? $answer : null, 'our_last_message' => $last]);
+
+        return array_map(fn ($row) => Arr::only($row, ['at', 'channel', 'subject']) + ['body' => mb_substr($row['body'], 0, 1800)], $exchange);
     }
 
     /** Every captured message of every channel as one conversation, oldest first. */

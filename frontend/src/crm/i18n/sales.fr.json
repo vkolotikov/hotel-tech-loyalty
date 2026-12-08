@@ -1,6 +1,8 @@
 {
   "title": "Assistant IA",
   "open_brief": "Ouvrir le brief",
+  "source_message": "Ajouter un échange avec le client",
+  "source_message_hint": "Collez l’échange en précisant qui parle, par exemple un ancien message WhatsApp indiquant la quantité souhaitée.",
   "focus": "Point à privilégier (facultatif)",
   "generate": "Générer",
   "regenerate": "Générer à nouveau",

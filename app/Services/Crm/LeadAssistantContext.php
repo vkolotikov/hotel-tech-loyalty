@@ -107,15 +107,15 @@ final class LeadAssistantContext
         // The market this enquiry belongs to decides which answers it may be handed (KnowledgeItem::usableFor):
         // an answer kept for other markets is not read, searched or counted for it.
         $market = EmailPricing::market($lead, $guest);
-        $phrases = $answering ? $this->planner->phrases($org, $brand, $user, trim($focus."\n".($target['subject'] ?? '')."\n".$requestText),
-            $recorded, $feature, $continues, $market) : [];
+        $phrases = $answering ? $this->planner->phrases($org, $brand, $user, trim(($target['subject'] ?? '')."\n".$requestText),
+            $recorded, $feature, $continues, $market, trim($focus)) : [];
         // With the topics named, each is looked up on its own and weighed by how rare its words are in this
         // library: one pooled search matched "cards" and "price" in every answer and crowded an ordinary card
         // enquiry with reseller, membership and digital-profile answers (audit 2026-12-01).
         $needsPlan = $answering && ($phrases || EmailQuestionPlan::needed($requestText.' '.$focus));
         $knowledge = $needsPlan
             ? $this->knowledge->forSalesQuestions($brand, EmailQuestionPlan::searches($focus."\n".$requestText,
-                trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases), $market)
+                trim(implode("\n", [$target['subject'] ?? '', ...$background, $lead->special_requests, $recorded])), $phrases, plannedOnly: $phrases !== [] && trim($focus) !== ''), $market)
             : $this->knowledge->forSales(implode("\n", [...$phrases, $topic]), $brand, $market);
         if ($draft) {
             // The price lists of the product this enquiry names, whatever the newest message asks: what the form

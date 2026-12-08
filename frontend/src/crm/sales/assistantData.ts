@@ -50,6 +50,7 @@ export type Coverage = {
 
 export type Result = {
   id: string
+  source_message?: string
   generated_at: string
   coverage: Coverage
   knowledge_trace?: {
