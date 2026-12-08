@@ -583,7 +583,7 @@ In Leads, **Add conversation context** accepts an earlier exchange, such as a Wh
 
 A manager’s explicit batch total and quantity travel together in the pricing evidence. The server can divide that total exactly to give the unit equivalent for the quoted batch. A customer budget or a CRM deal value cannot supply it. Where an instructed reply or proposal drops that total, or drops a requested exact unit price, the writer gets one correction pass. Staff see a review note if the omission persists.
 
-A staff-directed knowledge search looks up the questions still relevant to the current message. The writer identifies the confirmed answers before the open questions. Follow-ups receive the buyer’s message, our first answer and the most recent reminder in the same exchange when available. They distinguish a decision left with the buyer from work our team promised to do.
+A staff-directed knowledge search looks up the questions still relevant to the current message. The writer identifies the confirmed answers before the open questions. Follow-ups receive the buyer’s message, our first answer and the most recent reminder in the same exchange when available. They distinguish a decision left with the buyer from work our team promised to do. A plain-subject automated receipt leaves the last human message and follow-up clock intact.
 
 ### The live audit of 1 December: money, the latest message, documents, the search
 

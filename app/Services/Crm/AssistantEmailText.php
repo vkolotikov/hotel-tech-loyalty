@@ -9,6 +9,21 @@ final class AssistantEmailText
 {
     private const QUOTE_HEADER = '/^(?:[-_]{2,} *(?:original message|forwarded message|message d.origine|ursprüngliche nachricht) *[-_]*|begin forwarded message:|(?:On|Am|Le|El) [^\n]{3,300}(?:\n{1,2}[^\n]{1,200})? (?:wrote|schrieb(?: [^:\n]+)?|a écrit|escribió) *:|(?:From|Von|De|От) *:[^\n]*\n+(?:Sent|Date|To|Gesendet|An|Envoyé|À|Para|Enviado|Отправлено|Кому) *:[^\n]*)/imu';
 
+    /** A delivery acknowledgement with an ordinary subject. Never classify a quoted receipt or an order update by its footer. */
+    public static function automaticReceipt(string $body): bool
+    {
+        $body = preg_split(self::QUOTE_HEADER, str_replace("\r\n", "\n", $body), 2)[0];
+        $body = preg_replace('/^>.*$/mu', '', $body);
+        if (!preg_match('/^\h*(?:this is an? (?:automatic|automated) (?:acknowledg[e]?ment|receipt|reply|response)|ceci est un accusé de réception automatique|dies ist eine automatische (?:empfangsbestätigung|eingangsbestätigung)|este es un acuse de recibo automático)[.!]?\h*$/imu', $body)) {
+            return false;
+        }
+        if (preg_match('/[?？]|\b(?:please (?:send|confirm|provide|approve)|payment|invoice|dispatched|approved|commande|facture|freigegeben|rechnung|pedido|factura)\b/iu', $body)) {
+            return false;
+        }
+
+        return preg_match('/\b(?:we(?:[’\']ve| have)? received your (?:e-?mail|enquiry|inquiry|message)|your (?:e-?mail|message) has been received|nous avons (?:bien )?reçu votre (?:message|courriel)|wir haben ihre (?:nachricht|e-mail) erhalten|hemos recibido (?:su|tu) (?:mensaje|correo))\b/iu', $body) === 1;
+    }
+
     public static function messages(array $messages, bool $keepCustomerSignatures = false): array
     {
         $quoted = [];

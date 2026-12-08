@@ -739,7 +739,8 @@ class LeadAssistantTest extends TestCase
     }
 
     /** The final check's third holdout: their mail program's notice was the message to answer, and they "waited" for us. */
-    public function test_an_out_of_office_notice_is_not_the_customers_message_and_leaves_the_dates_alone(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('automaticMail')]
+    public function test_an_automatic_notice_is_not_the_customers_message_and_leaves_the_dates_alone(string $noticeSubject, string $noticeBody): void
     {
         $brand = $this->brand(23);
         $lead = $this->lead(['brand_id' => $brand, 'source' => 'Email']);
@@ -749,16 +750,16 @@ class LeadAssistantTest extends TestCase
         $quoted = now()->subDays(5);
         $headers = [
             // Their mail program answered our quotation a minute after it arrived; nobody has written since.
-            ['id' => $ids[0], 'participants' => ['from' => [$email], 'to' => ['desk@example.test']], 'subject' => 'Automatic reply: Re: metal cards',
+            ['id' => $ids[0], 'participants' => ['from' => [$email], 'to' => ['desk@example.test']], 'subject' => $noticeSubject,
                 'sent_at' => $quoted->copy()->addMinute()->toISOString()],
             ['id' => $ids[1], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Re: metal cards', 'sent_at' => $quoted->toISOString()],
             ['id' => $ids[2], 'participants' => ['from' => [$email]], 'subject' => 'metal cards', 'sent_at' => $quoted->copy()->subDay()->toISOString()],
         ];
-        $bodies = [$ids[0] => 'I am out of the office until 8 January.', $ids[1] => '100 cards are EUR 292.', $ids[2] => 'What would 100 metal cards cost?'];
+        $bodies = [$ids[0] => $noticeBody, $ids[1] => '100 cards are EUR 292.', $ids[2] => 'What would 100 metal cards cost?'];
         // The sync has the notice as a thread of its own whose last word is theirs, and as the newest message of all.
         $head = fn (int $i, string $key, string $direction) => ['subject_key' => hash('sha256', $key), 'message_id' => $ids[$i], 'direction' => $direction, 'at' => $headers[$i]['sent_at']];
         DB::table('crm_correspondence_syncs')->insert(['organization_id' => $this->org->id, 'brand_id' => $brand, 'guest_id' => $guest, 'due_at' => now()->addHour(),
-            'email' => json_encode(['identity' => hash('sha256', strtolower($email)), 'threads' => [$head(0, 'automatic reply: re: metal cards', 'inbound'),
+            'email' => json_encode(['identity' => hash('sha256', strtolower($email)), 'threads' => [$head(0, mb_strtolower($noticeSubject), 'inbound'),
                 $head(1, 'metal cards', 'outbound')]])]);
         $handed = [];
         config(['crm_mail.token' => str_repeat('x', 40)]);
@@ -781,7 +782,7 @@ class LeadAssistantTest extends TestCase
         $state = $handed[0]['state'];
         $this->assertSame(['customer', ['number' => 1, 'due' => true]], [$state['next_message_owed_by'], $state['follow_up']]);
         $this->assertArrayNotHasKey('customer_waiting_days', $state);
-        $notice = collect($handed[0]['timeline'])->firstWhere('body', 'I am out of the office until 8 January.');
+        $notice = collect($handed[0]['timeline'])->firstWhere('body', $noticeBody);
         $this->assertSame(['unknown', true], [$notice['from'], $notice['automatic_reply']]);
         $this->assertArrayNotHasKey('awaiting_our_reply', $notice);
 
@@ -789,8 +790,8 @@ class LeadAssistantTest extends TestCase
         // message to answer, with our answer in its thread.
         $rows = collect(app(\App\Services\Integrations\CrmMail::class)->assistantHistory(\App\Models\Guest::withoutGlobalScopes()->findOrFail($guest),
             app(\App\Services\Crm\MailConnections::class)->active((int) $this->org->id, $brand))['messages'])->keyBy('subject');
-        $this->assertSame(['Automatic reply: Re: metal cards' => 'other', 'Re: metal cards' => 'to_customer', 'metal cards' => 'from_customer'], $rows->pluck('direction', 'subject')->all());
-        $this->assertSame(['Automatic reply: Re: metal cards'], $rows->where('automatic', true)->keys()->all());
+        $this->assertSame([$noticeSubject => 'other', 'Re: metal cards' => 'to_customer', 'metal cards' => 'from_customer'], $rows->pluck('direction', 'subject')->all());
+        $this->assertSame([$noticeSubject], $rows->where('automatic', true)->keys()->all());
         $this->assertSame(['metal cards'], $rows->where('to_answer', true)->keys()->all());
         $this->assertSame(['Re: metal cards' => 'awaiting_customer'], $rows->pluck('reply_status', 'subject')->filter()->all());
 
@@ -799,6 +800,14 @@ class LeadAssistantTest extends TestCase
         $this->runLatest();
         $this->getJson($path)->assertOk()->assertJsonPath('results.reply.coverage.reply_to.subject', 'metal cards');
         $this->assertSame(['metal cards', 'already_answered'], [$handed[1]['reply_target']['subject'], $handed[1]['state']['reply_is']]);
+    }
+
+    public static function automaticMail(): array
+    {
+        return [
+            'out of office' => ['Automatic reply: Re: metal cards', 'I am out of the office until 8 January.'],
+            'plain-subject receipt' => ['Your enquiry reached our desk', "We have received your message and will reply shortly.\n\nThis is an automated acknowledgement."],
+        ];
     }
 
     /** The final check's round six: a reply nobody answered twenty months ago was the message to answer beside a new order. */

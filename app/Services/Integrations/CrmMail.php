@@ -6,6 +6,7 @@ use App\Models\CrmMailConnection;
 use App\Models\Guest;
 use App\Models\User;
 use App\Services\Appointments\VenueClock;
+use App\Services\Crm\AssistantEmailText;
 use App\Services\Crm\CrmBrands;
 use App\Services\Crm\CustomerCorrespondence;
 use App\Services\Crm\LeadReplyBadges;
@@ -207,8 +208,6 @@ class CrmMail
         $inbound = $rows->where('direction', 'from_customer');
         $theirs = fn ($row) => $row['direction'] === 'from_customer';
         $reply = CustomerCorrespondence::toAnswer($rows->all(), $theirs);
-        // Their messages that a new email of ours answered: the sync still marks each as waiting in its old thread.
-        $elsewhere = array_flip(array_column(CustomerCorrespondence::answeredElsewhere($rows->all(), $theirs), 'id'));
         $thread = $reply ? self::conversationSubject($reply) : '';
         $sameThread = $thread !== '' ? $rows->filter(fn ($row) => self::conversationSubject($row) === $thread) : collect();
         // Fetch the target first even if it is buried under outgoing mail, then what we wrote in its thread: our
@@ -219,6 +218,7 @@ class CrmMail
         $selected = collect($reply ? [$reply] : [])->concat($ours->take(self::THREAD_OURS))->concat($rows->take(4))->concat($sameThread->take(3))
             ->concat($sameThread->take(-1))->concat($inbound->take(4))->concat($rows)->unique('id')->take(self::BODY_LIMIT);
         $messages = [];
+        $receipts = [];
         $missing = false;
         $driver = $connection ? $this->connections->driver($connection->driver) : null;
         foreach ($selected->chunk(4) as $batch) {
@@ -238,19 +238,14 @@ class CrmMail
                 $from = $this->addresses($row['participants']['from'] ?? []);
                 // The files that came with it, as the service names them with the message's content or in the list.
                 $files = self::files(is_array($content['attachments'] ?? null) ? $content['attachments'] : ($row['attachments'] ?? null));
+                if (!$files && is_string($body) && AssistantEmailText::automaticReceipt($body)) {
+                    $receipts[$row['id']] = true;
+                }
+                $automatic = isset($receipts[$row['id']]) || self::automatic($row);
                 $messages[$row['id']] = [
-                    'direction' => $row['direction'],
+                    'direction' => $automatic ? 'other' : $row['direction'],
                     'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $this->addressedTo($row, $email),
-                    // Whether the message belongs to the thread being answered (EmailPricing: what we quoted there comes first).
-                    ...($thread !== '' ? ['same_thread' => self::conversationSubject($row) === $thread] : []),
-                    // The message to answer, chosen from every message listed. What is asked again of the few
-                    // read below (CustomerCorrespondence::toAnswer) takes it from here: an answer whose body was
-                    // not read would leave its question looking unanswered.
-                    ...($reply && $row['id'] === $reply['id'] ? ['to_answer' => true] : []),
-                    // An out-of-office notice: marked, so that the writer reads it as one, and without the sync's
-                    // mark, which has its thread waiting for our reply.
-                    ...($automatic = self::automatic($row)) ? ['automatic' => true] : [],
-                    ...isset($row['reply_status']) && ! $automatic && ! isset($elsewhere[$row['id']]) ? ['reply_status' => $row['reply_status']] : [],
+                    ...($automatic ? ['automatic' => true] : []),
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),
                     'sent_at' => $row['sent_at'] ?? null,
                     'body' => is_string($body) ? mb_substr(trim($body), 0, 6000) : '',
@@ -259,9 +254,29 @@ class CrmMail
             }
         }
 
+        // Some receipts reuse the customer's subject. Their body identifies them only after the headers selected
+        // what to read. Re-select against the full list so the prior human exchange keeps its own quoted amounts.
+        if ($receipts) {
+            $rows = $rows->map(fn ($row) => isset($receipts[$row['id']]) ? [...$row, 'direction' => 'other'] : $row);
+            $reply = CustomerCorrespondence::toAnswer($rows->all(), $theirs);
+            $thread = $reply ? self::conversationSubject($reply) : '';
+        }
+        $elsewhere = array_flip(array_column(CustomerCorrespondence::answeredElsewhere($rows->all(), $theirs), 'id'));
+        $ordered = [];
+        foreach ($rows as $row) {
+            $message = $messages[$row['id']] ?? null;
+            if ($message !== null) {
+                $ordered[] = [...$message,
+                    ...($thread !== '' ? ['same_thread' => self::conversationSubject($row) === $thread] : []),
+                    ...($reply && $row['id'] === $reply['id'] ? ['to_answer' => true] : []),
+                    ...(isset($row['reply_status']) && empty($message['automatic']) && !isset($elsewhere[$row['id']]) ? ['reply_status' => $row['reply_status']] : []),
+                ];
+            }
+        }
+
         return [
             'state' => $missing ? 'partial' : ($messages ? 'captured' : 'empty'),
-            'messages' => $rows->pluck('id')->filter(fn ($id) => isset($messages[$id]))->map(fn ($id) => $messages[$id])->values()->all(),
+            'messages' => $ordered,
             'total' => $total,
             'reply_to' => $reply ? mb_substr((string) ($reply['subject'] ?? ''), 0, 300) : null,
         ];

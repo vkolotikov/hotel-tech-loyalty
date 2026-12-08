@@ -7,6 +7,15 @@ use PHPUnit\Framework\TestCase;
 
 final class AssistantEmailTextTest extends TestCase
 {
+    public function test_a_receipt_requires_the_senders_own_acknowledgement_and_no_actionable_question(): void
+    {
+        $receipt = "We’ve received your email and will be in touch.\n\nExample Team\n\nThis is an automatic acknowledgement.";
+        $this->assertTrue(AssistantEmailText::automaticReceipt($receipt));
+        $this->assertFalse(AssistantEmailText::automaticReceipt("Can you send a proof?\n\n".$receipt));
+        $this->assertFalse(AssistantEmailText::automaticReceipt("I approve the artwork.\n\nOn Mon, 7 Dec, Sales wrote:\n".$receipt));
+        $this->assertFalse(AssistantEmailText::automaticReceipt("Your payment was received.\n\nThis is an automatic acknowledgement."));
+    }
+
     public function test_copies_and_quoted_originals_do_not_become_new_requests_or_style_samples(): void
     {
         $received = ['subject' => 'Proof', 'direction' => 'from_customer', 'sent_at' => '2026-01-12',
