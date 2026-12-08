@@ -321,6 +321,7 @@ export interface CrmSettings {
   customer_fields: CustomerFieldConfig
   corporate_fields: CorporateFieldConfig
   deal_fields: DealFieldConfig
+  deal_steps?: unknown
   member_fields: MemberFieldConfig
   task_fields: TaskFieldConfig
 }
@@ -389,7 +390,7 @@ export function useSettings(): CrmSettings {
         parsed = Object.values(parsed)
       }
     }
-    if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'object') {
+    if (key !== 'deal_steps' && Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'object') {
       parsed = parsed.map((g: any) => g.name ?? String(g))
     }
     // Ensure array fields stay arrays

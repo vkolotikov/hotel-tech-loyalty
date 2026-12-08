@@ -20,7 +20,7 @@ class CustomField extends Model
     /** Required columns a form may send empty (KeepsRequiredColumns): emptying one keeps the field's value. */
     public const REQUIRED = ['required', 'is_active', 'show_in_list'];
 
-    public const ENTITIES = ['inquiry', 'guest', 'corporate_account', 'task'];
+    public const ENTITIES = ['inquiry', 'deal', 'guest', 'corporate_account', 'task'];
 
     public const TYPES = [
         'text', 'textarea', 'number', 'date',

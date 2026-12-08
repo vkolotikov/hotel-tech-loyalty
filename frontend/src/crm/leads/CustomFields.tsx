@@ -62,7 +62,7 @@ export function CustomFieldInputs({ fields, values, onChange, invalid = [] }: {
             ) : field.type === 'textarea' ? (
               <TextArea rows={3} value={typeof value === 'string' ? value : ''} onChange={e => set(field.key, e.target.value)} aria-invalid={bad} />
             ) : (
-              <TextInput value={value === null || value === undefined ? '' : String(value)} onChange={e => set(field.key, e.target.value)} aria-invalid={bad}
+              <TextInput value={value == null ? '' : field.type === 'date' ? String(value).slice(0, 10) : String(value)} onChange={e => set(field.key, e.target.value)} aria-invalid={bad}
                 type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : field.type === 'phone' ? 'tel' : 'text'}
                 inputMode={field.type === 'number' ? 'decimal' : undefined} />
             )}

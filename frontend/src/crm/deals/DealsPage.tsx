@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Archive, BriefcaseBusiness, CheckCircle2, Columns3, CreditCard, Filter, PackageCheck, Plus, Sparkles, Trophy, type LucideIcon } from 'lucide-react'
+import { ArrowDownUp, Settings2, Archive, BriefcaseBusiness, CheckCircle2, Columns3, CreditCard, Filter, PackageCheck, Plus, Sparkles, Trophy, type LucideIcon } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Field } from '../../workspace/ui/Field'
 import { useBoot } from '../CrmProvider'
-import { get, params } from '../lib/api'
+import { get, params, send } from '../lib/api'
 import { errorText } from '../lib/errors'
 import { useListSearch } from '../lib/useListSearch'
 import type { OpenLeadValue } from '../lib/types'
@@ -25,20 +25,20 @@ import { FilterChip, Toolbar } from '../ui/Toolbar'
 import { useToast } from '../ui/Toast'
 import { useTeam } from '../tasks/taskData'
 import { downloadBlob, exportName, getFile } from '../leads/download'
-import { useColumnSwitch, useCrmSettings, useLeadSettings } from '../leads/leadData'
-import { ownerOptions, type ExportFormat } from '../leads/leadLogic'
+import { useColumnSwitch, useCrmSettings, useDealFields, useLeadSettings } from '../leads/leadData'
+import { activeFields, ownerOptions, type ExportFormat } from '../leads/leadLogic'
 import { dealFigures } from '../leads/recordLogic'
-import { ExportMenu, SortMenu, ToolPopover } from '../leads/toolbarParts'
+import { ExportMenu, ToolPopover } from '../leads/toolbarParts'
 import { TaskForm } from '../tasks/TaskForm'
 import { CancelDealDialog } from './CancelDeal'
 import { DealList, type DealAsk } from './DealList'
 import { PaymentDialog } from './PaymentDialog'
 import {
   DEAL_COLUMNS, DEAL_SORTS, dealColumns, dealFilterCount, dealsExportQuery, dealsQuery, filterCount, PAYMENTS,
-  readDealView, scopeOf, scopePills, withDealView, writeDealView, type DealKpis, type DealRow, type DealScope, type DealView,
+  readDealView, sortDirection, workflowOf, scopeOf, scopePills, withDealView, writeDealView, type DealKpis, type DealRow, type DealScope, type DealView,
 } from './dealLogic'
 import { dealColumnLabel, dealFilterLabel, dealSortLabel, fulfilmentLabel, paymentLabel } from './dealWords'
-import type { Paginated } from '../leads/leadTypes'
+import type { CustomField, Paginated } from '../leads/leadTypes'
 
 const BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-a-accent'
 
@@ -68,12 +68,15 @@ export function DealsPage() {
   const settings = useCrmSettings()
   const lists = useLeadSettings()
   const team = useTeam()
+  const fieldSchema = useDealFields()
+  const fields = activeFields(fieldSchema.data)
+  const workflow = workflowOf(settings.data?.deal_steps)
   const columns = dealColumns(settings.data)
   const [ask, setAsk] = useState<DealAsk | null>(null)
   const [exporting, setExporting] = useState(false)
 
   const set = (patch: Partial<DealView>) => setSp(writeDealView(withDealView(view, patch), sp), { replace: true })
-  const query = dealsQuery(view.filter, view.page, view.sort, { q: view.q, payment: view.payment, owner: view.owner })
+  const query = dealsQuery(view.filter, view.page, view.sort, view)
   const deals = useQuery({ queryKey: ['crm', 'deals', 'list', query], queryFn: () => get<Paginated<DealRow>>(`deals${params(query)}`) })
   const kpis = useQuery({ queryKey: ['crm', 'deals', 'kpis'], queryFn: () => get<DealKpis>('deals/kpis'), staleTime: 60_000, refetchInterval: 60_000 })
 
@@ -97,7 +100,8 @@ export function DealsPage() {
   const owners = ownerOptions(boot.staff.name, lists.owners, team.data ?? [], view.owner || null)
   const scope = scopeOf(view.filter)
   const filtered = (view.filter !== 'active' && view.filter !== 'closed') || dealFilterCount(view) > 0
-  const panelCount = [view.payment, view.owner].filter(Boolean).length
+  const hidden = scope === 'active' ? view.hiddenSteps ?? [] : []
+  const panelCount = [view.payment, view.owner, hidden.length].filter(Boolean).length
   const fig = (valuation?: OpenLeadValue) => {
     if (!valuation?.groups.length) return undefined
     const excluded = valuation.missing_currency + valuation.missing_rate
@@ -127,7 +131,7 @@ export function DealsPage() {
         <StatRow label={t('crm.deals.figures', 'Deals at a glance')} count={shown.length}>
           {shown.includes('active') && <StatTile icon={Trophy} tone="accent" label={t('crm.deals.kpi_active', 'Deals in progress')} value={count(k.total ?? 0, lang)} to="/crm/deals?filter=active" active={view.filter === 'active'} />}
           {shown.includes('unpaid') && <StatTile icon={CreditCard} tone="pending" label={t('crm.deals.kpi_unpaid', 'Not paid in full')} value={count(k.awaiting_payment.count, lang)} hint={fig(k.awaiting_payment.valuation)} to="/crm/deals?filter=unpaid" active={view.filter === 'unpaid'} />}
-          {shown.includes('ready') && <StatTile icon={PackageCheck} tone="accent" label={fulfilmentLabel(t, 'ready_to_ship')} value={count(k.ready_to_ship.count, lang)} hint={fig(k.ready_to_ship.valuation)} to="/crm/deals?filter=ready_to_ship" active={view.filter === 'ready_to_ship'} />}
+          {shown.includes('ready') && <StatTile icon={PackageCheck} tone="accent" label={fulfilmentLabel(t, 'ready_to_ship', workflow)} value={count(k.ready_to_ship.count, lang)} hint={fig(k.ready_to_ship.valuation)} to="/crm/deals?filter=ready_to_ship" active={view.filter === 'ready_to_ship'} />}
           {shown.includes('completed') && <StatTile icon={CheckCircle2} tone="success" label={t('crm.deals.kpi_completed', 'Completed this month')} value={count(k.completed_month.count, lang)} hint={fig(k.completed_month.valuation)} to="/crm/deals?filter=completed_month" active={view.filter === 'completed_month'} />}
         </StatRow>
       )}
@@ -135,6 +139,7 @@ export function DealsPage() {
       <Toolbar
         chips={dealFilterCount(view) > 0 ? (
           <>
+            {hidden.length > 0 && <FilterChip label={t('crm.deals.hidden_steps', 'Hidden steps: {{count}}', { count: hidden.length })} removeLabel={t('crm.deals.chip_remove', 'Remove')} onRemove={() => set({ hiddenSteps: [] })} />}
             {view.q.trim() && <FilterChip label={t('crm.deals.chip_search', 'Search: {{value}}', { value: view.q.trim() })} removeLabel={t('crm.deals.chip_remove', 'Remove')} onRemove={() => { setQ(''); set({ q: '' }) }} />}
             {view.payment && <FilterChip label={t('crm.deals.chip_payment', 'Payment: {{value}}', { value: paymentLabel(t, view.payment) })} removeLabel={t('crm.deals.chip_remove', 'Remove')} onRemove={() => set({ payment: '' })} />}
             {view.owner && <FilterChip label={t('crm.deals.chip_owner', 'Owner: {{value}}', { value: view.owner })} removeLabel={t('crm.deals.chip_remove', 'Remove')} onRemove={() => set({ owner: '' })} />}
@@ -142,8 +147,18 @@ export function DealsPage() {
         ) : undefined}
         actions={(
           <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-            <SortMenu value={view.sort} choices={DEAL_SORTS} label={t('crm.deals.sort', 'Sort')} word={s => dealSortLabel(t, s)} onChange={sort => set({ sort })} />
-            <span className="hidden md:inline-flex"><DealColumnsMenu columns={columns} /></span>
+            <ToolPopover icon={ArrowDownUp} label={t('crm.deals.sort', 'Sort')}>
+              <div className="space-y-3 p-2">
+                <Field label={t('crm.deals.sort', 'Sort')}>
+                  <Select value={view.sort} onChange={e => set({ sort: e.target.value as DealView['sort'], direction: sortDirection(view) })}>
+                    {DEAL_SORTS.map(s => <option key={s} value={s}>{dealSortLabel(t, s)}</option>)}
+                  </Select>
+                </Field>
+                <Tabs compact label={t('crm.deals.direction', 'Sort direction')} value={sortDirection(view)} onChange={direction => set({ direction })}
+                  items={[{ key: 'asc', label: t('crm.deals.asc', 'Ascending') }, { key: 'desc', label: t('crm.deals.desc', 'Descending') }]} />
+              </div>
+            </ToolPopover>
+            <DealColumnsMenu columns={columns} fields={fields} loading={!settings.isSuccess} />
             <ExportMenu onExport={format => { void exportFile(format) }} busy={exporting} />
           </div>
         )}>
@@ -152,7 +167,7 @@ export function DealsPage() {
           <Popover label={panelCount > 0 ? `${filtersLabel} · ${panelCount}` : filtersLabel} align="left" width="w-72"
             className={`${BUTTON} shrink-0 ${panelCount > 0 ? 'border-a-accent/40 bg-a-accent/12 text-a-accent-text' : 'border-a-border bg-a-surface text-a-text-2 hover:text-a-text'}`}
             button={<><Filter size={15} aria-hidden /><span className="hidden sm:inline">{filtersLabel}</span>{panelCount > 0 && <span className="rounded-full bg-a-accent px-1.5 text-xs font-semibold leading-5 text-a-accent-ink">{panelCount}</span>}</>}>
-            <div className="space-y-3 p-2">
+            <div className="max-h-[55dvh] space-y-3 overflow-auto p-2">
               <Field label={t('crm.deals.payment', 'Payment')}>
                 <Select value={view.payment} onChange={e => set({ payment: e.target.value })}>
                   <option value="">{t('crm.deals.any_payment', 'Any payment')}</option>
@@ -165,6 +180,11 @@ export function DealsPage() {
                   {owners.map(o => <option key={o} value={o}>{o}</option>)}
                 </Select>
               </Field>
+              {scope === 'active' && <fieldset className="space-y-3 border-t border-a-border pt-3">
+                <legend className="text-xs font-medium text-a-text-2">{t('crm.deals.show_steps', 'Show deals in these steps')}</legend>
+                {['unstarted', ...workflow.map(s => s.key)].map(key => <Toggle key={key} label={fulfilmentLabel(t, key === 'unstarted' ? null : key, workflow)}
+                  checked={!hidden.includes(key)} onChange={on => set({ filter: 'active', hiddenSteps: on ? hidden.filter(s => s !== key) : [...hidden, key] })} />)}
+              </fieldset>}
             </div>
           </Popover>
         </div>
@@ -174,7 +194,7 @@ export function DealsPage() {
         <ScopeSwitch value={scope} active={k?.total} closed={k?.closed?.count} onChange={next => set({ filter: next })} />
         <div className="min-w-0 flex-1">
           <Tabs compact label={t('crm.deals.which', 'Which deals')} value={view.filter} onChange={filter => set({ filter })}
-            items={scopePills(scope, view.filter).map(key => ({ key, label: dealFilterLabel(t, key), count: key === scope ? undefined : filterCount(key, k) }))} />
+            items={scopePills(scope, view.filter, workflow.filter(s => !hidden.includes(s.key)).map(s => s.key)).map(key => ({ key, label: dealFilterLabel(t, key, workflow), count: key === scope ? undefined : filterCount(key, k) }))} />
         </div>
         {deals.data && rows.length > 0 && (
           <span className="shrink-0 text-xs text-a-text-2" aria-live="polite">
@@ -189,8 +209,8 @@ export function DealsPage() {
             <EmptyState icon={scope === 'closed' ? Archive : Trophy}
               title={filtered ? t('crm.deals.none', 'No deal here') : scope === 'closed' ? t('crm.deals.empty_closed', 'Nothing closed yet') : t('crm.deals.empty_active', 'No active deals')}
               line={filtered ? undefined : scope === 'closed' ? t('crm.deals.empty_closed_line', 'Completed and cancelled deals show here.') : t('crm.deals.empty_line_short', 'A lead marked won shows here.')}
-              action={filtered ? <Button variant="secondary" onClick={() => { setQ(''); setSp(writeDealView({ ...view, filter: scope, q: '', payment: '', owner: '', page: 1 }, sp), { replace: true }) }}>{scope === 'closed' ? t('crm.deals.show_closed', 'Show every closed deal') : t('crm.deals.show_active', 'Show every active deal')}</Button> : undefined} />
-          ) : <DealList deals={rows} columns={columns} onAsk={setAsk} />}
+              action={filtered ? <Button variant="secondary" onClick={() => { setQ(''); setSp(writeDealView({ ...view, filter: scope, q: '', payment: '', owner: '', hiddenSteps: [], page: 1 }, sp), { replace: true }) }}>{scope === 'closed' ? t('crm.deals.show_closed', 'Show every closed deal') : t('crm.deals.show_active', 'Show every active deal')}</Button> : undefined} />
+          ) : <DealList deals={rows} columns={columns} view={view} onSort={(sort, direction) => set({ sort, direction })} fields={fields.filter(f => f.show_in_list)} onAsk={setAsk} />}
         </QueryState>
       </Card>
       {deals.data && <Pager page={deals.data.current_page} last={deals.data.last_page} total={deals.data.total} onPage={page => set({ page })} />}
@@ -225,18 +245,31 @@ function ScopeSwitch({ value, active, closed, onChange }: { value: DealScope; ac
 }
 
 /** The list's columns for the whole team (the full admin's `deal_fields` switch). */
-function DealColumnsMenu({ columns }: { columns: ReturnType<typeof dealColumns> }) {
+function DealColumnsMenu({ columns, fields, loading }: { columns: ReturnType<typeof dealColumns>; fields: CustomField[]; loading: boolean }) {
   const { t } = useTranslation()
   const toast = useToast()
+  const canManage = useBoot().staff.can.manage_pipelines
+  const qc = useQueryClient()
+  const custom = useMutation({
+    mutationFn: ({ id, on }: { id: number; on: boolean }) => send('put', `custom-fields/${id}`, { show_in_list: on }),
+    onSuccess: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['crm', 'leads', 'deal-custom-fields'] }), qc.invalidateQueries({ queryKey: ['crm', 'settings'] })]) },
+    onError: e => toast(errorText(t, e), 'danger'),
+  })
   const save = useColumnSwitch('deal_fields', e => toast(errorText(t, e), 'danger'))
   return (
     <ToolPopover label={t('crm.deals.columns', 'Columns')} icon={Columns3}>
       {(
-        <div className="space-y-3 p-2">
+        <div className="max-h-[60dvh] space-y-3 overflow-auto p-2">
           <p className="text-xs text-a-text-2">{t('crm.deals.columns_line', 'What the list shows, for everyone in your team.')}</p>
           {DEAL_COLUMNS.map(column => (
-            <Toggle key={column} label={dealColumnLabel(t, column)} checked={columns[column]} onChange={on => save.mutate({ column, on })} />
+            <Toggle key={column} label={dealColumnLabel(t, column)} disabled={loading || save.isPending} checked={columns[column]} onChange={on => save.mutate({ column, on })} />
           ))}
+          {fields.map(f => <Toggle key={f.id} label={f.label} checked={!!f.show_in_list} disabled={!canManage || custom.isPending}
+            onChange={on => custom.mutate({ id: f.id, on })} />)}
+          {canManage && <div className="grid gap-2 border-t border-a-border pt-3 text-sm text-a-accent-text">
+            <Link to="/crm/settings?tab=fields&entity=deal" className="flex items-center gap-2"><Columns3 size={15} />{t('crm.deals.fields', 'Deal fields')}</Link>
+            <Link to="/crm/settings?tab=pipelines&entity=deal" className="flex items-center gap-2"><Settings2 size={15} />{t('crm.deals.workflow', 'Deal steps')}</Link>
+          </div>}
         </div>
       )}
     </ToolPopover>

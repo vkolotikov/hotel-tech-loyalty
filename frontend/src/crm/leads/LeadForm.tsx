@@ -11,13 +11,14 @@ import { failureOf, get, params, send } from '../lib/api'
 import { errorText, focusInvalid } from '../lib/errors'
 import { withRecord } from '../lib/records'
 import { CONTROL, Select, TextArea, TextInput } from '../ui/inputs'
+import { QueryState } from '../ui/QueryState'
 import { SidePanel } from '../ui/SidePanel'
 import { Tabs } from '../ui/Tabs'
 import { useToast } from '../ui/Toast'
 import { useTeam } from '../tasks/taskData'
 import { LeadCurrency } from './LeadCurrency'
 import { CustomFieldInputs } from './CustomFields'
-import { useLeadChanged, useLeadFields, useLeadSettings, usePipelines } from './leadData'
+import { useLeadChanged, useDealFields, useLeadFields, useLeadSettings, usePipelines } from './leadData'
 import {
   activeFields, customErrors, defaultPipeline, EMPTY_LEAD, firstOpenStage, guestBody, leadBody, missingCustom, ownerOptions,
   sortedStages, sourceOptions, validateLead, type LeadDraft, type LeadField,
@@ -54,6 +55,10 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
   const team = useTeam()
   const fieldsQuery = useLeadFields()
   const fields = activeFields(fieldsQuery.data)
+  const dealSchema = useDealFields(deal)
+  const dealFields = activeFields(dealSchema.data)
+  const [dealValues, setDealValues] = useState<Record<string, unknown>>({})
+  const missingDeal = missingCustom(dealFields, dealValues)
   const stay = boot.organization.industry === 'hotel'
   const defaultCurrency = boot.venue.lead_currency ?? boot.venue.currency
   const stages = sortedStages(defaultPipeline(pipelines.data)?.stages).filter(s => s.kind === 'open')
@@ -98,7 +103,7 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
       }
       if (deal) {
         setMadeLead(lead)
-        await send('post', `inquiries/${lead.id}/won`, {})
+        await send('post', `inquiries/${lead.id}/won`, { deal_custom_data: dealValues })
       }
       return lead
     },
@@ -120,7 +125,7 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (Object.keys(errors).length > 0 || missing.length > 0) return focusInvalid(formRef.current)
+    if ((deal && !dealSchema.isSuccess) || Object.keys(errors).length > 0 || missing.length > 0 || missingDeal.length > 0) return focusInvalid(formRef.current)
     create.mutate()
   }
 
@@ -135,7 +140,7 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
       footer={(
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" type="button" onClick={onClose} disabled={create.isPending}>{t('crm.common.cancel', 'Cancel')}</Button>
-          <Button type="submit" form={formId} loading={create.isPending}>{deal ? t('crm.deals.add', 'Add the deal') : t('crm.leads.add', 'Add the lead')}</Button>
+          <Button type="submit" form={formId} disabled={deal && !dealSchema.isSuccess} loading={create.isPending}>{deal ? t('crm.deals.add', 'Add the deal') : t('crm.leads.add', 'Add the lead')}</Button>
         </div>
       )}>
       <form ref={formRef} id={formId} onSubmit={submit} noValidate className="space-y-5">
@@ -278,6 +283,13 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
             {tried && missing.length > 0 && <p className="text-xs text-a-danger">{t('crm.leads.problem_custom', 'Fill in the fields marked as needed.')}</p>}
           </section>
         )}
+        {deal && <QueryState loading={dealSchema.isLoading} error={dealSchema.error} onRetry={() => { void dealSchema.refetch() }}>
+          {dealFields.length > 0 && <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-a-text">{t('crm.deals.fields', 'Deal fields')}</h3>
+            <CustomFieldInputs fields={dealFields} values={dealValues} onChange={setDealValues} invalid={tried ? missingDeal : []} />
+            {tried && missingDeal.length > 0 && <p className="text-xs text-a-danger">{t('crm.leads.problem_custom', 'Fill in the fields marked as needed.')}</p>}
+          </section>}
+        </QueryState>}
       </form>
     </SidePanel>
   )

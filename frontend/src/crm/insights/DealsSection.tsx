@@ -10,6 +10,8 @@ import { Card } from '../ui/Card'
 import { EmptyState } from '../ui/EmptyState'
 import { QueryState } from '../ui/QueryState'
 import { StatRow, StatTile } from '../ui/StatTile'
+import { workflowOf } from '../deals/dealLogic'
+import { useCrmSettings } from '../leads/leadData'
 import { fulfilmentLabel, paymentLabel } from '../deals/dealWords'
 import { BarList, Columns } from './charts'
 import { bucketLabel, dayBuckets, dealTotals, paymentRows, type Period } from './insightsMath'
@@ -41,6 +43,7 @@ export function DealsSection({ days }: { days: Period }) {
 
 function DealsBody({ data, lang, currency }: { data: DealAnalytics; lang: string; currency: string }) {
   const { t } = useTranslation()
+  const workflow = workflowOf(useCrmSettings().data?.deal_steps)
   const records = useRecords()
   const n = (value: number) => countOf(value, lang)
   const cash = (value: number) => money(value, currency, lang)
@@ -92,7 +95,7 @@ function DealsBody({ data, lang, currency }: { data: DealAnalytics; lang: string
         </Card>
         <Card title={t('crm.insights.deal_steps', 'Where the deals are')} icon={Layers} tone="progress" description={t('crm.insights.deal_steps_desc', 'Deals at each step now, with their value')}>
           <BarList label={t('crm.insights.deal_steps', 'Where the deals are')}
-            rows={stages.map(s => ({ id: s.stage, label: fulfilmentLabel(t, s.stage), value: Number(s.count) || 0,
+            rows={stages.map(s => ({ id: s.stage, label: fulfilmentLabel(t, s.stage, workflow), value: Number(s.count) || 0,
               text: s.revenue > 0 ? `${n(Number(s.count) || 0)} · ${cash(s.revenue)}` : n(Number(s.count) || 0), tone: s.stage === 'completed' ? 'won' : 'accent' }))} />
         </Card>
         <Card title={t('crm.insights.deal_payments', 'How the open deals are paid')} icon={CreditCard} tone="pending">

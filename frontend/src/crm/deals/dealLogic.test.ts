@@ -89,6 +89,22 @@ describe('the Deals page (round 2)', () => {
     expect(filterCount('design_needed', undefined)).toBeUndefined()
   })
 
+  it('uses the configured order for moving, reopening and progress', () => {
+    const working = ['design_needed', 'step_1234567890abcdef', 'payment_pending'] as const
+    expect(nextFulfilment(null, working)).toBe('design_needed')
+    expect(nextFulfilment(working[0], working)).toBe(working[1])
+    expect(fulfilmentProgress(working[1], working)).toEqual({ done: 1, total: 3 })
+    expect(scopePills('active', 'active', working)).toContain(working[1])
+    expect(dealsQuery(working[1], 1)).toMatchObject({ focus: 'active', stage: working[1] })
+  })
+
+  it('keeps hidden steps and direction on reload and in exports', () => {
+    const view = readDealView(new URLSearchParams('filter=step_1234567890abcdef&sort=amount&direction=asc&hidden_steps=unstarted,design_sent'))
+    expect(readDealView(writeDealView(view))).toEqual(view)
+    expect(dealsExportQuery(view)).toMatchObject({ stage: 'step_1234567890abcdef', direction: 'asc', hidden_steps: 'unstarted,design_sent' })
+    expect(dealsExportQuery({ ...view, filter: 'closed' })).not.toHaveProperty('hidden_steps')
+  })
+
   it('marks a deal paid in full with its whole value', () => {
     expect(paidInFullBody('1250.00')).toEqual({ payment_status: 'paid', paid_amount: 1250 })
     expect(paidInFullBody(null)).toEqual({ payment_status: 'paid' })

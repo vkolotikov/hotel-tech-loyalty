@@ -1070,6 +1070,7 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
             Route::get('deals/kpis',                      [\App\Http\Controllers\Api\V1\Admin\DealController::class, 'kpis']);
             Route::get('deals/analytics',                 [\App\Http\Controllers\Api\V1\Admin\DealController::class, 'analytics']);
             Route::patch('deals/{id}/stage',              [\App\Http\Controllers\Api\V1\Admin\DealController::class, 'updateStage']);
+            Route::patch('deals/{id}/fields', [\App\Http\Controllers\Api\V1\Admin\DealController::class, 'updateFields']);
             Route::patch('deals/{id}/payment',            [\App\Http\Controllers\Api\V1\Admin\DealController::class, 'updatePayment']);
             Route::post('inquiries/bulk',                 [InquiryController::class, 'bulk']);
             Route::get('inquiries',                       [InquiryController::class, 'index']);
@@ -1811,6 +1812,7 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
 
             // ─── CRM: Settings ────────────────────────────────────────────────
             Route::get('crm-settings',                    [CrmSettingsController::class, 'index']);
+            Route::put('crm-settings/deal_steps', [CrmSettingsController::class, 'updateDealSteps']);
             Route::put('crm-settings/{key}',              [CrmSettingsController::class, 'update']);
 
             // ─── CRM: AI Assistant ────────────────────────────────────────────

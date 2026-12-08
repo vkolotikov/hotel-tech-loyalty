@@ -140,5 +140,17 @@
   "tasks_none": "Keine offenen Aufgaben.",
   "tasks_all": "Alle {{count}} Aufgaben",
   "paid_share": "{{percent}} % bezahlt",
-  "no_value": "Noch kein Deal-Wert."
+  "no_value": "Noch kein Deal-Wert.",
+  "fields": "Deal-Felder",
+  "workflow": "Deal-Schritte",
+  "step_name": "Name des Schritts",
+  "add_step": "Schritt hinzufügen",
+  "steps_changed": "Die Schritte wurden geändert. Verwerfen Sie Ihre Änderungen, um sie neu zu laden.",
+  "step_in_use": "Verschieben Sie die Deals in einen anderen Schritt, bevor Sie diesen entfernen.",
+  "created_date": "Hinzugefügt am",
+  "direction": "Sortierrichtung",
+  "asc": "Aufsteigend",
+  "desc": "Absteigend",
+  "hidden_steps": "Ausgeblendete Schritte: {{count}}",
+  "show_steps": "Deals in diesen Schritten anzeigen"
 }

@@ -3,8 +3,8 @@ import { ArrowRight, Ban, Check, ChevronDown, RotateCcw } from 'lucide-react'
 import { ActionMenu, type MenuItem } from '../ui/Menu'
 import { Pill } from '../ui/Pill'
 import { TONE_CHIP } from '../ui/tones'
-import { dealActions, dealState, FULFILMENT, fulfilmentProgress, isFulfilment, WORKING, type DealRow } from './dealLogic'
-import { dealStateLabel, fulfilmentLabel, fulfilmentTone, paymentLabel, paymentTone } from './dealWords'
+import { dealActions, dealState, fulfilmentProgress, type DealRow } from './dealLogic'
+import { dealStateLabel, fulfilmentTone, paymentLabel, paymentTone } from './dealWords'
 import type { Step } from './useStep'
 
 /**
@@ -16,10 +16,10 @@ import type { Step } from './useStep'
 export function DealStep({ deal, name, step, wide = false, onCancel }: { deal: DealRow; name: string; step: Step; wide?: boolean; onCancel?: () => void }) {
   const { t } = useTranslation()
   const state = dealState(deal)
-  const can = dealActions(deal)
-  const current = isFulfilment(deal.fulfillment_stage) ? deal.fulfillment_stage : null
-  const progress = fulfilmentProgress(deal.fulfillment_stage)
-  const label = dealStateLabel(t, deal)
+  const can = dealActions(deal, step.working)
+  const current = deal.fulfillment_stage
+  const progress = fulfilmentProgress(current, step.working)
+  const label = deal.status === 'Lost' ? dealStateLabel(t, deal) : step.label(current)
   const tone = state === 'cancelled' ? 'danger' : fulfilmentTone(current)
   const chip = `inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-2 pr-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-a-accent disabled:opacity-50 ${TONE_CHIP[tone]}`
 
@@ -29,11 +29,11 @@ export function DealStep({ deal, name, step, wide = false, onCancel }: { deal: D
   const items: (MenuItem | 'divider' | { heading: string })[] = state === 'cancelled'
     ? [
         { heading: t('crm.deals.reopen_at', 'Open it again at') },
-        ...WORKING.map(s => ({ key: s, label: fulfilmentLabel(t, s), icon: RotateCcw, onSelect: () => step.set(deal.id, s) })),
+        ...step.working.map(s => ({ key: s, label: step.label(s), icon: RotateCcw, onSelect: () => step.set(deal.id, s) })),
       ]
     : [
-        ...(can.next ? [{ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: fulfilmentLabel(t, can.next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, can.next as string) }, 'divider' as const] : []),
-        ...FULFILMENT.map(s => ({ key: s, label: fulfilmentLabel(t, s), checked: s === current, onSelect: () => { if (s !== current) step.set(deal.id, s) } })),
+        ...(can.next ? [{ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: step.label(can.next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, can.next as string) }, 'divider' as const] : []),
+        ...[...step.working, 'completed'].map(s => ({ key: s, label: step.label(s), checked: s === current, onSelect: () => { if (s !== current) step.set(deal.id, s) } })),
         ...(can.cancel && onCancel ? ['divider' as const, { key: 'cancel', label: t('crm.deals.cancel', 'Cancel the deal'), icon: Ban, danger: true, onSelect: onCancel }] : []),
       ]
   return (
@@ -43,7 +43,7 @@ export function DealStep({ deal, name, step, wide = false, onCancel }: { deal: D
       {state !== 'cancelled' && (
         <span role="img" aria-label={t('crm.deals.progress', '{{done}} of {{total}} steps done', { done: progress.done, total: progress.total })}
           className={`mt-1.5 block h-1 overflow-hidden rounded-full bg-a-surface-2 ${step.busy(deal.id) ? 'animate-pulse' : ''}`}>
-          <span className={`block h-full rounded-full ${progress.done >= progress.total ? 'bg-a-st-confirmed' : 'bg-a-accent'}`} style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }} />
+          <span className={`block h-full rounded-full ${progress.done >= progress.total ? 'bg-a-st-confirmed' : 'bg-a-accent'}`} style={{ width: `${Math.round(progress.done / progress.total * 100)}%` }} />
         </span>
       )}
     </div>

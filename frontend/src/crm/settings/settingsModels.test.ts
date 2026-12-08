@@ -148,7 +148,7 @@ describe('custom fields', () => {
   it('lists one record type\'s fields in order and counts each type', () => {
     const all = [field(1, 'guest', 1), field(2, 'inquiry', 0), field(3, 'guest', 0)]
     expect(fieldsOf(all, 'guest').map(f => f.id)).toEqual([3, 1])
-    expect(countsByEntity(all)).toEqual({ inquiry: 1, guest: 2, corporate_account: 0, task: 0 })
+    expect(countsByEntity(all)).toEqual({ inquiry: 1, deal: 0, guest: 2, corporate_account: 0, task: 0 })
   })
 
   it('wants choices for a list, and never sends the type on an update', () => {

@@ -111,7 +111,7 @@ class Inquiry extends Model
         'ai_win_probability', 'ai_going_cold_risk', 'ai_suggested_action',
         // CRM Phase 7 — admin-defined custom fields, stored as jsonb.
         // Schema lives in the custom_fields table (entity='inquiry').
-        'custom_data',
+        'custom_data', 'deal_custom_data',
         // CRM Phase 10 — link to the lead-capture form that created
         // this inquiry, so the funnel report can attribute leads.
         'lead_form_id',
@@ -142,6 +142,7 @@ class Inquiry extends Model
         'ai_brief_at'               => 'datetime',
         'ai_win_probability'        => 'integer',
         'custom_data'               => 'array',
+        'deal_custom_data'          => 'array',
         // Deals & Fulfillment casts
         'paid_amount'               => 'decimal:2',
         'fulfillment_started_at'    => 'datetime',

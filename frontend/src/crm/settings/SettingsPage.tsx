@@ -16,6 +16,8 @@ import { CANNED_KEY, FIELDS_KEY, PIPELINES_KEY } from './queryKeys'
 import { CustomFieldsTab } from './CustomFieldsTab'
 import { SETTINGS_TABS, pickTab, type SettingsTab } from './lists'
 import { withSection } from './sectionLogic'
+import { DealStepsTab } from './DealStepsTab'
+import { Tabs } from '../ui/Tabs'
 import { PipelinesTab } from './PipelinesTab'
 import { TemplatesTab } from '../templates/TemplatesTab'
 import { UnsavedProvider, useLeaveGuard } from './unsaved'
@@ -49,7 +51,11 @@ function Sections() {
   // A section's own open item (the template being edited, `?template=`) does not follow to another section.
   const choose = (next: SettingsTab) => {
     if (next === tab || !guard()) return
-    setParams(prev => withSection(prev, next, 'pipelines', TAB_PARAM, 'template'), { replace: true })
+    setParams(prev => {
+      const updated = withSection(prev, next, 'pipelines', TAB_PARAM, 'template')
+      updated.delete('entity')
+      return updated
+    }, { replace: true })
   }
 
   const pipelines = useQuery({ queryKey: PIPELINES_KEY, queryFn: () => get<Pipeline[]>('pipelines') })
@@ -70,7 +76,12 @@ function Sections() {
       <SectionNav board label={t('crm.settings.sections', 'Sections')} idPrefix={ID_PREFIX} panelId={PANEL_ID} sections={sections} value={tab} onChange={choose} />
       <div id={PANEL_ID} role="tabpanel" aria-labelledby={`${ID_PREFIX}-${tab}`} className="min-w-0 animate-a-fade" key={tab}>
         {tab === 'canned' && <CannedTab canManage={can.manage_canned} />}
-        {tab === 'pipelines' && <PipelinesTab canManage={can.manage_pipelines} />}
+        {tab === 'pipelines' && <div className="space-y-4">
+          <Tabs label={t('crm.settings.tab.pipelines', 'Pipelines')} value={params.get('entity') === 'deal' ? 'deal' : 'inquiry'}
+            items={[{ key: 'inquiry', label: t('crm.nav.leads', 'Leads') }, { key: 'deal', label: t('crm.nav.deals', 'Deals') }]}
+            onChange={entity => { if (guard()) setParams(prev => { const p = new URLSearchParams(prev); p.set('entity', entity); return p }, { replace: true }) }} />
+          {params.get('entity') === 'deal' ? <DealStepsTab canManage={can.manage_pipelines} /> : <PipelinesTab canManage={can.manage_pipelines} />}
+        </div>}
         {tab === 'fields' && <CustomFieldsTab canManage={can.manage_pipelines} />}
         {tab === 'templates' && <TemplatesTab canManage={can.manage_templates === true} />}
         {tab === 'account' && <AccountTab />}

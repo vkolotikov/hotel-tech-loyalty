@@ -91,6 +91,13 @@ final class DealListQuery
         foreach (['stage' => 'fulfillment_stage', 'payment' => 'payment_status', 'property_id' => 'property_id', 'owner' => 'assigned_to'] as $key => $column) {
             if ($request->filled($key)) $query->where($column, $request->input($key));
         }
+        $hidden = array_filter(explode(',', $request->string('hidden_steps')->toString()));
+        if ($hidden) {
+            $query->where(function (Builder $q) use ($hidden) {
+                $q->whereNotIn('fulfillment_stage', $hidden);
+                if (!in_array('unstarted', $hidden, true)) $q->orWhereNull('fulfillment_stage');
+            });
+        }
         match ($request->input('focus')) {
             'active' => self::active($query),
             'unpaid' => self::unpaid($query),
@@ -101,11 +108,16 @@ final class DealListQuery
             'high_value' => self::active($query)->where('total_value', '>=', 500),
             default => null,
         };
-        match ($request->input('sort')) {
-            'amount' => $query->orderByRaw('total_value IS NULL')->orderByDesc('total_value'),
-            'created' => $query->orderByDesc('created_at'),
+        $sort = $request->input('sort');
+        $defaultDirection = in_array($sort, ['amount', 'created'], true) ? 'desc' : 'asc';
+        $direction = $request->input('direction', $defaultDirection) === 'desc' ? 'desc' : 'asc';
+        match ($sort) {
+            'amount' => $query->orderByRaw('total_value IS NULL')->orderBy('total_value', $direction),
+            'created' => $query->orderBy('created_at', $direction),
+            'name' => $query->orderByRaw("(SELECT LOWER(COALESCE(NULLIF(TRIM(g.full_name), ''), NULLIF(TRIM(g.email), ''))) FROM guests g WHERE g.id = inquiries.guest_id AND g.organization_id = inquiries.organization_id) $direction NULLS LAST"),
+            'owner' => $query->orderByRaw("NULLIF(assigned_to, '') IS NULL")->orderByRaw("LOWER(assigned_to) $direction"),
             default => $query->orderByRaw('CASE WHEN next_task_completed OR next_task_due IS NULL THEN 1 ELSE 0 END')
-                ->orderByRaw('CASE WHEN NOT COALESCE(next_task_completed, false) THEN next_task_due END ASC'),
+                ->orderByRaw("CASE WHEN NOT COALESCE(next_task_completed, false) THEN next_task_due END $direction"),
         };
         return $query->orderByDesc('id');
     }

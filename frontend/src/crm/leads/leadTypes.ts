@@ -81,6 +81,7 @@ export interface LeadRow {
   room_type_requested?: string | null
   event_pax?: number | null
   notes?: string | null
+  deal_custom_data?: Record<string, unknown> | null
   custom_data?: Record<string, unknown> | null
   created_at: string | null
   updated_at?: string | null

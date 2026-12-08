@@ -110,6 +110,15 @@ export function useLostReasons(enabled = true) {
 }
 
 /** The organisation's own lead fields (`GET custom-fields?entity=inquiry&active_only=1`). */
+export function useDealFields(enabled = true) {
+  return useQuery({
+    queryKey: ['crm', 'leads', 'deal-custom-fields'],
+    queryFn: () => get<CustomField[]>('custom-fields?entity=deal&active_only=1'),
+    staleTime: 5 * 60_000,
+    enabled,
+  })
+}
+
 export function useLeadFields() {
   return useQuery({
     queryKey: ['crm', 'leads', 'custom-fields'],

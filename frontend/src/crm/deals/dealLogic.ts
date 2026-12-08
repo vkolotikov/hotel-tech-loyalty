@@ -26,6 +26,7 @@ export interface StageFigure { count: number; value: number; valuation?: OpenLea
 
 /** `GET deals/kpis` (DealController::kpis); `total` is the deals not yet completed. */
 export interface DealKpis {
+  step_counts?: Record<string, number>
   total?: number
   /** Deals not paid in full, whatever their step (the "Not paid in full" tile). */
   awaiting_payment: StageFigure
@@ -44,11 +45,21 @@ export interface DealKpis {
 
 /** The steps a deal is walked through, in order, completed last. */
 export const FULFILMENT = ['payment_pending', 'design_needed', 'design_sent', 'in_production', 'ready_to_ship', 'completed'] as const
-export type Fulfilment = (typeof FULFILMENT)[number]
+type BuiltinStep = (typeof FULFILMENT)[number]
+export type WorkingStep = Exclude<BuiltinStep, 'completed'> | `step_${string}`
+export interface StepDefinition { key: WorkingStep; label: string | null }
+export type Fulfilment = WorkingStep | 'completed'
+export const isCustomStep = (s: string): s is `step_${string}` => /^step_[a-f0-9]{16}$/.test(s)
 /** The steps of a deal still being worked on (every step before completed). */
-export const WORKING = FULFILMENT.slice(0, -1) as readonly Fulfilment[]
+export const WORKING = FULFILMENT.slice(0, -1) as readonly WorkingStep[]
 /** The step of a deal called off after the win (owner 2026-12-06); no step comes after it. */
 export const CANCELLED = 'cancelled'
+
+export function workflowOf(value: unknown): StepDefinition[] {
+  return Array.isArray(value) && value.length && value.every(s => s && typeof s.key === 'string' &&
+    ((WORKING as readonly string[]).includes(s.key) || isCustomStep(s.key)) && (s.label === null || typeof s.label === 'string'))
+    ? value : WORKING.map(key => ({ key, label: null }))
+}
 
 export const PAYMENTS = ['pending', 'invoice_sent', 'partial', 'paid', 'refunded'] as const
 export type Payment = (typeof PAYMENTS)[number]
@@ -66,17 +77,19 @@ export type DealScope = 'active' | 'closed'
 const CLOSED_FILTERS: readonly DealFilter[] = ['closed', 'completed', 'cancelled', 'completed_month']
 export const scopeOf = (filter: DealFilter): DealScope => (CLOSED_FILTERS.includes(filter) ? 'closed' : 'active')
 /** Each view's pills; the tiles' own filters (unpaid, completed this month) show as a pill only while chosen. */
-export function scopePills(scope: DealScope, current: DealFilter): DealFilter[] {
-  const pills: DealFilter[] = scope === 'active' ? ['active', ...WORKING, 'overdue', 'high_value'] : ['closed', 'completed', 'cancelled']
+export function scopePills(scope: DealScope, current: DealFilter, working: readonly WorkingStep[] = WORKING): DealFilter[] {
+  const pills: DealFilter[] = scope === 'active' ? ['active', ...working, 'overdue', 'high_value'] : ['closed', 'completed', 'cancelled']
   return pills.includes(current) || scopeOf(current) !== scope ? pills : [...pills, current]
 }
 
-export const DEAL_SORTS = ['due_date', 'amount', 'created'] as const
+export const DEAL_SORTS = ['due_date', 'amount', 'created', 'name', 'owner'] as const
 export type DealSort = (typeof DEAL_SORTS)[number]
 
 export interface DealView {
   filter: DealFilter
   sort: DealSort
+  direction?: 'asc' | 'desc'
+  hiddenSteps?: string[]
   page: number
   q: string
   /** A payment state (`?payment=`), or '' for any. */
@@ -86,6 +99,8 @@ export interface DealView {
 }
 
 export const NO_DEAL_VIEW: DealView = { filter: 'active', sort: 'due_date', page: 1, q: '', payment: '', owner: '' }
+
+export const sortDirection = (view: Pick<DealView, 'sort' | 'direction'>) => view.direction ?? (view.sort === 'amount' || view.sort === 'created' ? 'desc' : 'asc')
 
 const read = (sp: URLSearchParams, key: string): string => sp.get(key) ?? ''
 
@@ -97,10 +112,13 @@ export function readDealView(sp: URLSearchParams): DealView {
   const filter = read(sp, 'filter') || read(sp, 'deal')
   const sort = read(sp, 'sort') || read(sp, 'dsort')
   const page = Number(read(sp, 'page') || read(sp, 'dpage'))
+  const hidden = [...new Set(read(sp, 'hidden_steps').split(',').filter(s => s === 'unstarted' || (WORKING as readonly string[]).includes(s) || isCustomStep(s)))]
   return {
+    ...(hidden.length ? { hiddenSteps: hidden } : {}),
     // Before 2026-12-06 the page opened on every deal (`all`); it opens on the active ones now.
-    filter: (DEAL_FILTERS as readonly string[]).includes(filter) ? (filter as DealFilter) : 'active',
+    filter: (isCustomStep(filter) || (DEAL_FILTERS as readonly string[]).includes(filter)) ? (filter as DealFilter) : 'active',
     sort: (DEAL_SORTS as readonly string[]).includes(sort) ? (sort as DealSort) : 'due_date',
+    ...(sp.get('direction') === 'asc' || sp.get('direction') === 'desc' ? { direction: sp.get('direction') as 'asc' | 'desc' } : {}),
     page: Number.isInteger(page) && page > 1 ? page : 1,
     q: read(sp, 'q'),
     payment: isPayment(read(sp, 'payment')) ? read(sp, 'payment') : '',
@@ -115,6 +133,8 @@ export function writeDealView(view: DealView, current: URLSearchParams = new URL
   const set = (key: string, value: string) => { if (value) next.set(key, value); else next.delete(key) }
   set('filter', view.filter === 'active' ? '' : view.filter)
   set('sort', view.sort === 'due_date' ? '' : view.sort)
+  set('hidden_steps', view.hiddenSteps?.join(',') ?? '')
+  set('direction', view.direction ?? '')
   set('page', view.page > 1 ? String(view.page) : '')
   set('q', view.q.trim())
   set('payment', view.payment)
@@ -128,15 +148,17 @@ export function withDealView(view: DealView, patch: Partial<DealView>): DealView
 }
 
 /** `GET deals` for a filter, a page and a sort (round 1's call), and the search, payment and owner when set. */
-export function dealsQuery(filter: DealFilter, page: number, sort: DealSort = 'due_date', extra: { q?: string; payment?: string; owner?: string } = {}): Record<string, string | number> {
+export function dealsQuery(filter: DealFilter, page: number, sort: DealSort = 'due_date', extra: Partial<Pick<DealView, 'q' | 'payment' | 'owner' | 'direction' | 'hiddenSteps'>> = {}): Record<string, string | number> {
   return { page, per_page: 20, ...dealFilters(filter, sort, extra) }
 }
 
-function dealFilters(filter: DealFilter, sort: DealSort, extra: Partial<Pick<DealView, 'q' | 'payment' | 'owner'>>): Record<string, string> {
+function dealFilters(filter: DealFilter, sort: DealSort, extra: Partial<Pick<DealView, 'q' | 'payment' | 'owner' | 'direction' | 'hiddenSteps'>>): Record<string, string> {
   const q: Record<string, string> = { sort }
   // A working step is asked of the active deals only: a lead marked lost keeps the step it had reached.
+  if (extra.hiddenSteps?.length && scopeOf(filter) === 'active') q.hidden_steps = extra.hiddenSteps.join(',')
+  if (extra.direction) q.direction = extra.direction
   if (filter === 'completed') q.stage = filter
-  else if (isFulfilment(filter)) { q.stage = filter; q.focus = 'active' } else q.focus = filter
+  else if (isFulfilment(filter) || isCustomStep(filter)) { q.stage = filter; q.focus = 'active' } else q.focus = filter
   if (extra.q?.trim()) q.search = extra.q.trim()
   if (extra.payment) q.payment = extra.payment
   if (extra.owner) q.owner = extra.owner
@@ -150,16 +172,17 @@ export function dealsExportQuery(view: DealView, format: ExportFormat = 'xlsx'):
 
 /** How many of the toolbar's filters are set (search, payment, owner). */
 export function dealFilterCount(view: DealView): number {
-  return [view.q.trim(), view.payment, view.owner].filter(Boolean).length
+  return [view.q.trim(), view.payment, view.owner, scopeOf(view.filter) === 'active' && view.hiddenSteps?.length].filter(Boolean).length
 }
 
 /** A filter pill's count where the server's figure counts exactly what the filter lists; none otherwise. */
 export function filterCount(filter: DealFilter, kpis: DealKpis | null | undefined): number | undefined {
   if (!kpis) return undefined
-  if (isFulfilment(filter) || filter === 'completed_month') return kpis[filter]?.count
+  if (isCustomStep(filter)) return kpis.step_counts?.[filter] ?? 0
+  if ((FULFILMENT as readonly string[]).includes(filter) || filter === 'completed_month') return kpis[filter as BuiltinStep | 'completed_month']?.count
   if (filter === 'active') return kpis.total
   if (filter === 'unpaid') return kpis.awaiting_payment?.count
-  if (filter === 'closed' || filter === 'cancelled') return kpis[filter]?.count
+  if (filter === 'closed' || filter === 'cancelled') return kpis[filter as BuiltinStep | 'completed_month']?.count
   return undefined
 }
 
@@ -175,12 +198,12 @@ export function dealState(deal: Pick<DealRow, 'fulfillment_stage' | 'status'>): 
  * complete and cancel while active, reopen once completed or cancelled — never a lead marked lost, which is the lead's
  * own stage to change. Paid in full while a known value is not paid; the next step done while one is open.
  */
-export function dealActions(deal: Pick<DealRow, 'fulfillment_stage' | 'status' | 'payment_status' | 'total_value'>): {
+export function dealActions(deal: Pick<DealRow, 'fulfillment_stage' | 'status' | 'payment_status' | 'total_value'>, working: readonly WorkingStep[] = WORKING): {
   next: Fulfilment | null; complete: boolean; cancel: boolean; reopen: boolean; paidInFull: boolean; steps: boolean
 } {
   const state = dealState(deal)
   const lost = deal.status === 'Lost'
-  const next = state === 'active' ? nextFulfilment(deal.fulfillment_stage) : null
+  const next = state === 'active' ? nextFulfilment(deal.fulfillment_stage, working) : null
   return {
     next: next === 'completed' ? null : next,
     complete: state === 'active',
@@ -198,18 +221,17 @@ export function cancelBody(note: string): { stage: typeof CANCELLED; note?: stri
 }
 
 /** The next fulfilment step after the current one (the first for a deal that has none), none after completed or cancelled. */
-export function nextFulfilment(current: string | null | undefined): Fulfilment | null {
-  if (current === CANCELLED) return null
-  if (!isFulfilment(current)) return FULFILMENT[0]
-  const i = FULFILMENT.indexOf(current)
-  return i < FULFILMENT.length - 1 ? FULFILMENT[i + 1] : null
+export function nextFulfilment(current: string | null | undefined, working: readonly WorkingStep[] = WORKING): Fulfilment | null {
+  if (current === CANCELLED || current === 'completed') return null
+  const i = working.findIndex(key => key === current)
+  return working[i + 1] ?? 'completed'
 }
 
 /** How far a deal is: steps done of the five before completed (all five once completed; none for a cancelled one). */
-export function fulfilmentProgress(current: string | null | undefined): { done: number; total: number } {
-  const total = FULFILMENT.length - 1
+export function fulfilmentProgress(current: string | null | undefined, working: readonly WorkingStep[] = WORKING): { done: number; total: number } {
+  const total = working.length
   if (current === 'completed') return { done: total, total }
-  return { done: isFulfilment(current) ? FULFILMENT.indexOf(current) : 0, total }
+  return { done: Math.max(0, working.findIndex(key => key === current)), total }
 }
 
 /** `PATCH deals/{id}/payment`: the status, and the amount paid when one is typed (zero or more). */

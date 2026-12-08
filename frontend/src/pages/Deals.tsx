@@ -20,7 +20,7 @@ import { TaskDrawer } from '../components/TaskDrawer'
 import { CancelDealModal } from '../components/CancelDealModal'
 import { hxWhite, useDataInk } from '../theme/hx'
 import {
-  dealActions, dealState, filterCount, FULFILMENT, paidInFullBody, stillOwed, WORKING,
+  dealActions, dealState, filterCount, paidInFullBody, stillOwed, workflowOf, type WorkingStep,
   type DealKpis, type DealRow, type DealSort,
 } from '../crm/deals/dealLogic'
 import {
@@ -44,6 +44,8 @@ const STAGES = [
 const CANCELLED_COLOUR = STAGES[6].color
 
 const STAGE_META = STAGES.reduce((m, s) => ({ ...m, [s.key]: s }), {} as Record<string, typeof STAGES[number]>)
+
+const stageMeta = (key: string) => STAGE_META[key] ?? { ...STAGES[3], key, label: key }
 
 const PAYMENT_META: Record<string, { label: string; bg: string; text: string }> = {
   pending:      { label: 'Pending',      bg: 'bg-amber-500/15', text: 'text-amber-400' },
@@ -73,6 +75,8 @@ export function Deals() {
   const qc = useQueryClient()
   const settings = useSettings()
   // Per-org column visibility — admin toggles in Settings → Pipelines → Fields → Deals.
+  const workflow = workflowOf(settings.deal_steps)
+  const working = workflow.map(s => s.key)
   const dealFields: DealFieldConfig = settings.deal_fields
   const visibleCols = Object.values(dealFields.list).filter(Boolean).length + 2 // +2 for deal/customer + actions
   // The view lives in the address (`?view=`), so the Deals hub's tiles land on it and a reload keeps it.
@@ -170,12 +174,12 @@ export function Deals() {
     return { text: t('deals.due.in_days', { count: w.days, defaultValue: 'In {{count}} days' }), tone: 'text-gray-400' }
   }
 
-  const stageLabel = (key: string) => t(`deals.stages.${key}`, STAGE_META[key]?.label ?? key)
-  const filterLabel = (f: DealFilter) => t(`deals.filters.${f}`, FILTER_LABEL[f])
+  const stageLabel = (key: string) => workflow.find(s => s.key === key)?.label || t(`deals.stages.${key}`, STAGE_META[key]?.label ?? key)
+  const filterLabel = (f: DealFilter) => workflow.find(s => s.key === f)?.label || t(`deals.filters.${f}`, FILTER_LABEL[f])
 
   // The progress bar under each step: the five working steps, filled up to the current one (all once completed).
   const stageProgress = (stageKey?: string | null) => {
-    const activeStages = STAGES.slice(0, 5)
+    const activeStages = working.map(stageMeta)
     const idx = stageKey ? activeStages.findIndex(s => s.key === stageKey) : -1
     const completedTerminal = stageKey === 'completed'
     return activeStages.map((s, i) => ({ stage: s, filled: completedTerminal || (idx >= 0 && i <= idx), isCurrent: i === idx }))
@@ -216,7 +220,7 @@ export function Deals() {
     )
   }
 
-  const pills = scopePills(scope, filter)
+  const pills = scopePills(scope, filter, working)
   const menuDeal = menu ? deals.find(d => d.id === menu.id) ?? null : null
   const emptyTitle = filter === 'active'
     ? t('deals.empty.active', 'No active deals')
@@ -352,9 +356,9 @@ export function Deals() {
               {deals.map(d => {
                 const payment = d.payment_status ? PAYMENT_META[d.payment_status] : null
                 const state = dealState(d)
-                const can = dealActions(d)
+                const can = dealActions(d, working)
                 const lost = d.status === 'Lost'
-                const stage = d.fulfillment_stage ? STAGE_META[d.fulfillment_stage] : null
+                const stage = d.fulfillment_stage ? stageMeta(d.fulfillment_stage) : null
                 const progress = stageProgress(d.fulfillment_stage)
                 const openStep = hasOpenStep(d)
                 const rel = openStep ? dueText(dueWord(d.next_task_due, today)) : null
@@ -767,7 +771,7 @@ export function Deals() {
                                   className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-bold border"
                                   style={{ background: (stage?.color ?? '#666') + '20', color: ink(stage?.color ?? '#a0a0a0'), borderColor: (stage?.color ?? '#666') + '50' }}
                                 >
-                                  {stage ? <><stage.icon size={9} /> {t(`deals.stages.${stage.key}`, stage.label)}</> : t('deals.row.set_stage', 'Set stage')}
+                                  {stage ? <><stage.icon size={9} /> {stageLabel(stage.key)}</> : t('deals.row.set_stage', 'Set stage')}
                                 </div>
                               </div>
                               {d.source && (
@@ -876,7 +880,7 @@ export function Deals() {
                             </button>
                           )}
                           {can.reopen && (
-                            <button type="button" onClick={() => stageMutation.mutate({ id: d.id, stage: WORKING[0] })} disabled={stageMutation.isPending}
+                            <button type="button" onClick={() => stageMutation.mutate({ id: d.id, stage: working[0] })} disabled={stageMutation.isPending}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-dark-border px-3 py-1.5 text-[12px] font-semibold text-gray-300 hover:text-white disabled:opacity-50">
                               <RotateCcw size={13} aria-hidden /> {t('deals.expanded.reopen', 'Open it again')}
                             </button>
@@ -929,7 +933,7 @@ export function Deals() {
         <div role="menu" onClick={e => e.stopPropagation()}
           style={{ position: 'fixed', top: menu.rect.bottom + 4, ...(menu.kind === 'row' ? { right: Math.max(8, window.innerWidth - menu.rect.right) } : { left: menu.rect.left }), zIndex: 60 }}
           className="bg-dark-surface border border-dark-border rounded-lg shadow-xl min-w-[200px] max-h-[70vh] overflow-y-auto py-1">
-          {menu.kind === 'stage' && <StageMenu deal={menuDeal} ink={ink} stageLabel={stageLabel}
+          {menu.kind === 'stage' && <StageMenu working={working} deal={menuDeal} ink={ink} stageLabel={stageLabel}
             onStep={stage => { stageMutation.mutate({ id: menuDeal.id, stage }); setMenu(null) }}
             onCancel={() => { setCancelling({ id: menuDeal.id, name: nameOf(menuDeal) }); setMenu(null) }} />}
           {menu.kind === 'payment' && Object.entries(PAYMENT_META).map(([key, meta]) => (
@@ -940,15 +944,15 @@ export function Deals() {
               {t(`deals.payment.${key}`, meta.label)}
             </button>
           ))}
-          {menu.kind === 'row' && dealMenu(menuDeal).map((key, i) => {
+          {menu.kind === 'row' && dealMenu(menuDeal, working).map((key, i) => {
             if (key === '-') return <div key={`d${i}`} className="my-1 border-t border-dark-border" role="separator" />
             const go = (fn: () => void) => () => { fn(); setMenu(null) }
-            const can = dealActions(menuDeal)
+            const can = dealActions(menuDeal, working)
             if (key === 'reopen') {
               return (
                 <div key="reopen">
                   <div className="px-3 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">{t('deals.menu.reopen_at', 'Open it again at')}</div>
-                  {WORKING.map(s => (
+                  {working.map(s => (
                     <MenuItem key={s} icon={RotateCcw} label={stageLabel(s)} onClick={go(() => stageMutation.mutate({ id: menuDeal.id, stage: s }))} />
                   ))}
                 </div>
@@ -1008,17 +1012,18 @@ function MenuItem({ icon: Icon, label, onClick, danger = false }: { icon: typeof
 }
 
 /** A deal's step menu: move on, every step (the current one ticked), cancel — or, once cancelled, the steps to open it again at. */
-function StageMenu({ deal, ink, stageLabel, onStep, onCancel }: {
+function StageMenu({ deal, working, ink, stageLabel, onStep, onCancel }: {
+  working: readonly WorkingStep[]
   deal: DealRow; ink: (hex: string) => string; stageLabel: (key: string) => string
   onStep: (stage: string) => void; onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const can = dealActions(deal)
+  const can = dealActions(deal, working)
   if (dealState(deal) === 'cancelled') {
     return (
       <>
         <div className="px-3 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">{t('deals.menu.reopen_at', 'Open it again at')}</div>
-        {WORKING.map(s => <MenuItem key={s} icon={RotateCcw} label={stageLabel(s)} onClick={() => onStep(s)} />)}
+        {working.map(s => <MenuItem key={s} icon={RotateCcw} label={stageLabel(s)} onClick={() => onStep(s)} />)}
       </>
     )
   }
@@ -1030,8 +1035,8 @@ function StageMenu({ deal, ink, stageLabel, onStep, onCancel }: {
           <div className="my-1 border-t border-dark-border" role="separator" />
         </>
       )}
-      {FULFILMENT.map(key => {
-        const s = STAGE_META[key]
+      {[...working, 'completed'].map(key => {
+        const s = stageMeta(key)
         const Icon = s.icon
         const current = deal.fulfillment_stage === key
         return (

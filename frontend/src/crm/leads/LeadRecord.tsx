@@ -242,9 +242,9 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
                 className="grid min-h-10 w-8 place-items-center rounded-r-full border-l border-current/25 hover:bg-a-accent-deep focus-visible:outline-2 focus-visible:outline-a-accent"
                 button={<ChevronDown size={15} aria-hidden />} />}
             </div>
-            <ActionMenu label={t('crm.leads.change_stage', 'Change the stage')} items={stageItems} align="left"
+            {shown !== 'deal' && <ActionMenu label={t('crm.leads.change_stage', 'Change the stage')} items={stageItems} align="left"
               className={`${actionStyle} border border-a-border bg-a-surface text-a-text hover:bg-a-surface-2`}
-              button={<><ArrowRightLeft size={15} aria-hidden />{t('crm.leads.nav_stage')}<ChevronDown size={13} aria-hidden className="text-a-text-2" /></>} />
+              button={<><ArrowRightLeft size={15} aria-hidden />{t('crm.leads.nav_stage')}<ChevronDown size={13} aria-hidden className="text-a-text-2" /></>} />}
             <ActionMenu label={t('crm.leads.more_actions', 'More for this lead')} title={t('crm.leads.more_actions', 'More for this lead')} items={more}
               className="grid h-10 w-10 place-items-center rounded-full text-a-text-2 hover:bg-a-surface-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent" />
           </>

@@ -15,8 +15,8 @@ import { useToast } from '../ui/Toast'
 import { splitBuckets, type Task } from '../tasks/taskLogic'
 import { TaskList } from '../tasks/TaskList'
 import { CancelDealDialog } from '../deals/CancelDeal'
-import { dealActions, dealState, FULFILMENT, fulfilmentProgress, isFulfilment, paidInFullBody, stillOwed, WORKING } from '../deals/dealLogic'
-import { dealStateLabel, fulfilmentLabel } from '../deals/dealWords'
+import { dealActions, dealState, paidInFullBody, stillOwed } from '../deals/dealLogic'
+import { DealFieldsCard } from '../deals/DealFieldsCard'
 import { PayPill } from '../deals/DealStep'
 import { useStep } from '../deals/useStep'
 import { PaymentDialog } from '../deals/PaymentDialog'
@@ -46,10 +46,9 @@ export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddT
   const deal = dealOf(lead)
   const name = lead.guest?.full_name || lead.guest?.email || t('crm.common.no_name', 'No name')
   const state = dealState(deal)
-  const can = dealActions(deal)
-  const current = isFulfilment(deal.fulfillment_stage) ? deal.fulfillment_stage : null
-  const at = current ? FULFILMENT.indexOf(current) : -1
-  const progress = fulfilmentProgress(deal.fulfillment_stage)
+  const can = dealActions(deal, step.working)
+  const current = deal.fulfillment_stage
+  const at = step.working.findIndex(s => s === current)
   const cur = lead.value_currency ?? boot.venue.currency
   const value = amount(deal.total_value)
   const paid = amount(deal.paid_amount) ?? 0
@@ -60,17 +59,31 @@ export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddT
     onError: e => toast(errorText(t, e), 'danger'),
   })
   const busy = step.busy(deal.id)
-  const reopen = WORKING.map(s => ({ key: s, label: fulfilmentLabel(t, s), icon: RotateCcw, onSelect: () => step.set(deal.id, s) }))
+  const reopen = step.working.map(s => ({ key: s, label: step.label(s), icon: RotateCcw, onSelect: () => step.set(deal.id, s) }))
 
   return (
     <div className="@container space-y-4">
-      <dl className="grid grid-cols-2 gap-2 @[36rem]:grid-cols-4">
-        <Figure label={t('crm.deals.total', 'Deal value')} value={money(value, cur, lang)} strike={state === 'cancelled'} />
-        <Figure label={t('crm.deals.paid', 'Paid')} value={money(paid, cur, lang)} tone="success" />
-        <Figure label={t('crm.deals.balance', 'Still to pay')} value={owed === null || state === 'cancelled' ? '—' : money(owed, cur, lang)} tone={owed && state !== 'cancelled' ? 'pending' : undefined} />
-        <Figure label={t('crm.deals.col_step', 'Step')} value={state === 'cancelled' ? dealStateLabel(t, deal) : `${progress.done}/${progress.total}`}
-          tone={state === 'completed' ? 'success' : state === 'cancelled' ? 'danger' : undefined} />
-      </dl>
+      {state === 'active' && <Card icon={BriefcaseBusiness} title={t('crm.deals.workflow', 'Deal steps')}
+        action={<Button size="sm" className="max-w-[min(48vw,22rem)]" loading={busy} onClick={() => step.set(deal.id, can.next ?? 'completed')}
+          aria-label={can.next ? t('crm.deals.step_next_named', 'Move {{name}} on to {{step}}', { name, step: step.label(can.next) }) : t('crm.deals.complete', 'Mark completed')}>
+          <ArrowRight size={14} className="shrink-0" /><span className="truncate">{can.next ? t('crm.deals.step_next', 'Move on to {{step}}', { step: step.label(can.next) }) : t('crm.deals.complete', 'Mark completed')}</span>
+        </Button>}>
+        <div className="mb-3 flex flex-wrap items-baseline gap-2">
+          <strong className="break-words text-sm text-a-text [overflow-wrap:anywhere]">{step.label(current)}</strong>
+          {at >= 0 && <span className="text-xs text-a-text-2">{t('crm.leads.stage_of', 'step {{at}} of {{total}}', { at: at + 1, total: step.working.length })}</span>}
+        </div>
+        <ol aria-label={t('crm.deals.steps', 'Steps')} className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))]">
+          {step.working.map((s, i) => <li key={s} className="min-w-0">
+            <button type="button" disabled={busy || i === at} onClick={() => step.set(deal.id, s)} title={step.label(s)}
+              aria-current={i === at ? 'step' : undefined}
+              aria-label={i === at ? t('crm.deals.step_here', '{{step}}, where the deal is', { step: step.label(s) }) : t('crm.deals.step_set', 'Set the step: {{step}}', { step: step.label(s) })}
+              className={`w-full rounded-lg border px-2 py-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-a-accent ${i === at ? 'border-a-accent bg-a-accent/12 font-semibold text-a-accent-text' : 'border-a-border text-a-text-2 hover:bg-a-surface-2'}`}>
+              <span className="flex items-center gap-1.5">{i < at ? <Check size={13} className="shrink-0 text-a-st-confirmed" /> : <span className="tabular-nums">{i + 1}</span>}<span className="truncate">{step.label(s)}</span></span>
+            </button>
+          </li>)}
+        </ol>
+        {deal.fulfillment_started_at && <p className="mt-3 text-xs text-a-text-2">{t('crm.deals.started', 'Started {{when}}', { when: dateTime(deal.fulfillment_started_at, lang, boot.venue.timezone) })}</p>}
+      </Card>}
 
       {state !== 'active' && (
         <div role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 ${state === 'completed' ? 'border-a-st-confirmed/30 bg-a-st-confirmed/8' : 'border-a-danger/30 bg-a-danger/8'}`}>
@@ -92,46 +105,14 @@ export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddT
         </div>
       )}
 
+      <dl className="grid grid-cols-3 gap-2">
+        <Figure label={t('crm.deals.total', 'Deal value')} value={money(value, cur, lang)} strike={state === 'cancelled'} />
+        <Figure label={t('crm.deals.paid', 'Paid')} value={money(paid, cur, lang)} tone="success" />
+        <Figure label={t('crm.deals.balance', 'Still to pay')} value={owed === null || state === 'cancelled' ? '—' : money(owed, cur, lang)} tone={owed && state !== 'cancelled' ? 'pending' : undefined} />
+      </dl>
+
       <div className="grid gap-4 @[52rem]:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="min-w-0 space-y-4">
-          {state !== 'cancelled' && (
-            <Card title={t('crm.deals.steps', 'Steps')} icon={BriefcaseBusiness} tone="progress"
-              hint={t('crm.deals.progress', '{{done}} of {{total}} steps done', { done: progress.done, total: progress.total })}
-              action={can.next ? (
-                <Button size="sm" onClick={() => step.set(deal.id, can.next as string)} loading={busy}
-                  aria-label={t('crm.deals.step_next_named', 'Move {{name}} on to {{step}}', { name, step: fulfilmentLabel(t, can.next) })}>
-                  <ArrowRight size={14} aria-hidden />{fulfilmentLabel(t, can.next)}
-                </Button>
-              ) : undefined}>
-              <ol aria-label={t('crm.deals.steps', 'Steps')} className="grid grid-cols-3 gap-1.5 @[30rem]:grid-cols-6">
-                {FULFILMENT.map((s, i) => {
-                  const where = i < at || current === 'completed' ? 'done' : i === at ? 'current' : 'next'
-                  return (
-                    <li key={s} className="min-w-0">
-                      <button type="button" disabled={busy || s === current || !can.steps} onClick={() => step.set(deal.id, s)} aria-current={where === 'current' ? 'step' : undefined}
-                        aria-label={where === 'current' ? t('crm.deals.step_here', '{{step}}, where the deal is', { step: fulfilmentLabel(t, s) }) : t('crm.deals.step_set', 'Set the step: {{step}}', { step: fulfilmentLabel(t, s) })}
-                        className="group block w-full min-w-0 rounded-md py-1 text-left focus-visible:outline-2 focus-visible:outline-a-accent disabled:cursor-default">
-                        <span aria-hidden className={`block h-1.5 rounded-full transition-colors ${where === 'next' ? 'bg-a-surface-2 group-hover:bg-a-accent/30' : where === 'done' && current === 'completed' ? 'bg-a-st-confirmed' : 'bg-a-accent'}`} />
-                        <span aria-hidden className={`mt-1 flex items-center gap-1 truncate text-xs ${where === 'current' ? 'font-semibold text-a-text' : 'text-a-text-2'}`}>
-                          {where === 'done' && <Check size={11} className="shrink-0" />}
-                          <span className="truncate">{fulfilmentLabel(t, s)}</span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
-              {(deal.fulfillment_started_at || deal.fulfillment_completed_at) && (
-                <p className="mt-3 text-xs text-a-text-2">
-                  {[
-                    deal.fulfillment_started_at ? t('crm.deals.started', 'Started {{when}}', { when: dateTime(deal.fulfillment_started_at, lang, boot.venue.timezone) }) : null,
-                    deal.fulfillment_completed_at ? t('crm.deals.completed_at', 'Completed {{when}}', { when: dateTime(deal.fulfillment_completed_at, lang, boot.venue.timezone) }) : null,
-                  ].filter(Boolean).join(' · ')}
-                </p>
-              )}
-            </Card>
-          )}
-
           <Card title={t('crm.deals.col_payment', 'Payment')} icon={CreditCard} tone={owed && state !== 'cancelled' ? 'pending' : 'success'}
             action={<PayPill deal={deal} name={name} onPay={() => setPaying(true)} />}>
             <div className="flex flex-wrap items-center gap-3">
@@ -142,6 +123,7 @@ export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddT
               )}
             </div>
           </Card>
+          <DealFieldsCard key={lead.id} lead={lead} />
         </div>
 
         <DealTasks lead={lead} name={name} onAdd={onAddTask} onAll={onTasks} />
@@ -153,7 +135,7 @@ export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddT
         </Link>
         <span className="ml-auto flex flex-wrap gap-2">
           {can.cancel && <Button variant="secondary" size="sm" onClick={() => setCancelling(true)}><Ban size={14} aria-hidden />{t('crm.deals.cancel', 'Cancel the deal')}</Button>}
-          {can.complete && <Button size="sm" onClick={() => step.set(deal.id, 'completed')} loading={busy}><CircleCheckBig size={14} aria-hidden />{t('crm.deals.complete', 'Mark completed')}</Button>}
+          {can.complete && can.next && <Button size="sm" onClick={() => step.set(deal.id, 'completed')} loading={busy}><CircleCheckBig size={14} aria-hidden />{t('crm.deals.complete', 'Mark completed')}</Button>}
         </span>
       </div>
       {paying && <PaymentDialog deal={deal} onClose={() => setPaying(false)} />}

@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -49,7 +50,10 @@ export function CustomFieldsTab({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const say = useToast()
-  const [entity, setEntity] = useState<Entity>('inquiry')
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('entity') as Entity
+  const entity = ENTITIES.includes(requested) ? requested : 'inquiry'
+  const setEntity = (next: Entity) => setParams(prev => { const p = new URLSearchParams(prev); p.set('entity', next); return p }, { replace: true })
   const [editing, setEditing] = useState<CustomField | 'new' | null>(null)
   const [deleting, setDeleting] = useState<CustomField | null>(null)
   const [presets, setPresets] = useState(false)
@@ -74,12 +78,14 @@ export function CustomFieldsTab({ canManage }: { canManage: boolean }) {
   })
 
   const entityNames: Record<Entity, string> = {
+    deal: t('crm.nav.deals', 'Deals'),
     inquiry: t('crm.settings.fields.inquiry', 'Leads'),
     guest: t('crm.settings.fields.guest', 'Contacts'),
     corporate_account: t('crm.settings.fields.company', 'Companies'),
     task: t('crm.settings.fields.task', 'Tasks'),
   }
   const cardTitles: Record<Entity, string> = {
+    deal: t('crm.deals.fields', 'Deal fields'),
     inquiry: t('crm.settings.fields.card_inquiry', 'Fields on leads'),
     guest: t('crm.settings.fields.card_guest', 'Fields on contacts'),
     corporate_account: t('crm.settings.fields.card_company', 'Fields on companies'),
@@ -97,7 +103,7 @@ export function CustomFieldsTab({ canManage }: { canManage: boolean }) {
   return (
     <div className="space-y-4">
       <SectionIntro line={t('crm.settings.fields.line', 'Your own fields on leads, contacts, companies and tasks, e.g. "Allergies" or "Budget".')}
-        action={canManage ? <>{presetButton}{fields.length > 0 && addButton(true)}</> : undefined} />
+        action={canManage ? <>{entity !== 'deal' && presetButton}{fields.length > 0 && addButton(true)}</> : undefined} />
       {!canManage && <ReadOnlyNote />}
       <Tabs label={t('crm.settings.fields.on', 'Fields on')} value={entity} onChange={setEntity} items={ENTITIES.map(key => ({ key, label: entityNames[key], count: counts[key] }))} />
       <QueryState loading={query.isLoading} error={query.error} onRetry={() => { void query.refetch() }}>

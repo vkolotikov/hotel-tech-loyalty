@@ -140,5 +140,17 @@
   "tasks_none": "No hay tareas abiertas.",
   "tasks_all": "Las {{count}} tareas",
   "paid_share": "{{percent}} % pagado",
-  "no_value": "Aún no hay importe."
+  "no_value": "Aún no hay importe.",
+  "fields": "Campos de la operación",
+  "workflow": "Pasos de la operación",
+  "step_name": "Nombre del paso",
+  "add_step": "Añadir un paso",
+  "steps_changed": "Los pasos han cambiado. Descarte sus cambios para volver a cargarlos.",
+  "step_in_use": "Mueva las operaciones a otro paso antes de eliminar este.",
+  "created_date": "Fecha de alta",
+  "direction": "Sentido de ordenación",
+  "asc": "Ascendente",
+  "desc": "Descendente",
+  "hidden_steps": "Pasos ocultos: {{count}}",
+  "show_steps": "Mostrar operaciones en estos pasos"
 }

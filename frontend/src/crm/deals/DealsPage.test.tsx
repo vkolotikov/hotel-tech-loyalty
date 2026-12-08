@@ -113,6 +113,21 @@ describe('Deals', () => {
     expect(html).not.toContain('<option value="completed">')
   })
 
+  it('uses the configured step label and column visibility on desktop and phone', () => {
+    const stage = 'step_1234567890abcdef'
+    const html = render('/crm/deals', qc => {
+      qc.setQueryData(['crm', 'leads', 'settings'], { deal_steps: [{ key: stage, label: 'Inspect artwork' }], deal_fields: { list: { amount: false, owner: false, payment: false } } })
+      qc.setQueryData(['crm', 'leads', 'deal-custom-fields'], [{ id: 2, key: 'proof', label: 'Proof number', type: 'text', is_active: true, show_in_list: true, sort_order: 0 }])
+      qc.setQueryData(['crm', 'deals', 'list', dealsQuery('active', 1)], {
+        data: [{ ...lead(5, 'Ada Lovelace', '9999'), fulfillment_stage: stage, deal_custom_data: { proof: 'PF-123' } }], current_page: 1, last_page: 1, total: 1,
+      })
+    })
+    expect(html.match(/The step of Ada Lovelace: Inspect artwork/g)).toHaveLength(2)
+    expect(html.match(/PF-123/g)).toHaveLength(2)
+    expect(html).not.toContain('Change the payment for Ada')
+    expect(html).not.toContain('9,999')
+  })
+
   it('shows at most four figures that hold something, the step pills with exact counts and the toolbar\'s tools', () => {
     const html = render('/crm/deals?filter=design_needed', qc => {
       qc.setQueryData(['crm', 'deals', 'kpis'], { total: 9, awaiting_payment: fig(4, 3200), design_needed: fig(2, 800), in_production: fig(3, 1500), ready_to_ship: fig(1, 300), completed_month: fig(5, 4100) })
@@ -121,7 +136,7 @@ describe('Deals', () => {
     for (const text of ['Deals in progress', 'Not paid in full', '€3,200', '1 excluded', 'href="/crm/deals?filter=active"', 'href="/crm/deals?filter=unpaid"', 'href="/crm/deals?filter=completed_month"', 'Completed this month', 'href="/crm/deals?filter=ready_to_ship"']) expect(html).toContain(text)
     expect(html).not.toContain('99,999')
     expect(html).toMatch(/Preparation<span[^>]*>2<\/span>/)
-    for (const tool of ['aria-label="Filters"', 'aria-label="Export"', 'aria-label="Columns"', 'Sort: Next step soonest']) expect(html).toContain(tool)
+    for (const tool of ['aria-label="Filters"', 'aria-label="Export"', 'aria-label="Columns"', 'aria-label="Sort"']) expect(html).toContain(tool)
     expect(html).toContain('No deal here')
     expect(html).toContain('Show every active deal')
   })

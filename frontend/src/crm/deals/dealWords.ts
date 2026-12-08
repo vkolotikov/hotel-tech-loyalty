@@ -1,8 +1,10 @@
 import type { TFunction } from 'i18next'
-import type { DealColumn, DealFilter, DealSort } from './dealLogic'
+import type { DealColumn, DealFilter, DealSort, StepDefinition } from './dealLogic'
 
 /** A won deal's fulfilment step, in the full admin's neutral words (the keys stay the server's). */
-export function fulfilmentLabel(t: TFunction, stage: string | null | undefined): string {
+export function fulfilmentLabel(t: TFunction, stage: string | null | undefined, workflow?: readonly StepDefinition[]): string {
+  const name = workflow?.find(s => s.key === stage)?.label
+  if (name) return name
   switch (stage) {
     case 'payment_pending': return t('crm.deals.fulfil_payment_pending', 'Awaiting payment')
     case 'design_needed': return t('crm.deals.fulfil_design_needed', 'Preparation')
@@ -11,7 +13,7 @@ export function fulfilmentLabel(t: TFunction, stage: string | null | undefined):
     case 'ready_to_ship': return t('crm.deals.fulfil_ready_to_ship', 'Ready')
     case 'completed': return t('crm.deals.fulfil_completed', 'Completed')
     case 'cancelled': return t('crm.deals.fulfil_cancelled', 'Cancelled')
-    default: return t('crm.deals.fulfil_none', 'Not started')
+    default: return stage || t('crm.deals.fulfil_none', 'Not started')
   }
 }
 
@@ -47,7 +49,9 @@ export function fulfilmentTone(stage: string | null | undefined): 'success' | 'p
   }
 }
 
-export function dealFilterLabel(t: TFunction, filter: DealFilter): string {
+export function dealFilterLabel(t: TFunction, filter: DealFilter, workflow?: readonly StepDefinition[]): string {
+  const configured = workflow?.find(s => s.key === filter)?.label
+  if (configured) return configured
   switch (filter) {
     case 'payment_pending': return t('crm.deals.filter_awaiting', 'Awaiting payment')
     case 'design_needed': return t('crm.deals.filter_preparation', 'Preparation')
@@ -71,9 +75,11 @@ export function dealStateLabel(t: TFunction, deal: { fulfillment_stage: string |
 
 export function dealSortLabel(t: TFunction, sort: DealSort): string {
   switch (sort) {
-    case 'amount': return t('crm.deals.sort_amount', 'Largest first')
-    case 'created': return t('crm.deals.sort_created', 'Newest first')
-    default: return t('crm.deals.sort_due', 'Next step soonest')
+    case 'name': return t('crm.deals.col_deal', 'Deal')
+    case 'owner': return t('crm.deals.col_owner', 'Owner')
+    case 'amount': return t('crm.deals.col_amount', 'Amount')
+    case 'created': return t('crm.deals.created_date', 'Date added')
+    default: return t('crm.deals.col_due', 'Due')
   }
 }
 

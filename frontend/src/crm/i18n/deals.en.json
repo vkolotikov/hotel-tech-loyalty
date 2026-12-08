@@ -140,5 +140,17 @@
   "tasks_none": "No open tasks.",
   "tasks_all": "All {{count}} tasks",
   "paid_share": "{{percent}}% paid",
-  "no_value": "No deal value yet."
+  "no_value": "No deal value yet.",
+  "fields": "Deal fields",
+  "workflow": "Deal steps",
+  "step_name": "Step name",
+  "add_step": "Add a step",
+  "steps_changed": "The steps changed. Discard your edits to load them again.",
+  "step_in_use": "Move the deals using this step before removing it.",
+  "created_date": "Date added",
+  "direction": "Sort direction",
+  "asc": "Ascending",
+  "desc": "Descending",
+  "hidden_steps": "Hidden steps: {{count}}",
+  "show_steps": "Show deals in these steps"
 }

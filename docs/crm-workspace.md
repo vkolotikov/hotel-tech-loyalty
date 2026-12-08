@@ -1372,6 +1372,14 @@ Tests: `sales/salesProfile.test.ts` (states, progress, suggestions, the save's b
 the stylesheet), `sales/EmailSettingsCard.test.tsx`, `settings/SettingsPage.test.tsx`; `i18n/crmLocales.test.ts`
 holds the five bundles together and `tokens.test.ts` the classes, the text sizes and the API paths.
 
+## Configuring Deals (8 December 2026)
+
+In **Settings → Pipelines → Deals**, managers can add, rename, reorder and remove working steps. A step keeps its key when its name or position changes. A step used by a deal in any of the organisation's brands must be retained until those deals move. Completion and cancellation keep their existing meanings. The editor checks the version it opened before saving. The same ordered steps drive the CRM list, deal card, reports and the full admin's deal actions.
+
+**Settings → Custom fields → Deals** defines the fields collected when adding a deal and edited on its Deal tab. The definitions use the existing custom-fields editor. Values live in `inquiries.deal_custom_data`, so a lead and a deal can have different values under the same field name. Converting an existing lead to won can still be done immediately. Its deal fields can be filled in afterwards. Deactivated fields keep their saved values.
+
+On **Deals**, Columns controls the team's table and phone cards. A manager can also toggle custom fields there or open either settings editor. Filters lets anyone hide rows by working step, including deals that have yet to start. Sort offers both directions for name, amount, due date, owner and date added. Click a sortable column heading to change its direction. Row filters and sort travel in the list URL and apply to exports across all pages. The deal card opens with the current step, its position and the action to advance.
+
 ## Deals: active and closed, tasks, cancelling (owner 2026-12-06)
 
 The owner asked: "lets improve deals, modernize and make something similar like leads list and details view. lets add

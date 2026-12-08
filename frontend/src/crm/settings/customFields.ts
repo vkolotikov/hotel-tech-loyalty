@@ -3,7 +3,7 @@
  * type is fixed once made (the controller refuses to change it: saved values would stop fitting); a deleted field's
  * values are kept and come back if one with the same name is made again. Pure.
  */
-export const ENTITIES = ['inquiry', 'guest', 'corporate_account', 'task'] as const
+export const ENTITIES = ['inquiry', 'deal', 'guest', 'corporate_account', 'task'] as const
 export type Entity = (typeof ENTITIES)[number]
 
 export const FIELD_TYPES = ['text', 'textarea', 'number', 'date', 'select', 'multiselect', 'checkbox', 'email', 'phone', 'url'] as const

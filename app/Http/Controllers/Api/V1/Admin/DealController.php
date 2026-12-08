@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Inquiry;
 use App\Models\Organization;
 use App\Services\Crm\DealListQuery;
+use App\Services\Crm\DealSteps;
+use App\Services\CustomFieldService;
+use Illuminate\Validation\Rule;
 use App\Services\Crm\OpenLeadValue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,17 +29,6 @@ use Illuminate\Support\Facades\DB;
  */
 class DealController extends Controller
 {
-    public const STAGES = [
-        'payment_pending',
-        'design_needed',
-        'design_sent',
-        'in_production',
-        'ready_to_ship',
-        'completed',
-        // Called off after the win (owner 2026-12-06): the deal leaves the active list, the lead stays won.
-        'cancelled',
-    ];
-
     public const PAYMENT_STATUSES = [
         'pending',
         'invoice_sent',
@@ -100,6 +92,7 @@ class DealController extends Controller
 
         return response()->json([
             'total'              => $total,
+            'step_counts'        => $byStage->map(fn ($row) => (int) $row->cnt),
             // Deals not paid in full, whatever their step (the full admin's figure, kept as it was).
             'awaiting_payment'   => $figure($awaitingPay),
             // The step "Awaiting payment" itself (2026-11-08): what `?stage=payment_pending` lists, so its pill can count.
@@ -186,7 +179,7 @@ class DealController extends Controller
             ->get();
 
         $stageDistribution = [];
-        foreach (self::STAGES as $stage) {
+        foreach ([...array_column(DealSteps::current(), 'key'), ...DealListQuery::CLOSED_STAGES] as $stage) {
             $row = $stageRows->firstWhere('stage', $stage);
             $stageDistribution[] = [
                 'stage'   => $stage,
@@ -264,29 +257,23 @@ class DealController extends Controller
      */
     public function updateStage(Request $request, int $id): JsonResponse
     {
-        $validated = $request->validate([
-            'stage' => 'required|string|in:' . implode(',', self::STAGES),
-            'note'  => 'nullable|string|max:1000',
-        ]);
-
-        $inquiry = DealListQuery::deals(Inquiry::withoutGlobalScope(\App\Scopes\BrandScope::class))->findOrFail($id);
-        $oldStage = $inquiry->fulfillment_stage;
-        $inquiry->fulfillment_stage = $validated['stage'];
-
-        if (! $inquiry->fulfillment_started_at && $oldStage === null) {
-            $inquiry->fulfillment_started_at = now();
-        }
-        if ($validated['stage'] === 'completed' && ! $inquiry->fulfillment_completed_at) {
-            $inquiry->fulfillment_completed_at = now();
-        } elseif ($validated['stage'] !== 'completed') {
-            // Re-opening a previously completed deal — clear the completion
-            // timestamp so analytics don't double-count.
-            $inquiry->fulfillment_completed_at = null;
-        }
-
-        DB::transaction(function () use ($inquiry, $oldStage, $validated, $request) {
+        $inquiry = DB::transaction(function () use ($request, $id) {
+            DealSteps::lockOrganization();
+            $allowed = [...array_column(DealSteps::current(), 'key'), ...DealListQuery::CLOSED_STAGES];
+            $data = $request->validate([
+                'stage' => ['required', 'string', Rule::in($allowed)],
+                'note' => 'nullable|string|max:1000',
+            ]);
+            $inquiry = DealListQuery::deals(Inquiry::withoutGlobalScope(\App\Scopes\BrandScope::class))->lockForUpdate()->findOrFail($id);
+            $previous = $inquiry->fulfillment_stage;
+            $inquiry->fulfillment_stage = $data['stage'];
+            if (!$inquiry->fulfillment_started_at && $previous === null) {
+                $inquiry->fulfillment_started_at = now();
+            }
+            $inquiry->fulfillment_completed_at = $data['stage'] === 'completed' ? ($inquiry->fulfillment_completed_at ?? now()) : null;
             $inquiry->save();
-            $this->recordClosing($inquiry, $oldStage, $validated['note'] ?? null, $request->user()?->id);
+            $this->recordClosing($inquiry, $previous, $data['note'] ?? null, $request->user()?->id);
+            return $inquiry;
         });
 
         return response()->json([
@@ -295,6 +282,16 @@ class DealController extends Controller
             'fulfillment_started_at' => $inquiry->fulfillment_started_at,
             'fulfillment_completed_at' => $inquiry->fulfillment_completed_at,
         ]);
+    }
+
+    public function updateFields(Request $request, int $id, CustomFieldService $fields): JsonResponse
+    {
+        $data = $request->validate(['custom_data' => 'present|array']);
+        $deal = DealListQuery::deals(Inquiry::query())->findOrFail($id);
+        $clean = $fields->validate('deal', $data['custom_data']);
+        $deal->deal_custom_data = $fields->keepUnlisted('deal', $deal->deal_custom_data, $clean);
+        $deal->save();
+        return response()->json(['deal_custom_data' => $deal->deal_custom_data]);
     }
 
     /**

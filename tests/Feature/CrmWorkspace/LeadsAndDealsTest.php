@@ -28,7 +28,7 @@ class LeadsAndDealsTest extends TestCase
     {
         parent::setUp();
         $this->setUpCrmWorkspace();
-        $this->setUpCustomFieldsSchema();
+        $this->setUpCrmPresetSchema();
         $this->setUpRealtimeEventsSchema();
         $this->widenTables();
 
@@ -36,6 +36,50 @@ class LeadsAndDealsTest extends TestCase
         foreach ([['New', 'open', 1], ['Contacted', 'open', 2], ['Booked', 'won', 3], ['Gone', 'lost', 4]] as [$name, $kind, $order]) {
             $this->stages[$name] = DB::table('pipeline_stages')->insertGetId(['organization_id' => $this->org->id, 'pipeline_id' => $this->pipeline, 'name' => $name, 'slug' => strtolower($name), 'kind' => $kind, 'sort_order' => $order, 'created_at' => now(), 'updated_at' => now()]);
         }
+    }
+
+    public function test_workflow_keys_survive_renames_and_reordering_and_cannot_be_removed_while_used(): void
+    {
+        $url = $this->adminApi('crm-settings/deal_steps');
+        $defaults = $this->asManager()->getJson($this->adminApi('crm-settings'))->assertOk()->json('deal_steps');
+        $custom = ['key' => 'step_1234567890abcdef', 'label' => 'Quality check'];
+        $steps = [$custom, ['key' => 'design_needed', 'label' => 'Prepare order']];
+        $body = ['previous' => $defaults, 'steps' => $steps];
+        $this->asStaffMember()->putJson($url, $body)->assertForbidden();
+        $this->asManager()->putJson($url, $body)->assertOk()->assertJsonPath('0.label', 'Quality check');
+        $this->putJson($url, $body)->assertConflict();
+        $id = $this->lead(['status' => 'Confirmed']);
+        $this->asStaffMember()->patchJson($this->adminApi("deals/$id/stage"), ['stage' => $custom['key']])->assertOk();
+        $this->patchJson($this->adminApi("deals/$id/stage"), ['stage' => 'design_sent'])->assertUnprocessable();
+        $this->getJson($this->adminApi('deals?focus=active&stage='.$custom['key']))->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->getJson($this->adminApi('deals/kpis'))->assertOk()->assertJsonPath('step_counts.'.$custom['key'], 1);
+        $this->asManager()->putJson($url, ['previous' => $steps, 'steps' => [$steps[1]]])->assertUnprocessable()->assertJsonValidationErrors('in_use');
+        $updated = [$steps[1], ['key' => $custom['key'], 'label' => 'Inspect']];
+        $this->putJson($url, ['previous' => $steps, 'steps' => $updated])->assertOk();
+        $this->assertSame($custom['key'], $this->row($id)->fulfillment_stage);
+    }
+
+    public function test_deal_fields_can_share_a_name_with_lead_fields_and_keep_separate_values(): void
+    {
+        $field = ['label' => 'Quantity', 'type' => 'number', 'required' => true, 'is_active' => true, 'show_in_list' => true];
+        $this->asManager()->postJson($this->adminApi('custom-fields'), $field + ['entity' => 'deal'])->assertCreated();
+        $id = $this->lead(['custom_data' => json_encode(['quantity' => 3])]);
+        $this->asStaffMember()->postJson($this->adminApi("inquiries/$id/won"), ['deal_custom_data' => []])->assertUnprocessable();
+        $this->postJson($this->adminApi("inquiries/$id/won"), ['deal_custom_data' => ['quantity' => 12]])->assertOk();
+        $this->patchJson($this->adminApi("deals/$id/fields"), ['custom_data' => ['quantity' => 15]])->assertOk()->assertJsonPath('deal_custom_data.quantity', 15);
+        $this->getJson($this->adminApi('deals'))->assertOk()->assertJsonPath('data.0.deal_custom_data.quantity', 15)->assertJsonPath('data.0.custom_data.quantity', 3);
+    }
+
+    public function test_deal_sort_direction_and_step_visibility_apply_before_pagination(): void
+    {
+        $a = $this->lead(['status' => 'Confirmed', 'total_value' => 10], 'Alpha');
+        $b = $this->lead(['fulfillment_stage' => 'design_needed', 'total_value' => 20], 'Bravo');
+        $c = $this->lead(['fulfillment_stage' => 'design_sent', 'total_value' => null], 'Charlie');
+        $read = fn ($query) => $this->asStaffMember()->getJson($this->adminApi("deals?focus=active&$query"))->assertOk()->json('data');
+        $this->assertSame([$a, $b, $c], array_column($read('sort=amount&direction=asc'), 'id'));
+        $this->assertSame([$b, $a, $c], array_column($read('sort=amount&direction=desc'), 'id'));
+        $this->assertSame($b, $read('sort=name&direction=desc&hidden_steps=design_sent&per_page=1')[0]['id']);
+        $this->assertSame([$c], array_column($read('hidden_steps=design_needed,unstarted'), 'id'));
     }
 
     public function test_recent_orders_allow_custom_enquiry_types_clearing_and_an_explicit_currency(): void
@@ -158,6 +202,7 @@ class LeadsAndDealsTest extends TestCase
             'emails_sent' => fn ($t) => $t->integer('emails_sent')->default(0),
             'phone_calls_made' => fn ($t) => $t->integer('phone_calls_made')->default(0),
             'last_contacted_at' => fn ($t) => $t->date('last_contacted_at')->nullable(),
+            'deal_custom_data' => fn ($t) => $t->json('deal_custom_data')->nullable(),
             'custom_data' => fn ($t) => $t->text('custom_data')->nullable(),
             'fulfillment_started_at' => fn ($t) => $t->timestamp('fulfillment_started_at')->nullable(),
             'paid_amount' => fn ($t) => $t->decimal('paid_amount', 12, 2)->nullable(),

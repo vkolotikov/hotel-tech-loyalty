@@ -1,6 +1,6 @@
 import { addDaysToKey, type DayKey } from '../lib/venueTime'
 import {
-  DEAL_FILTERS, dealActions, dealsExportQuery, dealsQuery, scopeOf, scopePills,
+  DEAL_FILTERS, WORKING, isCustomStep, type WorkingStep, dealActions, dealsExportQuery, dealsQuery, scopeOf, scopePills,
   type DealFilter, type DealRow, type DealScope, type DealSort,
 } from '../crm/deals/dealLogic'
 
@@ -13,7 +13,7 @@ import {
 /** The deals hub's and the address's `?view=`: an old `all`, or none, is the active deals. */
 export function viewOf(param: string | null | undefined): DealFilter {
   if (!param || param === 'all') return 'active'
-  return (DEAL_FILTERS as readonly string[]).includes(param) ? (param as DealFilter) : 'active'
+  return (isCustomStep(param) || (DEAL_FILTERS as readonly string[]).includes(param)) ? (param as DealFilter) : 'active'
 }
 
 /** The address after choosing a view: `active` is left out, every other parameter (the hub's `tab`) kept. */
@@ -56,8 +56,8 @@ export function hasOpenStep(deal: Pick<DealRow, 'next_task_type' | 'next_task_du
 
 /** The row's "…" menu, in order, by what the deal allows (`dealActions`); dividers fall between the groups. */
 export type MenuKey = 'open' | 'task' | 'done' | 'next' | 'complete' | 'paid' | 'customer' | 'reopen' | 'cancel' | '-'
-export function dealMenu(deal: DealRow): MenuKey[] {
-  const can = dealActions(deal)
+export function dealMenu(deal: DealRow, working: readonly WorkingStep[] = WORKING): MenuKey[] {
+  const can = dealActions(deal, working)
   const groups: MenuKey[][] = [
     ['open', 'task', ...(hasOpenStep(deal) ? ['done' as const] : [])],
     [...(can.next ? ['next' as const] : []), ...(can.complete ? ['complete' as const] : []), ...(can.paidInFull ? ['paid' as const] : [])],

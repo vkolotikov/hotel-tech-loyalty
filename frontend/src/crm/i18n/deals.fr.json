@@ -140,5 +140,17 @@
   "tasks_none": "Aucune tâche ouverte.",
   "tasks_all": "Les {{count}} tâches",
   "paid_share": "{{percent}} % payé",
-  "no_value": "Pas encore de montant."
+  "no_value": "Pas encore de montant.",
+  "fields": "Champs des affaires",
+  "workflow": "Étapes des affaires",
+  "step_name": "Nom de l’étape",
+  "add_step": "Ajouter une étape",
+  "steps_changed": "Les étapes ont changé. Abandonnez vos modifications pour les recharger.",
+  "step_in_use": "Déplacez les affaires vers une autre étape avant de supprimer celle-ci.",
+  "created_date": "Date d’ajout",
+  "direction": "Sens du tri",
+  "asc": "Croissant",
+  "desc": "Décroissant",
+  "hidden_steps": "Étapes masquées : {{count}}",
+  "show_steps": "Afficher les affaires à ces étapes"
 }

@@ -983,7 +983,8 @@ class InquiryController extends Controller
 
         // Active admin-defined custom fields become trailing columns.
         // TenantScope keeps this org-local.
-        $customFields = CustomField::where('entity', 'inquiry')
+        $customFields = CustomField::whereIn('entity', $request->input('list') === 'deals' ? ['inquiry', 'deal'] : ['inquiry'])
+            ->orderByDesc('entity')
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get();
@@ -1048,7 +1049,7 @@ class InquiryController extends Controller
                 $r->last_contacted_at?->toDateString(), $r->special_requests, $r->notes,
             ];
             foreach ($customFields as $cf) {
-                $row[] = $this->customFields->exportValue($r->custom_data, $cf);
+                $row[] = $this->customFields->exportValue($cf->entity === 'deal' ? $r->deal_custom_data : $r->custom_data, $cf);
             }
             return $row;
         };
@@ -1107,6 +1108,11 @@ class InquiryController extends Controller
             'note' => 'nullable|string|max:1000',
         ]);
 
+        if ($request->has('deal_custom_data')) {
+            $request->validate(['deal_custom_data' => 'nullable|array']);
+            $clean = $this->customFields->validate('deal', $request->input('deal_custom_data'));
+            $inquiry->deal_custom_data = $this->customFields->keepUnlisted('deal', $inquiry->deal_custom_data, $clean);
+        }
         $reservation = $this->closeAsWon($inquiry, $request->note, $request->user()?->id);
 
         return response()->json([

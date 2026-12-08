@@ -224,6 +224,7 @@ final class AccessMap
         // ── CRM
         'admin/corporate-accounts'              => ['staff',              'staff',              'crm'],           // Corporate accounts
         'admin/crm-ai'                          => ['staff',              'staff',              'crm'],           // CRM AI helpers
+        'admin/crm-settings/deal_steps'         => ['staff',              'manager',            'crm'],
         'admin/crm-settings'                    => ['staff',              'staff',              'crm'],           // Everyone saves column choices on Leads and Deals here
         'admin/custom-fields'                   => ['staff',              'manager',            'crm'],           // Custom fields (Pipelines admin)
         'admin/deals'                           => ['staff',              'staff',              'crm'],           // Deals (menu: everyone)

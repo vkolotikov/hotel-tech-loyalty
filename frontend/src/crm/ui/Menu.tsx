@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { Check, MoreHorizontal } from 'lucide-react'
 
@@ -23,6 +24,7 @@ export function Popover({ label, title, button, className = '', align = 'right',
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
+  const portal = open && box.current?.closest('[data-crm-menu-scroll]') ? box.current.closest('[data-crm]') : null
   useLayoutEffect(() => {
     if (!open) return
     const fit = () => {
@@ -30,16 +32,27 @@ export function Popover({ label, title, button, className = '', align = 'right',
       const anchor = box.current.getBoundingClientRect()
       const width = panel.current.offsetWidth
       const left = Math.max(8, Math.min(align === 'left' ? anchor.left : anchor.right - width, document.documentElement.clientWidth - width - 8))
-      panel.current.style.left = `${left - anchor.left}px`
+      if (portal) {
+        const below = window.innerHeight - anchor.bottom - 12
+        const above = anchor.top - 12
+        const flip = below < panel.current.scrollHeight && above > below
+        panel.current.style.maxHeight = `${Math.max(0, flip ? above : below)}px`
+        panel.current.style.top = `${flip ? anchor.top - panel.current.offsetHeight - 4 : anchor.bottom + 4}px`
+      }
+      panel.current.style.left = `${portal ? left : left - anchor.left}px`
       panel.current.style.right = 'auto'
     }
     fit()
     window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [align, open])
+    if (portal) window.addEventListener('scroll', fit, true)
+    return () => {
+      window.removeEventListener('resize', fit)
+      window.removeEventListener('scroll', fit, true)
+    }
+  }, [align, open, portal])
   useEffect(() => {
     if (!open) return undefined
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node) && !panel.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', away)
     return () => document.removeEventListener('mousedown', away)
   }, [open])
@@ -47,17 +60,16 @@ export function Popover({ label, title, button, className = '', align = 'right',
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close() }
   }
+  const content = open && <div id={id} ref={panel} onClick={e => { if ((e.target as HTMLElement).closest('[data-close]')) close() }}
+    className={`${portal ? 'fixed overflow-y-auto' : 'absolute top-full mt-1.5'} z-30 max-w-[calc(100vw-2rem)] rounded-xl border border-a-border bg-a-surface p-1.5 shadow-a-lg animate-a-pop ${width} ${align === 'right' ? 'right-0' : 'left-0'}`}>
+    {children}
+  </div>
   return (
     <div ref={box} className="relative inline-block" onKeyDown={onKey}>
       <button ref={trigger} type="button" aria-label={label} title={title} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(o => !o)} className={className}>
         {button}
       </button>
-      {open && (
-        <div id={id} ref={panel} onClick={e => { if ((e.target as HTMLElement).closest('[data-close]')) close() }}
-          className={`absolute top-full z-30 mt-1.5 max-w-[calc(100vw-2rem)] rounded-xl border border-a-border bg-a-surface p-1.5 shadow-a-lg animate-a-pop ${width} ${align === 'right' ? 'right-0' : 'left-0'}`}>
-          {children}
-        </div>
-      )}
+      {portal ? createPortal(content, portal) : content}
     </div>
   )
 }
