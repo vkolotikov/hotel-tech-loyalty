@@ -75,10 +75,15 @@ final class EmailPriceCheck
         [$managerAmounts, $managerRates] = self::managerTerms($context['manager_guidance'] ?? [], $currency);
         $currentQuote = ($quote['status'] ?? null) === 'valid';
         $offer = $context['pricing']['manager_offer'] ?? null;
-        if (!$currentQuote && isset($offer['unit_equivalent']) && in_array($currency.' '.$offer['total'], $claims, true)
-            && preg_match(self::countPattern($offer['quantity']), $text)
-            && self::unitPriceInScope($text, $currency, $offer)) {
-            $managerAmounts[$currency.' '.$offer['unit_equivalent']] = true;
+        if (!$currentQuote && $offer && in_array($currency.' '.$offer['total'], $claims, true)) {
+            preg_match_all(self::countPattern(), $text, $counts);
+            $namedBatch = in_array((string) $offer['quantity'], $counts[1], true);
+            if (($counts[1] && !$namedBatch) || in_array($currency.' '.$offer['total'], self::amounts($text, $currency, unitOnly: true), true)) {
+                return false;
+            }
+            if ($namedBatch && isset($offer['unit_equivalent']) && self::unitPriceInScope($text, $currency, $offer)) {
+                $managerAmounts[$currency.' '.$offer['unit_equivalent']] = true;
+            }
         }
         // The brand's own price policy (EmailSettings `price_policy`, handed over as pricing.policy): `link_only`
         // keeps every list price out of an email — the price page is linked instead — and leaves the approved
@@ -348,7 +353,7 @@ final class EmailPriceCheck
                 [$literal, $offset] = $row[0];
                 $before = substr($text, 0, $offset);
                 $after = substr($text, $offset + strlen($literal));
-                if (!preg_match('/(?:\b(?:unit price|per unit|each|prix unitaire|stückpreis|einzelpreis|precio unitario|цена за единицу))\h*[:=–-]?\h*$/iu', $before)
+                if (!preg_match('/(?:\b(?:unit price|per unit|each|prix unitaire|stückpreis|einzelpreis|precio unitario|цена за единицу))\h*(?:(?:is|est|es|ist)\h+|[:=–-]\h*)?$/iu', $before)
                     && !preg_match('/^\h*(?:each\b|apiece\b|(?:(?:per|par|por|pro|за)\h+|\/\h*)(?:'.self::UNITS.')\b|l[’\']unité\b|la unidad\b|je Stück\b)/iu', $after)) {
                     continue;
                 }

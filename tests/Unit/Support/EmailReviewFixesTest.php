@@ -23,7 +23,8 @@ final class EmailReviewFixesTest extends TestCase
         $context['pricing'] = EmailPricing::settle($context);
         $this->assertTrue(EmailPriceCheck::supported('80 badges, EUR 496 total (EUR 6.20 each).', $context));
         $this->assertTrue(EmailPriceCheck::supported('Les 80 badges coûtent 496 € au total, soit 6,20 € par badge.', $context));
-        foreach (['EUR 6.20 each.', 'The 40 badges are EUR 496 (EUR 6.20 each).',
+        foreach (['EUR 6.20 each.', 'The 40 badges are EUR 496.', 'For 80 badges the unit price is EUR 496.',
+            'The 40 badges are EUR 496 (EUR 6.20 each).',
             '80 badges cost EUR 496. For 30 badges we can offer EUR 6.20 each.',
             '80 badges cost EUR 496. The maintenance subscription is EUR 6.20 per month.',
             'For 80 badges: EUR 496 each and EUR 6.20 total.', '80 badges cost EUR 496, EUR 7.20 each.'] as $wrong) {

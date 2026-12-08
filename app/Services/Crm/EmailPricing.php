@@ -232,9 +232,10 @@ final class EmailPricing
         if (($quote['status'] ?? null) !== 'valid' && $currency && $instructions
             && ($offer = EmailPriceCheck::offerForDraft($instructions, $currency, $input['editable_draft']['body'] ?? ''))) {
             $conversation = $input['conversation'] ?? [];
-            $request = ($conversation['latest_customer_update']['body'] ?? $conversation['reply_target']['body']
-                ?? ($input['lead']['requests'] ?? '').' '.($input['lead']['notes'] ?? '')).' '.($conversation['pasted_correspondence'] ?? '');
-            if (isset($offer['unit_equivalent']) && preg_match('/\b(?:unit (?:price|pricing|cost)|per[- ](?:unit|card) (?:price|pricing|cost)|unit and (?:batch|total)|prix unitaire|precio unitario|stückpreis|einzelpreis|цен[ау] за (?:штуку|единицу))\b/iu', $request)) {
+            $request = $conversation['latest_customer_update']['body'] ?? $conversation['reply_target']['body']
+                ?? implode(' ', [$input['lead']['requests'] ?? '', $input['lead']['notes'] ?? '', $conversation['pasted_correspondence'] ?? '']);
+            if (isset($offer['unit_equivalent']) && !preg_match('/\b(?:no|omit|skip|without|don[’\']t need|do not need)\h+(?:an? |the )?(?:unit price|per[- ]unit price)\b/iu', $request)
+                && preg_match('/\b(?:unit (?:price|pricing|cost)|per[- ](?:unit|card) (?:price|pricing|cost)|unit and (?:batch|total)|prix unitaire|precio unitario|stückpreis|einzelpreis|цен[ау] за (?:штуку|единицу))\b/iu', $request)) {
                 $offer['unit_requested'] = true;
             }
             $settled['manager_offer'] = $offer;
