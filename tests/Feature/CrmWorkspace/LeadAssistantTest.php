@@ -695,7 +695,9 @@ class LeadAssistantTest extends TestCase
             array_values(array_filter(array_column(end($handed)['timeline'], 'body'), fn ($body) => in_array($body, $bodies, true))));
         // What counts keeps the stricter reading: a thread is one record's or nobody's (reply badges, team threads, values).
         $subjects = \App\Services\Crm\LeadProjectSubjects::forGuests((int) $this->org->id, [$guest])[$guest];
-        $this->assertSame([$enquiry => ['metal cards' => true], $order => []], $subjects);
+        $this->assertCount(2, $subjects);
+        $this->assertSame(['metal cards' => true], $subjects[$enquiry]);
+        $this->assertSame([], $subjects[$order]);
         $this->assertNull(\App\Services\Crm\LeadProjectSubjects::heldBackFrom((int) $this->org->id, DB::table('inquiries')->where('id', $this->lead())->value('guest_id'), 0));
     }
 
