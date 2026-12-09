@@ -38,11 +38,13 @@ for (const [host, kind] of [['fds-cards.co.uk','fds'],['fdscards.de','fds'],['fd
 const external=fixture('customer.example',true,'hexa');
 vm.runInContext("reportWidgetAnalytics('contact_click');reportConfirmedLead({lead_receipt:'a'.repeat(64)});",external.ctx);
 assert.equal(external.calls.length,0);
-for (const host of ['fdscards.it', 'fdscards.com']) {
+for (const host of ['fdscards.it', 'fdscards.com', 'fdscards.de', 'fdscards.ee']) {
   const f = fixture(host, true, 'fds');
-  // A legacy consent object or gtag alone cannot opt the new sites in.
-  vm.runInContext("reportWidgetAnalytics('contact_click'); reportConfirmedLead({lead_receipt:'b'.repeat(64)});", f.ctx);
-  assert.equal(f.calls.length, 0);
+  if (host === 'fdscards.it' || host === 'fdscards.com') {
+    // These sites have only a native adapter.
+    vm.runInContext("reportWidgetAnalytics('contact_click'); reportConfirmedLead({lead_receipt:'b'.repeat(64)});", f.ctx);
+    assert.equal(f.calls.length, 0);
+  }
   const forwarded = [];
   f.ctx.window.fdsAnalytics = {chatEvent: (...args) => forwarded.push(args)};
   vm.runInContext("reportWidgetAnalytics('contact_click'); reportConfirmedLead({lead_receipt:'bad'}); reportConfirmedLead({lead_receipt:'b'.repeat(64), email:'private@example.test', message:'secret'});", f.ctx);
