@@ -42,14 +42,14 @@ export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onU
         {EMAIL_MODES.map(key => {
           const Icon = ICONS[key]
           return <button key={key} type="button" aria-pressed={mode === key} onClick={() => onMode(key)}
-            className={`flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @md:px-3 @md:text-sm ${mode === key ? 'crm-ai-soft shadow-a-sm' : 'text-a-text-2 hover:bg-a-surface hover:text-a-text'}`}>
-            <Icon size={16} aria-hidden className="shrink-0" /><span>{t(`crm.sales.compose.${key}`)}</span>
+            className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @xs:text-xs @md:min-h-10 @md:flex-row @md:gap-1.5 @md:px-1.5 @md:text-sm @xl:px-3 ${mode === key ? 'crm-ai-soft shadow-a-sm' : 'text-a-text-2 hover:bg-a-surface hover:text-a-text'}`}>
+            <Icon size={16} aria-hidden className="shrink-0" /><span className="max-w-full leading-tight [overflow-wrap:anywhere]">{t(`crm.sales.compose.${key}`)}</span>
           </button>
         })}
         <div className="my-1 border-l border-a-border" />
         <ActionMenu label={t('crm.sales.more_tools')} title={t('crm.sales.more_tools')}
           className={`flex h-full min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @md:text-sm ${emailMode ? 'text-a-text-2 hover:bg-a-surface hover:text-a-text' : 'crm-ai-soft'}`}
-          button={<><Ellipsis size={18} aria-hidden /><span className="hidden @md:inline">{t('crm.sales.more_tools')}</span><ChevronDown size={12} aria-hidden className="hidden @md:block" /></>}
+          button={<><Ellipsis size={18} aria-hidden /><span className="hidden @xl:inline">{t('crm.sales.more_tools')}</span><ChevronDown size={12} aria-hidden className="hidden @xl:block" /></>}
           items={MODES.filter(key => !isEmailMode(key)).map(key => ({
             key, label: t(`crm.sales.modes.${key}`), icon: ICONS[key], checked: key === mode, onSelect: () => onMode(key),
           }))} />
