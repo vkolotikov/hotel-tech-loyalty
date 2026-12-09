@@ -42,7 +42,7 @@ export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onU
         {EMAIL_MODES.map(key => {
           const Icon = ICONS[key]
           return <button key={key} type="button" aria-pressed={mode === key} onClick={() => onMode(key)}
-            className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @xs:text-xs @md:min-h-10 @md:flex-row @md:gap-1.5 @md:px-1.5 @md:text-sm @xl:px-3 ${mode === key ? 'crm-ai-soft shadow-a-sm' : 'text-a-text-2 hover:bg-a-surface hover:text-a-text'}`}>
+            className={`flex min-h-11 min-w-0 flex-auto flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @xs:text-xs @md:min-h-10 @md:flex-1 @md:flex-row @md:gap-1.5 @md:px-1.5 @md:text-sm @xl:px-3 ${mode === key ? 'crm-ai-soft shadow-a-sm' : 'text-a-text-2 hover:bg-a-surface hover:text-a-text'}`}>
             <Icon size={16} aria-hidden className="shrink-0" /><span className="max-w-full leading-tight [overflow-wrap:anywhere]">{t(`crm.sales.compose.${key}`)}</span>
           </button>
         })}
