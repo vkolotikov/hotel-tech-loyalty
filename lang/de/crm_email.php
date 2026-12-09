@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'conversation_changed' => 'Seit dieser Empfehlung ist eine neue Nachricht hinzugekommen. Erneut generieren, um zu prüfen, wer antworten sollte.',
     'delivery_changed' => 'Die frühere Empfehlung beruhte auf einer Nachricht ohne bestätigten Versand. Erstellen Sie einen neuen Entwurf mit dem aktuellen Gesprächsverlauf.',
     'check_agreement' => 'Preis mit dem aktuell freigegebenen Angebot abgleichen.',
     'enquiry_subject' => 'Ihre Anfrage',

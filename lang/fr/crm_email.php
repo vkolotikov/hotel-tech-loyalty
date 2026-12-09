@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'conversation_changed' => 'Un nouveau message est arrivé depuis cette recommandation. Relancez la génération pour vérifier à qui de répondre.',
     'delivery_changed' => 'La recommandation précédente utilisait un message dont l’envoi n’est pas confirmé. Générez un nouveau brouillon à partir de la conversation actuelle.',
     'check_agreement' => 'Vérifier le prix par rapport au devis approuvé en vigueur.',
     'enquiry_subject' => 'Votre demande',

@@ -59,6 +59,7 @@ export type Result = {
   review_notes: string[]
   decision?: 'draft' | 'wait' | 'internal_action' | 'stop'
   reason?: string
+  reason_code?: string
   can_revise?: boolean
   new_correspondence?: boolean
   /** The rule this draft's comment taught the writer for later emails, while it still stands. */

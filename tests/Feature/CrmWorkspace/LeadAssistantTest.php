@@ -966,6 +966,9 @@ class LeadAssistantTest extends TestCase
         $this->travel(2)->minutes();
         $this->activity($lead, $this->brandId, 'Use the new design instead.');
         $this->getJson($path)->assertJsonPath('results.reply.new_correspondence', true)->assertJsonPath('results.reply.body', 'We can prepare the design.');
+        $state = \App\Models\CrmLeadAssistant::findOrFail($lead);
+        $state->update(['results' => ['reply' => [...$state->results['reply'], 'decision' => 'wait', 'body' => '']]]);
+        $this->getJson($path)->assertJsonPath('results.reply.decision', 'internal_action')->assertJsonPath('results.reply.reason_code', 'conversation_changed');
         Http::assertSentCount(1);
         Mail::assertNothingSent();
     }

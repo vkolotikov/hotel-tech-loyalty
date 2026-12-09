@@ -57,6 +57,8 @@ final class LeadAssistant
                     $latest[$channel] > ($times === null ? strtotime($result['generated_at'] ?? '') : ($times[$channel] ?? 0)));
                 if ($code = LeadEmailEvidence::recheck($policy, $mode, $quote, (int) $brand->organization_id, $result)) {
                     $results[$mode] = [...$results[$mode], ...LeadEmailEvidence::hold($code, $result['language'] ?? 'en')];
+                } elseif (($result['decision'] ?? '') === 'wait' && $results[$mode]['new_correspondence']) {
+                    $results[$mode] = [...$results[$mode], ...LeadEmailEvidence::hold('conversation_changed', $result['language'] ?? 'en')];
                 } elseif ($user && ($result['decision'] ?? '') === 'wait' && empty($result['coverage']['mail_delivery_checked'])
                     && ($times['email'] ?? 0) > ($latest['email'] ?? 0) && $lead->guest) {
                     $mail = app(\App\Services\Integrations\CrmMail::class);

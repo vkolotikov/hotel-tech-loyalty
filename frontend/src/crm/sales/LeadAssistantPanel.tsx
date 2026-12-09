@@ -117,7 +117,7 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
         <div className="space-y-3">
           <Card title={t(held ? `crm.sales.email.${result.decision}` : emailMode ? 'crm.sales.email.draft' : 'crm.sales.result')} icon={held ? Clock3 : emailMode ? Mail : FileText} tone="ai"
             hint={timeAgo(result.generated_at, i18n.language)}>
-            {emailMode && result.new_correspondence && <div role="status" className="mb-3"><Notice tone="warning">{t('crm.sales.email.new_correspondence')}</Notice></div>}
+            {emailMode && result.new_correspondence && result.reason_code !== 'conversation_changed' && <div role="status" className="mb-3"><Notice tone="warning">{t('crm.sales.email.new_correspondence')}</Notice></div>}
             {held ? <p role="status" className={OUTPUT_TEXT}>{result.reason}</p> : emailMode
               ? <DraftEditor key={result.id} initial={review?.source_id === result.id ? review : { subject: result.subject ?? '', body: result.body ?? '' }}
                 recipient={recipient} onUse={onUse} leadId={leadId} mode={mode} resultId={result.id} data={data}

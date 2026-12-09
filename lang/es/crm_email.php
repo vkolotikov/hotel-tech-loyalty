@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'conversation_changed' => 'Hay un mensaje nuevo desde esta recomendación. Genere de nuevo la respuesta para comprobar a quién le toca responder.',
     'delivery_changed' => 'La recomendación anterior utilizó un mensaje cuyo envío no está confirmado. Genera un nuevo borrador con la conversación actual.',
     'check_agreement' => 'Contrasta el precio con el presupuesto aprobado vigente.',
     'enquiry_subject' => 'Su consulta',

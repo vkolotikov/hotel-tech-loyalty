@@ -250,7 +250,7 @@ is charged to the organisation on summarization. Only saving the reviewed form o
 
 The message history labels outgoing mail as Sent, Draft, Queued or Delivery unconfirmed. A customer’s received message and a confirmed send enter the writing context and participate in reply and follow-up decisions. Unsent items remain available in the manual history. The assistant’s bridge request filters before pagination, so a folder of working drafts cannot crowd out the customer’s enquiry. The CRM also filters the returned headers before fetching any bodies. The live bridge identifies Zoho system folders by querying the selected mailbox with its existing read permission. When a saved draft becomes a sent message under the same ID, the next capture fetches the final body on demand.
 
-When an older recommendation to wait is traceable to an unsent message, opening AI tools offers generation with the delivered conversation. No email is sent by this check.
+When an older recommendation to wait is traceable to an unsent message, or newer correspondence has superseded a wait, opening AI tools offers generation with the current conversation. No email is sent by this check.
 
 ## Known limits
 
