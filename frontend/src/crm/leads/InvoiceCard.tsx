@@ -45,7 +45,7 @@ function InvoiceDetails({ lead }: { lead: LeadRow }) {
     return status
   }, staleTime: 60000, refetchInterval: 300000, retry: false })
   const save = useMutation({
-    mutationFn: (number: string) => send<Status>('put', path, { number: number.trim() || null }),
+    mutationFn: (number: string) => send<Status>('put', `inquiries/${lead.id}/quickbooks-invoice`, { number: number.trim() || null }),
     onSuccess: data => { qc.setQueryData(key, data); setInput(null); changed() },
   })
   const data = result.data ?? { number: lead.qbo_invoice_number, state: lead.qbo_sync_state, invoice: lead.qbo_invoice }
