@@ -213,7 +213,7 @@ export function DealsPage() {
               title={filtered ? t('crm.deals.none', 'No deal here') : scope === 'closed' ? t('crm.deals.empty_closed', 'Nothing closed yet') : t('crm.deals.empty_active', 'No active deals')}
               line={filtered ? undefined : scope === 'closed' ? t('crm.deals.empty_closed_line', 'Completed and cancelled deals show here.') : t('crm.deals.empty_line_short', 'A lead marked won shows here.')}
               action={filtered ? <Button variant="secondary" onClick={() => { setQ(''); setSp(writeDealView({ ...view, filter: scope, q: '', payment: '', owner: '', hiddenSteps: [], page: 1 }, sp), { replace: true }) }}>{scope === 'closed' ? t('crm.deals.show_closed', 'Show every closed deal') : t('crm.deals.show_active', 'Show every active deal')}</Button> : undefined} />
-          ) : <DealList deals={rows} columns={columns} view={view} onSort={(sort, direction) => set({ sort, direction })} fields={fields.filter(f => f.show_in_list)} onAsk={setAsk} />}
+          ) : <DealList key={JSON.stringify([boot.brand_id, query, rows.map(row => row.id)])} owners={owners} deals={rows} columns={columns} view={view} onSort={(sort, direction) => set({ sort, direction })} fields={fields.filter(f => f.show_in_list)} onAsk={setAsk} />}
         </QueryState>
       </Card>
       {deals.data && <Pager page={deals.data.current_page} last={deals.data.last_page} total={deals.data.total} onPage={page => set({ page })} />}

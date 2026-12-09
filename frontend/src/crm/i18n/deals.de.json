@@ -1,4 +1,8 @@
 {
+  "bulk_actions": "Sammelaktionen",
+  "bulk_apply": "Anwenden",
+  "bulk_updated": "Aktualisierte Deals: {{count}}",
+  "selection_changed": "Die Auswahl hat sich geändert. Prüfe die aktualisierten Deals und wähle sie erneut aus.",
   "search_short": "Aufträge suchen",
   "deal_value": "Auftragswert {{amount}}",
   "excluded": "{{count}} ausgeschlossen",

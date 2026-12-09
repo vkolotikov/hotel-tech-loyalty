@@ -100,6 +100,8 @@ describe('Deals', () => {
         current_page: 1, last_page: 1, total: 1,
       })
     })
+    expect(html.match(/aria-label="Choose Ada Lovelace"/g)).toHaveLength(2)
+    expect(html.match(/aria-label="Select this page"/g)).toHaveLength(2)
     expect(html).toContain('Ada Lovelace')
     expect(html).toContain('The step of Ada Lovelace: In progress')
     expect(html).toContain('3 of 5 steps done')

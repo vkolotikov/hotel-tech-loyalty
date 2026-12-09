@@ -1390,6 +1390,8 @@ In **Settings → Pipelines → Deals**, managers can add, rename, reorder and r
 
 On **Deals**, Columns controls the team's table and phone cards. A manager can also toggle custom fields there or open either settings editor. Filters lets anyone hide rows by working step, including deals that have yet to start. Sort offers both directions for name, amount, due date, owner and date added. Click a sortable column heading to change its direction. Row filters and sort travel in the list URL and apply to exports across all pages. The deal card opens with the current step, its position and the action to advance.
 
+Select individual deals by checkbox, or select the current page. Choose a working step, mark the selected deals completed, or assign or clear their owner, then press **Apply**. Closed deals can be reassigned. Changing the list view clears the selection. If any selected record is no longer eligible, the list refreshes and the batch makes no changes. Completion records appear on each deal’s timeline.
+
 ## Deals: active and closed, tasks, cancelling (owner 2026-12-06)
 
 The owner asked: "lets improve deals, modernize and make something similar like leads list and details view. lets add

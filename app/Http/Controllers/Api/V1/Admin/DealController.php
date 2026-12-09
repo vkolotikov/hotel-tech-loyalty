@@ -265,14 +265,7 @@ class DealController extends Controller
                 'note' => 'nullable|string|max:1000',
             ]);
             $inquiry = DealListQuery::deals(Inquiry::withoutGlobalScope(\App\Scopes\BrandScope::class))->lockForUpdate()->findOrFail($id);
-            $previous = $inquiry->fulfillment_stage;
-            $inquiry->fulfillment_stage = $data['stage'];
-            if (!$inquiry->fulfillment_started_at && $previous === null) {
-                $inquiry->fulfillment_started_at = now();
-            }
-            $inquiry->fulfillment_completed_at = $data['stage'] === 'completed' ? ($inquiry->fulfillment_completed_at ?? now()) : null;
-            $inquiry->save();
-            $this->recordClosing($inquiry, $previous, $data['note'] ?? null, $request->user()?->id);
+            $this->moveToStep($inquiry, $data['stage'], $data['note'] ?? null, $request->user()?->id);
             return $inquiry;
         });
 
@@ -282,6 +275,52 @@ class DealController extends Controller
             'fulfillment_started_at' => $inquiry->fulfillment_started_at,
             'fulfillment_completed_at' => $inquiry->fulfillment_completed_at,
         ]);
+    }
+
+    private function moveToStep(Inquiry $inquiry, string $stage, ?string $note, ?int $userId): void
+    {
+        $previous = $inquiry->fulfillment_stage;
+        $inquiry->fulfillment_stage = $stage;
+        if (!$inquiry->fulfillment_started_at && $previous === null) {
+            $inquiry->fulfillment_started_at = now();
+        }
+        $inquiry->fulfillment_completed_at = $stage === 'completed' ? ($inquiry->fulfillment_completed_at ?? now()) : null;
+        $inquiry->save();
+        $this->recordClosing($inquiry, $previous, $note, $userId);
+    }
+
+    public function bulk(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => 'required|array|list|min:1|max:50',
+            'ids.*' => 'required|integer|min:1|distinct',
+            'action' => ['required', Rule::in(['owner', 'step'])],
+            'value' => 'present|nullable|string|max:150',
+        ]);
+
+        return DB::transaction(function () use ($request, $data) {
+            $query = DealListQuery::deals(Inquiry::query());
+            if ($data['action'] === 'step') {
+                DealSteps::lockOrganization();
+                $request->validate(['value' => ['required', Rule::in([...array_column(DealSteps::current(), 'key'), 'completed'])]]);
+                DealListQuery::active($query);
+            }
+
+            $deals = $query->whereIn('id', $data['ids'])->orderBy('id')->lockForUpdate()->get();
+            if ($deals->count() !== count($data['ids'])) {
+                return response()->json(['code' => 'selection_changed'], 409);
+            }
+            foreach ($deals as $deal) {
+                if ($data['action'] === 'owner') {
+                    $deal->assigned_to = $data['value'];
+                    $deal->save();
+                } else {
+                    $this->moveToStep($deal, $data['value'], null, $request->user()?->id);
+                }
+            }
+
+            return response()->json(['updated' => $deals->count()]);
+        });
     }
 
     public function updateFields(Request $request, int $id, CustomFieldService $fields): JsonResponse

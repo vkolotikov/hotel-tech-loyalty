@@ -1,4 +1,8 @@
 {
+  "bulk_actions": "Acciones en grupo",
+  "bulk_apply": "Aplicar",
+  "bulk_updated": "Acuerdos actualizados: {{count}}",
+  "selection_changed": "La selección ha cambiado. Revisa los acuerdos y vuelve a seleccionarlos.",
   "search_short": "Buscar acuerdos",
   "deal_value": "Valor de los acuerdos {{amount}}",
   "excluded": "{{count}} fuera del total",

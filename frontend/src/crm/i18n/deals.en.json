@@ -1,4 +1,8 @@
 {
+  "bulk_actions": "Bulk actions",
+  "bulk_apply": "Apply",
+  "bulk_updated": "Deals updated: {{count}}",
+  "selection_changed": "The selection changed. Review the refreshed deals and select them again.",
   "search_short": "Search deals",
   "deal_value": "Deal value {{amount}}",
   "excluded": "{{count}} excluded",

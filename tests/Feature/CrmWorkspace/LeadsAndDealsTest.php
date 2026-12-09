@@ -447,6 +447,35 @@ class LeadsAndDealsTest extends TestCase
         }
     }
 
+    public function test_bulk_deals_validate_the_whole_selection_before_writing_and_record_each_completion(): void
+    {
+        $a = $this->lead(['status' => 'Confirmed']);
+        $b = $this->lead(['fulfillment_stage' => 'design_needed']);
+        $other = DB::table('organizations')->insertGetId(['name' => 'Elsewhere', 'slug' => 'elsewhere-' . uniqid()]);
+        $foreign = $this->lead(['status' => 'Confirmed', 'organization_id' => $other, 'brand_id' => null]);
+        $closed = $this->lead(['fulfillment_stage' => 'cancelled']);
+        $lead = $this->lead([]);
+        $url = $this->adminApi('deals/bulk');
+        $this->asStaffMember();
+        foreach ([$foreign, $closed, $lead] as $unavailable) {
+            $this->patchJson($url, ['ids' => [$a, $unavailable], 'action' => 'step', 'value' => 'completed'])
+                ->assertConflict()->assertJsonPath('code', 'selection_changed');
+        }
+        $this->assertDatabaseHas('inquiries', ['id' => $a, 'fulfillment_stage' => null]);
+        $this->patchJson($url, ['ids' => [$a, $b], 'action' => 'step', 'value' => 'cancelled'])->assertUnprocessable();
+        $this->patchJson($url, ['ids' => [$a, $b], 'action' => 'step', 'value' => 'design_sent'])->assertOk()->assertJsonPath('updated', 2);
+        $this->patchJson($url, ['ids' => [$a, $b], 'action' => 'step', 'value' => 'completed'])->assertOk();
+        $this->patchJson($url, ['ids' => [$a, $b], 'action' => 'step', 'value' => 'completed'])->assertConflict();
+        foreach ([$a, $b] as $id) {
+            $this->assertDatabaseHas('inquiries', ['id' => $id, 'fulfillment_stage' => 'completed']);
+            $this->assertSame(1, DB::table('activities')->where('inquiry_id', $id)->where('subject', 'Deal completed')->count());
+        }
+        $this->patchJson($url, ['ids' => [$a, $closed], 'action' => 'owner', 'value' => 'Anna'])->assertOk();
+        $this->assertDatabaseHas('inquiries', ['id' => $closed, 'assigned_to' => 'Anna']);
+        $this->patchJson($url, ['ids' => [$a, $closed], 'action' => 'owner', 'value' => null])->assertOk();
+        $this->assertDatabaseHas('inquiries', ['id' => $a, 'assigned_to' => null]);
+    }
+
     public function test_fulfilment_and_payment_apply_only_after_a_win_and_completed_deals_can_reopen(): void
     {
         $open = $this->lead([]);

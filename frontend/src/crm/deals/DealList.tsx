@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { DealBulkActions } from './DealBulkActions'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -34,11 +36,24 @@ export type DealAsk = { kind: 'task' | 'cancel' | 'pay'; deal: DealRow }
  * the next step done, move on, completed, paid in full, the contact, cancel or open it again. The next step's cell adds
  * a task where there is none. What each deal allows is `dealActions`; every write is the server's.
  */
-export function DealList({ deals, columns, fields, view, onSort, onAsk }: { view: DealView; onSort: (key: DealSort, direction: 'asc' | 'desc') => void; deals: DealRow[]; fields: CustomField[]; columns: Record<DealColumn, boolean>; onAsk: (ask: DealAsk) => void }) {
+export function DealList({ deals, columns, fields, view, owners, onSort, onAsk }: { owners: string[]; view: DealView; onSort: (key: DealSort, direction: 'asc' | 'desc') => void; deals: DealRow[]; fields: CustomField[]; columns: Record<DealColumn, boolean>; onAsk: (ask: DealAsk) => void }) {
   const { t } = useTranslation()
   const records = useRecords()
   const step = useStep()
   const actions = useDealMenu(step, onAsk)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const choose = (id: number) => setSelected(current => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const all = deals.length > 0 && selected.size === deals.length
+  const pageLabel = t('crm.leads.select_page', 'Select this page')
+  const pageCheck = <input type="checkbox" className="h-4 w-4 accent-a-accent" aria-label={pageLabel}
+    ref={el => { if (el) el.indeterminate = selected.size > 0 && !all }}
+    checked={all} disabled={busy} onChange={() => setSelected(all ? new Set() : new Set(deals.map(d => d.id)))} />
   const name = (deal: DealRow) => deal.guest?.full_name || deal.guest?.email || t('crm.common.no_name', 'No name')
   const heading = (key: DealSort, label: string, css = '') => {
     const current = view.sort === key ? sortDirection(view) : null
@@ -49,13 +64,17 @@ export function DealList({ deals, columns, fields, view, onSort, onAsk }: { view
       </button>
     </th>
   }
-  const row = { fields, columns, step, actions, onAsk, href: (id: number) => records.href('lead', id, 'deal'), open: (id: number) => records.open('lead', id, 'deal') }
+  const row = { choose, selected, bulkBusy: busy, fields, columns, step, actions, onAsk, href: (id: number) => records.href('lead', id, 'deal'), open: (id: number) => records.open('lead', id, 'deal') }
   return (
     <>
+      {selected.size > 0 && <DealBulkActions selected={selected} owners={owners} step={step} allowStep={deals.every(d => !selected.has(d.id) || dealState(d) === 'active')}
+        onClear={() => setSelected(new Set())} onBusy={setBusy} />}
+      <label className="flex min-h-11 items-center gap-3 border-b border-a-border px-4 text-sm text-a-text-2 md:hidden">{pageCheck}{pageLabel}</label>
       <div data-crm-menu-scroll className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-a-border text-left text-xs font-medium text-a-text-2">
+              <th scope="col" className="w-10 pl-4">{pageCheck}</th>
               {heading('name', t('crm.deals.col_deal', 'Deal'))}
               {columns.product_details && <th scope="col" className="px-3 py-2.5 font-medium">{t('crm.deals.col_item_short', 'For')}</th>}
               {columns.amount && heading('amount', t('crm.deals.col_amount', 'Amount'), 'text-right')}
@@ -121,6 +140,9 @@ function useDealMenu(step: Step, onAsk: (ask: DealAsk) => void) {
 }
 
 interface RowProps {
+  choose: (id: number) => void
+  selected: ReadonlySet<number>
+  bulkBusy: boolean
   columns: Record<DealColumn, boolean>
   fields: CustomField[]
   deal: DealRow
@@ -165,7 +187,13 @@ function Who({ deal, name, href }: Pick<RowProps, 'deal' | 'name' | 'href'>) {
   )
 }
 
-function WideRow({ deal, name, columns, fields, step, actions, onAsk, href, open }: RowProps) {
+function SelectDeal({ deal, name, choose, selected, bulkBusy }: Pick<RowProps, 'deal' | 'name' | 'choose' | 'selected' | 'bulkBusy'>) {
+  const { t } = useTranslation()
+  return <input type="checkbox" checked={selected.has(deal.id)} disabled={bulkBusy} onChange={() => choose(deal.id)}
+    aria-label={t('crm.leads.select_named', 'Choose {{name}}', { name })} className="h-4 w-4 shrink-0 accent-a-accent" />
+}
+
+function WideRow({ deal, name, columns, fields, step, actions, onAsk, href, open, ...selection }: RowProps) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
@@ -175,8 +203,9 @@ function WideRow({ deal, name, columns, fields, step, actions, onAsk, href, open
   const busy = step.busy(deal.id) || actions.busy(deal.id)
   return (
     <tr onClick={e => { if (rowOpens(e.target as Element | null, e.defaultPrevented)) open(deal.id) }}
-      className={`group cursor-pointer align-top transition-colors hover:bg-a-surface-2/60 ${busy ? 'opacity-60' : ''}`}>
-      <td className="py-3 pl-4 pr-3">
+      className={`group cursor-pointer align-top transition-colors hover:bg-a-surface-2/60 ${selection.selected.has(deal.id) ? 'bg-a-accent/10' : ''} ${busy ? 'opacity-60' : ''}`}>
+      <td className="w-10 py-3 pl-4 align-middle" onClick={e => e.stopPropagation()}><SelectDeal deal={deal} name={name} {...selection} /></td>
+      <td className="py-3 px-3">
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1"><Who deal={deal} name={name} href={href} /></div>
           <span className="shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100"><ContactLinks guest={deal.guest} name={name} /></span>
@@ -226,14 +255,15 @@ function WideRow({ deal, name, columns, fields, step, actions, onAsk, href, open
   )
 }
 
-function PhoneCard({ deal, name, columns, fields, step, actions, onAsk, href }: RowProps) {
+function PhoneCard({ deal, name, columns, fields, step, actions, onAsk, href, ...selection }: RowProps) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
   const value = amount(deal.total_value)
   return (
-    <li className={`space-y-2 px-4 py-3 ${step.busy(deal.id) || actions.busy(deal.id) ? 'opacity-60' : ''}`}>
+    <li className={`space-y-2 px-4 py-3 ${selection.selected.has(deal.id) ? 'bg-a-accent/10' : ''} ${step.busy(deal.id) || actions.busy(deal.id) ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-2">
+        <SelectDeal deal={deal} name={name} {...selection} />
         <div className="min-w-0 flex-1">
           <Who deal={deal} name={name} href={href} />
           {columns.product_details && dealItem(deal) && <p className="mt-0.5 truncate pl-12 text-xs text-a-text-2">{dealItem(deal)}</p>}

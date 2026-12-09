@@ -1,4 +1,8 @@
 {
+  "bulk_actions": "Actions groupées",
+  "bulk_apply": "Appliquer",
+  "bulk_updated": "Affaires mises à jour : {{count}}",
+  "selection_changed": "La sélection a changé. Vérifiez les affaires actualisées et sélectionnez-les à nouveau.",
   "search_short": "Chercher une affaire",
   "deal_value": "Valeur des affaires {{amount}}",
   "excluded": "{{count}} hors total",

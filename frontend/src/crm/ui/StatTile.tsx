@@ -20,7 +20,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', to,
   active?: boolean
 }) {
   const body = (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-h-11 min-w-0 items-center gap-3">
       {Icon && <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${TONE_CHIP[tone]}`}><Icon size={17} /></span>}
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium leading-snug text-a-text-2" title={label}>{label}</p>
@@ -31,7 +31,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone = 'neutral', to,
       </div>
     </div>
   )
-  const box = `block min-w-0 rounded-2xl border bg-a-surface px-3.5 py-3 shadow-a-sm ${active ? 'border-a-accent' : 'border-a-border'}`
+  const box = `block h-full min-w-0 rounded-2xl border bg-a-surface px-3.5 py-3 shadow-a-sm ${active ? 'border-a-accent' : 'border-a-border'}`
   return to
     ? <Link to={to} aria-current={active ? 'true' : undefined} className={`${box} transition-colors hover:border-a-accent/40 focus-visible:outline-2 focus-visible:outline-a-accent`}>{body}</Link>
     : <div className={box}>{body}</div>

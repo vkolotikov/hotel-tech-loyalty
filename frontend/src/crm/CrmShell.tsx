@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3, Bot, BriefcaseBusiness, CheckSquare, Contact, Eye, Home, MessageSquareText, MessagesSquare, Plug, Search, Settings2, Target,
-  Monitor, Palette, type LucideIcon,
+  ChevronRight, Monitor, Palette, type LucideIcon,
 } from 'lucide-react'
 import { WorkspaceShell, type WorkspaceNavItem } from '../workspace/WorkspaceShell'
 import type { FindTarget } from '../workspace/find/findCore'
@@ -140,8 +140,8 @@ export function CrmShell({ children }: { children: ReactNode }) {
   const crumb = data ? (
     <div className="flex min-w-0 items-center gap-2 text-sm">
       <BrandSwitcher />
-      <span aria-hidden className="text-a-text-2">/</span>
-      <span className="truncate font-medium text-a-text">{pageName}</span>
+      <ChevronRight aria-hidden size={14} className="shrink-0 text-a-text-2" />
+      <span aria-current="page" className="truncate font-semibold text-a-text">{pageName}</span>
     </div>
   ) : null
 
@@ -152,17 +152,16 @@ export function CrmShell({ children }: { children: ReactNode }) {
       footer={<FrameFooter {...foot} />}
       phoneMenu={<PhoneMenu {...foot} />}
       crumbs={crumb && <div className="hidden min-w-0 sm:flex">{crumb}</div>}
-      header={<>
+      header={<div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-2 sm:w-[min(42%,26rem)] sm:shrink">
         <button ref={findButton} type="button" onClick={() => { if (ready) setFindOpen(true) }} disabled={!ready} aria-label={findLabel}
           aria-keyshortcuts={modKey === '⌘' ? 'Meta+K' : 'Control+K'} aria-haspopup="dialog"
-          className="hidden min-w-0 shrink-0 items-center justify-center gap-2 rounded-xl border border-a-border bg-a-surface p-2 text-left text-sm text-a-text-2 shadow-a-sm enabled:hover:border-a-text-2/40 disabled:opacity-60 sm:ml-auto sm:flex sm:min-w-40 sm:max-w-md sm:flex-1 sm:shrink sm:justify-start sm:px-3 lg:ml-4">
+          className="hidden min-w-0 shrink-0 items-center justify-center gap-2 rounded-xl border border-a-border bg-a-surface p-2 text-left text-sm text-a-text-2 shadow-a-sm enabled:hover:border-a-text-2/40 disabled:opacity-60 sm:flex sm:h-9 sm:flex-1 sm:shrink sm:justify-start sm:px-3">
           <Search size={15} aria-hidden className="shrink-0" />
           <span className="hidden min-w-0 truncate sm:inline">{findLabel}</span>
           <kbd aria-hidden="true" className="ml-auto hidden shrink-0 rounded-md border border-a-border px-1.5 font-a-mono text-xs sm:inline">{modKey} K</kbd>
         </button>
-        <div className="ml-auto sm:hidden" />
-        {ready && <div className="ml-2 shrink-0"><QuickCreate /></div>}
-      </>}
+        {ready && <QuickCreate />}
+      </div>}
       overlays={ready ? <>
         <CrmFind open={findOpen} onClose={() => setFindOpen(false)} onRun={runFind} nav={nav} dark={look.resolved === 'dark'} slim={slim}
           fallbackFocus={[findButton, findPhone, main]} />
@@ -209,11 +208,11 @@ export function CrmShell({ children }: { children: ReactNode }) {
 
       {!stopped && data && (
         <>
-          <div data-phone-crumb="" className="flex min-w-0 px-4 pt-3 sm:hidden">{crumb}</div>
-          <div data-phone-row="" className="flex items-center gap-2 px-4 pt-3 sm:hidden">
+          <div data-phone-row="" className="flex min-w-0 items-center justify-between gap-2 border-b border-a-border px-4 py-2 sm:hidden">
+            <div data-phone-crumb="" className="min-w-0">{crumb}</div>
             <button ref={findPhone} type="button" onClick={() => setFindOpen(true)} aria-haspopup="dialog"
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-a-border bg-a-surface px-3 py-2 text-left text-sm text-a-text-2 shadow-a-sm">
-              <Search size={15} aria-hidden className="shrink-0" /><span className="truncate">{findLabel}</span>
+              aria-label={findLabel} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-a-border bg-a-surface text-a-text-2">
+              <Search size={17} aria-hidden />
             </button>
           </div>
           {(data.ai.status === 'over' || data.ai.status === 'warn') && (
