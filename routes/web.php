@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ApiDocsController;
+use App\Support\AssetVersion;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -16,29 +17,21 @@ Route::get('/storage/{path}', function (string $path) {
     abort(404);
 })->where('path', '.*');
 
-// ─── Chat widget JS — minified + long-cached ─────────────────────────────
-// Served via Laravel (not the static file in public/widget/) so we can
-// attach a 1-year Cache-Control header + ETag + minify on the fly.
-// Lighthouse flagged the hand-written source as missing both — fixing
-// each saves ~8 KiB on the wire and lets repeat visitors hit cache.
-// Embed loader points at /w/chat.js?v={mtime}; the original static
-// file stays in place as a fallback (and for local dev).
+// Serve the minified widget with hourly revalidation. Cloud builds may give different files the same mtime.
 Route::get('/w/chat.js', function () {
     $src = public_path('widget/hotel-chat.js');
-    if (!is_file($src)) abort(404);
+    $hash = AssetVersion::hash('widget/hotel-chat.js');
+    if ($hash === null) abort(404);
 
-    $mtime = filemtime($src);
-    $etag  = '"' . substr(md5($mtime . filesize($src)), 0, 16) . '"';
+    $version = $hash . ':v6'; // Include the minifier version in both the cached body and its validator.
+    $etag = '"' . $version . '"';
 
     // 304 if the browser already has it.
     if (request()->headers->get('If-None-Match') === $etag) {
         return response('', 304)->header('ETag', $etag);
     }
 
-    $cacheKey = 'widget:chat:min:' . $mtime;
-    // Bump version when the minifier logic changes so we don't keep
-    // serving a previously-broken cached payload.
-    $cacheKey .= ':v6';
+    $cacheKey = 'widget:chat:min:' . $version;
     $body = \Illuminate\Support\Facades\Cache::remember($cacheKey, 60 * 60 * 24 * 30, function () use ($src) {
         $code = file_get_contents($src);
 
@@ -366,7 +359,7 @@ Route::get('/chat-widget/{token}', function (string $token) {
     $apiBase = rtrim(url('/'), '/') . '/api/v1/widget/' . $cfg->widget_key;
     // Route through /w/chat.js (Laravel-served, minified, long-cached)
     // instead of the static /widget/hotel-chat.js path.
-    $scriptSrc = rtrim(url('/'), '/') . '/w/chat.js?v=' . (@filemtime(public_path('widget/hotel-chat.js')) ?: time());
+    $scriptSrc = rtrim(url('/'), '/') . '/w/chat.js' . AssetVersion::query('widget/hotel-chat.js');
     return response()
         ->view('chat-widget-host', [
             'widgetKey'    => $cfg->widget_key,
@@ -432,7 +425,7 @@ Route::get('/chat-frame/{widgetKey}', function (string $widgetKey) {
             // /w/chat.js, not the static public/widget/hotel-chat.js: the
             // Laravel route minifies, sets an ETag and revalidates hourly,
             // and the edge blocks the static path outright.
-            'scriptSrc' => '/w/chat.js?v=' . (@filemtime(public_path('widget/hotel-chat.js')) ?: time()),
+            'scriptSrc' => '/w/chat.js' . AssetVersion::query('widget/hotel-chat.js'),
             'lang'      => $lang,
         ])
         // MUST allow framing, for the same reason every widget host page
