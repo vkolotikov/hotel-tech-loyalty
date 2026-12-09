@@ -100,12 +100,12 @@ function CustomerInvoices({ lead, linked, onSelect }: { lead: LeadRow; linked: s
       {data?.has_payments && <span className="inline-flex items-center gap-1 text-xs font-semibold text-a-success"><BadgeCheck size={15} />{t('crm.deals.qb_customer_paid')}</span>}
     </div>
     {isLoading ? <p role="status" className="mt-1 text-xs text-a-text-2">{t('crm.common.loading')}</p>
-      : data?.state !== 'matched' ? <p role="status" className="mt-1 text-xs text-a-text-2">{t('crm.deals.qb_' + (data?.state ?? 'unavailable'))}</p>
+      : data?.state !== 'matched' ? <p role="status" className="mt-1 text-xs text-a-text-2">{t(`crm.deals.qb_${data?.state ?? 'unavailable'}`)}</p>
       : <>{!data.count && <p className="mt-1 text-xs text-a-text-2">{t('crm.deals.qb_no_invoices')}</p>}
         <ul className="divide-y divide-a-border">{data.invoices?.map(inv => <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-2"><strong className="text-a-text">{inv.number || '#' + inv.id}</strong>
-              <span className="text-xs text-a-text-2">{inv.date} · {t('crm.deals.qb_' + (inv.status === 'open' && inv.sent ? 'sent' : inv.status))}</span></div>
+              <span className="text-xs text-a-text-2">{inv.date} · {t(`crm.deals.qb_${inv.status === 'open' && inv.sent ? 'sent' : inv.status}`)}</span></div>
             <div className="flex flex-wrap gap-x-3 text-xs text-a-text-2">
               <span>{t('crm.deals.qb_total')} {money(inv.total, inv.currency, i18n.language)}</span>
               <span>{t(inv.paid === null ? 'crm.deals.qb_applied' : 'crm.deals.qb_received')} {money(inv.paid ?? inv.applied, inv.currency, i18n.language)}</span>
