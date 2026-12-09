@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AssetVersion;
 use App\Traits\BelongsToBrand;
 use App\Traits\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Model;
@@ -146,14 +147,7 @@ class ChatWidgetConfig extends Model
     {
         $key = $this->widget_key;
         $apiBase = rtrim($baseUrl, '/') . '/api/v1/widget/' . $key;
-        // Append the widget JS file's mtime as a cache-buster so each deploy
-        // forces customer browsers to fetch the new version instead of
-        // running an indefinitely-cached old build.
-        $mtime = @filemtime(public_path('widget/hotel-chat.js')) ?: time();
-        // Route through /w/chat.js (Laravel-served, minified + long-cached)
-        // rather than the static /widget/hotel-chat.js path so customers
-        // benefit from the 1-year Cache-Control + ETag + ~8 KiB minification.
-        $src = rtrim($baseUrl, '/') . '/w/chat.js?v=' . $mtime;
+        $src = rtrim($baseUrl, '/') . '/w/chat.js' . AssetVersion::query('widget/hotel-chat.js');
         // Origin without trailing slash — used for preconnect / dns-prefetch
         // hints. Lighthouse flagged this origin as a preconnect candidate
         // with ~320ms LCP savings. The hints let the browser open the TCP
