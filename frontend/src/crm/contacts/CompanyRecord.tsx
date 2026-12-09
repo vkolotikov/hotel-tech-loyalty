@@ -21,6 +21,7 @@ import { ActionMenu, type MenuItem } from '../ui/Menu'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
 import { RecordFrame, RecordPanel, type RecordHostProps, type RecordTab } from '../ui/RecordPanel'
+import { RecordStatus } from '../ui/RecordStatus'
 import { StatRow, StatTile } from '../ui/StatTile'
 import { useToast } from '../ui/Toast'
 import { LeadRow } from './contactParts'
@@ -102,6 +103,7 @@ export function CompanyFrame({ id, tab, onTab, tools, titleId, onGone }: {
     <RecordFrame idPrefix={prefix} titleId={titleId} title={c.company_name} tools={tools}
       avatar={<span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-a-st-progress/12 text-a-st-progress"><Building2 size={22} /></span>}
       badges={<CompanyBadges company={c} />}
+      statusLine={<RecordStatus label={t('crm.contacts.company.status', 'Status')} value={c.status ? <CompanyStatus status={c.status} /> : t('crm.contacts.not_set', 'Not set')} icon={Building2} tone="neutral" />}
       subtitle={[c.industry, c.contact_person, c.contact_email].filter(Boolean).join(' · ') || undefined}
       actions={<CompanyActions company={c} onGone={onGone} />}
       tabs={tabs} tab={tab} onTab={choose}>
@@ -121,7 +123,6 @@ function CompanyBadges({ company }: { company: CompanyDetail }) {
   const { t, i18n } = useTranslation()
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <CompanyStatus status={company.status} />
       {company.ltv?.renewal_soon && company.contract_end && (
         <Pill tone="pending"><CalendarClock size={12} aria-hidden />{t('crm.contacts.renewal_soon', 'Contract ends {{day}}', { day: dayLabel(company.contract_end, i18n.language) })}</Pill>
       )}

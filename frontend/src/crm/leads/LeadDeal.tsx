@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, BadgeCheck, Ban, BriefcaseBusiness, Check, CheckSquare, CircleCheckBig, CreditCard, ListPlus, RotateCcw, XCircle } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Ban, CheckSquare, CircleCheckBig, CreditCard, ListPlus, RotateCcw, XCircle } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { useBoot } from '../CrmProvider'
 import { get, params, send } from '../lib/api'
@@ -18,7 +18,7 @@ import { CancelDealDialog } from '../deals/CancelDeal'
 import { dealActions, dealState, paidInFullBody, stillOwed } from '../deals/dealLogic'
 import { DealFieldsCard } from '../deals/DealFieldsCard'
 import { PayPill } from '../deals/DealStep'
-import { useStep } from '../deals/useStep'
+import type { Step } from '../deals/useStep'
 import { PaymentDialog } from '../deals/PaymentDialog'
 import { useLeadChanged } from './leadData'
 import { amount } from './leadLogic'
@@ -34,21 +34,18 @@ import type { LeadDetail, MetaList } from './leadTypes'
  * the next step and the open tasks, with Add a task; and at the foot Completed and Cancel. On a wide panel the work
  * stands beside the tasks (`@container`). What a deal allows is `dealActions`.
  */
-export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddTask: () => void; onTasks: () => void }) {
+export function DealTab({ lead, step, onAddTask, onTasks }: { lead: LeadDetail; step: Step; onAddTask: () => void; onTasks: () => void }) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
   const toast = useToast()
   const changed = useLeadChanged()
-  const step = useStep()
   const [paying, setPaying] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const deal = dealOf(lead)
   const name = lead.guest?.full_name || lead.guest?.email || t('crm.common.no_name', 'No name')
   const state = dealState(deal)
   const can = dealActions(deal, step.working)
-  const current = deal.fulfillment_stage
-  const at = step.working.findIndex(s => s === current)
   const cur = lead.value_currency ?? boot.venue.currency
   const value = amount(deal.total_value)
   const paid = amount(deal.paid_amount) ?? 0
@@ -63,27 +60,13 @@ export function DealTab({ lead, onAddTask, onTasks }: { lead: LeadDetail; onAddT
 
   return (
     <div className="@container space-y-4">
-      {state === 'active' && <Card icon={BriefcaseBusiness} title={t('crm.deals.workflow', 'Deal steps')}
-        action={<Button size="sm" className="max-w-[min(48vw,22rem)]" loading={busy} onClick={() => step.set(deal.id, can.next ?? 'completed')}
+      {state === 'active' && <div className="flex flex-wrap items-center justify-end gap-2">
+        {deal.fulfillment_started_at && <span className="mr-auto text-xs text-a-text-2">{t('crm.deals.started', 'Started {{when}}', { when: dateTime(deal.fulfillment_started_at, lang, boot.venue.timezone) })}</span>}
+        <Button size="sm" className="max-w-[min(48vw,22rem)]" loading={busy} onClick={() => step.set(deal.id, can.next ?? 'completed')}
           aria-label={can.next ? t('crm.deals.step_next_named', 'Move {{name}} on to {{step}}', { name, step: step.label(can.next) }) : t('crm.deals.complete', 'Mark completed')}>
           <ArrowRight size={14} className="shrink-0" /><span className="truncate">{can.next ? t('crm.deals.step_next', 'Move on to {{step}}', { step: step.label(can.next) }) : t('crm.deals.complete', 'Mark completed')}</span>
-        </Button>}>
-        <div className="mb-3 flex flex-wrap items-baseline gap-2">
-          <strong className="break-words text-sm text-a-text [overflow-wrap:anywhere]">{step.label(current)}</strong>
-          {at >= 0 && <span className="text-xs text-a-text-2">{t('crm.leads.stage_of', 'step {{at}} of {{total}}', { at: at + 1, total: step.working.length })}</span>}
-        </div>
-        <ol aria-label={t('crm.deals.steps', 'Steps')} className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))]">
-          {step.working.map((s, i) => <li key={s} className="min-w-0">
-            <button type="button" disabled={busy || i === at} onClick={() => step.set(deal.id, s)} title={step.label(s)}
-              aria-current={i === at ? 'step' : undefined}
-              aria-label={i === at ? t('crm.deals.step_here', '{{step}}, where the deal is', { step: step.label(s) }) : t('crm.deals.step_set', 'Set the step: {{step}}', { step: step.label(s) })}
-              className={`w-full rounded-lg border px-2 py-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-a-accent ${i === at ? 'border-a-accent bg-a-accent/12 font-semibold text-a-accent-text' : 'border-a-border text-a-text-2 hover:bg-a-surface-2'}`}>
-              <span className="flex items-center gap-1.5">{i < at ? <Check size={13} className="shrink-0 text-a-st-confirmed" /> : <span className="tabular-nums">{i + 1}</span>}<span className="truncate">{step.label(s)}</span></span>
-            </button>
-          </li>)}
-        </ol>
-        {deal.fulfillment_started_at && <p className="mt-3 text-xs text-a-text-2">{t('crm.deals.started', 'Started {{when}}', { when: dateTime(deal.fulfillment_started_at, lang, boot.venue.timezone) })}</p>}
-      </Card>}
+        </Button>
+      </div>}
 
       {state !== 'active' && (
         <div role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 ${state === 'completed' ? 'border-a-st-confirmed/30 bg-a-st-confirmed/8' : 'border-a-danger/30 bg-a-danger/8'}`}>

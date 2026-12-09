@@ -445,9 +445,7 @@ Only the public company name, website and CRM language are sent for discovery.
 
 ## Lead AI assistant and our business
 
-Open a lead's **AI tools → AI assistant**. It offers an AI brief, a sales strategy, a marketing strategy, a proposal email
-a response email and a follow-up. The lead's **AI brief** and **Proposal** buttons open the corresponding tools.
-Add a focus before generating when a particular question or scope matters.
+Open **AI tools** beside **Overview** on any lead or deal. Choose **Reply**, **Proposal** or **Follow-up**. **More tools** opens the AI brief and the sales and marketing strategies. The brief and proposal shortcuts also open their corresponding tools. Expand **Focus (optional)** to give the writer a specific instruction before generating.
 The brief also refreshes the lead's intent, win estimate, going-cold risk and suggested next action.
 
 Save a reviewed sales or marketing strategy with **Save strategy for drafts**. Both saved plans can inform later
@@ -575,7 +573,7 @@ has the drafts' differences); the writing on real correspondence is for the peop
 
 ### First drafts with manager instructions
 
-In Leads, **Add conversation context** accepts an earlier exchange, such as a WhatsApp discussion that the contact’s mailbox history does not contain. Include who said what. The text belongs to this lead and draft and carries into revisions. Staff can edit or clear it. The writer uses it for the buyer’s requirements and prior answers. A manager enters the current offer and directions in the focus or revision field.
+The writer reads the lead’s matched correspondence automatically. A manager can enter directions under **Focus (optional)** before generating or open **Revise draft** under an existing email. The revision uses the subject and body currently in the editor.
 
 A manager’s explicit batch total and quantity travel together in the pricing evidence. The server can divide that total exactly to give the unit equivalent for the quoted batch. A customer budget or a CRM deal value cannot supply it. Where an instructed reply or proposal drops that total, or drops a requested exact unit price, the writer gets one correction pass. Staff see a review note if the omission persists.
 
@@ -1018,6 +1016,8 @@ rate can be used for up to seven days after publication.
 **Missing currency** opens the affected open leads for the selected brand. Open a lead, choose **Set currency**, select the
 currency recorded in its quote and save. The dashboard then includes the amount when a rate is available. Older FDS
 leads with an amount and no currency stay out of the estimate until their currency is confirmed.
+
+The header on every tab shows the lead’s current pipeline stage or the deal’s fulfilment step, alongside any email or WhatsApp reply status. The progress segments let staff choose a working stage or step. A contact’s header shows its lifecycle and a company’s shows its status.
 
 Both the lead panel and full page have five sections. **Overview** includes activity and the deal once won. **Messages**
 opens email history and offers WhatsApp or website chat when available. **Tasks** and **Files** open directly.

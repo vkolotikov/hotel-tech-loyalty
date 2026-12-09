@@ -18,6 +18,7 @@ import { IconButton } from '../ui/IconButton'
 import { ActionMenu, type MenuItem } from '../ui/Menu'
 import { QueryState } from '../ui/QueryState'
 import { RecordFrame, RecordPanel, type RecordHostProps, type RecordTab } from '../ui/RecordPanel'
+import { RecordStatus } from '../ui/RecordStatus'
 import { useToast } from '../ui/Toast'
 import { RecordEmails } from '../mail/RecordEmails'
 import { WhatsAppHistory } from '../whatsapp/WhatsAppHistory'
@@ -137,6 +138,7 @@ export function ContactFrame({ id, tab, onTab, tools, titleId, onGone, onOpenCon
     <RecordFrame idPrefix={idPrefix} titleId={titleId} title={name} tools={tools}
       avatar={<Avatar name={name} size="lg" tone="accent" />}
       badges={<ContactBadges guest={g} />}
+      statusLine={<RecordStatus label={t('crm.contacts.field.lifecycle_status', 'Lifecycle')} value={g.lifecycle_status || t('crm.contacts.not_set', 'Not set')} icon={Flag} tone={g.lifecycle_status ? 'progress' : 'neutral'} />}
       subtitle={contactSubtitle(g) || undefined}
       actions={<ContactActions guest={g} onGone={onGone} onOpenContact={onOpenContact} />}
       tabs={tabs} tab={shown} onTab={choose}>
@@ -161,12 +163,12 @@ export function ContactFrame({ id, tab, onTab, tools, titleId, onGone, onOpenCon
   )
 }
 
-/** Beside the name: the lifecycle, the importance when above the usual, and the tags. */
+/** Beside the name: the importance when above the usual, and the tags. */
 function ContactBadges({ guest }: { guest: Guest }) {
   const lists = useContactLists()
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <StandingPills lifecycle={guest.lifecycle_status} importance={guest.importance} levels={lists.importance} />
+      <StandingPills lifecycle={null} importance={guest.importance} levels={lists.importance} />
       <TagBadges guest={guest} />
     </span>
   )

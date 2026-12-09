@@ -27,8 +27,8 @@ describe('a lead\'s record (round 5)', () => {
     const all = leadTabs({ won: true, chats: 2, business: true, whatsapp: true, openTasks: 3, files: 2 })
     const sections = leadSections(all)
     expect(sections.map(group => [group.key, group.tabs.map(tab => tab.key)])).toEqual([
-      ['overview', ['overview', 'activity', 'deal']], ['messages', ['emails', 'whatsapp', 'chat']],
-      ['tasks', ['tasks']], ['files', ['files']], ['ai', ['assistant', 'business']],
+      ['overview', ['overview', 'activity', 'deal']], ['ai', ['assistant', 'business']], ['messages', ['emails', 'whatsapp', 'chat']],
+      ['tasks', ['tasks']], ['files', ['files']],
     ])
     expect(sections.flatMap(group => group.tabs).sort((a, b) => a.key.localeCompare(b.key)))
       .toEqual([...all].sort((a, b) => a.key.localeCompare(b.key)))

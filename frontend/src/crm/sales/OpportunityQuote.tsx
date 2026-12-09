@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ReceiptText } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
 import { failureOf, send } from '../lib/api'
@@ -58,11 +58,13 @@ export function OpportunityQuote({ leadId, data }: { leadId: number; data: Assis
     onSuccess: next => { cache.setQueryData(key, next); setEdit(null) },
   })
   const changed = failureOf(save.error).code === 'strategy_changed'
-  return <details className="rounded-xl border border-a-border bg-a-surface p-4 text-sm">
-    <summary className="cursor-pointer font-semibold text-a-text">{t('crm.sales.quote.title')}
-      {data.quote && <span className="ml-2 font-normal text-a-text-2">{data.quote.quantity} · {data.quote.currency} {data.quote.total}</span>}
+  return <details className="group rounded-xl border border-a-border bg-a-surface px-3 py-1 text-sm">
+    <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg font-semibold text-a-text focus-visible:outline-2 focus-visible:outline-a-accent [&::-webkit-details-marker]:hidden">
+      <ReceiptText size={16} aria-hidden className="text-a-text-2" />{t('crm.sales.quote.title')}
+      {data.quote && <span className="font-normal text-a-text-2">{data.quote.quantity} · {data.quote.currency} {data.quote.total}</span>}
+      <ChevronDown size={14} aria-hidden className="ml-auto shrink-0 text-a-text-2 group-open:rotate-180" />
     </summary>
-    <form className="mt-3 space-y-3" onSubmit={event => { event.preventDefault(); if (edit && !changed) save.mutate(false) }}>
+    <form className="space-y-3 pb-2" onSubmit={event => { event.preventDefault(); if (edit && !changed) save.mutate(false) }}>
       <fieldset disabled={!data.can_review || save.isPending} className="grid gap-3 sm:grid-cols-3">
         <QuoteNumber field="quantity" value={form.quantity} options={QUANTITIES} onChange={value => change('quantity', value)} />
         <QuoteNumber field="total" value={form.total} options={totals} onChange={value => change('total', value)} />

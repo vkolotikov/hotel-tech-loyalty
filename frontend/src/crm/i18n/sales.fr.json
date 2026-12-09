@@ -1,8 +1,6 @@
 {
   "title": "Assistant IA",
   "open_brief": "Ouvrir le brief",
-  "source_message": "Ajouter un échange avec le client",
-  "source_message_hint": "Collez l’échange en précisant qui parle, par exemple un ancien message WhatsApp indiquant la quantité souhaitée.",
   "focus": "Point à privilégier (facultatif)",
   "generate": "Générer",
   "regenerate": "Générer à nouveau",
@@ -10,6 +8,13 @@
   "result": "Brouillon IA",
   "review": "À vérifier",
   "reload": "Charger la dernière version",
+  "compose": {
+    "reply": "Réponse",
+    "proposal": "Proposition",
+    "follow_up": "Relance"
+  },
+  "more_tools": "Autres outils",
+  "revise_draft": "Réviser le brouillon",
   "modes": {
     "follow_up": "Relance",
     "brief": "Brief IA",
@@ -17,22 +22,6 @@
     "marketing_strategy": "Stratégie marketing",
     "proposal": "E-mail de proposition",
     "reply": "E-mail de réponse"
-  },
-  "describe": {
-    "follow_up": "Vérifier si une relance est opportune et quelle suite serait utile au client.",
-    "brief": "Résumez la demande, les échanges et les décisions en attente.",
-    "sales_strategy": "Préparez un plan pour qualifier cette opportunité, positionner votre offre et conclure la vente.",
-    "marketing_strategy": "Recommandez des messages, des canaux et des services adaptés aux marchés du client.",
-    "proposal": "Rédigez une proposition qui relie vos services aux objectifs du client.",
-    "reply": "Rédigez une réponse professionnelle concise dans la langue et le style du client."
-  },
-  "examples": {
-    "follow_up": "Vérifier la date de décision et si le client attend une réponse de notre part.",
-    "brief": "Mettre l’accent sur la demande et les points à confirmer.",
-    "sales_strategy": "Aborder les priorités de l’acheteur et l’objection sur le prix.",
-    "marketing_strategy": "Proposer une première campagne pour le marché belge du client.",
-    "proposal": "Proposer un périmètre par étapes et un court appel de découverte.",
-    "reply": "Répondre aux questions sur la livraison et les échantillons."
   },
   "context": {
     "project_files": "Fichiers du projet",

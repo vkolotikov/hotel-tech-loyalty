@@ -1,8 +1,6 @@
 {
   "title": "AI assistant",
   "open_brief": "Open brief",
-  "source_message": "Add conversation context",
-  "source_message_hint": "Paste the relevant exchange, including who said what. For example, an earlier WhatsApp message with the customer’s quantity.",
   "focus": "Focus (optional)",
   "generate": "Generate",
   "regenerate": "Generate again",
@@ -10,6 +8,13 @@
   "result": "AI draft",
   "review": "To verify",
   "reload": "Reload latest version",
+  "compose": {
+    "reply": "Reply",
+    "proposal": "Proposal",
+    "follow_up": "Follow-up"
+  },
+  "more_tools": "More tools",
+  "revise_draft": "Revise draft",
   "modes": {
     "follow_up": "Follow-up",
     "brief": "AI brief",
@@ -17,22 +22,6 @@
     "marketing_strategy": "Marketing strategy",
     "proposal": "Proposal email",
     "reply": "Response email"
-  },
-  "describe": {
-    "follow_up": "Check whether to follow up and what would help the customer next.",
-    "brief": "Summarise the request, conversation, and decisions still open.",
-    "sales_strategy": "Plan how to qualify, position, and win this opportunity.",
-    "marketing_strategy": "Recommend messages, channels, and services for this customer’s markets.",
-    "proposal": "Draft a proposal that ties your services to the customer’s goals.",
-    "reply": "Draft a short business reply in the customer’s language and style."
-  },
-  "examples": {
-    "follow_up": "Check the agreed decision date and whether we owe an answer.",
-    "brief": "Focus on the request and what we still need to confirm.",
-    "sales_strategy": "Focus on the buyer’s priorities and how to handle the price objection.",
-    "marketing_strategy": "Suggest a first campaign for the customer’s Belgian market.",
-    "proposal": "Offer a phased scope and propose a short discovery call.",
-    "reply": "Answer the questions about delivery and samples."
   },
   "context": {
     "project_files": "Project files",

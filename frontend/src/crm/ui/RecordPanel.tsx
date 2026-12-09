@@ -13,7 +13,7 @@ import { IconButton } from './IconButton'
  * full page, close), and a record's own page draws the same frame full width.
  */
 
-export interface RecordTab { key: string; label: string; icon: LucideIcon; count?: number }
+export interface RecordTab { key: string; label: string; icon: LucideIcon; count?: number; tone?: 'ai' }
 
 /** What the record host hands each record's panel (`leads/LeadRecord`, `contacts/ContactRecord`, `contacts/CompanyRecord`). */
 export interface RecordHostProps {
@@ -51,7 +51,7 @@ function TabStrip({ idPrefix, tabs, tab, onTab, label, variant }: TabStripProps 
     <div role="tablist" aria-label={label} className={secondary
       ? 'mb-4 inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-a-surface-2 p-1'
       : `-mb-px mt-3 flex overflow-x-auto [scrollbar-width:none] ${grouped ? 'justify-between sm:justify-start sm:gap-2' : 'gap-1'}`}>
-      {tabs.map(({ key, label: name, icon: Icon, count }) => {
+      {tabs.map(({ key, label: name, icon: Icon, count, tone }) => {
         const on = key === tab
         const color = secondary
           ? (on ? 'bg-a-surface text-a-text shadow-sm' : 'text-a-text-2 hover:text-a-text')
@@ -63,8 +63,9 @@ function TabStrip({ idPrefix, tabs, tab, onTab, label, variant }: TabStripProps 
           <button key={key} type="button" role="tab" id={`${idPrefix}-tab-${key}`} aria-selected={on} aria-controls={`${idPrefix}-panel`}
             tabIndex={on ? 0 : -1} onClick={() => onTab(key)} onKeyDown={onKey}
             className={`flex items-center font-medium transition-colors focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-a-accent ${layout} ${color}`}>
-            <Icon size={15} aria-hidden className="shrink-0" />
-            <span className="whitespace-nowrap">{name}</span>
+            {tone === 'ai' ? <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${on ? 'crm-ai-fill' : 'crm-ai-soft'}`}><Icon size={17} aria-hidden /></span>
+              : <Icon size={15} aria-hidden className="shrink-0" />}
+            <span className={`whitespace-nowrap ${tone === 'ai' ? 'crm-ai-text font-semibold' : ''}`}>{name}</span>
             {count !== undefined && count > 0 && <span className={`rounded-full bg-a-surface-2 px-1.5 text-xs leading-5 text-a-text ${grouped ? 'max-sm:sr-only' : ''}`}>{count}</span>}
           </button>
         )
@@ -73,12 +74,13 @@ function TabStrip({ idPrefix, tabs, tab, onTab, label, variant }: TabStripProps 
   )
 }
 
-export function RecordFrame({ idPrefix, title, avatar, subtitle, badges, actions, tools, tabs, tab, onTab, children, titleId, grouped, secondary }: {
+export function RecordFrame({ idPrefix, title, avatar, subtitle, badges, statusLine, actions, tools, tabs, tab, onTab, children, titleId, grouped, secondary }: {
   idPrefix: string
   title: ReactNode
   avatar?: ReactNode
   subtitle?: ReactNode
   badges?: ReactNode
+  statusLine?: ReactNode
   actions?: ReactNode
   /** The small icon buttons at the top right (previous, next, full page, close). */
   tools?: ReactNode
@@ -96,7 +98,7 @@ export function RecordFrame({ idPrefix, title, avatar, subtitle, badges, actions
   const compactIdentity = grouped && !!tools
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-a-border px-4 pt-4 sm:px-5">
+      <div className={`shrink-0 border-b border-a-border bg-a-surface px-4 pt-3 sm:px-5 ${statusLine ? 'sticky top-0 z-10 rounded-t-[inherit]' : ''}`}>
         <div className={compactIdentity ? 'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 sm:flex sm:gap-3' : 'flex items-start gap-3'}>
           {compactIdentity ? <div className="hidden sm:block">{avatar}</div> : avatar}
           <div className={compactIdentity ? 'contents sm:block sm:min-w-0 sm:flex-1' : 'min-w-0 flex-1'}>
@@ -108,7 +110,8 @@ export function RecordFrame({ idPrefix, title, avatar, subtitle, badges, actions
           </div>
           {tools && <div className="col-start-2 row-start-1 -mr-1.5 -mt-1 flex shrink-0 items-center">{tools}</div>}
         </div>
-        {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
+        {statusLine && <div className="mt-2">{statusLine}</div>}
+        {actions && <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div>}
         <TabStrip idPrefix={idPrefix} tabs={tabs} tab={current} onTab={onTab}
           label={typeof title === 'string' ? title : undefined} variant={grouped ? 'grouped' : 'record'} />
       </div>

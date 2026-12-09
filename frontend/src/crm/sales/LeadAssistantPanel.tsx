@@ -1,8 +1,8 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { BookOpen, Clipboard, Clock3, FileText, ListPlus, Mail, Megaphone, Save, Sparkles, Target } from 'lucide-react'
+import { BookOpen, ChevronDown, Clipboard, Clock3, Ellipsis, FileText, ListPlus, Mail, Megaphone, PencilLine, Reply, RotateCcw, Save, SlidersHorizontal, Sparkles, Target } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
 import { failureOf, params, send } from '../lib/api'
@@ -13,14 +13,15 @@ import { Confirm } from '../ui/Confirm'
 import { InfoTip } from '../ui/InfoTip'
 import { Pill } from '../ui/Pill'
 import { QueryState } from '../ui/QueryState'
-import { SectionNav } from '../ui/SectionNav'
+import { ActionMenu } from '../ui/Menu'
 import { useToast } from '../ui/Toast'
 import { businessLink } from '../settings/lists'
-import { assistantKey, MODES, SALES_FIELD, strategyMode, working, type Assistant, type Mode, type Result, type Strategy, type useAssistant } from './assistantData'
+import { assistantKey, EMAIL_MODES, MODES, SALES_FIELD, strategyMode, working, type Assistant, type Mode, type Result, type Strategy, type useAssistant } from './assistantData'
 import { keep, LEARN_KEY, learnChoice, learnFlag, stored } from './lessonLogic'
 import { OpportunityQuote } from './OpportunityQuote'
 
-const ICONS = { brief: Sparkles, sales_strategy: Target, marketing_strategy: Megaphone, proposal: FileText, reply: Mail, follow_up: Clock3 }
+const isEmailMode = (mode: Mode) => EMAIL_MODES.some(key => key === mode)
+const ICONS = { brief: Sparkles, sales_strategy: Target, marketing_strategy: Megaphone, proposal: FileText, reply: Reply, follow_up: Clock3 }
 const OUTPUT_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-a-text'
 type Email = { subject: string; body: string }
 type DraftAction = { focus: string; learn?: true; revise?: Email & { source_id: string; revision: number } }
@@ -34,17 +35,26 @@ export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onU
   query: ReturnType<typeof useAssistant>
 } & Actions) {
   const { t } = useTranslation()
-  const id = useId()
-  const panel = `${id}-panel`
+  const emailMode = isEmailMode(mode)
   return (
-    <div className="space-y-4">
-      <SectionNav label={t('crm.sales.title')} idPrefix={id} panelId={panel} value={mode} onChange={onMode}
-        sections={MODES.map(key => ({
-          key, icon: ICONS[key], tone: 'ai',
-          title: t(`crm.sales.modes.${key}`),
-          badge: strategyMode(key) && query.data?.strategies[key] ? <span aria-label={t('crm.sales.strategy.saved_label')}>✓</span> : undefined,
-        }))} />
-      <div id={panel} role="tabpanel" aria-labelledby={`${id}-${mode}`}>
+    <div className="@container space-y-3">
+      <nav aria-label={t('crm.sales.title')} className="flex items-stretch gap-1 rounded-xl border border-a-border bg-a-surface-2/60 p-1">
+        {EMAIL_MODES.map(key => {
+          const Icon = ICONS[key]
+          return <button key={key} type="button" aria-pressed={mode === key} onClick={() => onMode(key)}
+            className={`flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @md:px-3 @md:text-sm ${mode === key ? 'crm-ai-soft shadow-a-sm' : 'text-a-text-2 hover:bg-a-surface hover:text-a-text'}`}>
+            <Icon size={16} aria-hidden className="shrink-0" /><span>{t(`crm.sales.compose.${key}`)}</span>
+          </button>
+        })}
+        <div className="my-1 border-l border-a-border" />
+        <ActionMenu label={t('crm.sales.more_tools')} title={t('crm.sales.more_tools')}
+          className={`flex h-full min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-a-accent @md:text-sm ${emailMode ? 'text-a-text-2 hover:bg-a-surface hover:text-a-text' : 'crm-ai-soft'}`}
+          button={<><Ellipsis size={18} aria-hidden /><span className="hidden @md:inline">{t('crm.sales.more_tools')}</span><ChevronDown size={12} aria-hidden className="hidden @md:block" /></>}
+          items={MODES.filter(key => !isEmailMode(key)).map(key => ({
+            key, label: t(`crm.sales.modes.${key}`), icon: ICONS[key], checked: key === mode, onSelect: () => onMode(key),
+          }))} />
+      </nav>
+      <div role="region" aria-label={t(`crm.sales.modes.${mode}`)}>
         <QueryState loading={query.isLoading} error={query.data ? null : query.error} rows={3} onRetry={() => void query.refetch()}>
           {query.data && <AssistantMode key={`${leadId}:${recipient ?? ''}:${mode}`} data={query.data} leadId={leadId} mode={mode}
             recipient={recipient} onUse={onUse} />}
@@ -63,12 +73,10 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
   const { t, i18n } = useTranslation()
   const cache = useQueryClient()
   const [focus, setFocus] = useState('')
-  const [sourceEdit, setSourceEdit] = useState<string | null>(null)
   const key = assistantKey(leadId)
   const generating = working(data.run)
   const result = data.results[mode]
-  const emailMode = mode === 'proposal' || mode === 'reply' || mode === 'follow_up'
-  const sourceMessage = sourceEdit ?? result?.source_message ?? ''
+  const emailMode = isEmailMode(mode)
   const held = result?.decision && result.decision !== 'draft'
   const review = data.reviews?.[mode]
   const showSetup = !emailMode || !result || held
@@ -77,39 +85,31 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
     onMutate: () => cache.cancelQueries({ queryKey: key }),
     mutationFn: (action?: DraftAction) => send<Assistant>('post', `crm/leads/${leadId}/assistant`, {
       mode, language: (i18n.resolvedLanguage ?? 'en').split('-')[0], ...(action ?? { focus: focus.trim() }),
-      ...(emailMode && (sourceMessage.trim() || result?.source_message) ? { source_message: sourceMessage.trim() } : {}),
     }),
     onSuccess: next => cache.setQueryData(key, next),
     onError: error => {
       if (failureOf(error).code === 'strategy_changed') void cache.invalidateQueries({ queryKey: key })
     },
   })
-  const sourceField = emailMode && <details className="text-sm text-a-text-2">
-    <summary className="w-fit cursor-pointer font-medium">{t('crm.sales.source_message')}</summary>
-    <textarea aria-label={t('crm.sales.source_message')} className={`${SALES_FIELD} mt-2`} rows={4} maxLength={6000}
-      disabled={generating || generate.isPending} value={sourceMessage} placeholder={t('crm.sales.source_message_hint')}
-      onChange={event => setSourceEdit(event.target.value)} />
-  </details>
   const failure = !generate.isPending && data.run?.mode === mode && data.run.status === 'failed' ? data.run.error : null
   return (
     <div className="space-y-4">
-      {showSetup && <Card title={t(`crm.sales.modes.${mode}`)} hint={data.brand.name} icon={ICONS[mode]} tone="ai">
-        <div className="space-y-3">
-          <p className="text-sm text-a-text-2">{t(`crm.sales.describe.${mode}`)}</p>
-          {(!emailMode || !result || held) && <label className="block space-y-1 text-sm font-medium text-a-text">
-            <span>{t('crm.sales.focus')}</span>
-            <textarea className={SALES_FIELD} rows={2} maxLength={emailMode ? 2000 : 600} value={focus} onChange={event => setFocus(event.target.value)}
-              placeholder={t(`crm.sales.examples.${mode}`)} />
-          </label>}
-          {sourceField}
-          <div className="flex justify-end">
-            <Button size="sm" className="crm-ai-fill" loading={generate.isPending || (generating && data.run?.mode === mode)}
-              disabled={generating} onClick={() => generate.mutate()}>
-              <Sparkles size={15} aria-hidden />{t(result ? 'crm.sales.regenerate' : 'crm.sales.generate')}
-            </Button>
-          </div>
+      {showSetup && <div className="rounded-xl border border-a-border bg-a-surface p-3">
+        {!emailMode && <h3 className="mb-2 text-sm font-semibold text-a-text">{t(`crm.sales.modes.${mode}`)}</h3>}
+        <div className="flex flex-wrap items-start gap-2">
+          <details className="group min-w-0 flex-1 text-sm">
+            <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1.5 font-medium text-a-text-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent [&::-webkit-details-marker]:hidden">
+              <SlidersHorizontal size={15} aria-hidden />{t('crm.sales.focus')}<ChevronDown size={13} aria-hidden className="transition-transform group-open:rotate-180" />
+            </summary>
+            <textarea aria-label={t('crm.sales.focus')} className={`${SALES_FIELD} mt-2`} rows={2} maxLength={emailMode ? 2000 : 600}
+              value={focus} disabled={generating || generate.isPending} onChange={event => setFocus(event.target.value)} />
+          </details>
+          <Button size="sm" className="crm-ai-fill" loading={generate.isPending || (generating && data.run?.mode === mode)}
+            disabled={generating} onClick={() => generate.mutate()}>
+            <Sparkles size={15} aria-hidden />{t(result ? 'crm.sales.regenerate' : 'crm.sales.generate')}
+          </Button>
         </div>
-      </Card>}
+      </div>}
       {generating && data.run && <p role="status" className="text-sm text-a-text-2">{t('crm.sales.working', { mode: t(`crm.sales.modes.${data.run.mode}`) })}</p>}
       {generate.error && <div role="alert"><Notice tone="danger">{assistantError(t, generate.error)}</Notice></div>}
       {failure && <div role="status"><Notice tone="warning">{jobError(t, failure)}</Notice></div>}
@@ -121,7 +121,7 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
             {held ? <p role="status" className={OUTPUT_TEXT}>{result.reason}</p> : emailMode
               ? <DraftEditor key={result.id} initial={review?.source_id === result.id ? review : { subject: result.subject ?? '', body: result.body ?? '' }}
                 recipient={recipient} onUse={onUse} leadId={leadId} mode={mode} resultId={result.id} data={data}
-                sourceField={sourceField} busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
+                busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
               : <Insight result={result} />}
           </Card>
           {notes.length > 0 && <Card title={t(emailMode ? 'crm.sales.email.recommendations' : 'crm.sales.review')} icon={Clipboard} tone="pending">
@@ -220,9 +220,9 @@ function StrategyEditor({ leadId, mode, data, result }: { leadId: number; mode: 
   )
 }
 
-function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, busy, sourceField, onGenerate }: {
+function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, busy, onGenerate }: {
   initial: Email; recipient?: string | null; onUse: Actions['onUse']; leadId: number; resultId: string; mode: Mode; data: Assistant
-  busy: boolean; sourceField: ReactNode; onGenerate: (action: DraftAction) => void
+  busy: boolean; onGenerate: (action: DraftAction) => void
 }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -277,33 +277,6 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
         <textarea aria-labelledby={`${fieldId}-body`} className={`${SALES_FIELD} min-h-56 resize-y leading-relaxed`} value={draft.body} maxLength={10000}
           rows={12} disabled={busy} onChange={event => setDraft({ ...draft, body: event.target.value })} />
       </label>
-      <div className="space-y-2 rounded-xl border border-a-border p-3">
-        <label className="block space-y-1 text-sm font-medium text-a-text">
-          <span>{t('inquiryDetail.proposal.comment')}</span>
-          <textarea className={SALES_FIELD} rows={2} maxLength={2000} value={comment} disabled={busy}
-            placeholder={t('inquiryDetail.proposal.comment_hint')} onChange={event => setComment(event.target.value)} />
-        </label>
-        {sourceField}
-        {data.can_review && <label className="flex cursor-pointer items-center gap-2 text-sm text-a-text">
-          <input type="checkbox" className="h-4 w-4 rounded border-a-border accent-a-accent" checked={learn} disabled={busy} onChange={event => chooseLearn(event.target.checked)} />
-          <span>{t('crm.sales.lessons.remember')}</span>
-          <InfoTip text={t('crm.sales.lessons.remember_tip')} />
-        </label>}
-        <div className="flex flex-wrap items-center gap-2">
-          {data.results[mode]?.can_revise !== false && <Button type="button" size="sm" className="crm-ai-fill" disabled={busy || save.isPending || !ready || !comment.trim()}
-            onClick={() => onGenerate({ focus: comment.trim(), ...teaching, revise: { source_id: resultId, revision, ...draft } })}>
-            <Sparkles size={15} aria-hidden />{t('inquiryDetail.proposal.revise')}</Button>}
-          <Button type="button" size="sm" variant="secondary" disabled={busy || save.isPending}
-            onClick={() => edited ? setConfirmFresh(true) : onGenerate({ focus: comment.trim(), ...teaching })}>{t('inquiryDetail.proposal.fresh')}</Button>
-        </div>
-        {learned && <Notice tone="success">
-          <span className="font-medium">{t('crm.sales.lessons.learned')}</span> “{learned.text}”
-          <span className="mt-1.5 flex flex-wrap items-center gap-3">
-            {data.can_review && <button type="button" className="font-medium underline" disabled={forget.isPending} onClick={() => forget.mutate(learned.id)}>{t('crm.sales.lessons.undo')}</button>}
-            <Link to={businessLink('lessons', data.brand.id)} className="font-medium underline">{t('crm.sales.lessons.all')}</Link>
-          </span>
-        </Notice>}
-      </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {data.can_review && <Button type="button" size="sm" variant="secondary" loading={save.isPending} disabled={busy || !ready || (data.reviews?.[mode]?.source_id === resultId && draft.subject === initial.subject && draft.body === initial.body)}
           onClick={() => save.mutate()}><Save size={15} aria-hidden />{t('crm.sales.email.approve')}</Button>}
@@ -311,6 +284,38 @@ function DraftEditor({ initial, recipient, onUse, leadId, resultId, mode, data, 
         <Button type="button" size="sm" variant="secondary" disabled={!ready} onClick={() => onUse(draft)}><ListPlus size={15} aria-hidden />{t('crm.sales.email.use_activity')}</Button>
         {href && <a href={href} className="crm-ai-soft inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold"><Mail size={15} aria-hidden />{t('crm.sales.email.open')}</a>}
       </div>
+      <details className="group rounded-xl border border-a-border px-3">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-medium text-a-text focus-visible:outline-2 focus-visible:outline-a-accent [&::-webkit-details-marker]:hidden">
+          <PencilLine size={15} aria-hidden className="crm-ai-text" />{t('crm.sales.revise_draft')}
+          <ChevronDown size={14} aria-hidden className="ml-auto text-a-text-2 group-open:rotate-180" />
+        </summary>
+        <div className="space-y-2 pb-3">
+          <label className="block space-y-1 text-sm font-medium text-a-text">
+            <span>{t('inquiryDetail.proposal.comment')}</span>
+            <textarea className={SALES_FIELD} rows={2} maxLength={2000} value={comment} disabled={busy}
+              onChange={event => setComment(event.target.value)} />
+          </label>
+          {data.can_review && <label className="flex cursor-pointer items-center gap-2 text-sm text-a-text">
+            <input type="checkbox" className="h-4 w-4 rounded border-a-border accent-a-accent" checked={learn} disabled={busy} onChange={event => chooseLearn(event.target.checked)} />
+            <span>{t('crm.sales.lessons.remember')}</span>
+            <InfoTip text={t('crm.sales.lessons.remember_tip')} />
+          </label>}
+          <div className="flex flex-wrap items-center gap-2">
+            {data.results[mode]?.can_revise !== false && <Button type="button" size="sm" className="crm-ai-fill" disabled={busy || save.isPending || !ready || !comment.trim()}
+              onClick={() => onGenerate({ focus: comment.trim(), ...teaching, revise: { source_id: resultId, revision, ...draft } })}>
+              <Sparkles size={15} aria-hidden />{t('inquiryDetail.proposal.revise')}</Button>}
+            <Button type="button" size="sm" variant="secondary" disabled={busy || save.isPending}
+              onClick={() => edited ? setConfirmFresh(true) : onGenerate({ focus: comment.trim(), ...teaching })}><RotateCcw size={15} aria-hidden />{t('inquiryDetail.proposal.fresh')}</Button>
+          </div>
+        </div>
+      </details>
+      {learned && <Notice tone="success">
+        <span className="font-medium">{t('crm.sales.lessons.learned')}</span> “{learned.text}”
+        <span className="mt-1.5 flex flex-wrap items-center gap-3">
+          {data.can_review && <button type="button" className="font-medium underline" disabled={forget.isPending} onClick={() => forget.mutate(learned.id)}>{t('crm.sales.lessons.undo')}</button>}
+          <Link to={businessLink('lessons', data.brand.id)} className="font-medium underline">{t('crm.sales.lessons.all')}</Link>
+        </span>
+      </Notice>}
       {confirmFresh && <Confirm title={t('crm.sales.email.replace_edits')} confirm={t('inquiryDetail.proposal.fresh')} danger={false}
         onClose={() => setConfirmFresh(false)} onConfirm={() => { setConfirmFresh(false); onGenerate({ focus: comment.trim(), ...teaching }) }} />}
       {save.error && <Notice tone="danger">{failureOf(save.error).code === 'strategy_changed'

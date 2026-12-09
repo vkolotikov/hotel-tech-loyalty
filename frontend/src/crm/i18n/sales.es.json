@@ -1,8 +1,6 @@
 {
   "title": "Asistente de IA",
   "open_brief": "Abrir resumen",
-  "source_message": "Añadir contexto de la conversación",
-  "source_message_hint": "Pega el intercambio e indica quién dijo qué. Por ejemplo, un WhatsApp anterior con la cantidad que necesita el cliente.",
   "focus": "Enfoque (opcional)",
   "generate": "Generar",
   "regenerate": "Volver a generar",
@@ -10,6 +8,13 @@
   "result": "Borrador de IA",
   "review": "Por verificar",
   "reload": "Cargar la última versión",
+  "compose": {
+    "reply": "Respuesta",
+    "proposal": "Propuesta",
+    "follow_up": "Seguimiento"
+  },
+  "more_tools": "Más herramientas",
+  "revise_draft": "Revisar borrador",
   "modes": {
     "follow_up": "Seguimiento",
     "brief": "Resumen de IA",
@@ -17,22 +22,6 @@
     "marketing_strategy": "Estrategia de marketing",
     "proposal": "Correo de propuesta",
     "reply": "Correo de respuesta"
-  },
-  "describe": {
-    "follow_up": "Comprueba si conviene escribir al cliente y qué paso le ayudaría a avanzar.",
-    "brief": "Resuma la solicitud, la conversación y las decisiones pendientes.",
-    "sales_strategy": "Planifique cómo cualificar, posicionar y ganar esta oportunidad.",
-    "marketing_strategy": "Recomiende mensajes, canales y servicios para los mercados de este cliente.",
-    "proposal": "Redacte una propuesta que relacione sus servicios con los objetivos del cliente.",
-    "reply": "Redacte una respuesta comercial breve en el idioma y el estilo del cliente."
-  },
-  "examples": {
-    "follow_up": "Comprueba cuándo decidirá el cliente y si espera una respuesta nuestra.",
-    "brief": "Centrarse en la solicitud y los datos pendientes de confirmar.",
-    "sales_strategy": "Abordar las prioridades de compra y la objeción al precio.",
-    "marketing_strategy": "Sugerir una primera campaña para el mercado belga del cliente.",
-    "proposal": "Proponer un alcance por fases y una breve llamada inicial.",
-    "reply": "Responder a las preguntas sobre la entrega y las muestras."
   },
   "context": {
     "project_files": "Archivos del proyecto",

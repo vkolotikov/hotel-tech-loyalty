@@ -1,8 +1,6 @@
 {
   "title": "KI-Assistent",
   "open_brief": "Kurzbriefing öffnen",
-  "source_message": "Gesprächsverlauf ergänzen",
-  "source_message_hint": "Fügen Sie den relevanten Austausch mit Absendern ein, etwa eine frühere WhatsApp-Nachricht des Kunden mit der Stückzahl.",
   "focus": "Schwerpunkt (optional)",
   "generate": "Erstellen",
   "regenerate": "Erneut erstellen",
@@ -10,6 +8,13 @@
   "result": "KI-Entwurf",
   "review": "Zu prüfen",
   "reload": "Aktuelle Version laden",
+  "compose": {
+    "reply": "Antwort",
+    "proposal": "Angebot",
+    "follow_up": "Nachfassen"
+  },
+  "more_tools": "Weitere Tools",
+  "revise_draft": "Entwurf überarbeiten",
   "modes": {
     "follow_up": "Nachfassen",
     "brief": "KI-Kurzbriefing",
@@ -17,22 +22,6 @@
     "marketing_strategy": "Marketingstrategie",
     "proposal": "Angebots-E-Mail",
     "reply": "Antwort-E-Mail"
-  },
-  "describe": {
-    "follow_up": "Prüfen, ob eine Nachfrage sinnvoll ist und welcher nächste Schritt hilft.",
-    "brief": "Fassen Sie die Anfrage, das Gespräch und offene Entscheidungen zusammen.",
-    "sales_strategy": "Planen Sie, wie Sie diese Chance bewerten, positionieren und gewinnen.",
-    "marketing_strategy": "Empfehlen Sie Botschaften, Kanäle und Leistungen für die Märkte dieses Kunden.",
-    "proposal": "Entwerfen Sie ein Angebot, das Ihre Leistungen mit den Kundenzielen verbindet.",
-    "reply": "Eine kurze geschäftliche Antwort in Sprache und Stil des Kunden entwerfen."
-  },
-  "examples": {
-    "follow_up": "Entscheidungstermin prüfen. Schulden wir dem Kunden noch eine Antwort?",
-    "brief": "Die Anfrage und offene Punkte hervorheben.",
-    "sales_strategy": "Auf Kaufprioritäten und den Preiseinwand eingehen.",
-    "marketing_strategy": "Eine erste Kampagne für den belgischen Markt des Kunden vorschlagen.",
-    "proposal": "Einen schrittweisen Umfang und ein kurzes Erstgespräch vorschlagen.",
-    "reply": "Fragen zu Lieferung und Mustern beantworten."
   },
   "context": {
     "project_files": "Projektdateien",

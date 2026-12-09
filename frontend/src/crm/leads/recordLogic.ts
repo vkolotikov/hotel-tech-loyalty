@@ -15,10 +15,10 @@ export type LeadTab = (typeof LEAD_TABS)[number]
 
 const LEAD_SECTIONS = {
   overview: ['overview', 'activity', 'deal'],
+  ai: ['assistant', 'business'],
   messages: ['emails', 'whatsapp', 'chat'],
   tasks: ['tasks'],
   files: ['files'],
-  ai: ['assistant', 'business'],
 } as const satisfies Record<string, readonly LeadTab[]>
 
 export type LeadSection = keyof typeof LEAD_SECTIONS

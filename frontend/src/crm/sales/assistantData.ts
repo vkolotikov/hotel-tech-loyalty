@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { get } from '../lib/api'
 import { brandParam } from '../lib/brand'
 
-export const MODES = ['reply', 'proposal', 'follow_up', 'brief', 'sales_strategy', 'marketing_strategy'] as const
+export const EMAIL_MODES = ['reply', 'proposal', 'follow_up'] as const
+export const MODES = [...EMAIL_MODES, 'brief', 'sales_strategy', 'marketing_strategy'] as const
 export const SALES_FIELD = 'w-full rounded-xl border border-a-border bg-a-surface-2 px-3 py-2 text-sm text-a-text placeholder:text-a-text-2 focus-visible:outline-2 focus-visible:outline-a-accent'
 export type Mode = (typeof MODES)[number]
 export type Strategy = Extract<Mode, 'sales_strategy' | 'marketing_strategy'>

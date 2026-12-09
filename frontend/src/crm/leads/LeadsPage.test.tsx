@@ -227,7 +227,8 @@ describe('Leads', () => {
     expect(html).not.toContain('lead-record-section-tab-deal')
     expect(html).not.toContain('lead-record-section-tab-chat')
     expect(html).toMatch(/Tasks<\/span><span[^>]*>2<\/span>/)
-    // The Overview: the stage bar, the facts changed in place, the AI in violet, the contact, the details.
+    expect(html.indexOf('id="lead-record-tab-ai"')).toBeLessThan(html.indexOf('id="lead-record-tab-messages"'))
+    // The header holds the stage even when another tab replaces Overview.
     expect(html).toContain('Proposal, where the lead is')
     expect(html).toContain('Move to New')
     expect(html).toContain('aria-current="step"')
@@ -252,7 +253,9 @@ describe('Leads', () => {
     expect(html).toMatch(/id="lead-record-section-tab-activity" aria-selected="true"/)
     expect(html).toContain('title="Ctrl or ⌘ + Enter adds it"')
     expect(html).toContain('Log a touch')
-    expect(html).not.toContain('Proposal, where the lead is')
+    const header = html.split('role="tabpanel"')[0]
+    expect(header).toContain('Proposal, where the lead is')
+    expect(header.indexOf('aria-current="step"')).toBeLessThan(header.indexOf('role="tablist"'))
   })
 
   it('draws the same record in its panel: previous, next, the full page on the same tab, close', () => {
@@ -284,7 +287,8 @@ describe('Leads', () => {
     })
     expect(html).toMatch(/id="lead-record-tab-overview" aria-selected="true"/)
     expect(html).toMatch(/id="lead-record-section-tab-deal" aria-selected="true"/)
-    expect(html).toContain('Preparation, where the deal is')
+    expect(html.split('role="tabpanel"')[0]).toContain('Preparation, where the deal is')
+    expect(html.match(/Preparation, where the deal is/g)).toHaveLength(1)
     expect(html).toContain('Move Ada Lovelace on to Review')
     expect(html).toContain('Partly paid')
     expect(html).toContain('€1,000') // still to pay

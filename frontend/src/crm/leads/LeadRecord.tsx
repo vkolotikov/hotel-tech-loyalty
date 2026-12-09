@@ -24,8 +24,7 @@ import { useToast } from '../ui/Toast'
 import { WhatsAppHistory } from '../whatsapp/WhatsAppHistory'
 import { TaskForm } from '../tasks/TaskForm'
 import { CancelDealDialog } from '../deals/CancelDeal'
-import { dealActions, dealState } from '../deals/dealLogic'
-import { dealStateLabel } from '../deals/dealWords'
+import { dealActions } from '../deals/dealLogic'
 import { useStep } from '../deals/useStep'
 import { DealTab } from './LeadDeal'
 import { MailboxCaptureDialog } from './MailboxCaptureDialog'
@@ -39,7 +38,8 @@ import { ChatTab, FilesTab } from './LeadSide'
 import { LeadTasks } from './LeadTasks'
 import { LeadTimeline, type ComposerSeed } from './LeadTimeline'
 import { contactLinks, priorityTone } from './listLogic'
-import { FreshChip, ReplyBadges, StagePill } from './parts'
+import { LeadStatus } from './LeadStatus'
+import { FreshChip, StagePill } from './parts'
 import { dealOf, fullPagePath, headerActions, leadSections, leadTabs, tabShown, type LeadSection, type LeadTab } from './recordLogic'
 import { useLeadActivities, useLeadChats, useLeadDetail, useLeadFiles } from './recordData'
 import { SendTemplate } from './SendTemplate'
@@ -132,8 +132,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
   const tone = priorityTone(lead.priority, settings.priorities)
   // A won lead is a deal (owner 2026-12-06): its state beside the stage, Completed and Cancel in its "…".
   const deal = kind === 'won' || lead.fulfillment_stage ? dealOf(lead) : null
-  const dealCan = deal ? dealActions(deal) : null
-  const dealNow = deal ? dealState(deal) : null
+  const dealCan = deal ? dealActions(deal, step.working) : null
 
   const move = useMutation({
     mutationFn: (status: string) => send('put', `inquiries/${lead.id}`, { status }),
@@ -181,7 +180,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
     ai: { label: t('crm.leads.nav_ai'), icon: Sparkles },
   }
   const frameTabs = groups.map(({ key, tabs: leaves }) => ({
-    key, ...sections[key], count: key === 'tasks' || key === 'files' ? leaves[0].count : undefined,
+    key, ...sections[key], tone: key === 'ai' ? 'ai' as const : undefined, count: key === 'tasks' || key === 'files' ? leaves[0].count : undefined,
   }))
   const sectionTabs = group.tabs.map(({ key, count }) => ({ key, count, label: tabLabel(key), icon: TAB_ICON[key] }))
   const changeGroup = (key: string) => {
@@ -226,13 +225,12 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
         avatar={<Avatar name={name} size="lg" tone={kind === 'won' ? 'accent' : 'neutral'} />}
         badges={(
           <span className="flex flex-wrap items-center gap-1.5">
-            <StagePill stage={stage} fallback={lead.status} />
-            {deal && dealNow !== 'active' && <Pill tone={dealNow === 'completed' ? 'success' : 'danger'}>{dealStateLabel(t, deal)}</Pill>}
+            {deal && <StagePill stage={stage} fallback={lead.status} />}
             {lead.priority && tone && <Pill tone={tone}>{lead.priority}</Pill>}
             <FreshChip lead={lead} closed={kind !== 'open'} now={now} />
-            <ReplyBadges status={lead.reply_status} onOpen={onTab} />
           </span>
         )}
+        statusLine={<LeadStatus lead={lead} stages={stages} deal={deal} step={step} onStage={pickStage} moving={move.isPending} onTab={onTab} />}
         subtitle={subtitle}
         actions={(
           <>
@@ -253,11 +251,11 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
           </>
         )}>
         {shown === 'overview' && (
-          <OverviewTab lead={lead} stages={stages} onPick={pickStage} busy={move.isPending} brief={assistant.data?.results.brief}
+          <OverviewTab lead={lead} stages={stages} brief={assistant.data?.results.brief}
             onBrief={() => openAssistant('brief')}
             onEdit={() => setEditing(true)} onDeal={() => onTab('deal')} />
         )}
-        {shown === 'deal' && <DealTab lead={lead} onAddTask={() => setAddingTask(true)} onTasks={() => onTab('tasks')} />}
+        {shown === 'deal' && <DealTab lead={lead} step={step} onAddTask={() => setAddingTask(true)} onTasks={() => onTab('tasks')} />}
         {shown === 'assistant' && (
           <LeadAssistantPanel leadId={lead.id} recipient={lead.guest?.email} mode={assistantMode} onMode={setAssistantMode} query={assistant}
             onUse={draft => { setSeed({ ...draft, type: 'email', n: Date.now() }); onTab('activity'); toast(t('crm.leads.proposal_placed_tab', 'The draft is in the Activity box')) }} />

@@ -62,11 +62,16 @@ describe('lead AI tools', () => {
     }
   })
 
-  it('keeps pasted correspondence editable alongside the instructions on a saved draft', () => {
-    const html = render(original, 'draft', { source_message: 'Buyer on WhatsApp: about 40 badges each month.' })
-    expect(html).toContain('crm.sales.source_message')
-    expect(html).toContain('about 40 badges each month.')
-    expect(html).toMatch(/maxLength="6000"/i)
+  it('puts the three email actions first and keeps manual conversation context off both draft and setup screens', () => {
+    for (const decision of ['draft', 'internal_action'] as const) {
+      const html = render(original, decision, { source_message: 'Earlier pasted exchange.' })
+      for (const key of ['reply', 'proposal', 'follow_up']) expect(html).toContain('crm.sales.compose.' + key)
+      expect(html).toContain('aria-label="crm.sales.more_tools"')
+      expect(html).not.toContain('crm.sales.source_message')
+      expect(html).not.toContain('Earlier pasted exchange.')
+      expect(html).not.toContain('crm.sales.describe.')
+      expect(html).not.toContain('crm.sales.examples.')
+    }
   })
 
   it('lets a manager have a comment remembered, and shows what a draft taught with a way back', () => {
