@@ -78,6 +78,7 @@ Schedule::command('loyalty:reward-nudges')
 // Auto-resolve abandoned chat conversations idle for >4h so the inbox stays
 // clean and "active" / "waiting" stats reflect reality.
 Schedule::command('chat:reap')->hourly();
+Schedule::command('crm:sync-quickbooks-invoices')->everyFiveMinutes()->withoutOverlapping(20)->runInBackground();
 Schedule::command('crm:sync-fds-builder-prices')->hourlyAt(17)->withoutOverlapping(5);
 Schedule::command('crm:sync-lead-correspondence')->everyMinute()->withoutOverlapping(3)->runInBackground();
 

@@ -1382,6 +1382,12 @@ Tests: `sales/salesProfile.test.ts` (states, progress, suggestions, the save's b
 the stylesheet), `sales/EmailSettingsCard.test.tsx`, `settings/SettingsPage.test.tsx`; `i18n/crmLocales.test.ts`
 holds the five bundles together and `tokens.test.ts` the classes, the text sizes and the API paths.
 
+## QuickBooks Online invoices for FDS Cards
+
+On a lead’s Overview or a deal’s Deal tab, enter the QuickBooks invoice number. Existing lead or deal custom fields keyed as invoice number, invoice no, QuickBooks invoice number or QBO invoice number are also recognized. Conflicting custom-field values require an explicit number. The Contacts bridge requires an active Contacts record linked to the saved CRM email and exactly one applied QuickBooks customer. It reads the exact invoice from that customer in the connected production company. Duplicate invoice assignments are rejected.
+
+The tables display verified invoice figures in the invoice currency. Open, sent, partially settled, paid, settled by credits and voided invoices remain distinguishable. Where cash cannot be reconciled, the card shows the amount applied, including credits. Deal value remains the CRM estimate. The payment filters and unpaid count use the linked invoice status. The scheduler checks up to 25 due records every five minutes, oldest check first. Open cards refresh automatically. A temporary outage retains the dated last verified figures. The integration uses the existing Contacts authorization and never sends an invoice or posts to the accounting ledger.
+
 ## Configuring Deals (8 December 2026)
 
 In **Settings → Pipelines → Deals**, managers can add, rename, reorder and remove working steps. A step keeps its key when its name or position changes. A step used by a deal in any of the organisation's brands must be retained until those deals move. Completion and cancellation keep their existing meanings. The editor checks the version it opened before saving. The same ordered steps drive the CRM list, deal card, reports and the full admin's deal actions.

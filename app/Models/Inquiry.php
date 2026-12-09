@@ -90,6 +90,11 @@ class Inquiry extends Model
         });
 
         static::updating(function (self $lead): void {
+            if (($lead->qbo_invoice_id || $lead->qbo_checked_at) && ($lead->isDirty(['guest_id','brand_id','organization_id','qbo_invoice_number'])
+                || ($lead->isDirty(['deal_custom_data','custom_data']) && !$lead->qbo_invoice_number
+                    && \App\Services\Integrations\CrmInvoice::number($lead) !== ($lead->qbo_invoice['number'] ?? null)))) {
+                $lead->qbo_invoice_id = $lead->qbo_invoice = $lead->qbo_payment_status = $lead->qbo_sync_state = $lead->qbo_checked_at = null;
+            }
             if ($lead->isFdsCards() && $lead->isDirty('total_value') && $lead->getOriginal('total_value') === null && $lead->total_value !== null) {
                 $lead->currency ??= 'EUR';
             }
@@ -144,6 +149,8 @@ class Inquiry extends Model
         'ai_win_probability'        => 'integer',
         'custom_data'               => 'array',
         'deal_custom_data'          => 'array',
+        'qbo_invoice'               => 'array',
+        'qbo_checked_at'            => 'datetime',
         // Deals & Fulfillment casts
         'paid_amount'               => 'decimal:2',
         'fulfillment_started_at'    => 'datetime',

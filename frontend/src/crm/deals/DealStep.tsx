@@ -1,3 +1,4 @@
+import { InvoiceLine } from '../leads/InvoiceCard'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Ban, Check, ChevronDown, RotateCcw } from 'lucide-react'
 import { ActionMenu, type MenuItem } from '../ui/Menu'
@@ -53,6 +54,7 @@ export function DealStep({ deal, name, step, wide = false, onCancel }: { deal: D
 /** A deal's payment as a pill; a press opens the payment. */
 export function PayPill({ deal, name, onPay }: { deal: DealRow; name: string; onPay: () => void }) {
   const { t } = useTranslation()
+  if (deal.qbo_invoice) return <InvoiceLine lead={deal} />
   return (
     <button type="button" onClick={onPay} className="inline-flex min-h-8 items-center gap-1 rounded-full focus-visible:outline-2 focus-visible:outline-a-accent"
       aria-label={t('crm.deals.pay_change', 'Change the payment for {{name}}', { name })} title={t('crm.deals.pay_change', 'Change the payment for {{name}}', { name })}>

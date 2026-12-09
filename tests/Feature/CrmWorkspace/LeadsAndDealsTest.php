@@ -227,6 +227,7 @@ class LeadsAndDealsTest extends TestCase
             'custom_data' => fn ($t) => $t->text('custom_data')->nullable(),
             'fulfillment_started_at' => fn ($t) => $t->timestamp('fulfillment_started_at')->nullable(),
             'paid_amount' => fn ($t) => $t->decimal('paid_amount', 12, 2)->nullable(),
+            'qbo_payment_status' => fn ($t) => $t->string('qbo_payment_status', 20)->nullable(),
             'fulfillment_stage' => fn ($t) => $t->string('fulfillment_stage', 32)->nullable(),
             'fulfillment_completed_at' => fn ($t) => $t->timestamp('fulfillment_completed_at')->nullable(),
             'payment_status' => fn ($t) => $t->string('payment_status', 32)->nullable(),

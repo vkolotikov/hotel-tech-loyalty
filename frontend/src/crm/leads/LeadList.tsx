@@ -1,3 +1,4 @@
+import { InvoiceLine } from './InvoiceCard'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -216,6 +217,7 @@ function WideRow({ leadDate, lead, name, stages, columns, fields, now, prioritie
               <Link to={href(lead.id)} className="truncate font-medium text-a-text hover:underline focus-visible:outline-2 focus-visible:outline-a-accent">{name}</Link>
               <FreshChip lead={lead} closed={closed} now={now} />
               <ReplyBadges status={lead.reply_status} />
+              <InvoiceLine lead={lead} />
             </div>
             {(lead.guest?.company || country) && (
               <p className="flex items-center gap-1 truncate text-xs text-a-text-2">
@@ -302,6 +304,7 @@ function PhoneCard({ leadDate, lead, name, stages, now, priorities, chosen, onSe
               <Link to={href(lead.id)} className="truncate text-sm font-medium text-a-text hover:underline">{name}</Link>
               <FreshChip lead={lead} closed={closed} now={now} />
               <ReplyBadges status={lead.reply_status} />
+              <InvoiceLine lead={lead} />
             </div>
             {lead.guest?.company && <p className="truncate text-xs text-a-text-2">{lead.guest.company}</p>}
             <p className="text-xs text-a-text-2">{t('crm.leads.lead_date')} · {leadDate(lead)}</p>

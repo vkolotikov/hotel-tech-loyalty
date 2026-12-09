@@ -126,7 +126,7 @@ function useDealMenu(step: Step, onAsk: (ask: DealAsk) => void) {
     const work: MenuItem[] = []
     if (can.next) work.push({ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: step.label(can.next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, can.next as string) })
     if (can.complete) work.push({ key: 'complete', label: t('crm.deals.complete', 'Mark completed'), icon: CircleCheckBig, onSelect: () => step.set(deal.id, 'completed') })
-    if (can.paidInFull) work.push({ key: 'paid', label: t('crm.deals.pay_full', 'Paid in full'), icon: BadgeCheck, onSelect: () => paid.mutate(deal) })
+    if (can.paidInFull && !deal.qbo_invoice) work.push({ key: 'paid', label: t('crm.deals.pay_full', 'Paid in full'), icon: BadgeCheck, onSelect: () => paid.mutate(deal) })
     if (work.length) out.push('divider', ...work)
     if (deal.guest_id) out.push('divider', { key: 'contact', label: t('crm.leads.open_contact', 'Open the contact'), icon: UserRound, onSelect: () => records.open('contact', deal.guest_id as number) })
     if (can.reopen) {
@@ -159,7 +159,7 @@ function Owed({ deal }: { deal: DealRow }) {
   const boot = useBoot()
   const paid = amount(deal.paid_amount)
   const owed = stillOwed(deal.total_value, deal.paid_amount)
-  if (dealState(deal) === 'cancelled' || owed === null || owed <= 0 || paid === null || deal.payment_status === 'paid') return null
+  if (deal.qbo_invoice || dealState(deal) === 'cancelled' || owed === null || owed <= 0 || paid === null || deal.payment_status === 'paid') return null
   return <span className="block text-xs font-medium text-a-st-pending">{t('crm.deals.owed', '{{amount}} still to pay', { amount: money(owed, deal.value_currency ?? boot.venue.currency, i18n.language) })}</span>
 }
 

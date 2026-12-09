@@ -65,8 +65,7 @@ final class DealListQuery
      */
     public static function unpaid(Builder $query): Builder
     {
-        return self::active($query)->where(fn (Builder $q) => $q->whereNull('payment_status')
-            ->orWhereIn('payment_status', ['pending', 'invoice_sent', 'partial']));
+        return self::active($query)->whereRaw("COALESCE(qbo_payment_status, payment_status, 'pending') IN ('pending', 'invoice_sent', 'partial')");
     }
 
     /**
@@ -88,9 +87,10 @@ final class DealListQuery
         self::deals($query);
         $search = trim($request->string('search')->toString());
         if ($search !== '') SalesRecordSearch::inquiries($query, $search);
-        foreach (['stage' => 'fulfillment_stage', 'payment' => 'payment_status', 'property_id' => 'property_id', 'owner' => 'assigned_to'] as $key => $column) {
+        foreach (['stage' => 'fulfillment_stage', 'property_id' => 'property_id', 'owner' => 'assigned_to'] as $key => $column) {
             if ($request->filled($key)) $query->where($column, $request->input($key));
         }
+        if ($request->filled('payment')) $query->whereRaw('COALESCE(qbo_payment_status, payment_status) = ?', [$request->input('payment')]);
         $hidden = array_filter(explode(',', $request->string('hidden_steps')->toString()));
         if ($hidden) {
             $query->where(function (Builder $q) use ($hidden) {

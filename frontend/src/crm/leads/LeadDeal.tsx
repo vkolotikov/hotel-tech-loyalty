@@ -1,3 +1,4 @@
+import { InvoiceCard } from './InvoiceCard'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -88,15 +89,16 @@ export function DealTab({ lead, step, onAddTask, onTasks }: { lead: LeadDetail; 
         </div>
       )}
 
-      <dl className="grid grid-cols-3 gap-2">
+      {!deal.qbo_invoice && <dl className="grid grid-cols-3 gap-2">
         <Figure label={t('crm.deals.total', 'Deal value')} value={money(value, cur, lang)} strike={state === 'cancelled'} />
         <Figure label={t('crm.deals.paid', 'Paid')} value={money(paid, cur, lang)} tone="success" />
         <Figure label={t('crm.deals.balance', 'Still to pay')} value={owed === null || state === 'cancelled' ? '—' : money(owed, cur, lang)} tone={owed && state !== 'cancelled' ? 'pending' : undefined} />
-      </dl>
+      </dl>}
 
       <div className="grid gap-4 @[52rem]:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
         <div className="min-w-0 space-y-4">
-          <Card title={t('crm.deals.col_payment', 'Payment')} icon={CreditCard} tone={owed && state !== 'cancelled' ? 'pending' : 'success'}
+          <InvoiceCard lead={lead} />
+          {!deal.qbo_invoice && <Card title={t('crm.deals.col_payment', 'Payment')} icon={CreditCard} tone={owed && state !== 'cancelled' ? 'pending' : 'success'}
             action={<PayPill deal={deal} name={name} onPay={() => setPaying(true)} />}>
             <div className="flex flex-wrap items-center gap-3">
               {value === null && <p className="text-sm text-a-text-2">{t('crm.deals.no_value', 'No deal value yet.')}</p>}
@@ -105,7 +107,7 @@ export function DealTab({ lead, step, onAddTask, onTasks }: { lead: LeadDetail; 
                 <Button variant="secondary" size="sm" className="ml-auto" onClick={() => full.mutate()} loading={full.isPending}><BadgeCheck size={14} aria-hidden />{t('crm.deals.pay_full', 'Paid in full')}</Button>
               )}
             </div>
-          </Card>
+          </Card>}
           <DealFieldsCard key={lead.id} lead={lead} />
         </div>
 

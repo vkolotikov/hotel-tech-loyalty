@@ -46,7 +46,23 @@ export interface LeadGuest {
 }
 
 /** A row of `GET inquiries` (the paginator's `data`). */
+export interface AccountingInvoice {
+  id: string
+  number: string
+  currency: string
+  total: number
+  balance: number
+  applied: number
+  paid: number | null
+  sent: boolean
+  status: 'paid' | 'settled' | 'partial' | 'open' | 'void'
+  verified_at: string
+}
+
 export interface LeadRow {
+  qbo_invoice?: AccountingInvoice | null
+  qbo_invoice_number?: string | null
+  qbo_sync_state?: string | null
   id: number
   reply_status?: Partial<Record<'email' | 'whatsapp', 'needs_reply' | 'awaiting_customer'>> | null
   latest_correspondence?: Partial<Record<'email' | 'whatsapp', { at: string; direction: 'inbound' | 'outbound' }>> | null

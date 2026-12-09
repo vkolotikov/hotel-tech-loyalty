@@ -1,3 +1,4 @@
+import { InvoiceCard } from './InvoiceCard'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Trophy } from 'lucide-react'
 import { Notice } from '../../workspace/ui/Notice'
@@ -38,6 +39,7 @@ export function OverviewTab({ lead, stages, brief, onBrief, onEdit, onDeal }: {
       <section aria-label={t('crm.leads.overview', 'Overview')} className="space-y-4 rounded-2xl border border-a-border bg-a-surface p-4 shadow-a-sm">
         <KeyFacts lead={lead} onEdit={onEdit} />
       </section>
+      <InvoiceCard lead={lead} />
       <AiCard lead={lead} brief={brief} onOpen={onBrief} />
       <div className="@container">
         <div className="grid items-start gap-4 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
