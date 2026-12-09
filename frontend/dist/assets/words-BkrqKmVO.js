@@ -1,0 +1,1 @@
+import{mr as e}from"./index-Bxh0MJlM.js";import{Bt as t}from"./LoyaltyApp-D03SQTvw.js";function n(){let{t:n}=e();return(e,r)=>n(`loyalty.scandesign.${e}`,{defaultValue:t[e],...r})}export{n as t};

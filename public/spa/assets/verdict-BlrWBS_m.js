@@ -1,0 +1,1 @@
+import{mr as e}from"./index-Bxh0MJlM.js";function t(){let{t}=e();return e=>t(e.key,e.fallback,e.vars)}export{t};
