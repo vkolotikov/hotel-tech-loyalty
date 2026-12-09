@@ -41,6 +41,7 @@ function QuoteNumber({ field, value, options, onChange }: {
 export function OpportunityQuote({ leadId, data }: { leadId: number; data: Assistant }) {
   const { t } = useTranslation()
   const cache = useQueryClient()
+  const currencyId = useId()
   const key = assistantKey(leadId)
   const initial = { quantity: String(data.quote?.quantity ?? ''), total: data.quote?.total ?? '',
     currency: data.quote?.currency ?? data.quote_default?.currency ?? '' }
@@ -65,12 +66,13 @@ export function OpportunityQuote({ leadId, data }: { leadId: number; data: Assis
       <fieldset disabled={!data.can_review || save.isPending} className="grid gap-3 sm:grid-cols-3">
         <QuoteNumber field="quantity" value={form.quantity} options={QUANTITIES} onChange={value => change('quantity', value)} />
         <QuoteNumber field="total" value={form.total} options={totals} onChange={value => change('total', value)} />
-        <label className="min-w-0 space-y-1 font-medium text-a-text"><span>{t('crm.sales.quote.currency')}</span>
-          <select className={SALES_FIELD} value={form.currency} onChange={event => change('currency', event.target.value)} required>
+        <div className="min-w-0 space-y-1">
+          <label htmlFor={currencyId} className="block font-medium text-a-text">{t('crm.sales.quote.currency')}</label>
+          <select id={currencyId} className={SALES_FIELD} value={form.currency} onChange={event => change('currency', event.target.value)} required>
             <option value="" disabled>—</option>
             {(data.quote_currencies ?? (form.currency ? [form.currency] : [])).map(code => <option key={code} value={code}>{code}</option>)}
           </select>
-        </label>
+        </div>
       </fieldset>
       {save.error && <Notice tone="danger">{changed
         ? <button type="button" className="underline" onClick={async () => { await cache.invalidateQueries({ queryKey: key }); setEdit(null); save.reset() }}>{t('crm.sales.reload')}</button>
