@@ -15,6 +15,10 @@ final class CrmInvoiceController extends Controller
     public function show(Request $request, Inquiry $inquiry, CrmInvoice $invoices): JsonResponse
     {
         $this->authorizeRecord($request, $inquiry);
+        if ($request->has('history_page')) {
+            $data = $request->validate(['history_page' => ['required', 'integer', 'min:1', 'max:100000']]);
+            return response()->json($invoices->history($inquiry, (int) $data['history_page']))->header('Cache-Control', 'private, no-store');
+        }
         if (!$inquiry->qbo_checked_at || $inquiry->qbo_checked_at->lt(now()->subMinutes(5))) {
             $invoices->sync($inquiry);
             $inquiry->refresh();

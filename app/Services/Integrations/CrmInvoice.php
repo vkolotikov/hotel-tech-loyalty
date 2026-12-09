@@ -73,28 +73,68 @@ final class CrmInvoice
         });
     }
 
-    private function lookup(int $guest, string $email, string $number): array
+    /** The guest address is read server-side from the selected brand's inquiry. */
+    public function history(Inquiry $lead, int $page): array
     {
-        $token = (string) config('crm_mail.token');
-        if (strlen($token) < 32) return ['state' => 'unavailable'];
-        try {
-            $r = Http::withToken($token)->acceptJson()->connectTimeout(4)->timeout(24)->withoutRedirecting()
-                ->post('https://contacts.hexa-tech.uk/api/integrations/crm-invoice/'.$guest, compact('email', 'number'));
-            $state = $r->json('state');
-            if (!$r->successful()) return ['state' => 'unavailable'];
-            if (in_array($state, ['unmatched', 'review_contact', 'disconnected'], true)) return ['state' => $state];
-            $row = $r->json('invoice');
-            if ($state !== 'matched' || !is_array($row) || ($row['number'] ?? null) !== $number ||
-                !preg_match('/^\d{1,32}\z/', (string) ($row['id'] ?? '')) || !preg_match('/^[A-Z]{3}\z/', (string) ($row['currency'] ?? '')) ||
-                !in_array($row['status'] ?? null, ['paid','settled','partial','open','void'], true) || !is_bool($row['sent'] ?? null)) return ['state' => 'unavailable'];
-            foreach (['balance','total','applied','paid'] as $key) {
-                if ($key === 'paid' && array_key_exists($key, $row) && $row[$key] === null) continue;
-                if (!isset($row[$key]) || !is_numeric($row[$key]) || (float) $row[$key] < 0) return ['state' => 'unavailable'];
-            }
-            $invoice = array_intersect_key($row, array_flip(['id','number','currency','status','balance','total','applied','paid','sent']));
-            return ['state' => 'matched', 'invoice' => [...$invoice, 'verified_at' => now()->toIso8601String()]];
-        } catch (\Illuminate\Http\Client\ConnectionException) {
+        if ((int) $lead->organization_id !== FdsBuilderKnowledge::ORGANIZATION || (int) $lead->brand_id !== FdsBuilderKnowledge::BRAND) {
             return ['state' => 'unavailable'];
         }
+        $email = strtolower(trim((string) Guest::withoutGlobalScopes()->where('organization_id', $lead->organization_id)
+            ->whereKey($lead->guest_id)->value('email')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['state' => 'no_email'];
+        $response = $this->request((int) $lead->guest_id, ['email' => $email, 'discovery' => true, 'page' => $page]);
+        $state = $response['state'] ?? null;
+        if ($state !== 'matched') {
+            return ['state' => in_array($state, ['none', 'ambiguous', 'review_contact', 'disconnected'], true) ? $state : 'unavailable'];
+        }
+        if (!is_array($response['invoices'] ?? null) || count($response['invoices']) > 10 || !is_int($response['count'] ?? null)
+            || !is_bool($response['has_payments'] ?? null) || !is_string($response['checked'] ?? null)) return ['state' => 'unavailable'];
+        $invoices = [];
+        foreach ($response['invoices'] as $row) {
+            $invoice = $this->invoiceRow($row);
+            if (!$invoice) return ['state' => 'unavailable'];
+            $invoices[] = [...$invoice, 'date' => $row['date'] ?? null];
+        }
+        $unapplied = [];
+        foreach (($response['unapplied'] ?? []) as $currency => $amount) {
+            if (preg_match('/^[A-Z]{3}\z/', (string) $currency) && is_numeric($amount) && $amount > 0) $unapplied[$currency] = (float) $amount;
+        }
+        return ['state' => 'matched', 'checked' => $response['checked'], 'count' => $response['count'], 'has_payments' => $response['has_payments'],
+            'incomplete' => (bool) ($response['incomplete'] ?? false), 'invoices' => $invoices, 'unapplied' => (object) $unapplied];
+    }
+
+    private function request(int $guest, array $body): array
+    {
+        $token = (string) config('crm_mail.token');
+        if (strlen($token) < 32) return [];
+        try {
+            $r = Http::withToken($token)->acceptJson()->connectTimeout(4)->timeout(24)->withoutRedirecting()
+                ->post('https://contacts.hexa-tech.uk/api/integrations/crm-invoice/'.$guest, $body);
+            return $r->successful() && is_array($r->json()) ? $r->json() : [];
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            return [];
+        }
+    }
+
+    private function invoiceRow(mixed $row): ?array
+    {
+        if (!is_array($row) || !is_string($row['number'] ?? null)
+            || !preg_match('/^\d{1,32}\z/', (string) ($row['id'] ?? '')) || !preg_match('/^[A-Z]{3}\z/', (string) ($row['currency'] ?? ''))
+            || !in_array($row['status'] ?? null, ['paid','settled','partial','open','void'], true) || !is_bool($row['sent'] ?? null)) return null;
+        foreach (['balance','total','applied','paid'] as $key) {
+            if ($key === 'paid' && array_key_exists($key, $row) && $row[$key] === null) continue;
+            if (!isset($row[$key]) || !is_numeric($row[$key]) || (float) $row[$key] < 0) return null;
+        }
+        return array_intersect_key($row, array_flip(['id','number','currency','status','balance','total','applied','paid','sent']));
+    }
+
+    private function lookup(int $guest, string $email, string $number): array
+    {
+        $response = $this->request($guest, compact('email', 'number'));
+        $state = $response['state'] ?? null;
+        if (in_array($state, ['unmatched', 'review_contact', 'disconnected'], true)) return ['state' => $state];
+        $invoice = $this->invoiceRow($response['invoice'] ?? null);
+        if ($state !== 'matched' || !$invoice || $invoice['number'] !== $number) return ['state' => 'unavailable'];
+        return ['state' => 'matched', 'invoice' => [...$invoice, 'verified_at' => now()->toIso8601String()]];
     }
 }

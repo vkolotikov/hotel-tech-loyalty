@@ -1,4 +1,13 @@
 {
+  "qb_email_history": "Facturas por correo del cliente",
+  "qb_customer_paid": "Pago recibido",
+  "qb_choose": "Usar factura",
+  "qb_none": "No hay clientes ni facturas de QuickBooks que coincidan con este correo.",
+  "qb_ambiguous": "Este correo coincide con varios clientes. Revise el cliente en Contactos.",
+  "qb_no_email": "Añada el correo del cliente para encontrar sus facturas.",
+  "qb_no_invoices": "No se encontraron facturas para este cliente.",
+  "qb_unapplied": "Pago pendiente de asignación",
+  "qb_incomplete": "Hay facturas que requieren revisión en QuickBooks.",
   "qb_number": "Número de factura de QuickBooks",
   "qb_link": "Guardar",
   "qb_received": "Pagado",

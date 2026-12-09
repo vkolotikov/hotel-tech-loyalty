@@ -1,4 +1,13 @@
 {
+  "qb_email_history": "Invoices by customer email",
+  "qb_customer_paid": "Payment received",
+  "qb_choose": "Use invoice",
+  "qb_none": "No QuickBooks customer or invoice matches this email.",
+  "qb_ambiguous": "This email matches several customer records. Review the customer in Contacts.",
+  "qb_no_email": "Add the customer’s email to find their invoices.",
+  "qb_no_invoices": "No invoices found for this customer.",
+  "qb_unapplied": "Payment awaiting allocation",
+  "qb_incomplete": "Some invoices need review in QuickBooks.",
   "qb_number": "QuickBooks invoice number",
   "qb_link": "Save",
   "qb_received": "Paid",

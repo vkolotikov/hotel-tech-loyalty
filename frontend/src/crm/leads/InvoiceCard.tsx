@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Pencil, ReceiptText } from 'lucide-react'
+import { BadgeCheck, ChevronLeft, ChevronRight, Link2, Pencil, ReceiptText } from 'lucide-react'
 import { useBoot } from '../CrmProvider'
 import { get, send } from '../lib/api'
 import { dateTime, money } from '../lib/format'
@@ -54,6 +54,7 @@ function InvoiceDetails({ lead }: { lead: LeadRow }) {
   const format = (v: number) => inv ? money(v, inv.currency, i18n.language) : ''
   return <Card title="QuickBooks Online" icon={ReceiptText} tone="success"
     action={data.number && input === null ? <button className="rounded-lg p-2 text-a-text-2 hover:bg-a-surface-2" onClick={() => setInput(data.number ?? '')} aria-label={label}><Pencil size={15} /></button> : undefined}>
+    <CustomerInvoices key={String(lead.guest_id) + '/' + (lead.guest?.email ?? '')} lead={lead} linked={data.number ?? null} onSelect={setInput} />
     {(input !== null || !data.number) && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); save.mutate(input ?? '') }}>
       <label className="min-w-32 flex-1 text-xs font-medium text-a-text-2">{label}
         <TextInput className="mt-1" maxLength={21} value={input ?? ''} disabled={save.isPending} onChange={e => setInput(e.target.value)} />
@@ -71,4 +72,57 @@ function InvoiceDetails({ lead }: { lead: LeadRow }) {
         <div key={word}><dt className="text-xs text-a-text-2">{word}</dt><dd className="font-semibold tabular-nums text-a-text">{value}</dd></div>)}
     </dl><p className="mt-2 text-xs text-a-text-2">{t('crm.deals.qb_checked')} · {dateTime(inv.verified_at, i18n.language, boot.venue.timezone)}</p></>}
   </Card>
+}
+
+type CustomerHistory = {
+  state: string
+  checked?: string
+  count?: number
+  has_payments?: boolean
+  incomplete?: boolean
+  invoices?: (Omit<AccountingInvoice, 'verified_at'> & { date: string | null })[]
+  unapplied?: Record<string, number>
+}
+
+function CustomerInvoices({ lead, linked, onSelect }: { lead: LeadRow; linked: string | null; onSelect: (number: string) => void }) {
+  const { t, i18n } = useTranslation()
+  const boot = useBoot()
+  const [page, setPage] = useState(1)
+  const { data, isLoading } = useQuery({
+    queryKey: ['crm', 'invoice-email-history', boot.organization.id, lead.brand_id, lead.id, lead.guest_id, lead.guest?.email, page],
+    queryFn: () => get<CustomerHistory>('inquiries/' + lead.id + '/quickbooks-invoice?history_page=' + page),
+    staleTime: 60000, refetchInterval: 300000, retry: false,
+  })
+  const last = Math.max(1, Math.ceil((data?.count ?? 0) / 10))
+  return <section className="mb-4 border-b border-a-border pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-semibold text-a-text">{t('crm.deals.qb_email_history')}</h3>
+      {data?.has_payments && <span className="inline-flex items-center gap-1 text-xs font-semibold text-a-success"><BadgeCheck size={15} />{t('crm.deals.qb_customer_paid')}</span>}
+    </div>
+    {isLoading ? <p role="status" className="mt-1 text-xs text-a-text-2">{t('crm.common.loading')}</p>
+      : data?.state !== 'matched' ? <p role="status" className="mt-1 text-xs text-a-text-2">{t('crm.deals.qb_' + (data?.state ?? 'unavailable'))}</p>
+      : <>{!data.count && <p className="mt-1 text-xs text-a-text-2">{t('crm.deals.qb_no_invoices')}</p>}
+        <ul className="divide-y divide-a-border">{data.invoices?.map(inv => <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-2"><strong className="text-a-text">{inv.number || '#' + inv.id}</strong>
+              <span className="text-xs text-a-text-2">{inv.date} · {t('crm.deals.qb_' + (inv.status === 'open' && inv.sent ? 'sent' : inv.status))}</span></div>
+            <div className="flex flex-wrap gap-x-3 text-xs text-a-text-2">
+              <span>{t('crm.deals.qb_total')} {money(inv.total, inv.currency, i18n.language)}</span>
+              <span>{t(inv.paid === null ? 'crm.deals.qb_applied' : 'crm.deals.qb_received')} {money(inv.paid ?? inv.applied, inv.currency, i18n.language)}</span>
+              <span>{t('crm.deals.qb_balance')} {money(inv.balance, inv.currency, i18n.language)}</span>
+            </div>
+          </div>
+          {inv.number && inv.number !== linked && <button type="button" className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-a-text hover:bg-a-surface-2" onClick={() => onSelect(inv.number)}>
+            <Link2 size={14} />{t('crm.deals.qb_choose')}</button>}
+        </li>)}</ul>
+        {Object.entries(data.unapplied ?? {}).map(([currency, amount]) => <p key={currency} className="mt-2 text-sm text-a-text">{t('crm.deals.qb_unapplied')} · {money(amount, currency, i18n.language)}</p>)}
+        {data.incomplete && <p role="status" className="mt-2 text-xs text-a-text-2">{t('crm.deals.qb_incomplete')}</p>}
+        {last > 1 || page > 1 ? <div className="mt-2 flex items-center gap-2 text-xs text-a-text-2">
+          <button type="button" aria-label={t('crm.common.previous')} disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeft size={18} /></button>
+          {t('crm.common.page_of', { page, last })}
+          <button type="button" aria-label={t('crm.common.next')} disabled={page >= last} onClick={() => setPage(page + 1)}><ChevronRight size={18} /></button>
+        </div> : null}
+        {data.checked && <p className="mt-2 text-xs text-a-text-2">{t('crm.deals.qb_checked')} · {dateTime(data.checked, i18n.language, boot.venue.timezone)}</p>}
+      </>}
+  </section>
 }

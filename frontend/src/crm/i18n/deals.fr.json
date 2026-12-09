@@ -1,4 +1,13 @@
 {
+  "qb_email_history": "Factures par e-mail du client",
+  "qb_customer_paid": "Paiement reçu",
+  "qb_choose": "Utiliser la facture",
+  "qb_none": "Aucun client ni aucune facture QuickBooks ne correspond à cette adresse.",
+  "qb_ambiguous": "Cette adresse correspond à plusieurs fiches client. Vérifiez le client dans Contacts.",
+  "qb_no_email": "Ajoutez l’adresse e-mail du client pour trouver ses factures.",
+  "qb_no_invoices": "Aucune facture trouvée pour ce client.",
+  "qb_unapplied": "Paiement en attente d’affectation",
+  "qb_incomplete": "Certaines factures sont à vérifier dans QuickBooks.",
   "qb_number": "Numéro de facture QuickBooks",
   "qb_link": "Enregistrer",
   "qb_received": "Payé",

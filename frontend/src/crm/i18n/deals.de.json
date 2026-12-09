@@ -1,4 +1,13 @@
 {
+  "qb_email_history": "Rechnungen zur Kunden-E-Mail",
+  "qb_customer_paid": "Zahlung erhalten",
+  "qb_choose": "Rechnung auswählen",
+  "qb_none": "Zu dieser E-Mail wurden keine Kunden oder Rechnungen in QuickBooks gefunden.",
+  "qb_ambiguous": "Diese E-Mail passt zu mehreren Kundendatensätzen. Prüfen Sie die Zuordnung in Kontakte.",
+  "qb_no_email": "Geben Sie die E-Mail-Adresse des Kunden ein, um Rechnungen zu finden.",
+  "qb_no_invoices": "Für diesen Kunden wurden keine Rechnungen gefunden.",
+  "qb_unapplied": "Noch nicht zugeordnete Zahlung",
+  "qb_incomplete": "Einige Rechnungen müssen in QuickBooks geprüft werden.",
   "qb_number": "QuickBooks-Rechnungsnummer",
   "qb_link": "Speichern",
   "qb_received": "Bezahlt",

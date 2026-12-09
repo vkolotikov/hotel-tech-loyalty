@@ -32,7 +32,9 @@ class CrmInvoiceTest extends TestCase
         $invoice = ['id'=>'100','number'=>'FDS-101','currency'=>'GBP','total'=>125,'balance'=>50,'applied'=>75,'paid'=>75,'sent'=>true,'status'=>'partial'];
         config(['crm_mail.token'=>str_repeat('t',40)]);
         Http::preventStrayRequests();
-        Http::fake(['contacts.hexa-tech.uk/*'=>Http::sequence()->push(['state'=>'matched','invoice'=>$invoice])->push(['state'=>'matched','invoice'=>$invoice])->push([],503)]);
+        Http::fake(['contacts.hexa-tech.uk/*'=>Http::sequence()->push(['state'=>'matched','invoice'=>$invoice])->push(['state'=>'matched','invoice'=>$invoice])->push([],503)
+            ->push(['state'=>'matched','checked'=>now()->toIso8601String(),'count'=>1,'has_payments'=>true,'invoices'=>[$invoice], 'unapplied'=>['GBP'=>20]])
+            ->push(['state'=>'ambiguous','invoices'=>[$invoice]])]);
         $sync=app(CrmInvoice::class);
         $read = fn ($id) => Inquiry::withoutGlobalScopes()->findOrFail($id);
         $updated = $read($a)->updated_at;
@@ -48,6 +50,11 @@ class CrmInvoiceTest extends TestCase
         $this->assertEquals(50,$read($a)->qbo_invoice['balance']);
         $read($a)->forceFill(['qbo_invoice_number'=>'FDS-102'])->save();
         $this->assertNull($read($a)->qbo_invoice);
+        $history = $sync->history($read($a), 1);
+        $this->assertEquals(75, $history['invoices'][0]['paid']);
+        $this->assertEquals(20, $history['unapplied']->GBP);
+        $this->assertSame(['state'=>'ambiguous'], $sync->history($read($b), 1));
+        $this->assertNull($read($a)->qbo_payment_status);
     }
 
     public function test_recognizes_existing_custom_fields_and_leaves_conflicting_numbers_for_review(): void
