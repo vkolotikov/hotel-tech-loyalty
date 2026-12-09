@@ -13,7 +13,7 @@ final class CrmInvoice
     /** A dedicated field takes precedence over existing invoice-number custom fields. */
     public static function number(Inquiry $lead): ?string
     {
-        if (filled($lead->qbo_invoice_number)) return $lead->qbo_invoice_number;
+        if ($lead->qbo_invoice_number !== null) return $lead->qbo_invoice_number !== '' ? $lead->qbo_invoice_number : null;
         $numbers = [];
         foreach ([$lead->deal_custom_data ?? [], $lead->custom_data ?? []] as $fields) {
             foreach ($fields as $key => $value) {

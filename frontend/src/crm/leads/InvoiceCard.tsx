@@ -20,7 +20,7 @@ export function InvoiceLine({ lead }: { lead: LeadRow }) {
   if (!invoice) return null
   const label = invoice.status === 'open' && invoice.sent ? 'sent' : invoice.status
   return <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-a-text-2">
-    <ReceiptText size={13} aria-hidden />{invoice.number} · {t('crm.deals.qb_' + label)}
+    <ReceiptText size={13} aria-hidden />{invoice.number} · {t(`crm.deals.qb_${label}`)}
     {' · '}{money(invoice.paid ?? invoice.applied, invoice.currency, i18n.language)} {t(invoice.paid === null ? 'crm.deals.qb_applied' : 'crm.deals.qb_received')}
     {lead.qbo_sync_state === 'unavailable' && <> · {t('crm.deals.qb_cached')}</>}
   </span>
@@ -62,10 +62,10 @@ function InvoiceDetails({ lead }: { lead: LeadRow }) {
     </form>}
     {(result.error || save.error) && <p role="alert" className="mt-2 text-sm text-a-danger">{errorText(t, save.error ?? result.error)}</p>}
     {data.number && <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-a-text">{data.number}
-      {inv && <span className="rounded-full bg-a-surface-2 px-2 py-1 text-xs">{t('crm.deals.qb_' + inv.status)}</span>}
+      {inv && <span className="rounded-full bg-a-surface-2 px-2 py-1 text-xs">{t(`crm.deals.qb_${inv.status}`)}</span>}
       {inv?.sent && <span className="text-xs text-a-text-2">{t('crm.deals.qb_sent')}</span>}
     </p>}
-    {data.state && data.state !== 'matched' && <p role="status" className="mt-2 text-sm text-a-text-2">{t('crm.deals.qb_' + data.state)}</p>}
+    {data.state && data.state !== 'matched' && <p role="status" className="mt-2 text-sm text-a-text-2">{t(`crm.deals.qb_${data.state}`)}</p>}
     {inv && <><dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
       {[[t('crm.deals.qb_total'), format(inv.total)], [t(inv.paid === null ? 'crm.deals.qb_applied' : 'crm.deals.qb_received'), format(inv.paid ?? inv.applied)], [t('crm.deals.qb_balance'), format(inv.balance)]].map(([word,value]) =>
         <div key={word}><dt className="text-xs text-a-text-2">{word}</dt><dd className="font-semibold tabular-nums text-a-text">{value}</dd></div>)}

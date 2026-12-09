@@ -26,7 +26,7 @@ final class CrmInvoiceController extends Controller
     {
         $this->authorizeRecord($request, $inquiry);
         $data = $request->validate(['number' => ['present', 'nullable', 'string', 'max:21', 'regex:/^[\pL\pN][\pL\pN ._\/#-]{0,20}\z/u']]);
-        $inquiry->forceFill(['qbo_invoice_number' => $data['number']])->save();
+        $inquiry->forceFill(['qbo_invoice_number' => $data['number'] ?? ''])->save();
         $invoices->sync($inquiry->refresh());
         return $this->result($inquiry->refresh());
     }
