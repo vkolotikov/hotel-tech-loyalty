@@ -255,6 +255,7 @@ describe('Leads', () => {
     expect(html).toContain('Log a touch')
     const header = html.split('role="tabpanel"')[0]
     expect(header).toContain('Proposal, where the lead is')
+    expect(header.split('</section>')[0]).toContain('aria-label="Change the stage · Proposal"')
     expect(header.indexOf('aria-current="step"')).toBeLessThan(header.indexOf('role="tablist"'))
   })
 

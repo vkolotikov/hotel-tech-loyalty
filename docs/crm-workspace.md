@@ -1017,7 +1017,7 @@ rate can be used for up to seven days after publication.
 currency recorded in its quote and save. The dashboard then includes the amount when a rate is available. Older FDS
 leads with an amount and no currency stay out of the estimate until their currency is confirmed.
 
-The header on every tab shows the lead’s current pipeline stage or the deal’s fulfilment step, alongside any email or WhatsApp reply status. The progress segments let staff choose a working stage or step. A contact’s header shows its lifecycle and a company’s shows its status.
+The header on every tab shows the lead’s current pipeline stage or the deal’s fulfilment step, alongside any email or WhatsApp reply status. Select the current lead stage to open its picker, including the won and lost actions. The progress segments let staff choose a working stage or deal step. A contact’s header shows its lifecycle and a company’s shows its status.
 
 Both the lead panel and full page have five sections. **Overview** includes activity and the deal once won. **Messages**
 opens email history and offers WhatsApp or website chat when available. **Tasks** and **Files** open directly.
