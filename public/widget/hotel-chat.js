@@ -72,9 +72,10 @@
     if (event === 'generate_lead' && (typeof receipt !== 'string' || !/^[a-f0-9]{64}$/.test(receipt))) return;
     // These Astro sites own their destination, consent and receipt deduplication.
     // Forward only the event contract, never customer fields or a second GA hit.
-    if (['fdscards.it', 'fdscards.com'].indexOf(location.hostname) !== -1) {
-      var fds = window.fdsAnalytics;
-      if (fds && typeof fds.chatEvent === 'function') fds.chatEvent(event, receipt);
+    var fds = window.fdsAnalytics;
+    if (['fdscards.it', 'fdscards.com', 'fdscards.de', 'fdscards.ee'].indexOf(location.hostname) !== -1
+        && fds && typeof fds.chatEvent === 'function') {
+      fds.chatEvent(event, receipt);
       return;
     }
     var ownHosts = ['fds-cards.co.uk', 'fdscards.de', 'fdscards.fr', 'fdscards.es', 'fdscards.lv', 'fdscards.ee',
