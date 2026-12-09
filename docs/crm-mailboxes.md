@@ -190,7 +190,7 @@ itself (`CrmMail::NOT_A_FILE`: a signature's certificate, Outlook's wrapper, a b
   names no file, the customer's own words are read as before (`EmailAttachmentHints`);
 - `LeadAssistantContext` adds `coverage.attachments`: the names of the files with the customer's unanswered emails
   (theirs since our last message, and the message being answered), at most eight;
-- the lead panel's "Sources used" shows that line (`crm.sales.context.attachments`).
+- the saved draft records the attachment names and whether there are unread files.
 
 No file's content is downloaded or read anywhere in the CRM. A name tells the writer and staff that a file exists and
 what it is called, never what is in it: the staff note `check_attachment` still asks a person to open it.
@@ -245,6 +245,12 @@ The CRM can look up a first enquiry before a contact exists. It uses the current
 request permit. The mail service verifies the permit with the CRM before each search and each selected thread read.
 Both services use their existing connection settings. Ambiguous customer identities require contact review. AI usage
 is charged to the organisation on summarization. Only saving the reviewed form or activity note adds a CRM record.
+
+## Drafts and sent mail
+
+The message history labels outgoing mail as Sent, Draft, Queued or Delivery unconfirmed. A customer’s received message and a confirmed send enter the writing context and participate in reply and follow-up decisions. Unsent items remain available in the manual history. The assistant’s bridge request filters before pagination, so a folder of working drafts cannot crowd out the customer’s enquiry. The CRM also filters the returned headers before fetching any bodies. The live bridge identifies Zoho system folders by querying the selected mailbox with its existing read permission. When a saved draft becomes a sent message under the same ID, the next capture fetches the final body on demand.
+
+When an older recommendation to wait is traceable to an unsent message, opening AI tools offers generation with the delivered conversation. No email is sent by this check.
 
 ## Known limits
 

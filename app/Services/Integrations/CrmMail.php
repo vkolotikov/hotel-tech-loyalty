@@ -144,6 +144,30 @@ class CrmMail
             'timezone' => VenueClock::zone((int) $guest->organization_id)];
     }
 
+    /** Unsent header times from a prior assessment. Never treat a timestamp shared with a sent message as proof. */
+    public function unconfirmedTimes(Guest $guest, ?CrmMailConnection $connection): array
+    {
+        try {
+            $page = $this->read($guest, $connection, ['action' => 'list', 'page' => 1], 6);
+        } catch (HttpExceptionInterface) {
+            return [];
+        }
+        $unsent = $exchanged = [];
+        foreach ($page['messages'] ?? [] as $row) {
+            $at = strtotime((string) ($row['sent_at'] ?? ''));
+            if ($at === false) {
+                continue;
+            }
+            if (in_array($row['delivery_state'] ?? null, ['draft', 'queued', 'unconfirmed'], true)) {
+                $unsent[$at] = true;
+            } else {
+                $exchanged[$at] = true;
+            }
+        }
+
+        return array_diff_key($unsent, $exchanged);
+    }
+
     /**
      * Only already-captured messages for the saved CRM contact can go into the lead assistant.
      *
@@ -156,7 +180,7 @@ class CrmMail
     {
         $deadline = microtime(true) + 25;
         try {
-            $page = $this->read($guest, $connection, ['action' => 'list', 'page' => 1], 7);
+            $page = $this->read($guest, $connection, ['action' => 'list', 'page' => 1, 'correspondence_only' => true], 7);
         } catch (HttpExceptionInterface) {
             return ['state' => 'unavailable', 'messages' => [], 'reply_to' => null];
         }
@@ -179,7 +203,7 @@ class CrmMail
                 break;
             }
             try {
-                $older = $this->read($guest, $connection, ['action' => 'list', 'page' => $number], 4);
+                $older = $this->read($guest, $connection, ['action' => 'list', 'page' => $number, 'correspondence_only' => true], 4);
             } catch (HttpExceptionInterface) {
                 break;
             }
@@ -197,7 +221,9 @@ class CrmMail
             $rows = $rows->reject(fn ($row) => isset($heldBack[self::threadSubject($row)]))->values();
         }
         $page = LeadReplyBadges::emailPage($guest, null, ['connected' => true, 'messages' => $rows->all()], (int) $connection?->brand_id);
-        $rows = collect($page['messages']);
+        $rows = collect($page['messages'])->filter(fn ($row) => isset($row['delivery_state'])
+            ? in_array($row['delivery_state'], ['received', 'sent'], true)
+            : ($this->senderMatches($row, $email) || ($row['reply_status'] ?? null) === 'awaiting_customer'))->values();
         $teamSenders = $rows->where('reply_status', 'awaiting_customer')
             ->flatMap(fn ($row) => $this->addresses($row['participants']['from'] ?? []))->unique()->values()->all();
         // Whether our side is seen writing to this customer from outside their own mail domain.
@@ -399,7 +425,7 @@ class CrmMail
         if (in_array($email, $from, true)) {
             return 'from_customer';
         }
-        if (! $this->addressedTo($row, $email)) {
+        if (($row['delivery_state'] ?? null) === 'received' || ! $this->addressedTo($row, $email)) {
             return 'other';
         }
         $private = fn (string $address): ?string => \App\Services\Crm\CustomerIdentity::personalHost($this->domain($address)) ? null : $this->domain($address);

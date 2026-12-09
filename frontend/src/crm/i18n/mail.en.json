@@ -90,5 +90,9 @@
       "list_unavailable": "The mail service could not list its mailboxes just now. Only its default mailbox can be connected.",
       "not_listed": "This mailbox is not one the mail service offers."
     }
-  }
+  },
+  "draft": "Draft",
+  "queued": "In outbox",
+  "unconfirmed": "Delivery unconfirmed",
+  "sent": "Sent"
 }

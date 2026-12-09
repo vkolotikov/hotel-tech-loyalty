@@ -90,5 +90,9 @@
       "list_unavailable": "Der E-Mail-Dienst konnte seine Postfächer gerade nicht auflisten. Nur sein Standardpostfach kann verbunden werden.",
       "not_listed": "Dieses Postfach bietet der E-Mail-Dienst nicht an."
     }
-  }
+  },
+  "draft": "Entwurf",
+  "queued": "Im Postausgang",
+  "unconfirmed": "Versand unbestätigt",
+  "sent": "Gesendet"
 }

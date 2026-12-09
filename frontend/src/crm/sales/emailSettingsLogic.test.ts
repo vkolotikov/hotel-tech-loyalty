@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   EFFORTS, FORMALITIES, GREETINGS, LENGTHS, PRICE_POLICIES, SPEEDS, addPhrase, changedFromDefault, changes, costFactor, isDirty, languageName, modelLabel,
-  modelOptions, offered, phraseRefusal, problems, range, removePhrase, settingsErrorKey, tidyPhrase, writtenBy,
+  modelOptions, offered, phraseRefusal, problems, range, removePhrase, settingsErrorKey, tidyPhrase,
   type EmailSettings, type EmailSettingsLimits,
 } from './emailSettingsLogic'
 
@@ -106,15 +106,7 @@ describe('a brand\'s email-assistant settings', () => {
     expect(settingsErrorKey({ response: { status: 422, data: { errors: { effort: ['The selected effort is invalid.'] } } } })).toBeNull()
   })
 
-  it('says which model wrote a draft and how hard it thought', () => {
-    expect(writtenBy({ model: 'gpt-6.2-sol', effort: 'high' })).toEqual({ model: 'GPT-6.2 Sol', effort: 'high' })
-    expect(writtenBy({ model: 'gpt-5.6-luna', effort: 'xhigh' })).toEqual({ model: 'GPT-5.6 Luna', effort: 'xhigh' })
-    // An effort this screen has no word for is left unsaid; a draft from before this was recorded says nothing.
-    expect(writtenBy({ model: 'gpt-6.2-sol', effort: 'max' })).toEqual({ model: 'GPT-6.2 Sol', effort: null })
-    expect(writtenBy({ model: 'gpt-6.2-sol' })).toEqual({ model: 'GPT-6.2 Sol', effort: null })
-    expect(writtenBy({})).toBeNull()
-    expect(writtenBy({ model: null, effort: 'high' })).toBeNull()
-  })
+
 
   it('has a word for every choice the server offers, in all five languages', () => {
     for (const lang of ['en', 'de', 'fr', 'es', 'ru']) {

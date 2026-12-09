@@ -77,7 +77,7 @@ class EmailReviewFixesTest extends TestCase
         $rows = [];
         foreach ($mail as $age => [$subject, $from, $to, $body]) {
             $rows[] = ['id' => (string) Str::uuid(), 'subject' => $subject, 'sent_at' => now()->subHours(1 + 6 * $age)->toISOString(),
-                'participants' => ['from' => [$from], 'to' => [$to]], 'body' => $body];
+                'delivery_state' => $from === $customer ? 'received' : 'sent', 'participants' => ['from' => [$from], 'to' => [$to]], 'body' => $body];
         }
         $this->assertCount(24, $rows);
         $read = [];
@@ -162,7 +162,7 @@ class EmailReviewFixesTest extends TestCase
             ['Printed cards', $customer, [$desk], 'Please quote 500 printed cards.'],
         ] as $age => [$subject, $from, $to, $body]) {
             $rows[] = ['id' => (string) Str::uuid(), 'subject' => $subject, 'sent_at' => now()->subHours(1 + 5 * $age)->toISOString(),
-                'participants' => ['from' => [$from], 'to' => $to], 'body' => $body];
+                'delivery_state' => $from === $desk ? 'sent' : 'received', 'participants' => ['from' => [$from], 'to' => $to], 'body' => $body];
         }
         $this->mailbox = $rows;
         $this->fakeMailbox();

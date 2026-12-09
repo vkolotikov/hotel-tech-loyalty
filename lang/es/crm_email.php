@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delivery_changed' => 'La recomendación anterior utilizó un mensaje cuyo envío no está confirmado. Genera un nuevo borrador con la conversación actual.',
     'check_agreement' => 'Contrasta el precio con el presupuesto aprobado vigente.',
     'enquiry_subject' => 'Su consulta',
     'confirm_details' => 'Voy a confirmar los detalles pendientes y le enviaré una oferta.',

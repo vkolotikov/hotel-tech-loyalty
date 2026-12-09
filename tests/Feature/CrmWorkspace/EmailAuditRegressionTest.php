@@ -102,7 +102,7 @@ class EmailAuditRegressionTest extends TestCase
             ['Custom metal cards', $customer, 'desk@example.test', now()->subDays(6), 'Hi, please quote 300 custom metal cards with our logo. No QR code please.'],
         ];
         $rows = array_map(fn ($row) => ['id' => (string) Str::uuid(), 'subject' => $row[0], 'sent_at' => $row[3]->toISOString(),
-            'participants' => ['from' => [$row[1]], 'to' => [$row[2]]], 'body' => $row[4]], $mail);
+            'delivery_state' => $row[1] === $customer ? 'received' : 'sent', 'participants' => ['from' => [$row[1]], 'to' => [$row[2]]], 'body' => $row[4]], $mail);
         $requests = [];
         $hold = 'Please hold the payment until we confirm the proof.';
         $bodies = ["Thanks, the PDF opens fine. $hold We send the proof tomorrow.", 'Thanks, the PDF opens fine. We send the proof tomorrow.',

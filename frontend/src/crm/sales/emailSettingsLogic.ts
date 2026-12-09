@@ -204,13 +204,3 @@ export function settingsErrorKey(error: unknown): string | null {
   if (code === 'email_setting_terms') return 'crm.sales.email_settings.errors.terms'
   return null
 }
-
-/**
- * Which model wrote a draft and how hard it thought, for "Sources used". Null for a draft from before this was
- * recorded; an effort this screen has no word for is left unsaid, never guessed.
- */
-export function writtenBy(coverage: { model?: string | null; effort?: string | null }): { model: string; effort: Effort | null } | null {
-  if (!coverage.model) return null
-  const effort = (EFFORTS as readonly string[]).includes(coverage.effort ?? '') ? (coverage.effort as Effort) : null
-  return { model: modelLabel(coverage.model), effort }
-}

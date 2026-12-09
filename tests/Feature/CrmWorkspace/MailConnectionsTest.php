@@ -4,6 +4,7 @@ namespace Tests\Feature\CrmWorkspace;
 
 use App\Jobs\GenerateLeadAssistant;
 use App\Models\Brand;
+use App\Models\CrmLeadAssistant;
 use App\Models\CrmMailConnection;
 use App\Models\Guest;
 use App\Models\Organization;
@@ -243,7 +244,7 @@ class MailConnectionsTest extends TestCase
         $this->assertSame([['contact' => '0', 'action' => 'mailboxes', 'mailbox' => null, 'named' => false]], $this->asked());
     }
 
-    public function test_todays_bridge_which_knows_none_of_the_new_fields_is_read_as_before(): void
+    public function test_an_older_bridge_keeps_its_inbound_mail_and_requires_evidence_of_a_send(): void
     {
         // As production's row stands after the migration: the bridge's default mailbox, no address named.
         $this->connectMailbox($this->brandId);
@@ -265,7 +266,7 @@ class MailConnectionsTest extends TestCase
             ->assertJsonPath('available', true)->assertJsonPath('connected', true)->assertJsonCount(2, 'messages');
         app()->instance('current_organization_id', $this->org->id);
         $history = app(CrmMail::class)->assistantHistory($guest, app(MailConnections::class)->active((int) $this->org->id, $this->brandId));
-        $this->assertSame(['captured', ['from_customer', 'to_customer']], [$history['state'], array_column($history['messages'], 'direction')]);
+        $this->assertSame(['captured', ['from_customer']], [$history['state'], array_column($history['messages'], 'direction')]);
         $this->assertSame([], array_filter($history['messages'], fn ($row) => array_key_exists('attachments', $row)));
         $this->assertSame(1, app(LeadCorrespondenceSync::class)->run());
         // No question named a mailbox: the bridge reads its default one, as it always did.
@@ -275,7 +276,7 @@ class MailConnectionsTest extends TestCase
 
         // With no files named, the customer's own words still say that one came.
         $timeline = EmailDraftBrief::timeline(['recent_matched_emails' => $history['messages']]);
-        $this->assertSame([[null, false], [null, true]], $this->files($timeline));
+        $this->assertSame([[null, true]], $this->files($timeline));
         $this->assertTrue(EmailDraftBrief::unseenAttachment($timeline, null));
         $this->assertSame([], CrmMail::unansweredFiles($history['messages']));
         $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
@@ -297,6 +298,52 @@ class MailConnectionsTest extends TestCase
         $this->assertNull(DB::table('crm_mail_connections')->where('brand_id', $this->brandId)->value('mailbox'));
         $this->putJson($settings, ['mailbox' => null, 'is_active' => true])->assertOk()->assertJsonPath('connection.mailbox', null);
         $this->assertSame(['mailboxes'], array_values(array_unique(array_column($this->asked(), 'action'))));
+    }
+
+    public function test_an_unsent_reply_does_not_answer_the_lead_or_keep_an_old_wait_recommendation(): void
+    {
+        $this->connectMailbox($this->brandId, self::FIRST);
+        $lead = $this->lead(['notes' => 'Two material options at three quantities.']);
+        $guest = Guest::findOrFail(DB::table('inquiries')->where('id', $lead)->value('guest_id'));
+        $incoming = [...$this->row('Preventivo', $guest->email, self::FIRST, 'Please quote both materials.', 4), 'delivery_state' => 'received'];
+        $draft = [...$this->row('Re: Preventivo', self::FIRST, $guest->email, 'Private unfinished quotation.', 3), 'delivery_state' => 'draft'];
+        $rows = [
+            [...$this->row('Re: Preventivo', self::FIRST, $guest->email, 'Unverified copy.', 1), 'delivery_state' => 'unconfirmed'],
+            [...$this->row('Re: Preventivo', self::FIRST, $guest->email, 'Scheduled for later.', 2), 'delivery_state' => 'queued'],
+            $draft, $incoming,
+        ];
+        $bodies = [];
+        $this->bridge = function (Request $request) use (&$rows, &$bodies) {
+            if ($request['action'] === 'content') {
+                $bodies[] = $request['message_id'];
+                return Http::response(['body' => collect($rows)->firstWhere('id', $request['message_id'])['body']]);
+            }
+            return Http::response(['connected' => true, 'total' => count($rows),
+                'messages' => array_map(fn ($row) => array_diff_key($row, ['body' => true]), $rows)]);
+        };
+        $this->asStaffMember();
+        app()->instance('current_organization_id', $this->org->id);
+        $mail = app(CrmMail::class);
+        $connection = app(MailConnections::class)->active((int) $this->org->id, $this->brandId);
+        $history = $mail->assistantHistory($guest, $connection);
+        $this->assertSame([$incoming['id']], $bodies);
+        $this->assertSame(['from_customer'], array_column($history['messages'], 'direction'));
+        Http::assertSent(fn (Request $request) => $request['action'] === 'list' && $request['correspondence_only'] === true);
+
+        $wait = ['decision' => 'wait', 'reason' => 'We sent the quotation.', 'language' => 'en', 'contact_id' => $guest->id,
+            'generated_at' => now()->toISOString(), 'coverage' => ['message_times' => ['email' => strtotime($draft['sent_at'])]]];
+        CrmLeadAssistant::create(['inquiry_id' => $lead, 'brand_id' => $this->brandId, 'revision' => 1, 'results' => ['reply' => $wait]]);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.decision', 'internal_action')
+            ->assertJsonPath('results.reply.reason_code', 'delivery_changed');
+        $this->assertSame([$incoming['id']], $bodies);
+
+        $rows[2] = [...$draft, 'delivery_state' => 'sent', 'body' => 'The final quote for both materials.'];
+        $bodies = [];
+        $history = $mail->assistantHistory($guest, $connection);
+        $this->assertEqualsCanonicalizing([$draft['id'], $incoming['id']], $bodies);
+        $this->assertSame(['to_customer', 'from_customer'], array_column($history['messages'], 'direction'));
+        $this->getJson($path)->assertOk()->assertJsonPath('results.reply.decision', 'wait');
     }
 
     public function test_a_manager_connects_a_mailbox_the_bridge_lists_switches_it_off_and_disconnects_and_staff_only_read(): void
@@ -425,6 +472,7 @@ class MailConnectionsTest extends TestCase
         ];
         // The newest message's files come with its content, the second one's with the list, our own message's too.
         $rows[1]['attachments'] = [['id' => 'att-2', 'name' => 'logo-v2.ai', 'mime' => 'application/postscript', 'size' => 2048, 'inline' => false]];
+        $rows[2]['delivery_state'] = 'sent';
         $rows[2]['attachments'] = [['id' => 'att-3', 'name' => 'price-list.pdf', 'mime' => 'application/pdf', 'size' => 100, 'inline' => false]];
         $rows[3]['attachments'] = [['id' => 'att-4', 'name' => 'old-brief.pdf', 'mime' => 'application/pdf', 'size' => 100, 'inline' => false]];
         $files = [['id' => 'att-1', 'name' => "Our logo\u{202E} final\n.PDF", 'mime' => 'Application/PDF', 'size' => 34567, 'inline' => false],

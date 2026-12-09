@@ -472,7 +472,7 @@ review.
 
 ### Customer email drafts
 
-Response email opens first in AI tools. A new draft uses the latest matched correspondence, current company knowledge and any saved strategy. A strategy is optional. The email appears above up to three actionable AI recommendations. Expand Sources used for the titles of active knowledge answers, builder entries and document passages supplied to the writer. Reviewed customer profile fields count saved Discovery fields. The ordinary contact details and the customer's messages also reach the writer. Chatbot conversation text supplies history only. A manager's saved knowledge answer or indexed company document can supply policy.
+Response email opens first in AI tools. A new draft uses the latest matched correspondence, current company knowledge and any saved strategy. A strategy is optional. The email appears above up to three actionable AI recommendations. The writer receives active knowledge answers, builder entries and document passages relevant to the request. Reviewed customer profile fields count saved Discovery fields. The ordinary contact details and the customer's messages also reach the writer. Chatbot conversation text supplies history only. A manager's saved knowledge answer or indexed company document can supply policy.
 
 The assistant warns when newer matched correspondence has arrived since an email draft. The warning also covers earlier saved drafts from before per-channel timestamps were recorded. Checking for changes reads local correspondence metadata and never generates another email. Open the synced email link in Activity to read the originals. Logged activities keep their own timeline rows.
 
@@ -484,7 +484,7 @@ Under **AI assistant**, choose **Response email** to answer the buyer, **Proposa
 
 The writer reads the current customer message, relevant email and WhatsApp history, reviewed account facts and active brand knowledge. The CRM removes duplicate email copies and separates quoted earlier correspondence from the current message. An earlier team answer quoted back by the customer can establish what was discussed. Labelled credentials and token-bearing links are masked before the provider request.
 
-For ordinary enquiries, retrieval ranks exact model references and searches active brand answers and indexed documents. For multi-part enquiries it searches individual topics locally, in one pass over the selected brand’s library to count term frequencies and a second to rank passages. Reseller searches can include public prices when the buyer explicitly asks about retail pricing. Retrieved source titles remain available under **Sources used**. The database retains matching identifiers and search scores for diagnosis.
+For ordinary enquiries, retrieval ranks exact model references and searches active brand answers and indexed documents. For multi-part enquiries it searches individual topics locally, in one pass over the selected brand’s library to count term frequencies and a second to rank passages. Reseller searches can include public prices when the buyer explicitly asks about retail pricing. The saved result retains the source titles, matching identifiers and search scores for diagnosis.
 
 **Focus** and **Comment for AI** accept opportunity-specific guidance. An authorised sales manager can supply prices, materials, facilities, production dates or delivery estimates. The writer can use those facts immediately. A binding agreement or policy takes precedence over a conflicting instruction. Guidance stays with the relevant draft and its revisions. Changing global company policy is a separate edit in **Settings → Business & email**.
 
@@ -498,7 +498,7 @@ in WhatsApp or chat can change the answer. Without a matched incoming email, the
 WhatsApp text, visitor chat or recorded inbound activity, then the lead request. The writer looks for the customer's
 greeting, vocabulary and level of detail in their own messages. With little evidence, it uses a neutral business tone.
 
-**Sources used** shows the material available to that draft and flags limited or unavailable history. The FDS
+The saved draft records which material the writer received and whether correspondence was available. The FDS
 integration checks up to 100 captured email headers and selects up to 16 bodies: the incoming message, then up to
 eight of our own messages in its thread (the quotation is among them), then the newest mail, the thread's start and
 earlier customer wording. WhatsApp supplies up to 75 recent matched messages. Removed messages and
@@ -510,12 +510,9 @@ chats are excluded from the current request. The lead’s own activities and lin
 **Follow-up** considers the customer's decision date, who owes the next action, previous outreach and task outcomes.
 The result can recommend waiting, completing an internal action or stopping contact. A held result has no email body.
 A lost opportunity or a recorded marketing refusal stops a sales follow-up. An address on the applicable suppression
-list stops all three email modes. Staff can review the intent, open questions and next step alongside a draft.
+list stops all three email modes. Staff can review the proposed email and its actionable recommendations.
 
-A manager can open **Approved quote for this opportunity** and record a reference, scope, quantity, unit price,
-fixed charges, currency, tax treatment and validity date. The server computes the subtotal and total using decimal
-arithmetic. The validity date is inclusive in the organisation's time zone. Changing the quote or reaching its expiry
-holds an existing draft for regeneration. An expired quote supplies its reference and scope for review.
+A manager opens **Approved quote for this opportunity** and selects a quantity, total price and currency. Quantity and total also accept a custom value. The total dropdown offers recorded amounts from this opportunity in the selected currency. A new approval covers the stated batch. The writer can use its exact per-unit equivalent where one exists. Earlier itemised quotes still carry their approved terms and inclusive expiry date in the organisation’s time zone. Changing an approved quote holds an existing draft for regeneration.
 The lead's recorded commercial fields, intake reference, custom fields, task outcomes, file metadata and linked reservations in workspaces with booking access can also inform
 a reply. This workflow reads existing CRM records. A file listing identifies received materials. Its contents and any
 live amounts in an external invoicing or order system require separate verification.
@@ -569,8 +566,7 @@ date the buyer named, or a last message of ours under three days old. A reply to
 customer who waited more than three days says so in a few words. `lead.pipeline_stages_in_order` shows the step the
 message should lead to. Briefs and strategies keep the context as it was.
 
-**Sources used** counts the saved style fields (brand voice, email instructions, sales guidance). With none saved the
-draft says so and links to the **Business profile**: without them a draft can only be neutral.
+Saved brand voice, email instructions and sales guidance reach the writer. Managers can edit them in **Settings → Business & email**.
 
 Tests: `tests/Unit/Support/EmailDraftBriefTest.php` (the timeline, the state, style apart from facts, the limits kept in
 the instructions) and `LeadAssistantTest` (the plan fields and their order, the search phrases, a failed search plan).
@@ -599,7 +595,7 @@ the customer's own words, a currency somebody chose on the lead, the customer's 
 currency (the contact's country, else the address's country domain, else an unambiguous calling code), the lead's EUR
 when it may be the intake's default, the only currency our prices are in, the organisation's currency when our prices
 exist in it. Nothing settled means no amount in the draft and a note. `EmailPriceCheck` refuses an amount in another
-currency, and the correction names the currency. **Sources used** shows the currency and what settled it. The
+currency, and the correction names the currency. The saved result records the currency and what settled it. The
 candidates that lost are not sent to the writer.
 
 **What we already quoted is kept, with what it was for** (`pricing.quoted_by_us`): the passages of our own emails,
@@ -742,7 +738,7 @@ answer, or an email of theirs since our last message, says so, the writer gets `
 (do not ask for the file again, do not say what it shows) and staff get the note `check_attachment`, with
 `coverage.unseen_attachment`. It reads words: a file sent without a word about it is still not seen. Since the
 same day's mailbox work (`docs/crm-mailboxes.md`, "The files a message came with") a bridge that names each message's
-files makes that a fact: the names reach the timeline and "Sources used", and the words are read only where the
+files makes that a fact: the names reach the timeline and the saved draft’s coverage, and the words are read only where the
 bridge names none. No file's content is read yet; the bridge can serve it, and handing the readable ones (PDF,
 images) to the writer is the next step.
 
@@ -1063,8 +1059,7 @@ document passages are retrieved afresh for each draft, including when the busine
 instructions** guide proposals and email responses. Each field a visitor may be told carries its own switch, **Also
 tell the website chat** (what was the wizard's "Company facts for the public chatbot" list). Selected facts follow the
 current profile and Content Planner values. Internal style instructions stay in the CRM. **AI assistant → Knowledge**
-links to the same editor and offers a brand picker. A new draft's **Sources used** lists the number of answers and
-documents supplied.
+links to the same editor and offers a brand picker. A new draft records the number of answers and documents supplied.
 
 The manager-only `sales-profile/capture` endpoint starts work on the `ai` queue for the selected brand. Public research
 receives only the public business identity. Document extraction uses a tool-free request. Uploaded input is encrypted

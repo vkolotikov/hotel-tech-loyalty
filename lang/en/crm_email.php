@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delivery_changed' => 'The previous recommendation used a message with unconfirmed delivery. Generate again to use the current conversation.',
     'check_agreement' => 'Check the price against the current approved quote before sharing a figure.',
     'enquiry_subject' => 'Your enquiry',
     'confirm_details' => 'I’ll check the outstanding details and come back to you with a confirmed offer.',

@@ -3,21 +3,29 @@
 namespace App\Services\Crm;
 
 use Brick\Math\BigDecimal;
+use Brick\Math\Exception\RoundingNecessaryException;
 use Illuminate\Support\Arr;
 
 /** A manager's snapshot of an authorised quote on this opportunity. All amounts use the quote's currency. */
 final class LeadQuote
 {
-    public static function rules(): array
+    public static function rules(bool $byTotal = false): array
     {
         $amount = ['required_with:quote', 'regex:/^\d{1,10}(?:\.\d{1,4})?$/D'];
 
-        return [
+        $common = [
             'revision' => 'required|integer|min:0',
+            'quote.currency' => ['required_with:quote', \Illuminate\Validation\Rule::in(EmailPriceCheck::currencyCodes())],
+            'quote.quantity' => 'required_with:quote|integer|between:1,10000000',
+        ];
+        if ($byTotal) {
+            return $common + ['quote' => 'present|nullable|min:1|array:quantity,total,currency', 'quote.total' => ['required_with:quote', 'regex:/^\d{1,17}(?:\.\d{1,4})?$/D']];
+        }
+
+        return $common + [
             'quote' => 'present|nullable|min:1|array:reference,scope,currency,quantity,unit_price,charges,tax_basis,valid_until',
             'quote.reference' => 'required_with:quote|string|max:100', 'quote.scope' => 'required_with:quote|string|max:600',
-            'quote.currency' => ['required_with:quote', \Illuminate\Validation\Rule::in(EmailPriceCheck::currencyCodes())],
-            'quote.quantity' => 'required_with:quote|integer|between:1,10000000', 'quote.unit_price' => $amount,
+            'quote.unit_price' => $amount,
             'quote.charges' => ['nullable', 'regex:/^\d{1,10}(?:\.\d{1,4})?$/D'],
             'quote.tax_basis' => 'required_with:quote|in:included,excluded,unspecified',
             'quote.valid_until' => 'required_with:quote|date_format:Y-m-d',
@@ -26,6 +34,20 @@ final class LeadQuote
 
     public static function approved(array $quote, int $actor): array
     {
+        if (array_key_exists('total', $quote)) {
+            $total = BigDecimal::of((string) $quote['total']);
+            $quantity = (int) $quote['quantity'];
+            $approved = ['quantity' => $quantity, 'total' => (string) $total, 'currency' => $quote['currency'],
+                'tax_basis' => 'unspecified', 'approved_by' => $actor, 'approved_at' => now()->toISOString()];
+            try {
+                $approved['unit_price'] = (string) $total->dividedBy($quantity, 4)->strippedOfTrailingZeros();
+            } catch (RoundingNecessaryException) {
+                // A batch total can be exact even when there is no exact per-unit price.
+            }
+
+            return $approved;
+        }
+
         $unit = BigDecimal::of((string) $quote['unit_price']);
         $charges = BigDecimal::of((string) ($quote['charges'] ?? '0'));
         $quantity = (int) $quote['quantity'];
@@ -48,7 +70,9 @@ final class LeadQuote
         }
         $tokens = [];
         foreach (['unit_price', 'subtotal', 'charges', 'total'] as $field) {
-            $tokens['{{quote.'.$field.'}}'] = self::formatAmount($quote[$field], $quote['currency'], $locale);
+            if (isset($quote[$field])) {
+                $tokens['{{quote.'.$field.'}}'] = self::formatAmount($quote[$field], $quote['currency'], $locale);
+            }
         }
         $filled = strtr($text, $tokens);
 
@@ -82,7 +106,7 @@ final class LeadQuote
         if (! $quote) {
             return null;
         }
-        $expired = $quote['valid_until'] < $today;
+        $expired = isset($quote['valid_until']) && $quote['valid_until'] < $today;
         $evidence = Arr::except($quote, ['approved_by', 'approved_at', 'contact_id']);
         if ($expired) {
             $evidence = Arr::except($evidence, ['unit_price', 'charges', 'subtotal', 'total']);

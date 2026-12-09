@@ -8,6 +8,7 @@ use App\Models\ContentPlannerBrandVoice;
 use App\Models\ContentPlannerProfile;
 use App\Models\GuestBusinessProfile;
 use App\Models\Organization;
+use App\Services\Crm\EmailPriceCheck;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
@@ -195,7 +196,7 @@ class LeadAssistantTest extends TestCase
                 $this->assertContains($request['action'], ['list', 'content']);
 
                 return $request['action'] === 'list' ? Http::response(['connected' => true, 'messages' => [
-                    ['id' => $outbound, 'subject' => 'Our initial reply', 'participants' => ['from' => ['desk@example.test']]],
+                    ['id' => $outbound, 'subject' => 'Our initial reply', 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test']]],
                     ['id' => $inbound, 'subject' => 'Prototype timing', 'participants' => ['from' => ["Customer <$email>"]]],
                 ]]) : Http::response(['body' => $request['message_id'] === $inbound
                     ? "Please confirm prototype timing\n\nOn Tue, our sales desk wrote:\n> Staff boilerplate." : 'We are checking.']);
@@ -261,7 +262,7 @@ class LeadAssistantTest extends TestCase
         $guest = DB::table('inquiries')->where('id', $lead)->value('guest_id');
         $email = DB::table('guests')->where('id', $guest)->value('email');
         config(['crm_mail.token' => 'fake-crm-mail-token-for-sales-assistant']);
-        $out = collect(range(1, 25))->map(fn ($i) => ['id' => (string) Str::uuid(), 'subject' => "Update $i", 'participants' => ['from' => ['desk@example.test']]])->all();
+        $out = collect(range(1, 25))->map(fn ($i) => ['id' => (string) Str::uuid(), 'subject' => "Update $i", 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test']]])->all();
         $in = ['id' => (string) Str::uuid(), 'subject' => 'New print run', 'participants' => ['from' => [$email]]];
         Http::fake([
             'contacts.hexa-tech.uk/api/integrations/crm-mail/*' => function (Request $req) use ($out, $in) {
@@ -502,6 +503,29 @@ class LeadAssistantTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_manager_can_approve_a_batch_total_without_a_reference_or_expiry(): void
+    {
+        $id = $this->lead();
+        $path = $this->crmApi("leads/$id/assistant/quote?brand_id=all");
+        $payload = ['revision' => 0, 'quote' => ['quantity' => 3, 'total' => '100.00', 'currency' => 'EUR']];
+        $this->asStaffMember()->putJson($path, $payload)->assertForbidden();
+        $this->asManager()->putJson($path, ['revision' => 0, 'quote' => [...$payload['quote'], 'currency' => 'QZZ']])->assertUnprocessable();
+        $this->putJson($path, ['revision' => 0, 'quote' => [...$payload['quote'], 'unit_price' => '2']])->assertUnprocessable();
+        $response = $this->putJson($path, $payload)->assertOk()->assertJsonPath('quote.total', '100.00')->assertJsonMissingPath('quote.unit_price');
+        $quote = \App\Services\Crm\LeadQuote::forDraft($response->json('quote'), '2050-01-01');
+        $this->assertSame('valid', $quote['status']);
+        $this->assertSame('EUR 100.00', \App\Services\Crm\LeadQuote::fillAmounts('{{quote.total}}', $quote));
+        $this->assertNull(\App\Services\Crm\LeadQuote::fillAmounts('{{quote.charges}}', $quote));
+        $this->assertNull(\App\Services\Crm\LeadQuote::fillAmounts('{{quote.unit_price}}', $quote));
+        $context = ['project_evidence' => ['approved_quote' => $quote]];
+        $this->assertTrue(EmailPriceCheck::supported('The total for 3 cards is EUR 100.', $context));
+        $this->assertFalse(EmailPriceCheck::supported('The total for 5 cards is EUR 100.', $context));
+        $this->assertFalse(EmailPriceCheck::supported('The price is EUR 100 per card.', $context));
+        $this->putJson($path, $payload)->assertConflict();
+        $this->putJson($path, ['revision' => $response->json('revision'), 'quote' => ['quantity' => 150, 'total' => '1140', 'currency' => 'EUR']])
+            ->assertOk()->assertJsonPath('quote.unit_price', '7.6')->assertJsonMissingPath('quote.charges');
+    }
+
     public function test_a_reviewed_quote_is_scoped_calculated_and_rechecked_before_reuse(): void
     {
         $lead = $this->lead(['notes' => 'Buyer requested a EUR 40 budget.']);
@@ -627,8 +651,8 @@ class LeadAssistantTest extends TestCase
         $order = $this->lead(['guest_id' => $guest, 'brand_id' => $brand, 'source' => 'fds_card_builder', 'notes' => 'Builder order FDS2-000001, paid.']);
         $ids = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
         $headers = [
-            ['id' => $ids[0], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Payment received — FDS2-000001', 'sent_at' => now()->subHours(2)->toISOString()],
-            ['id' => $ids[1], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Re: Metal cards', 'sent_at' => now()->subDay()->toISOString()],
+            ['id' => $ids[0], 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Payment received — FDS2-000001', 'sent_at' => now()->subHours(2)->toISOString()],
+            ['id' => $ids[1], 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Re: Metal cards', 'sent_at' => now()->subDay()->toISOString()],
             ['id' => $ids[2], 'participants' => ['from' => [$email]], 'subject' => 'Re: Metal cards', 'sent_at' => now()->subDays(2)->toISOString()],
         ];
         $bodies = [$ids[0] => 'We have received your payment for order FDS2-000001.', $ids[1] => 'Yes, pay the saved order and we start production.',
@@ -690,10 +714,10 @@ class LeadAssistantTest extends TestCase
         $ids = array_map(fn () => (string) Str::uuid(), range(0, 3));
         $at = fn (int $days) => now()->subDays($days)->toISOString();
         $headers = [
-            ['id' => $ids[0], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'RE: Atb.: metal cards', 'sent_at' => $at(1)],
+            ['id' => $ids[0], 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'RE: Atb.: metal cards', 'sent_at' => $at(1)],
             // They wrote back in our email, from a mail program that heads a reply "Atb.:".
             ['id' => $ids[1], 'participants' => ['from' => [$email]], 'subject' => 'Atb.: metal cards', 'sent_at' => $at(2)],
-            ['id' => $ids[2], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'metal cards', 'sent_at' => $at(10)],
+            ['id' => $ids[2], 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'metal cards', 'sent_at' => $at(10)],
             ['id' => $ids[3], 'participants' => ['from' => [$email]], 'subject' => 'Bespoke metal business cards', 'sent_at' => $at(12)],
         ];
         $bodies = [$ids[0] => 'The proof follows on Monday.', $ids[1] => 'Black, please, with the logo engraved.',
@@ -752,7 +776,7 @@ class LeadAssistantTest extends TestCase
             // Their mail program answered our quotation a minute after it arrived; nobody has written since.
             ['id' => $ids[0], 'participants' => ['from' => [$email], 'to' => ['desk@example.test']], 'subject' => $noticeSubject,
                 'sent_at' => $quoted->copy()->addMinute()->toISOString()],
-            ['id' => $ids[1], 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Re: metal cards', 'sent_at' => $quoted->toISOString()],
+            ['id' => $ids[1], 'delivery_state' => 'sent', 'participants' => ['from' => ['desk@example.test'], 'to' => [$email]], 'subject' => 'Re: metal cards', 'sent_at' => $quoted->toISOString()],
             ['id' => $ids[2], 'participants' => ['from' => [$email]], 'subject' => 'metal cards', 'sent_at' => $quoted->copy()->subDay()->toISOString()],
         ];
         $bodies = [$ids[0] => $noticeBody, $ids[1] => '100 cards are EUR 292.', $ids[2] => 'What would 100 metal cards cost?'];
@@ -820,7 +844,7 @@ class LeadAssistantTest extends TestCase
         $ids = array_map(fn () => (string) Str::uuid(), range(0, 4));
         $ordered = now()->subDays(3);
         $message = fn (int $i, bool $theirs, string $subject, $at) => ['id' => $ids[$i], 'subject' => $subject, 'sent_at' => $at->toISOString(),
-            'participants' => $theirs ? ['from' => [$email], 'to' => ['desk@example.test']] : ['from' => ['desk@example.test'], 'to' => [$email]]];
+            'delivery_state' => $theirs ? 'received' : 'sent', 'participants' => $theirs ? ['from' => [$email], 'to' => ['desk@example.test']] : ['from' => ['desk@example.test'], 'to' => [$email]]];
         $headers = [
             // A new order, which they began and we answered message for message.
             $message(0, false, 'Re: Invoice 30817', $ordered->copy()->addHours(3)),

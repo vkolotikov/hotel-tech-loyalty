@@ -90,5 +90,9 @@
       "list_unavailable": "Le service de messagerie n’a pas pu lister ses boîtes mail pour l’instant. Seule sa boîte par défaut peut être connectée.",
       "not_listed": "Le service de messagerie ne propose pas cette boîte mail."
     }
-  }
+  },
+  "draft": "Brouillon",
+  "queued": "Dans la boîte d’envoi",
+  "unconfirmed": "Envoi non confirmé",
+  "sent": "Envoyé"
 }

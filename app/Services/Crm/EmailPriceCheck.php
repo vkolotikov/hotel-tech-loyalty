@@ -123,8 +123,25 @@ final class EmailPriceCheck
                 || ($quote['tax_basis'] !== 'excluded' && preg_match($taxExcluded, $text))) {
                 return false;
             }
+            // A batch approval covers its recorded quantity. A total for several units cannot be a unit price.
+            if (!isset($quote['subtotal']) && isset($quote['total'], $quote['quantity'])) {
+                $total = $currency.' '.BigDecimal::of($quote['total'])->strippedOfTrailingZeros();
+                $unit = isset($quote['unit_price']) ? $currency.' '.BigDecimal::of($quote['unit_price'])->strippedOfTrailingZeros() : null;
+                foreach (preg_split('/\R|(?<=[.!?;])\h+/u', $text) ?: [] as $sentence) {
+                    if (!array_intersect(self::amounts($sentence, $currency), array_filter([$total, $unit]))) {
+                        continue;
+                    }
+                    preg_match_all(self::countPattern(), $sentence, $counts);
+                    if (array_diff($counts[1], [(string) $quote['quantity']])
+                        || ($unit !== $total && in_array($total, self::amounts($sentence, $currency, unitOnly: true), true))) {
+                        return false;
+                    }
+                }
+            }
             foreach (['unit_price', 'charges', 'subtotal', 'total'] as $field) {
-                $allowed[] = $currency.' '.BigDecimal::of($quote[$field])->strippedOfTrailingZeros();
+                if (isset($quote[$field])) {
+                    $allowed[] = $currency.' '.BigDecimal::of($quote[$field])->strippedOfTrailingZeros();
+                }
             }
         } elseif ($quote) {
             // A fresh manager offer may supply its own figures after the recorded quote has expired, and what we

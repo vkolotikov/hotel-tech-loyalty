@@ -79,20 +79,16 @@ export type Result = {
 }
 
 export type Quote = {
-  reference: string
-  scope: string
   quantity: number
-  unit_price: string
-  charges: string
   currency: string
-  valid_until: string
-  tax_basis: 'included' | 'excluded' | 'unspecified'
   total: string
   approved_at: string
 }
 
 export type Assistant = {
   can_review?: boolean
+  quote_currencies?: string[]
+  quote_default?: { currency: string; total: string | null } | null
   quote?: Quote | null
   reviews?: Partial<Record<Mode, { source_id: string; subject: string; body: string; approved_at: string }>>
   brand: { id: number; name: string }

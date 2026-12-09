@@ -269,19 +269,14 @@
   },
   "quote": {
     "title": "Freigegebenes Angebot für dieses Projekt",
-    "reference": "Angebotsreferenz",
-    "scope": "Produkte oder Leistungen",
     "quantity": "Menge",
-    "unit_price": "Stückpreis",
-    "charges": "Feste Zuschläge (optional)",
-    "currency": "Währungscode",
-    "valid_until": "Gültig bis",
-    "tax_basis": "Steuerbehandlung",
-    "unspecified": "Keine Angabe",
-    "included": "Inklusive Steuer",
-    "excluded": "Zuzüglich Steuer",
+    "currency": "Währung",
     "save": "Freigegebenes Angebot speichern",
-    "remove": "Angebot entfernen"
+    "remove": "Angebot entfernen",
+    "total": "Gesamtpreis",
+    "enter_quantity": "Menge eingeben…",
+    "enter_total": "Betrag eingeben…",
+    "choose": "{{field}} auswählen"
   },
   "profile": {
     "title": "Unternehmensprofil",

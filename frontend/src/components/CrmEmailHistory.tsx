@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Mail, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { Mail, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, ArrowDownLeft, ArrowUpRight, Pencil, Clock3 } from 'lucide-react'
 import { groupBySubject, messageParties, splitMailBody } from './mailPresentation'
 import { api } from '../lib/api'
 import i18n from 'i18next'
@@ -18,7 +18,7 @@ function registerMailWords() {
 if (i18n.isInitialized) registerMailWords()
 else i18n.on('initialized', registerMailWords)
 
-export interface EmailItem { id: string; subject: string; sent_at: string | null; reply_status?: 'needs_reply' | 'awaiting_customer'; participants: { from: string[]; to: string[]; cc: string[] } }
+export interface EmailItem { id: string; subject: string; sent_at: string | null; delivery_state?: 'draft' | 'queued' | 'unconfirmed' | 'sent' | 'received'; reply_status?: 'needs_reply' | 'awaiting_customer'; participants: { from: string[]; to: string[]; cc: string[] } }
 export interface EmailHistory { available: boolean; code?: string; connected?: boolean; messages?: EmailItem[]; total?: number; page?: number; email?: string; timezone?: string; last_fetched_at?: string | null }
 export interface MailTransport { read: <T>(path: string) => Promise<T>; refresh: <T>(path: string, data: unknown) => Promise<T> }
 const defaultTransport: MailTransport = { read: path => api.get(`/v1/admin/${path}`).then(r => r.data), refresh: (path, data) => api.post(`/v1/admin/${path}`, data).then(r => r.data) }
@@ -60,7 +60,9 @@ export function CrmEmailHistory({ resource, id, transport = defaultTransport, sc
         <div className="divide-y divide-a-border">{group.messages.map(message => {
           const { direction, sender } = messageParties(message.participants, query.data?.email)
           const expanded = selected === message.id
-          const Icon = direction === 'incoming' ? ArrowDownLeft : direction === 'outgoing' ? ArrowUpRight : Mail
+          const state = message.delivery_state
+          const Icon = state === 'draft' ? Pencil : state === 'queued' || state === 'unconfirmed' ? Clock3
+            : direction === 'incoming' ? ArrowDownLeft : direction === 'outgoing' ? ArrowUpRight : Mail
           const date = message.sent_at ? new Date(message.sent_at) : null
           return <article key={message.id}>
             <button type="button" aria-expanded={expanded} onClick={() => select(expanded ? null : message.id)}
@@ -68,7 +70,7 @@ export function CrmEmailHistory({ resource, id, transport = defaultTransport, sc
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${direction === 'incoming' ? 'bg-a-accent/10 text-a-accent-text' : 'border border-a-border text-a-text-2'}`}><Icon size={16} aria-hidden /></span>
               <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <span className="min-w-0"><span className="flex flex-wrap items-center gap-2 text-xs text-a-text-2">
-                  {t(`crm.mail.${direction}`)}
+                  {t(`crm.mail.${state && state !== 'received' ? state : direction}`)}
                   {message.reply_status && <span className={`rounded-full px-2 py-0.5 font-medium ${message.reply_status === 'needs_reply' ? 'bg-a-st-pending/12 text-a-st-pending' : 'bg-a-surface-2 text-a-text-2'}`}>{t(`crm.mail.${message.reply_status}`)}</span>}
                 </span><span className="block break-words text-sm font-semibold [overflow-wrap:anywhere]">{sender || t('crm.mail.unknown_sender')}</span></span>
                 <time dateTime={message.sent_at ?? undefined} className="text-xs tabular-nums text-a-text-2">{date && Number.isFinite(date.getTime()) ? date.toLocaleString(i18n.language, { timeZone: query.data?.timezone || 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : t('crm.mail.unknown_date')}</time>

@@ -200,6 +200,7 @@ final class LeadAssistantContext
                 'activities' => count($activities),
                 'chats' => count($chat),
                 'emails' => count($email['messages']),
+                'mail_delivery_checked' => true,
                 'whatsapp' => count($whatsapp['messages']),
                 'whatsapp_state' => $whatsapp['state'],
                 'history_limited' => $whatsapp['has_more'] || ($email['total'] ?? 0) > $capturedEmails,

@@ -94,7 +94,7 @@ final class LeadReplyBadges
         }
         $directions = array_column(self::mailThreads($email, $guest, $subjects), 'direction', 'message_id');
         foreach ($page['messages'] as $i => $message) {
-            if (isset($directions[$message['id']])) {
+            if (isset($directions[$message['id']]) && (! isset($message['delivery_state']) || in_array($message['delivery_state'], ['sent', 'received'], true))) {
                 $page['messages'][$i]['reply_status'] = $directions[$message['id']] === 'inbound' ? 'needs_reply' : 'awaiting_customer';
             }
         }

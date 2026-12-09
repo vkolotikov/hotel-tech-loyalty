@@ -44,6 +44,7 @@ final class LeadAssistant
         if ($mailResults) {
             $policy = LeadEmailEvidence::policy($lead);
             $latest = $user ? app(LeadAssistantContext::class)->currentMessageTimes($lead, $brand, $user) : [];
+            $unconfirmedTimes = null;
             foreach ($mailResults as $mode) {
                 $result = $results[$mode];
                 if (array_key_exists('contact_id', $result) && $result['contact_id'] !== $lead->guest_id) {
@@ -56,6 +57,13 @@ final class LeadAssistant
                     $latest[$channel] > ($times === null ? strtotime($result['generated_at'] ?? '') : ($times[$channel] ?? 0)));
                 if ($code = LeadEmailEvidence::recheck($policy, $mode, $quote, (int) $brand->organization_id, $result)) {
                     $results[$mode] = [...$results[$mode], ...LeadEmailEvidence::hold($code, $result['language'] ?? 'en')];
+                } elseif ($user && ($result['decision'] ?? '') === 'wait' && empty($result['coverage']['mail_delivery_checked'])
+                    && ($times['email'] ?? 0) > ($latest['email'] ?? 0) && $lead->guest) {
+                    $mail = app(\App\Services\Integrations\CrmMail::class);
+                    $unconfirmedTimes ??= $mail->unconfirmedTimes($lead->guest, $mail->connection($user, (int) $brand->id));
+                    if (isset($unconfirmedTimes[$times['email']])) {
+                        $results[$mode] = [...$results[$mode], ...LeadEmailEvidence::hold('delivery_changed', $result['language'] ?? 'en')];
+                    }
                 } elseif (in_array($result['reason_code'] ?? '', ['commercial_review', 'unverified_price'], true) && empty($result['body'])) {
                     // Historical audit holds have no recoverable draft. Offer normal generation with current facts.
                     unset($results[$mode]);
@@ -78,6 +86,9 @@ final class LeadAssistant
             'run' => $run ? array_intersect_key($run, array_flip(['id', 'mode', 'status', 'error', 'started_at', 'finished_at'])) : null,
             'results' => (object) $results,
             'quote' => $quote,
+            'quote_currencies' => EmailPriceCheck::currencyCodes(),
+            'quote_default' => in_array($lead->currency, EmailPriceCheck::currencyCodes(), true)
+                ? ['currency' => $lead->currency, 'total' => $lead->total_value === null ? null : (string) $lead->total_value] : null,
             'reviews' => (object) collect($state->email_reviews ?? [])->whereStrict('contact_id', $lead->guest_id)
                 ->filter(fn ($review, $mode) => ($results[$mode]['id'] ?? '') === $review['source_id'] && ! empty($results[$mode]['body']))
                 ->map(fn ($review) => array_intersect_key($review, array_flip(['source_id', 'subject', 'body', 'approved_at'])))->all(),
@@ -160,7 +171,7 @@ final class LeadAssistant
         $this->edit($lead, $brand, (int) $input['revision'], function (CrmLeadAssistant $state) use ($input, $actor, $lead) {
             $state->approved_quote = $input['quote'] === null ? null : [...LeadQuote::approved($input['quote'], $actor), 'contact_id' => $lead->guest_id];
             $quote = $state->approved_quote;
-            if ($quote && $quote['valid_until'] >= \App\Services\Appointments\VenueClock::today((int) $lead->organization_id)
+            if ($quote && (! isset($quote['valid_until']) || $quote['valid_until'] >= \App\Services\Appointments\VenueClock::today((int) $lead->organization_id))
                 && \Brick\Math\BigDecimal::of($quote['total'])->isLessThanOrEqualTo('9999999999.99')) {
                 Inquiry::withoutGlobalScope(BrandScope::class)->whereKey($lead->id)->whereNull('total_value')
                     ->whereNull('rate_offered')->where(fn ($q) => $q->whereNull('paid_amount')->orWhere('paid_amount', 0))

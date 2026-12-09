@@ -269,19 +269,14 @@
   },
   "quote": {
     "title": "Approved quote for this opportunity",
-    "reference": "Quote reference",
-    "scope": "Products or services covered",
     "quantity": "Quantity",
-    "unit_price": "Unit price",
-    "charges": "Fixed charges (optional)",
-    "currency": "Currency code",
-    "valid_until": "Valid through",
-    "tax_basis": "Tax treatment",
-    "unspecified": "Unspecified",
-    "included": "Tax included",
-    "excluded": "Tax excluded",
+    "currency": "Currency",
     "save": "Save approved quote",
-    "remove": "Remove quote"
+    "remove": "Remove quote",
+    "total": "Total price",
+    "enter_quantity": "Enter a quantity…",
+    "enter_total": "Enter an amount…",
+    "choose": "Choose {{field}}"
   },
   "profile": {
     "title": "Business profile",

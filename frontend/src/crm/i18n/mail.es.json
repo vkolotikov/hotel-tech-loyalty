@@ -90,5 +90,9 @@
       "list_unavailable": "El servicio de correo no ha podido listar sus buzones en este momento. Solo puede conectar su buzón predeterminado.",
       "not_listed": "El servicio de correo no ofrece este buzón."
     }
-  }
+  },
+  "draft": "Borrador",
+  "queued": "En la bandeja de salida",
+  "unconfirmed": "Envío sin confirmar",
+  "sent": "Enviado"
 }

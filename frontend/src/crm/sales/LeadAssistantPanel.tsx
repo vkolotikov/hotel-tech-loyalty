@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BookOpen, Clipboard, Clock3, FileText, ListPlus, Mail, Megaphone, Save, Sparkles, Target } from 'lucide-react'
+import { BookOpen, Clipboard, Clock3, FileText, ListPlus, Mail, Megaphone, Save, Sparkles, Target } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
 import { failureOf, params, send } from '../lib/api'
@@ -17,18 +17,16 @@ import { SectionNav } from '../ui/SectionNav'
 import { useToast } from '../ui/Toast'
 import { businessLink } from '../settings/lists'
 import { assistantKey, MODES, SALES_FIELD, strategyMode, working, type Assistant, type Mode, type Result, type Strategy, type useAssistant } from './assistantData'
-import { writtenBy } from './emailSettingsLogic'
 import { keep, LEARN_KEY, learnChoice, learnFlag, stored } from './lessonLogic'
 import { OpportunityQuote } from './OpportunityQuote'
 
 const ICONS = { brief: Sparkles, sales_strategy: Target, marketing_strategy: Megaphone, proposal: FileText, reply: Mail, follow_up: Clock3 }
-const CONTEXT_FIELDS = ['customer_fields', 'business_fields', 'activities', 'chats', 'emails', 'whatsapp'] as const
 const OUTPUT_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-a-text'
 type Email = { subject: string; body: string }
 type DraftAction = { focus: string; learn?: true; revise?: Email & { source_id: string; revision: number } }
-type Actions = { onEmails: () => void; onUse: (email: Email) => void }
+type Actions = { onUse: (email: Email) => void }
 
-export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onEmails, onUse }: {
+export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onUse }: {
   leadId: number
   recipient?: string | null
   mode: Mode
@@ -49,14 +47,14 @@ export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onE
       <div id={panel} role="tabpanel" aria-labelledby={`${id}-${mode}`}>
         <QueryState loading={query.isLoading} error={query.data ? null : query.error} rows={3} onRetry={() => void query.refetch()}>
           {query.data && <AssistantMode key={`${leadId}:${recipient ?? ''}:${mode}`} data={query.data} leadId={leadId} mode={mode}
-            recipient={recipient} onEmails={onEmails} onUse={onUse} />}
+            recipient={recipient} onUse={onUse} />}
         </QueryState>
       </div>
     </div>
   )
 }
 
-function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
+function AssistantMode({ data, leadId, mode, recipient, onUse }: {
   data: Assistant
   leadId: number
   mode: Mode
@@ -74,8 +72,6 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
   const held = result?.decision && result.decision !== 'draft'
   const review = data.reviews?.[mode]
   const showSetup = !emailMode || !result || held
-  // What the draft had to leave open is what a comment can settle, so it is in sight while the draft is edited.
-  const openQuestions = Boolean(emailMode && !held && result?.unanswered?.length)
   const notes = [...new Set(result?.review_notes ?? [])].filter(note => note.trim() && (!held || note !== result?.reason)).slice(0, emailMode ? 3 : 6)
   const generate = useMutation({
     onMutate: () => cache.cancelQueries({ queryKey: key }),
@@ -106,14 +102,11 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
               placeholder={t(`crm.sales.examples.${mode}`)} />
           </label>}
           {sourceField}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link to={businessLink('profile', data.brand.id)} className="inline-flex items-center gap-1.5 text-sm font-medium text-a-accent-text hover:underline">
-              <ArrowUpRight size={15} aria-hidden />{t('crm.sales.profile.title')}
-            </Link>
-            {(!emailMode || !result || held) && <Button size="sm" className="crm-ai-fill" loading={generate.isPending || (generating && data.run?.mode === mode)}
+          <div className="flex justify-end">
+            <Button size="sm" className="crm-ai-fill" loading={generate.isPending || (generating && data.run?.mode === mode)}
               disabled={generating} onClick={() => generate.mutate()}>
               <Sparkles size={15} aria-hidden />{t(result ? 'crm.sales.regenerate' : 'crm.sales.generate')}
-            </Button>}
+            </Button>
           </div>
         </div>
       </Card>}
@@ -131,37 +124,9 @@ function AssistantMode({ data, leadId, mode, recipient, onEmails, onUse }: {
                 sourceField={sourceField} busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
               : <Insight result={result} />}
           </Card>
-          {emailMode && !held && result.coverage.style_fields === 0 && <Notice tone="info">
-            {t('crm.sales.email.no_style', { brand: data.brand.name })}{' '}
-            <Link to={businessLink('profile', data.brand.id)} className="font-medium text-a-accent-text hover:underline">{t('crm.sales.profile.title')}</Link>
-          </Notice>}
           {notes.length > 0 && <Card title={t(emailMode ? 'crm.sales.email.recommendations' : 'crm.sales.review')} icon={Clipboard} tone="pending">
             <ul className="list-disc space-y-1 pl-4 text-sm text-a-text">{notes.map(note => <li key={note} className="[overflow-wrap:anywhere]">{note}</li>)}</ul>
           </Card>}
-          <div className="space-y-2">
-            <details className="rounded-xl border border-a-border p-3 text-sm text-a-text">
-              <summary className="cursor-pointer font-medium">{t('crm.sales.context.title')}</summary>
-              <CoverageCard coverage={result.coverage} mode={mode} onEmails={onEmails} />
-              {Boolean(result.knowledge_trace?.sources.length) && <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-a-text-2">
-                {result.knowledge_trace?.sources.map(s => <li key={s.id}>{s.title}</li>)}
-              </ul>}
-              <Link to={businessLink('profile', data.brand.id)} className="mt-2 inline-flex items-center gap-1 text-a-accent-text hover:underline">
-                <ArrowUpRight size={14} aria-hidden />{t('crm.sales.profile.title')}
-              </Link>
-            </details>
-
-            {(result.intent || result.next_step || Boolean(result.unanswered?.length)) && (
-              <details className="rounded-xl border border-a-border p-3 text-sm text-a-text" open={openQuestions}>
-                <summary className="cursor-pointer font-medium">{t('crm.sales.email.assessment')}</summary>
-                <dl className="mt-3 space-y-2 text-sm">{(['intent', 'next_step', 'unanswered'] as const).map(field => {
-                  const value = result[field]
-                  return value?.length ? <div key={field}><dt className="font-medium text-a-text">{t(`crm.sales.email.${field}`)}</dt>
-                    <dd className="whitespace-pre-line text-a-text-2">{Array.isArray(value) ? value.join('\n') : value}</dd></div> : null
-                })}</dl>
-                {openQuestions && <p className="mt-2 text-xs text-a-text-2">{t('crm.sales.email.unanswered_hint')}</p>}
-              </details>
-            )}
-          </div>
         </div>
       )}
       {strategyMode(mode) && <StrategyEditor leadId={leadId} mode={mode} data={data} result={result} />}
@@ -252,49 +217,6 @@ function StrategyEditor({ leadId, mode, data, result }: { leadId: number; mode: 
         </div>
       </form>
     </Card>
-  )
-}
-
-function CoverageCard({ coverage, mode, onEmails }: { coverage: Result['coverage']; mode: Mode; onEmails: () => void }) {
-  const { t } = useTranslation()
-  const fields = [...CONTEXT_FIELDS, ...(['knowledge_answers', 'knowledge_documents', 'style_fields'] as const).filter(key => coverage[key] !== undefined),
-    ...(['other_logged_emails', 'discovery_fields', 'writing_samples', 'project_files', 'recorded_tasks', 'prior_orders'] as const).filter(key => coverage[key])]
-  const target = coverage.reply_to
-  const channelLabels = { whatsapp: 'crm.whatsapp.title', chat: 'crm.sales.context.chats', activity: 'crm.sales.context.activities' } as const
-  const replySource = target?.channel === 'email' ? target.subject || t('crm.mail.no_subject')
-    : target ? t(channelLabels[target.channel]) : null
-  // An email draft says which model wrote it and how hard it thought (the brand's email-assistant settings).
-  const written = writtenBy(coverage)
-  return (
-    <div className="mt-3">
-      <dl className="space-y-1.5 text-sm">
-        {fields.map(key => (
-          <div key={key} className="flex items-baseline justify-between gap-3">
-            <dt className="text-a-text-2">{t(`crm.sales.context.${key}`)}</dt><dd className="tabular-nums text-a-text">{coverage[key]}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-3 space-y-2 border-t border-a-border pt-3 text-xs text-a-text-2">
-        {coverage.currency_basis && <p>{coverage.currency
-          ? t('crm.sales.context.currency', { currency: coverage.currency, basis: t(`crm.sales.context.currency_basis.${coverage.currency_basis}`) })
-          : t('crm.sales.context.currency_unknown')}</p>}
-        {coverage.email_state !== 'captured' && <p>{t(`crm.sales.mail.${coverage.email_state}`)}</p>}
-        {coverage.whatsapp_state && coverage.whatsapp_state !== 'connected' && <p>{t('crm.whatsapp.title')} · {t(`crm.whatsapp.state.${coverage.whatsapp_state}`)}</p>}
-        {written && <p>{written.effort
-          ? t('crm.sales.context.written_by_effort', { model: written.model, effort: t(`crm.sales.email_settings.effort_name.${written.effort}`) })
-          : t('crm.sales.context.written_by', { model: written.model })}</p>}
-        {coverage.attachments?.length ? <p className="break-words">{t('crm.sales.context.attachments', { files: coverage.attachments.join(', ') })}</p> : null}
-        {coverage.history_limited && <p>{t('crm.sales.context.history_limited')}</p>}
-        {coverage.project_history_limited && <p>{t('crm.sales.context.project_history_limited')}</p>}
-        {coverage.strategies.length > 0 && <p>{t('crm.sales.strategy.used', { plans: coverage.strategies.map(item => t(`crm.sales.modes.${item}`)).join(' · ') })}</p>}
-        {mode === 'reply' && <p className="break-words">{replySource
-          ? t('crm.sales.email.reply_to', { subject: replySource })
-          : t('crm.sales.email.reply_missing')}</p>}
-        {(coverage.emails > 0 || mode === 'reply') && (
-          <button type="button" className="text-left font-medium text-a-accent-text hover:underline" onClick={onEmails}>{t('crm.sales.email.view_history')}</button>
-        )}
-      </div>
-    </div>
   )
 }
 

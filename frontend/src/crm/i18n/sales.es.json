@@ -269,19 +269,14 @@
   },
   "quote": {
     "title": "Presupuesto aprobado para esta oportunidad",
-    "reference": "Referencia del presupuesto",
-    "scope": "Productos o servicios incluidos",
     "quantity": "Cantidad",
-    "unit_price": "Precio unitario",
-    "charges": "Cargos fijos (opcional)",
-    "currency": "Código de moneda",
-    "valid_until": "Válido hasta",
-    "tax_basis": "Impuestos",
-    "unspecified": "Sin especificar",
-    "included": "Impuestos incluidos",
-    "excluded": "Impuestos excluidos",
+    "currency": "Moneda",
     "save": "Guardar presupuesto aprobado",
-    "remove": "Quitar presupuesto"
+    "remove": "Quitar presupuesto",
+    "total": "Precio total",
+    "enter_quantity": "Introducir cantidad…",
+    "enter_total": "Introducir importe…",
+    "choose": "Elegir {{field}}"
   },
   "profile": {
     "title": "Perfil de empresa",

@@ -42,7 +42,7 @@ final class LeadAssistantController extends Controller
     public function quote(Request $request, Inquiry $inquiry, SalesBrand $scope, LeadAssistant $assistant): JsonResponse
     {
         $brand = $scope->forLead($request->user(), $inquiry);
-        $assistant->saveQuote($inquiry, $brand, $request->validate(LeadQuote::rules()), (int) $request->user()->id);
+        $assistant->saveQuote($inquiry, $brand, $request->validate(LeadQuote::rules($request->has('quote.total'))), (int) $request->user()->id);
 
         return $this->state($request, $inquiry, $brand, $assistant);
     }

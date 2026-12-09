@@ -269,19 +269,14 @@
   },
   "quote": {
     "title": "Devis validé pour cette affaire",
-    "reference": "Référence du devis",
-    "scope": "Produits ou prestations concernés",
     "quantity": "Quantité",
-    "unit_price": "Prix unitaire",
-    "charges": "Frais fixes (facultatif)",
-    "currency": "Code devise",
-    "valid_until": "Valable jusqu’au",
-    "tax_basis": "Traitement fiscal",
-    "unspecified": "Non précisé",
-    "included": "Taxes comprises",
-    "excluded": "Hors taxes",
+    "currency": "Devise",
     "save": "Enregistrer le devis validé",
-    "remove": "Retirer le devis"
+    "remove": "Retirer le devis",
+    "total": "Prix total",
+    "enter_quantity": "Saisir une quantité…",
+    "enter_total": "Saisir un montant…",
+    "choose": "Choisir {{field}}"
   },
   "profile": {
     "title": "Profil de l’entreprise",

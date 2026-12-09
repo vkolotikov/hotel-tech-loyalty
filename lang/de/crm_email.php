@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delivery_changed' => 'Die frühere Empfehlung beruhte auf einer Nachricht ohne bestätigten Versand. Erstellen Sie einen neuen Entwurf mit dem aktuellen Gesprächsverlauf.',
     'check_agreement' => 'Preis mit dem aktuell freigegebenen Angebot abgleichen.',
     'enquiry_subject' => 'Ihre Anfrage',
     'confirm_details' => 'Ich kläre die offenen Details und melde mich mit einem bestätigten Angebot.',

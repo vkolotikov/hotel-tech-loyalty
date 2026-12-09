@@ -260,7 +260,6 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
         {shown === 'deal' && <DealTab lead={lead} onAddTask={() => setAddingTask(true)} onTasks={() => onTab('tasks')} />}
         {shown === 'assistant' && (
           <LeadAssistantPanel leadId={lead.id} recipient={lead.guest?.email} mode={assistantMode} onMode={setAssistantMode} query={assistant}
-            onEmails={() => onTab('emails')}
             onUse={draft => { setSeed({ ...draft, type: 'email', n: Date.now() }); onTab('activity'); toast(t('crm.leads.proposal_placed_tab', 'The draft is in the Activity box')) }} />
         )}
         {shown === 'business' && <BusinessProfilePanel resource="inquiries" id={lead.id} />}
