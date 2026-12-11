@@ -74,9 +74,9 @@ describe('content stylesheet', () => {
   })
 
   // Found by the release check's browser pass: the admin's rule for screens up to 1023 px sets every field to 16 px
-  // (!important, so iOS does not zoom); the post hook keeps its large line there too (26 px is past 16, no zoom).
-  it('keeps the post hook at 26 px on phones and tablets, over the admin\'s 16 px field rule', () => {
-    expect(css).toMatch(/\[data-content\] textarea\.c-hook\s*\{[^}]*font-size:\s*26px\s*!important/)
+  // (!important, so iOS does not zoom); the post hook keeps its large line there too (20 px is past 16, no zoom).
+  it('keeps the post hook at 20 px on phones and tablets, over the admin\'s 16 px field rule', () => {
+    expect(css).toMatch(/\[data-content\] textarea\.c-hook\s*\{[^}]*font-size:\s*20px\s*!important/)
   })
 
   it('draws a platform mark\'s two letters from its data-short (so a card\'s name need not repeat them)', () => {

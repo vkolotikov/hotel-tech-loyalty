@@ -224,6 +224,7 @@
     "tab_activity": "Activité",
     "tab_activity_count": "Activité ({{count}})",
     "create_first": "Créez d'abord la publication pour utiliser ceci.",
+    "publishing": "Publication",
     "hook_label": "Accroche de la publication",
     "hook_placeholder": "Écrivez la première ligne que les gens verront",
     "post_text": "Texte de la publication",

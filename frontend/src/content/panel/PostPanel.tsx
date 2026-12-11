@@ -3,7 +3,7 @@ import { PostMedia } from '../media/PostMedia'
 import { createContext, memo, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { Maximize2, X } from 'lucide-react'
 import { modalScope } from '../../workspace/lib/modalScope'
 import { handBackFocus } from '../../workspace/lib/handBack'
 import { Button } from '../../workspace/ui/Button'
@@ -15,7 +15,6 @@ import { staffLocked, statusChoices } from '../lib/approval'
 import { errorKey } from '../lib/errors'
 import { cardOf, putInPlans, putPost, refreshLists } from '../lib/planCache'
 import type { PostDetail } from '../lib/types'
-import { PlatformMark } from '../ui/PlatformMark'
 import { StatusPill } from '../ui/StatusDot'
 import { usualTimes } from '../plan/addMath'
 import { completedSave, hasPendingEdits, needsDraftProtection } from './draftCompletion'
@@ -315,17 +314,19 @@ function PanelBody() {
   return (
     <aside ref={box} tabIndex={-1} role={mode === 'docked' ? 'complementary' : 'dialog'} aria-modal={mode === 'docked' ? undefined : 'true'} aria-labelledby="content-panel-title" data-panel=""
       className={`fixed bottom-0 right-0 top-14 z-30 flex w-full flex-col border-l border-a-border bg-a-canvas sm:w-[400px] ${mode === 'docked' ? '' : 'shadow-a-lg animate-a-slide-in'}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-a-border px-5 py-4">
+      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
         <div className="min-w-0">
-          <h2 id="content-panel-title" ref={heading} tabIndex={-1} className="truncate text-base font-semibold text-a-text outline-hidden">
+          <h2 id="content-panel-title" ref={heading} tabIndex={-1} className="truncate font-a-display text-2xl font-normal text-a-text outline-hidden">
             {saved ? t('content.panel.details', 'Post details') : t('content.panel.new_title', 'New post')}
           </h2>
+          {editing && !saved && boot.brand?.name && <p className="truncate text-xs text-a-text-2">{boot.brand.name}</p>}
           {editing && saved && <p className="mt-0.5 text-xs text-a-text-2">{day ?? t('content.panel.no_day', 'No day yet')}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Link to={`/content/write/${target.kind === 'post' ? target.id : 'new'}`} className="c-launch-link">{t('content.launch.full_editor', 'Full editor')}</Link>
+          {post && <StatusPill status={post.status} />}
+          <Link to={`/content/write/${target.kind === 'post' ? target.id : 'new'}`} className="c-panel-icon" aria-label={t('content.launch.full_editor', 'Full editor')} title={t('content.launch.full_editor', 'Full editor')}><Maximize2 size={16} aria-hidden /></Link>
           {post && <PanelMore actions={actions} />}
-          <button type="button" onClick={() => { panel.close() }} aria-label={t('content.common.close', 'Close')} className="rounded-lg p-1.5 text-a-text-2 hover:bg-a-surface-2 hover:text-a-text">
+          <button type="button" onClick={() => { panel.close() }} aria-label={t('content.common.close', 'Close')} className="c-panel-icon">
             <X size={18} aria-hidden />
           </button>
         </div>
@@ -333,7 +334,7 @@ function PanelBody() {
 
       <PanelTabList tab={tab} onTab={pickTab} comments={activityCount(detail.data, post)} />
 
-      <div className="flex-1 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {/* Above the tabs, so every tab shows them: loading, a failed read, kept edits, a conflict, what ⋯ answered. */}
         <div data-panel-notices="" className="space-y-3 empty:hidden not-empty:mb-5">
           {id !== null && !editing && detail.isError && <Notice tone="danger">{t('content.panel.load_failed', 'This post could not be loaded.')} <Button variant="secondary" size="sm" onClick={() => { void detail.refetch() }}>{t('content.common.retry', 'Try again')}</Button></Notice>}
@@ -349,15 +350,6 @@ function PanelBody() {
             pillarName={post.pillar_id === null ? null : (pillars.find(p => p.id === post.pillar_id)?.name ?? null)} />}
         </div>
         <div {...pane('content')} className="space-y-5">
-          {/* The post's platform and brand, and its status (spec 2026-10-21 §7.4). */}
-          {editing && (
-            <div className="flex items-center gap-2 text-sm">
-              <PlatformMark platform={editing.draft.platform} />
-              <span className="font-medium text-a-text">{t(`content.platform.${editing.draft.platform}`, editing.draft.platform)}</span>
-              <span className="min-w-0 truncate text-a-text-2">· {boot.brand?.name}</span>
-              {post && <span className="ml-auto shrink-0"><StatusPill status={post.status} /></span>}
-            </div>
-          )}
           {post && <ReviewBar post={post} dirty={dirty} onPost={adopt} />}
           {/* Spec 2026-10-20 §4.7: the website page a promotion post promotes. */}
           {post?.promotes && <PromotesLine page={post.promotes} />}
@@ -400,12 +392,12 @@ function PanelBody() {
       </div>
 
       {editing && (
-        <div className="flex items-center gap-3 border-t border-a-border px-4 py-3">
+        <div className="c-panel-footer flex flex-wrap items-center justify-end gap-2 border-t border-a-border bg-a-surface px-4 py-2.5">
           {editing.draft.status === 'published' && post?.status !== 'published' && <p className="text-xs text-a-text-2">{t('content.launch.manual_record', 'This records that you published manually. HexaTech does not send this post to a social network.')}</p>}
           <Button onClick={() => { void save() }} loading={saving} disabled={post !== null && !dirty}>
             {t(saveKey, saveText)}
           </Button>
-          {note && <span role="status" className={`text-sm ${note.tone === 'danger' ? 'text-a-danger' : 'text-a-text-2'}`}>{note.text}</span>}
+          {note && <span role="status" className={`order-first mr-auto text-xs ${note.tone === 'danger' ? 'text-a-danger' : 'text-a-text-2'}`}>{note.text}</span>}
         </div>
       )}
     </aside>

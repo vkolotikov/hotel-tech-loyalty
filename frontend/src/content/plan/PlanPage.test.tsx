@@ -67,10 +67,11 @@ describe('PlanPage', () => {
   })
 
   // Release 7a (spec 2026-10-21 §6.1): the page header with the numbers line, New post in it.
-  it('heads the Plan with its title, its line and the numbers, then shows its posts, empty slots and the tray', () => {
+  it('heads the Plan with its title, export action and numbers, then shows its posts, empty slots and the tray', () => {
     const html = page()
     expect(html).toMatch(/<h1[^>]*>Plan<\/h1>/)
-    expect(html).toContain('A clear view of what comes next.')
+    expect(html).not.toContain('A clear view of what comes next.')
+    expect(html).toContain('aria-label="Export filtered posts"')
     expect(html).toContain('<dt>Planned</dt><dd>2</dd>')
     expect(html).toContain('<dt>Ready</dt><dd>0</dd>')
     expect(html).toContain('<dt>Published</dt><dd>1</dd>')

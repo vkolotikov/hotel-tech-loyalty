@@ -61,7 +61,7 @@ describe('the Link next to the call to action (spec 2026-10-19 §5.1, §5.5)', (
 describe('the panel’s field order', () => {
   it('starts with Platform and Topic, then writing and publishing fields, with targeting in folds', () => {
     const html = render('')
-    const order = ['Platform', 'Topic', 'Post hook', 'Date', 'Time', 'Status', 'Who posts it', 'Post text', 'Call to action', 'Pillar', 'Audience'].map(label => html.indexOf(`>${label}<`))
+    const order = ['Platform', 'Topic', 'Post hook', 'Post text', 'Date', 'Time', 'Status', 'Who posts it', 'Pillar', 'Audience', 'Call to action'].map(label => html.indexOf(`>${label}<`))
     expect(order.every(i => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
@@ -71,9 +71,10 @@ describe('the panel’s field order', () => {
     expect(render('')).toMatch(/<textarea[^>]*placeholder="Write the first line people see"[^>]*class="[^"]*\bc-hook\b/)
   })
 
-  it('folds Targeting & language, Link & hashtags and Versions & repeat, closed at first', () => {
+  it('folds publishing and optional metadata and omits unavailable version actions for a new post', () => {
     const html = render('')
-    for (const title of ['Targeting &amp; language', 'Link &amp; hashtags', 'Versions &amp; repeat']) {
+    expect(html).not.toContain('Versions &amp; repeat')
+    for (const title of ['Publishing', 'Targeting &amp; language', 'Link &amp; hashtags']) {
       expect(html).toMatch(new RegExp(`aria-expanded="false"[^>]*>(?:(?!</button>).)*${title}`, 's'))
     }
   })
@@ -90,6 +91,8 @@ describe('a folding section with something to see to', () => {
     expect(opened(fields(['pillar_id']), 'Targeting &amp; language')).toBe(true)
     expect(opened(fields(['pillar_id']), 'Link &amp; hashtags')).toBe(false)
     expect(opened(fields(['hashtags']), 'Link &amp; hashtags')).toBe(true)
+    expect(opened(fields(['link']), 'Link &amp; hashtags')).toBe(true)
+    expect(opened(fields(['scheduled_time']), 'Publishing')).toBe(true)
   })
 
   it('opens Link & hashtags when the platform takes fewer hashtags than the post has', () => {

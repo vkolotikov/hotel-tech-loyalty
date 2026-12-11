@@ -142,10 +142,9 @@
   background-color: rgb(var(--c-st) / 0.12);
 }
 
-/* The post hook keeps its large line on phones and tablets: the admin sets every field to 16 px up to 1023 px (!important,
-   so iOS does not zoom); 26 px is past 16, so no zoom either (spec 2026-10-21 §7.4). */
+/* A short editorial opening line that remains zoom-safe on iOS. */
 [data-content] textarea.c-hook {
-  font-size: 26px !important;
+  font-size: 20px !important;
 }
 
 /* A platform mark's two letters, drawn from data-short (not text a card's spoken name would have to repeat). */
@@ -176,14 +175,65 @@
 [data-content] .c-attached-row { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:.5rem; border:1px solid rgb(var(--a-border)); border-radius:.7rem; }
 [data-content] .c-attached-row .c-media-preview { width:3rem; height:3rem; }
 [data-content] .c-launch-link:focus-visible, [data-content] .c-section-link:focus-visible, [data-content] .c-launch-input:focus-visible { outline:2px solid rgb(var(--a-accent-text)); outline-offset:3px; }
-[data-content] .c-plan-pulse { min-height:76px; }
-[data-content] .c-plan-numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 16px; }
-[data-content] .c-plan-goals { height:90px; overflow:auto; }
-/* Channels and controls each own a full row, so a wider backlog count cannot move the controls' left edge.
-   The chip row holds 30px chips, focus outlines and a thin scrollbar, including while no chips are known. */
-[data-content] .c-plan-filters { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:12px; }
-[data-content] .c-plan-platforms { position:relative; display:flex; min-width:0; height:44px; align-items:center; gap:6px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:rgb(var(--a-text-2)) rgb(var(--a-surface-2)); scroll-padding-inline:3px; padding:3px; }
-[data-content] .c-plan-filter-controls { display:flex; min-height:44px; flex-wrap:wrap; align-items:center; gap:6px; }
+[data-content] .c-plan-summary, [data-content] [data-filter-row] { container-type: inline-size; }
+[data-content] .c-plan-pulse { min-height: 28px; }
+[data-content] .c-plan-export, [data-content] .c-panel-icon {
+  display: inline-grid; place-items: center; width: 36px; height: 36px;
+  border-radius: .6rem; color: rgb(var(--a-text-2));
+}
+[data-content] .c-plan-export { border: 1px solid rgb(var(--a-border)); background: rgb(var(--a-surface)); }
+[data-content] .c-plan-export:hover, [data-content] .c-panel-icon:hover { background: rgb(var(--a-surface-2)); color: rgb(var(--a-text)); }
+
+[data-content] .c-plan-numbers {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 9px;
+  border: 1px solid rgb(var(--a-border)); border-radius: .8rem; background: rgb(var(--a-surface));
+}
+[data-content] .c-plan-numbers > div {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); align-content: center;
+  align-items: center; gap: 1px 10px; padding: 9px 14px;
+}
+[data-content] .c-plan-numbers > div + div { border-inline-start: 1px solid rgb(var(--a-border)); }
+[data-content] .c-plan-numbers svg {
+  grid-row: span 2; width: 30px; height: 30px; padding: 6px; border-radius: .55rem;
+  color: rgb(var(--metric-ink)); background: rgb(var(--metric-ink) / .12);
+}
+[data-content] [data-metric="planned"] { --metric-ink: var(--c-st-draft); }
+[data-content] [data-metric="ready"] { --metric-ink: var(--c-st-ready); }
+[data-content] [data-metric="published"] { --metric-ink: var(--c-st-visual); }
+[data-content] [data-metric="open_slots"] { --metric-ink: var(--c-st-review); }
+[data-content] .c-plan-numbers dt { font-size: .75rem; line-height: 1rem; }
+[data-content] .c-plan-numbers dd { font-size: 1.25rem; line-height: 1.4rem; font-weight: 650; color: rgb(var(--a-text)); }
+[data-content] .c-plan-goals[aria-busy=true] { min-height: 32px; }
+[data-content] .c-plan-filters { display: grid; grid-template-columns: minmax(0,1fr); align-items: center; gap: 0 12px; }
+[data-content] .c-plan-platforms {
+  position: relative; display: flex; min-width: 0; height: 42px; align-items: center; gap: 5px;
+  overflow-x: auto; scrollbar-width: thin; scroll-padding-inline: 3px; padding: 3px;
+}
+[data-content] .c-plan-platforms [aria-pressed=false] .c-mark { filter: grayscale(1); }
+[data-content] .c-plan-filter-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 36px; }
+@container (min-width: 62rem) {
+  [data-content] .c-plan-filters { grid-template-columns: minmax(0,1fr) 29rem; }
+}
+@container (max-width: 36rem) {
+  [data-content] .c-plan-numbers { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  [data-content] .c-plan-numbers > div { padding: 7px 10px; }
+  [data-content] .c-plan-numbers > div:nth-child(3) { border-inline-start: 0; }
+  [data-content] .c-plan-numbers > div:nth-child(n+3) { border-top: 1px solid rgb(var(--a-border)); }
+  [data-content] .c-keydates-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
+@media (max-width: 359px) {
+  [data-content] header:has(> nav) { gap: .25rem; padding-inline: .5rem; }
+}
+[data-content] .c-panel-tabs {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px;
+  margin: 0 1rem; padding: 3px; border: 1px solid rgb(var(--a-border)); border-radius: .7rem;
+  background: rgb(var(--a-surface-2)); color: rgb(var(--a-text-2));
+}
+[data-content] .c-panel-tabs [aria-selected=true] { background: rgb(var(--a-surface)); color: rgb(var(--a-text)); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+[data-content] .c-panel-tabs button:hover { color: rgb(var(--a-text)); }
+[data-content] .c-post-options { padding-inline: .75rem; border: 1px solid rgb(var(--a-border)); border-radius: .75rem; background: rgb(var(--a-surface)); }
+[data-content] .c-post-options > section:first-child { border-top: 0; }
+[data-content] .c-panel-footer { padding-bottom: max(.625rem, env(safe-area-inset-bottom)); }
 @media (min-width:1024px) {
   /* The document may grow with a dense week; the rail is tied to the viewport. Only its navigation scrolls,
      leaving the footer's upward/beside menus and slim-rail tooltips outside an overflow clipping ancestor. */
@@ -197,15 +247,8 @@
   [data-content] .c-composer-grid { gap:1rem; }
   [data-content] .c-section-select { display:block; }
   [data-content] .c-section-links { display:none; }
-  [data-content] .c-plan-pulse { min-height:112px; }
-  [data-content] .c-plan-goals { height:124px; }
-  [data-content] .c-plan-filters { grid-template-columns:minmax(0,1fr); gap:6px; }
 }
 @media (max-width:639px) {
-  [data-content] .c-plan-numbers { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  /* The backlog count grows independently of the switch: keep its phone row present before counts arrive. */
-  [data-content] .c-plan-filter-controls { display:grid; grid-template-columns:auto minmax(0,1fr); }
-  [data-content] .c-plan-filter-controls > [role="switch"] { grid-column:1 / -1; justify-self:end; }
   [data-content] .c-composer { padding:1rem; }
   [data-content] .c-composer-grid { display:block; }
   [data-content] .c-write-tabs { display:flex; gap:.5rem; margin-bottom:1rem; }

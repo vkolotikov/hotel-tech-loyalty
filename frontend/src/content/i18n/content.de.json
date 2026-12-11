@@ -224,6 +224,7 @@
     "tab_activity": "Aktivität",
     "tab_activity_count": "Aktivität ({{count}})",
     "create_first": "Legen Sie zuerst den Beitrag an, um dies zu nutzen.",
+    "publishing": "Veröffentlichung",
     "hook_label": "Aufhänger des Beitrags",
     "hook_placeholder": "Schreiben Sie die erste Zeile, die man sieht",
     "post_text": "Beitragstext",

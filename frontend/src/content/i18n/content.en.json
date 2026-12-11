@@ -224,6 +224,7 @@
     "tab_activity": "Activity",
     "tab_activity_count": "Activity ({{count}})",
     "create_first": "Create the post first to use this.",
+    "publishing": "Publishing",
     "hook_label": "Post hook",
     "hook_placeholder": "Write the first line people see",
     "post_text": "Post text",

@@ -1,10 +1,11 @@
 import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react'
+import { CalendarDays, Columns3, List, ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react'
 import { viewAfter, VIEW_ORDER, type PlanView } from './planMath'
 
 /** The views' English names, the fallback under the bundles' words. */
 const VIEW_TEXT: Record<PlanView, string> = { week: 'Week', month: 'Month', list: 'List' }
+const VIEW_ICONS = { month: CalendarDays, week: Columns3, list: List }
 const ICON = 'rounded-lg border border-a-border bg-a-surface p-1.5 text-a-text-2 hover:bg-a-surface-2 hover:text-a-text'
 
 /**
@@ -48,7 +49,7 @@ export function Toolbar({ view, viewLocked, label, refreshing, canGenerate, onPr
         </button>
         {refreshing && <Loader2 size={14} aria-hidden className="animate-spin text-a-text-2" />}
         {(canGenerate || !viewLocked) && (
-          <div data-views="" className="ml-auto inline-flex items-center gap-1 rounded-xl border border-a-border bg-a-surface p-1">
+          <div data-views="" className="ml-auto inline-flex items-center gap-2">
             {canGenerate && (
               <button type="button" onClick={onGenerate} disabled={aiPaused}
                 title={aiPaused ? t('content.generate.error.ai_budget_used_up', "This month's AI budget is used up.") : undefined}
@@ -57,14 +58,17 @@ export function Toolbar({ view, viewLocked, label, refreshing, canGenerate, onPr
               </button>
             )}
             {!viewLocked && (
-              <div role="radiogroup" aria-label={t('content.plan.views', 'View')} className="flex items-center gap-1">
-                {VIEW_ORDER.map(v => (
-                  <button key={v} type="button" role="radio" aria-checked={view === v} tabIndex={view === v ? 0 : -1} data-view={v}
-                    onClick={() => onView(v)} onKeyDown={onViewKey}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${view === v ? 'bg-a-accent text-a-accent-ink' : 'text-a-text-2 hover:text-a-text'}`}>
-                    {t(`content.plan.view.${v}`, VIEW_TEXT[v])}
-                  </button>
-                ))}
+              <div role="radiogroup" aria-label={t('content.plan.views', 'View')} className="flex items-center gap-0.5 rounded-lg border border-a-border bg-a-surface p-0.5">
+                {VIEW_ORDER.map(v => {
+                  const Icon = VIEW_ICONS[v]
+                  return (
+                    <button key={v} type="button" role="radio" aria-checked={view === v} tabIndex={view === v ? 0 : -1} data-view={v}
+                      onClick={() => onView(v)} onKeyDown={onViewKey}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold ${view === v ? 'bg-a-accent text-a-accent-ink' : 'text-a-text-2 hover:text-a-text'}`}>
+                      <Icon size={14} aria-hidden /><span>{t(`content.plan.view.${v}`, VIEW_TEXT[v])}</span>
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>

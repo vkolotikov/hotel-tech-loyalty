@@ -9,9 +9,10 @@ import { loadFold, saveFold } from './panelPrefs'
  * itself for something to see to (`alert`: a field a refused save named, a warning) and when a tool fills it (`reveal`,
  * a count the toolbar's hashtag group bumps).
  */
-export function FoldSection({ id, title, icon: Icon, alert = false, reveal = 0, children }: {
+export function FoldSection({ id, title, summary, icon: Icon, alert = false, reveal = 0, children }: {
   id: string
   title: string
+  summary?: string
   icon: LucideIcon
   alert?: boolean
   reveal?: number
@@ -36,6 +37,7 @@ export function FoldSection({ id, title, icon: Icon, alert = false, reveal = 0, 
           className="flex w-full items-center gap-2.5 py-3 text-left text-sm font-medium text-a-text hover:text-a-accent-text">
           <Icon size={15} aria-hidden className="shrink-0 text-a-text-2" />
           <span className="flex-1">{title}</span>
+          {summary && <span className="text-xs font-normal tabular-nums text-a-text-2">{summary}</span>}
           <ChevronRight size={15} aria-hidden className={`shrink-0 text-a-text-2 transition-transform ${open ? 'rotate-90' : ''}`} />
         </button>
       </h3>

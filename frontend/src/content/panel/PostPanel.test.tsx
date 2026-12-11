@@ -75,8 +75,8 @@ describe('PostPanel on another tab than Content', () => {
     const fresh = render({ kind: 'new', draft: { date: '2026-10-09', platform: 'linkedin' }, seq: 1 }, null)
     const saved = render({ kind: 'post', id: 5, seq: 1 })
     remembered.tab = 'content'
-    expect(fresh).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Content</)
-    expect(saved).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>AI tools</)
+    expect(fresh).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Content</)
+    expect(saved).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>(?:(?!<\/button>)[\s\S])*>AI tools</)
   })
 })
 
@@ -96,7 +96,7 @@ describe('PostPanel', () => {
   // Release 7a (spec 2026-10-21 §7.3): the panel's three tabs; the comments' number on Activity.
   it('shows Content, AI tools and Activity as tabs, Content chosen, with the number of comments on Activity', () => {
     const html = render({ kind: 'post', id: 5, seq: 1 }, { ...post, comments_count: 3 })
-    expect(html).toMatch(/role="tablist"[\s\S]*?role="tab"[^>]*aria-selected="true"[^>]*>Content<[\s\S]*?>AI tools<[\s\S]*?>Activity \(3\)</)
+    expect(html).toMatch(/role="tablist"[\s\S]*?role="tab"[^>]*aria-selected="true"[^>]*>(?:(?!<\/button>)[\s\S])*>Content<[\s\S]*?>AI tools<[\s\S]*?>Activity \(3\)</)
     expect(html).toMatch(/role="tabpanel"[^>]*hidden=""[\s\S]*Write the text/)
   })
 

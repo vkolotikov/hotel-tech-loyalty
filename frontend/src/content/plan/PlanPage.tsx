@@ -1,7 +1,7 @@
+import { ChevronRight, Target } from 'lucide-react'
 import { ExportControls } from '../exports/ExportControls'
 import { NO_FILTERS } from '../posts/postsFilters'
 import { Button } from '../../workspace/ui/Button'
-import { Link } from 'react-router-dom'
 import { useContentWork } from '../work/useContentWork'
 import { WorkStatus } from '../work/WorkStatus'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
@@ -47,7 +47,7 @@ import { WeekGrid } from './WeekGrid'
 import { NumbersLine } from './NumbersLine'
 import { PlanLegend } from './PlanLegend'
 import { PageHeader } from '../ui/PageHeader'
-import { PulseCard } from '../../workspace/pulse/PulseCard'
+import { PlanDateline } from './PlanDateline'
 
 /** The line under the toolbar after a move (with its Undo) or a refusal. */
 interface Note { tone: 'info' | 'danger'; text: string; undo: (() => void) | null }
@@ -286,15 +286,15 @@ export function PlanPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
-      {/* The owner's header (spec 2026-10-21 §6.1): the title, its line, the period's numbers, and New post. */}
-      <div className="px-4 pb-3 pt-4 lg:px-6">
-        <PageHeader title={t('content.nav.plan', 'Plan')} line={t('content.plan.line', 'A clear view of what comes next.')} newPost />
-        {/* Counts get the full row: a longer translated figure must not push New post onto a second header row. */}
-        <NumbersLine figures={data && view === 'month' ? monthFigures(data.posts, data.slots, date) : data?.figures} pending={!data || query.isPlaceholderData} />
-        <div className="mt-3 c-plan-pulse"><PulseCard variant="strip" clockLabel={t('content.launch.planning_clock', 'Planning time: {{zone}}', { zone: boot.venue.timezone })} pulse={pulse.data ?? { timezone: boot.venue.timezone, now: '', today: boot.venue.today, place: null, weather: null }} name={boot.staff.name ? boot.staff.name.trim().split(/\s+/)[0] : null} /><div className="min-h-6 text-xs text-a-text-2">{!boot.venue.timezone_named && <>{t('content.launch.zone_unset', 'The planning clock uses UTC. Choose a time zone for your account.')} {boot.staff.can_manage && <Link to="/content/settings" className="c-launch-link">{t('content.launch.settings', 'Content settings')}</Link>}</>}</div></div>
+      <div className="px-4 pb-2 pt-4 lg:px-6">
+        <PageHeader title={t('content.nav.plan', 'Plan')} newPost>
+          <ExportControls key={brand} plan filters={{ ...NO_FILTERS, from: range.from, to: range.to, platforms: prefs.filter.platforms, status: prefs.filter.status === 'all' ? '' : prefs.filter.status, exclude_archived: true }} />
+        </PageHeader>
+        <PlanDateline zone={boot.venue.timezone} chooseZone={!boot.venue.timezone_named && boot.staff.can_manage} weather={pulse.data?.weather} />
+        <div className="c-plan-summary">
+          <NumbersLine figures={data && view === 'month' ? monthFigures(data.posts, data.slots, date) : data?.figures} pending={!data || query.isPlaceholderData} />
+        </div>
       </div>
-      {/* The owner's filter row, above the calendar bar (spec 2026-10-21 §6.2); the tray is the Unscheduled chip's list. */}
-      <div className="px-4 pb-3 lg:px-6"><ExportControls key={brand} plan filters={{ ...NO_FILTERS, from: range.from, to: range.to, platforms: prefs.filter.platforms, status: prefs.filter.status === 'all' ? '' : prefs.filter.status, exclude_archived: true }} /></div>
       <FilterRow platforms={chips} filter={prefs.filter} statuses={boot.statuses} onFilter={(filter) => setPrefs({ ...prefs, filter })}
         keyDates={prefs.keyDates} onKeyDates={(on) => setPrefs({ ...prefs, keyDates: on })}
         unscheduled={<UnscheduledChip posts={data?.unscheduled ?? []} total={data?.unscheduled_total} active={dropTarget?.kind === 'tray'} dragging={drag.state !== null} selectedId={selectedId}
@@ -306,7 +306,17 @@ export function PlanPage() {
         onView={(v) => setPrefs({ ...prefs, view: v })}
         onGenerate={() => setGenerating(true)} aiPaused={aiPaused} />
 
-      {view !== 'month' && <div className="c-plan-goals px-4 pb-3 lg:px-6">{showGoals(goals.data, range, today) && <GoalsLine goals={goals.data!} />}</div>}
+      {view !== 'month' && today >= range.from && today <= range.to && (
+        <div className="c-plan-goals px-4 lg:px-6" aria-busy={goals.isLoading || undefined}>
+          {showGoals(goals.data, range, today) && <details className="group pb-2">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-xs font-medium text-a-text-2 hover:text-a-text">
+              <Target size={14} aria-hidden />{t('content.plan.goals.title', 'Posting goals')}
+              <ChevronRight size={13} aria-hidden className="group-open:rotate-90" />
+            </summary>
+            <div className="pt-2"><GoalsLine goals={goals.data} /></div>
+          </details>}
+        </div>
+      )}
       <div className="px-4 lg:px-6"><WorkStatus state={fillWork} />{fillWork.work?.status === 'succeeded' && fillWork.work.result?.post_id && <Button variant="secondary" size="sm" onClick={() => panel.open(fillWork.work!.result!.post_id!)}>{t('content.shell.page_write', 'Write')}</Button>}</div>
 
       {query.isError && (

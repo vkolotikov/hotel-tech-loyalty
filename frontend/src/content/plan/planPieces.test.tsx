@@ -280,7 +280,7 @@ describe('Toolbar', () => {
   it('names the range, offers the views, and Generate only to managers — the chips are the filter row\'s', () => {
     const out = html(<Toolbar {...base} viewLocked={false} canGenerate />)
     expect(out).toContain('5 Oct – 11 Oct 2026')
-    expect(out).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*>Week</)
+    expect(out).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*>(?:(?!<\/button>).)*>Week</s)
     expect(out).not.toContain('linkedin')
     expect(out).toContain('Generate')
     expect(html(<Toolbar {...base} viewLocked={false} canGenerate={false} />)).not.toContain('Generate')
@@ -292,8 +292,8 @@ describe('Toolbar', () => {
     expect(out).toMatch(/<h2[^>]*font-a-display[^>]*>October 2026<\/h2>/)
     expect(out).toMatch(/aria-label="Previous"[\s\S]*aria-label="Next"[\s\S]*>Today</)
     expect(out).toMatch(/data-views=""[\s\S]*c-ai[\s\S]*Generate[\s\S]*role="radiogroup"[\s\S]*>Month<[\s\S]*>Week<[\s\S]*>List</)
-    expect(out).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*tabindex="0"[^>]*>Month</)
-    expect(out).toMatch(/role="radio"[^>]*aria-checked="false"[^>]*tabindex="-1"[^>]*>Week</)
+    expect(out).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*tabindex="0"[^>]*>(?:(?!<\/button>).)*>Month</s)
+    expect(out).toMatch(/role="radio"[^>]*aria-checked="false"[^>]*tabindex="-1"[^>]*>(?:(?!<\/button>).)*>Week</s)
   })
 
   it('has no view choice where the list is the only view', () => {
