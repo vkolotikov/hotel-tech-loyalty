@@ -97,9 +97,13 @@ describe('the business and email set-up, on the AI assistant\'s page and Integra
     expect(html).not.toContain('data-mail-state')
   })
 
-  it('keeps the email writer\'s settings and lessons as two parts of Email replies, each with how far it is', () => {
+  it('keeps settings and lessons beside the manager’s mailbox review', () => {
     const html = render('/crm/assistant?tab=email')
-    expect(html.match(/data-part="/g)).toHaveLength(2)
+    expect(html.match(/data-part="/g)).toHaveLength(3)
+    expect(tab(html, 'learning')).toContain('crm.learning.title')
+    const staff = render('/crm/assistant?tab=email&part=learning', { canEdit: false })
+    expect(staff).not.toContain('data-part="learning"')
+    expect(tab(staff, 'settings')).toContain('aria-selected="true"')
     expect(tab(html, 'settings')).toContain('aria-selected="true"')
     expect(tab(html, 'settings')).toContain('crm.sales.email_settings.default_badge')
     expect(tab(html, 'lessons')).toMatch(/>2<\/span>/)

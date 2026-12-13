@@ -20,7 +20,7 @@ export const KNOWLEDGE_PARTS = ['answers', 'categories', 'documents'] as const
 export type KnowledgePart = (typeof KNOWLEDGE_PARTS)[number]
 
 /** Email replies' parts: how the writer writes (the email assistant's settings), and what it was taught. */
-export const EMAIL_PARTS = ['settings', 'lessons'] as const
+export const EMAIL_PARTS = ['settings', 'learning', 'lessons'] as const
 export type EmailPart = (typeof EMAIL_PARTS)[number]
 
 /** The sections that are the website chat's assistant, and so need the plan's chatbot. */

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { KNOWN_ERRORS } from '../lib/errors'
+import { MESSAGE_STYLES, STYLE_KEYS } from '../sales/emailSettingsLogic'
+import { PAIRS } from '../sales/emailLearning'
 import { crmBundles, LANGS } from './index'
 
 /**
@@ -47,6 +49,10 @@ const built = [
   ...['needed','waiting_week','checkin'].map(kind => `crm.focus.${kind}`),
   'crm.team.week', 'crm.team.month', 'crm.nav.team',
   'crm.errors.unknown',
+  ...STYLE_KEYS.map(key => `crm.learning.${key}`),
+  ...Object.values(MESSAGE_STYLES).flat().flatMap(style => [`crm.learning.style.${style}`, `crm.learning.hint.${style}`]),
+  ...PAIRS.flat().map(key => `crm.learning.group.${key}`),
+  ...['all', 'reply', 'proposal', 'follow_up', 'knowledge'].map(key => `crm.learning.scope.${key}`),
   // Round 6, the business profile editor: a field's state, what the AI does with each field (its (i)), the words a
   // ternary chooses between, and the one-line meaning of each option card of the email assistant's settings.
   ...['edited', 'filled', 'planner', 'brand', 'empty'].map(state => `crm.sales.profile.state.${state}`),

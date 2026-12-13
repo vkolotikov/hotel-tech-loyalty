@@ -8,7 +8,8 @@ import { failureOf } from '../lib/api'
 export type Lesson = {
   id: number
   text: string
-  source: 'comment' | 'manual'
+  source: 'comment' | 'manual' | 'mailbox'
+  applies_to?: 'all' | 'proposal' | 'reply' | 'follow_up'
   is_active: boolean
   inquiry_id: number | null
   created_at: string | null

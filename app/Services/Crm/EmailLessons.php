@@ -27,9 +27,10 @@ final class EmailLessons
     public const LENGTH = 240;
 
     /** What the writer is handed: the active ones, oldest first, so a later lesson is read after an earlier one. */
-    public static function forWriter(Brand $brand): array
+    public static function forWriter(Brand $brand, string $mode = 'all'): array
     {
-        return self::rows($brand)->where('is_active', true)->orderBy('id')->limit(self::LIMIT)->pluck('text')->all();
+        return self::rows($brand)->where('is_active', true)->whereIn('applies_to', ['all', $mode])
+            ->orderBy('id')->limit(self::LIMIT)->pluck('text')->all();
     }
 
     /** The settings page's list, newest first. */
@@ -43,39 +44,37 @@ final class EmailLessons
      * Keep what a comment taught. Nothing is kept, and null answered, when the text is refused, already known
      * or the list is full: a draft is never held up by what could not be learned from it.
      */
-    public function learn(Brand $brand, User $user, ?Inquiry $lead, string $text): ?array
+    public function learn(Brand $brand, User $user, ?Inquiry $lead, string $text, ?string $mailboxScope = null): ?array
     {
-        $text = self::tidy($text);
-        if (self::refusal($text) !== null) {
-            return null;
-        }
-
-        return DB::transaction(function () use ($brand, $user, $lead, $text): ?array {
-            // One brand's lessons are added one at a time: two drafts finishing together must not both pass the limit.
-            Brand::query()->lockForUpdate()->find($brand->id);
-            $known = self::rows($brand)->pluck('text')->all();
-            if (count($known) >= self::LIMIT || array_any($known, fn ($other) => self::same($other, $text))) {
-                return null;
+        try {
+            return $this->keep($brand, $user, $text, $mailboxScope === null ? 'comment' : 'mailbox', $mailboxScope ?? 'all', $lead);
+        } catch (AiHelperRefused $error) {
+            if ($mailboxScope !== null) {
+                throw $error; // An explicit approval can explain why a rule was refused.
             }
 
-            return self::row(CrmEmailLesson::create(['organization_id' => $brand->organization_id, 'brand_id' => $brand->id, 'text' => $text,
-                'source' => 'comment', 'inquiry_id' => $lead?->id, 'created_by' => $user->id, 'is_active' => true]));
-        });
+            return null;
+        }
     }
 
     /** A lesson a manager writes by hand. */
     public function add(Brand $brand, User $user, string $text): array
     {
+        return $this->keep($brand, $user, $text, 'manual', 'all', null);
+    }
+
+    private function keep(Brand $brand, User $user, string $text, string $source, string $scope, ?Inquiry $lead): array
+    {
         $text = self::tidy($text);
         self::refuse(self::refusal($text));
 
-        return DB::transaction(function () use ($brand, $user, $text): array {
+        return DB::transaction(function () use ($brand, $user, $text, $source, $scope, $lead): array {
             Brand::query()->lockForUpdate()->find($brand->id);
             $known = self::rows($brand)->pluck('text')->all();
             self::refuse(count($known) >= self::LIMIT ? 'full' : (array_any($known, fn ($other) => self::same($other, $text)) ? 'known' : null));
 
             return self::row(CrmEmailLesson::create(['organization_id' => $brand->organization_id, 'brand_id' => $brand->id, 'text' => $text,
-                'source' => 'manual', 'created_by' => $user->id, 'is_active' => true]));
+                'source' => $source, 'applies_to' => $scope, 'inquiry_id' => $lead?->id, 'created_by' => $user->id, 'is_active' => true]));
         });
     }
 
@@ -148,7 +147,7 @@ final class EmailLessons
     }
 
     /** The same instruction said again: the same words in any order, or nearly all of them. */
-    private static function same(string $a, string $b): bool
+    public static function same(string $a, string $b): bool
     {
         $words = fn (string $text) => array_values(array_unique(array_filter(
             preg_split('/[^\pL\pN]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [], fn ($word) => mb_strlen($word) > 2)));
@@ -167,6 +166,6 @@ final class EmailLessons
     private static function row(CrmEmailLesson $row): array
     {
         return ['id' => (int) $row->id, 'text' => $row->text, 'source' => $row->source, 'is_active' => (bool) $row->is_active,
-            'inquiry_id' => $row->inquiry_id, 'created_at' => $row->created_at?->toISOString()];
+            'applies_to' => $row->applies_to, 'inquiry_id' => $row->inquiry_id, 'created_at' => $row->created_at?->toISOString()];
     }
 }

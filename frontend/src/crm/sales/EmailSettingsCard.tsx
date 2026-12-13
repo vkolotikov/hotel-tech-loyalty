@@ -18,7 +18,7 @@ import { useToast } from '../ui/Toast'
 import { TONE_CHIP } from '../ui/tones'
 import {
   CUSTOMER_LANGUAGE, EFFORTS, FORMALITIES, GREETINGS, LENGTHS, PRICE_POLICIES, SPEEDS, addPhrase, changedFromDefault, changes, isDirty, languageName,
-  modelOptions, offered, phraseRefusal, problems, range, removePhrase, settingsErrorKey,
+  MESSAGE_STYLES, STYLE_KEYS, modelOptions, offered, phraseRefusal, problems, range, removePhrase, settingsErrorKey,
   type EmailSettings, type EmailSettingsAnswer,
 } from './emailSettingsLogic'
 import { useEmailSettings } from './profileQueries'
@@ -197,6 +197,18 @@ function SettingsForm({ answer, canEdit, scope, queryKey }: { answer: EmailSetti
         )}
       </div>
       {!canEdit && <ReadOnlyNote>{t('crm.sales.email_settings.read_only')}</ReadOnlyNote>}
+
+      {options.styles && <fieldset disabled={locked} className="min-w-0">
+        <Card title={t('crm.learning.styles')} icon={TextQuote} tone="ai" description={t('crm.learning.styles_tip')}>
+          <div className="grid gap-4 @[64rem]:grid-cols-3">
+            {STYLE_KEYS.map(key => <ChoiceCards key={key} label={t(`crm.learning.${key}`)} disabled={locked}
+              value={form[key] ?? 'auto'} onChange={value => set({ [key]: value })}
+              choices={offered<string>(MESSAGE_STYLES[key], options.styles?.[key]).map(value => ({
+                value, name: t(`crm.learning.style.${value}`), hint: t(`crm.learning.hint.${value}`), isDefault: value === defaults[key],
+              }))} />)}
+          </div>
+        </Card>
+      </fieldset>}
 
       {/* Two stacks beside each other where there is room (a short card leaves no hole beside a tall one): the model
           and the rules, then the style and the brand's own lines. */}

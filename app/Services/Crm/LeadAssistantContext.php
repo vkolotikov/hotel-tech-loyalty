@@ -184,7 +184,7 @@ final class LeadAssistantContext
                     'listed_currencies' => $this->knowledge->priceCurrencies($brand, PortalBootstrap::currency($org) ?: null, $market)]] : []),
                 'chatbot_guidance' => $behavior->exists ? $behavior->only(['identity', 'goal', 'tone', 'core_rules', 'custom_instructions', 'sales_style']) : [],
                 // What a manager's comments on earlier drafts taught the writer, for every customer of this brand.
-                ...($draft ? ['email_lessons' => $lessons = EmailLessons::forWriter($brand)] : []),
+                ...($draft ? ['email_lessons' => $lessons = EmailLessons::forWriter($brand, $mode)] : []),
                 // The brand's own switches for its emails (EmailSettings): every key, the default where nothing was set.
                 ...($draft ? ['email_settings' => EmailSettings::forWriter($brand, $org)] : []),
                 'content_planner_fields' => array_values(array_diff(array_keys((array) $profile['inherited']), array_keys((array) $profile['manual']))),

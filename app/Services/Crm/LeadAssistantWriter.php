@@ -569,7 +569,7 @@ PROMPT;
         // The brand's email settings (EmailSettings): with none set the instructions and the effort are what they were.
         $settings = (array) ($context['email_settings'] ?? []);
         if ($email) {
-            $instructions .= "\n".EmailDraftPrompt::instructions($settings);
+            $instructions .= "\n".EmailDraftPrompt::instructions($settings, $mode);
         }
         if (isset($context['editable_draft'])) {
             $instructions .= "\nRevise the editable draft using the staff comment. Preserve the user's useful edits and previously authorised terms that still apply.";

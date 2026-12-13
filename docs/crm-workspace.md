@@ -668,11 +668,15 @@ on a draft can be kept as a rule for every later email of the brand.
   (`EmailPriceCheck`, `EmailTermsGuard`) reads a lesson. `coverage.lessons` is how many a draft was written with.
 - **In sight, and taken back.** The draft that taught a rule shows it ("Remembered for future emails: …") with **Undo**
   for a manager; `LeadAssistant::data()` stops reporting it once it is removed or switched off. The whole list is in
-  **Settings → Business & email → What the writer learned** (`?tab=business&part=lessons`, `sales/EmailLessonsCard.tsx`,
+  **AI assistant → Email replies → What the writer learned** (`?tab=email&part=lessons`, `sales/EmailLessonsCard.tsx`,
   `admin/crm/email-lessons`: everyone reads, a manager adds a rule by hand, rewords, switches off, removes).
 - **Not learned from.** A staff member's comment, a comment without the tick, the email a manager edits by hand and
   approves (that stays an example for the same customer), and the full admin's proposal screen.
-- Cases: `tests/Feature/CrmWorkspace/EmailLessonsTest.php`; the screens' rules are `sales/lessonLogic.ts`.
+- **Learn from sent mail** (`?tab=email&part=learning`) lets managers review recurring patterns, response counts
+  and questions for the knowledge base. Approved mailbox rules are limited to the indicated message type.
+  See [Email settings and learning from sent mail](crm-email-settings.md) for the sampling limits, storage and controls.
+- Cases include `tests/Feature/CrmWorkspace/EmailLessonsTest.php` and `EmailLearningTest.php`. The screens use
+  `sales/lessonLogic.ts` and `sales/emailLearning.ts`.
 
 ### The second round of the audit (2026-12-02)
 
@@ -1463,7 +1467,7 @@ second "Settings" (the look and the language).
 
 | Page | Sections (`?tab=`, first is the default) | Rights (the server's, mirrored) |
 |---|---|---|
-| **AI assistant** `/crm/assistant` — what the AI knows and writes | `business` Business profile · `knowledge` Knowledge · `chat` Chat replies (was Behaviour; its parts unchanged) · `email` Email replies (`part=settings` / `lessons`) · `teach` Answers to fix · `try` Try it · `usage` Usage | chat sections `manage_bot` and the plan's chatbot (they say "Not in your plan" without it); profile, email and usage `manage_integrations` (usage hidden without it) |
+| **AI assistant** `/crm/assistant` — what the AI knows and writes | `business` Business profile · `knowledge` Knowledge · `chat` Chat replies · `email` Email replies (`part=settings` / `learning` / `lessons`) · `teach` Answers to fix · `try` Try it · `usage` Usage | Chat sections use `manage_bot` and the plan's chatbot. Profile, email and usage use `manage_integrations`. |
 | **Website chat** `/crm/widget` (was "Chat widget") — what a visitor meets | `look` · `conversation` (was Behaviour) · `popups` (from the AI's page) · `install` | `manage_widget`; pop-ups `manage_bot` and the chatbot |
 | **Integrations** `/crm/integrations` — what connects to the outside | `mailbox` (from Settings) · `email` Email sender · `channels` · `forms` Lead forms (from Settings) · `leads` Lead API | staff see mailbox and sender read only, and work the lead forms; channels and tokens are a manager's |
 | **Settings** `/crm/settings` — how the CRM itself works | `pipelines` · `fields` · `canned` · `templates` · `account` | as before |

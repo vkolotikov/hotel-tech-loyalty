@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { GraduationCap, MessageSquareQuote, PenLine, Pencil, Plus, Trash2 } from 'lucide-react'
+import { GraduationCap, MailSearch, MessageSquareQuote, PenLine, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '../../workspace/ui/Button'
 import { Notice } from '../../workspace/ui/Notice'
 import { send } from '../lib/api'
@@ -47,7 +47,7 @@ export function EmailLessonsCard({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <Card title={t('crm.sales.lessons.title')} description={t('crm.sales.lessons.description')} icon={GraduationCap} tone="pending"
+    <Card title={t('crm.sales.lessons.title')} description={t('crm.learning.rules_tip')} icon={GraduationCap} tone="pending"
       hint={list ? t('crm.sales.lessons.count', { used: inUse(list), limit: list.limit }) : undefined}>
       <QueryState loading={query.isLoading} error={list ? null : query.error} rows={2} onRetry={() => void query.refetch()}>
         {list && <div className="@container space-y-4">
@@ -97,14 +97,16 @@ export function EmailLessonsCard({ canEdit }: { canEdit: boolean }) {
 /** A rule and where it came from: a manager's comment on a draft (the AI's violet) or added by hand. */
 function LessonLine({ lesson }: { lesson: Lesson }) {
   const { t } = useTranslation()
-  const learned = lesson.source === 'comment'
-  const Icon = learned ? MessageSquareQuote : PenLine
+  const learned = lesson.source !== 'manual'
+  const Icon = lesson.source === 'mailbox' ? MailSearch : learned ? MessageSquareQuote : PenLine
   return (
     <div className={`flex min-w-[14rem] flex-1 items-start gap-2.5 ${lesson.is_active ? '' : 'opacity-60'}`}>
       <span aria-hidden className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg ${TONE_CHIP[learned ? 'ai' : 'neutral']}`}><Icon size={14} /></span>
       <div className="min-w-0 space-y-0.5">
         <p className="text-sm leading-relaxed text-a-text">{lesson.text}</p>
-        <p className="text-xs text-a-text-2">{learned ? t('crm.sales.lessons.from_comment') : t('crm.sales.lessons.by_hand')}</p>
+        <p className="text-xs text-a-text-2">{lesson.source === 'mailbox'
+          ? t('crm.learning.source', { scope: t(`crm.learning.scope.${lesson.applies_to ?? 'all'}`) })
+          : learned ? t('crm.sales.lessons.from_comment') : t('crm.sales.lessons.by_hand')}</p>
       </div>
     </div>
   )

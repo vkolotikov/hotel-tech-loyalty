@@ -25,11 +25,14 @@ import type { DraftFaq, KnowledgeCategory, KnowledgeControls, KnowledgeItem } fr
  * An answer, new or edited: its question, answer, category, keywords (the AI can suggest some), priority and use, and
  * its four controls (AnswerControls: markets, channel, pin, dates) with what the server offers for them.
  */
-export function ItemPanel({ item, categories, controls, onClose }: { item: KnowledgeItem | null; categories: KnowledgeCategory[]; controls: KnowledgeControls | null; onClose: () => void }) {
+export function ItemPanel({ item, categories, controls, onClose, emailQuestion }: {
+  item: KnowledgeItem | null; categories: KnowledgeCategory[]; controls: KnowledgeControls | null; onClose: () => void
+  emailQuestion?: { text: string; brandId: number; onSaved: () => void }
+}) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const say = useToast()
-  const [form, setForm] = useState<ItemForm>(() => itemForm(item))
+  const [form, setForm] = useState<ItemForm>(() => itemForm(item, emailQuestion?.text))
   const [tried, setTried] = useState(false)
   const problems = itemProblems(form)
   const set = <K extends keyof ItemForm>(key: K, value: ItemForm[K]) => setForm(f => ({ ...f, [key]: value }))
@@ -37,12 +40,12 @@ export function ItemPanel({ item, categories, controls, onClose }: { item: Knowl
   const save = useMutation({
     mutationFn: () => item
       ? send<KnowledgeItem>('put', `knowledge/items/${item.id}`, { ...itemPayload(form), ...controlsPayload(form) })
-      : send<KnowledgeItem>('post', 'knowledge/items', { ...itemPayload(form), ...controlsPayload(form) }),
-    onSuccess: () => { knowledgeChanged(qc); say(t('crm.common.saved', 'Saved')); onClose() },
+      : send<KnowledgeItem>('post', 'knowledge/items', { ...itemPayload(form), ...controlsPayload(form) }, emailQuestion?.brandId),
+    onSuccess: () => { knowledgeChanged(qc); say(t('crm.common.saved', 'Saved')); emailQuestion?.onSaved(); onClose() },
     onError: error => say(errorText(t, error), 'danger'),
   })
   const suggest = useMutation({
-    mutationFn: () => send<{ keywords?: string[] }>('post', 'chatbot-config/suggest-keywords', { question: form.question.trim(), answer: form.answer.trim() }),
+    mutationFn: () => send<{ keywords?: string[] }>('post', 'chatbot-config/suggest-keywords', { question: form.question.trim(), answer: form.answer.trim() }, emailQuestion?.brandId),
     onSuccess: data => {
       const fresh = Array.isArray(data.keywords) ? data.keywords : []
       if (fresh.length === 0) say(t('crm.assistant.knowledge.no_keywords', 'The AI had no keywords to suggest.'))

@@ -176,7 +176,7 @@ class CrmMail
      *
      * @param array<string, true>|null $heldBack
      */
-    public function assistantHistory(Guest $guest, ?CrmMailConnection $connection, ?array $heldBack = null): array
+    public function assistantHistory(Guest $guest, ?CrmMailConnection $connection, ?array $heldBack = null, ?int $learningSince = null): array
     {
         $deadline = microtime(true) + 25;
         try {
@@ -220,10 +220,14 @@ class CrmMail
         if ($heldBack) {
             $rows = $rows->reject(fn ($row) => isset($heldBack[self::threadSubject($row)]))->values();
         }
+        $forLearning = $learningSince !== null;
+        if ($forLearning) {
+            $rows = $rows->filter(fn ($row) => strtotime((string) ($row['sent_at'] ?? '')) >= $learningSince)->values();
+        }
         $page = LeadReplyBadges::emailPage($guest, null, ['connected' => true, 'messages' => $rows->all()], (int) $connection?->brand_id);
         $rows = collect($page['messages'])->filter(fn ($row) => isset($row['delivery_state'])
             ? in_array($row['delivery_state'], ['received', 'sent'], true)
-            : ($this->senderMatches($row, $email) || ($row['reply_status'] ?? null) === 'awaiting_customer'))->values();
+            : (! $forLearning && ($this->senderMatches($row, $email) || ($row['reply_status'] ?? null) === 'awaiting_customer')))->values();
         $teamSenders = $rows->where('reply_status', 'awaiting_customer')
             ->flatMap(fn ($row) => $this->addresses($row['participants']['from'] ?? []))->unique()->values()->all();
         // Whether our side is seen writing to this customer from outside their own mail domain.
@@ -243,6 +247,10 @@ class CrmMail
         $ours = $sameThread->where('direction', '!==', 'from_customer');
         $selected = collect($reply ? [$reply] : [])->concat($ours->take(self::THREAD_OURS))->concat($rows->take(4))->concat($sameThread->take(3))
             ->concat($sameThread->take(-1))->concat($inbound->take(4))->concat($rows)->unique('id')->take(self::BODY_LIMIT);
+        if ($forLearning) {
+            // Comparing replies requires a continuous window. Never skip an intervening send to read an older quotation.
+            $selected = $rows->sortByDesc(fn ($row) => strtotime((string) ($row['sent_at'] ?? '')))->take(self::BODY_LIMIT);
+        }
         $messages = [];
         $receipts = [];
         $missing = false;
@@ -270,6 +278,7 @@ class CrmMail
                 $automatic = isset($receipts[$row['id']]) || self::automatic($row);
                 $messages[$row['id']] = [
                     'direction' => $automatic ? 'other' : $row['direction'],
+                    ...($forLearning ? ['delivery_state' => $row['delivery_state']] : []),
                     'from_verified_team_sender' => count($from) === 1 && in_array($from[0], $teamSenders, true) && $this->addressedTo($row, $email),
                     ...($automatic ? ['automatic' => true] : []),
                     'subject' => mb_substr((string) ($row['subject'] ?? ''), 0, 300),

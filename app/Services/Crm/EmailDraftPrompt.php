@@ -23,11 +23,11 @@ final class EmailDraftPrompt
      * @param  array<string, mixed>  $settings  the brand's email settings (EmailSettings). With none, or all at their
      *                                          defaults, the instructions are word for word what they were without settings.
      */
-    public static function instructions(array $settings = []): string
+    public static function instructions(array $settings = [], string $mode = ''): string
     {
         return strtr(self::TEXT, [
             '{{open_points}}' => self::OPEN_POINTS[$settings['open_points_named'] ?? 3] ?? self::OPEN_POINTS[3],
-            '{{email_settings}}' => EmailSettings::words($settings) ? self::SWITCHES : '',
+            '{{email_settings}}' => EmailSettings::words($settings, $mode) ? self::SWITCHES : '',
         ]);
     }
 

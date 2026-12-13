@@ -85,6 +85,9 @@ class EmailSettingsTest extends TestCase
                     'efforts' => ['low', 'medium', 'high', 'xhigh'], 'speeds' => ['fast', 'standard'],
                     'lengths' => ['as_instructed' => null, 'brief' => [60, 120], 'standard' => [120, 220], 'detailed' => [220, 350]],
                     'formalities' => ['as_customer', 'formal', 'neutral', 'friendly'], 'greetings' => ['as_customer', 'first_name', 'title_surname'],
+                    'styles' => ['reply_style' => ['auto', 'direct', 'consultative', 'personal'],
+                        'proposal_style' => ['auto', 'recommend', 'compare', 'summary'],
+                        'follow_up_style' => ['auto', 'gentle', 'helpful', 'decision']],
                     'languages' => ['customer', 'en', 'de', 'fr', 'es', 'ru', 'lv', 'et', 'lt', 'it', 'pl'],
                     'price_policies' => ['state_supported', 'link_only', 'manager_only']],
                 'limits' => ['follow_up_after_days' => [2, 14], 'open_points_named' => [1, 3], 'closing_line' => 160, 'always_mention' => 300, 'never_say' => 10, 'phrase' => 60]]);
@@ -359,6 +362,23 @@ class EmailSettingsTest extends TestCase
         $this->getJson($path)->assertOk()->assertJsonPath('run.error', 'ai_failed')->assertJsonMissingPath('results.reply');
         $this->assertCount(1, $this->requests);
         $this->assertCount(1, $logged);
+    }
+
+    public function test_each_kind_of_email_uses_only_its_own_style_and_auto_restores_the_original_request(): void
+    {
+        $path = $this->crmApi('email-settings');
+        $this->asManager()->putJson($path, ['reply_style' => 'gentle'])->assertUnprocessable();
+        $this->putJson($path, ['reply_style' => 'personal', 'proposal_style' => 'compare', 'follow_up_style' => 'helpful'])->assertOk();
+        foreach (['reply' => 'personal', 'proposal' => 'compare', 'follow_up' => 'helpful'] as $mode => $style) {
+            $this->draft($this->lead(['notes' => 'Which materials are available?']), 'asManager', $mode);
+            $request = end($this->requests);
+            $this->assertSame(['message_style' => EmailSettings::STYLES[$mode.'_style'][$style]], $request['input']['writing_style']['email_settings']);
+            $this->assertStringContainsString('email_settings are switches', $request['instructions']);
+        }
+        $this->putJson($path, ['reply_style' => 'auto'])->assertOk();
+        $this->assertArrayNotHasKey('reply_style', $this->stored());
+        $this->draft($this->lead());
+        $this->assertArrayNotHasKey('email_settings', end($this->requests)['input']['writing_style']);
     }
 
     public function test_the_brands_style_reaches_the_writer_in_words_and_the_finished_draft_is_held_to_it(): void

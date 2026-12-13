@@ -54,7 +54,7 @@ final class EmailDraftBrief
         // The company's switches for its emails as sentences, ranked after its own instructions and before the lessons
         // (EmailSettings::words). A brand that set none gets no key at all: its writer is handed what it was before.
         $settings = (array) ($input['email_settings'] ?? []);
-        if ($switches = EmailSettings::words($settings)) {
+        if ($switches = EmailSettings::words($settings, $mode)) {
             $style['email_settings'] = $switches;
         }
         if (! empty($input['email_lessons'])) {

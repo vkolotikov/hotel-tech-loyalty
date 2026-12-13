@@ -39,6 +39,28 @@ final class EmailSettings
 
     public const GREETINGS = ['as_customer', 'first_name', 'title_surname'];
 
+    /** One structure for this kind of message only. Timing, permission and evidence still come from the conversation. */
+    public const STYLES = [
+        'reply_style' => [
+            'auto' => '',
+            'direct' => 'Answer the latest question in the first sentence. Give the supporting detail once, in the order the buyer asked. End as soon as the answer is complete.',
+            'consultative' => 'Connect the answer to the buyer’s stated goal or constraint. Explain the practical trade-off in their terms. Ask only for a missing detail that would change the recommendation.',
+            'personal' => 'Pick up a concrete detail from their last message in a natural opening. Mirror their register and explain the next action in everyday language. Skip generic thanks.',
+        ],
+        'proposal_style' => [
+            'auto' => '',
+            'recommend' => 'Lead with the one supported option that best fits their stated priority and why. Keep the agreed scope and any exclusions together. State the smallest decision needed to proceed.',
+            'compare' => 'When there are real alternatives, contrast the relevant options on the same criteria the buyer cares about. Keep each price and timing with its own scope. If only one option fits, present it alone.',
+            'summary' => 'Give a short decision summary. Group confirmed scope, authorised cost and timing into easy-to-scan lines where available. Separate unresolved items from the offer and close on the next step.',
+        ],
+        'follow_up_style' => [
+            'auto' => '',
+            'gentle' => 'If contact is due and the buyer owes the next move, refer to the specific open decision in a short line and give them room to defer. Avoid pressure, repetition and artificial urgency.',
+            'helpful' => 'If contact is due, reopen the last unresolved obstacle with one useful, verified detail or a simpler next step. Do not invent news, repeat an earlier nudge or chase them for work our team owes.',
+            'decision' => 'If contact is due, name the exact choice still with the buyer. Ask one question they can answer in a line, allowing a pause. Never impose a deadline or presume agreement.',
+        ],
+    ];
+
     /** A fixed language for every email, by the name the writer is told. `customer` is the customer's own. */
     public const LANGUAGES = ['en' => 'English', 'de' => 'German', 'fr' => 'French', 'es' => 'Spanish', 'ru' => 'Russian',
         'lv' => 'Latvian', 'et' => 'Estonian', 'lt' => 'Lithuanian', 'it' => 'Italian', 'pl' => 'Polish'];
@@ -63,6 +85,7 @@ final class EmailSettings
     public const DEFAULTS = [
         'model' => LeadAssistantWriter::EMAIL_MODEL, 'effort' => 'high', 'speed' => 'fast',
         'length' => 'as_instructed', 'formality' => 'as_customer', 'greeting' => 'as_customer', 'language' => 'customer',
+        'reply_style' => 'auto', 'proposal_style' => 'auto', 'follow_up_style' => 'auto',
         'price_policy' => 'state_supported', 'follow_up_after_days' => EmailDraftBrief::FOLLOW_UP_AFTER_DAYS, 'open_points_named' => 3,
         'closing_line' => '', 'always_mention' => '', 'never_say' => [],
     ];
@@ -136,6 +159,7 @@ final class EmailSettings
                 'lengths' => ['as_instructed' => null, ...self::LENGTHS],
                 'formalities' => self::FORMALITIES,
                 'greetings' => self::GREETINGS,
+                'styles' => array_map('array_keys', self::STYLES),
                 'languages' => ['customer', ...array_keys(self::LANGUAGES)],
                 'price_policies' => self::PRICE_POLICIES,
             ],
@@ -161,6 +185,7 @@ final class EmailSettings
             'length' => $one(['as_instructed', ...array_keys(self::LENGTHS)]),
             'formality' => $one(self::FORMALITIES),
             'greeting' => $one(self::GREETINGS),
+            ...array_map(fn ($styles) => $one(array_keys($styles)), self::STYLES),
             'language' => $one(['customer', ...array_keys(self::LANGUAGES)]),
             'price_policy' => $one(self::PRICE_POLICIES),
             'follow_up_after_days' => ['sometimes', 'required', 'integer', 'between:'.implode(',', self::FOLLOW_UP_DAYS)],
@@ -214,10 +239,14 @@ final class EmailSettings
      * @param  array<string, mixed>  $settings
      * @return array<string, string>
      */
-    public static function words(array $settings): array
+    public static function words(array $settings, string $mode = ''): array
     {
         $settings = [...self::DEFAULTS, ...array_intersect_key($settings, self::DEFAULTS)];
         $words = [];
+        $key = $mode.'_style';
+        if ($style = self::STYLES[$key][$settings[$key] ?? 'auto'] ?? '') {
+            $words['message_style'] = $style;
+        }
         if ($range = self::LENGTHS[$settings['length']] ?? null) {
             $words['length'] = "Write {$range[0]}–{$range[1]} words. This replaces the lengths the task names. Never pad to reach it: an answer to one question, and a follow-up, stay as short as their task says. Never go over {$range[1]} words.";
         }
@@ -339,6 +368,7 @@ final class EmailSettings
             'length' => $value === 'as_instructed' || (is_string($value) && isset(self::LENGTHS[$value])),
             'formality' => in_array($value, self::FORMALITIES, true),
             'greeting' => in_array($value, self::GREETINGS, true),
+            'reply_style', 'proposal_style', 'follow_up_style' => is_string($value) && isset(self::STYLES[$key][$value]),
             'language' => $value === 'customer' || (is_string($value) && isset(self::LANGUAGES[$value])),
             'price_policy' => in_array($value, self::PRICE_POLICIES, true),
             'follow_up_after_days' => is_int($value) && $value >= self::FOLLOW_UP_DAYS[0] && $value <= self::FOLLOW_UP_DAYS[1],

@@ -100,8 +100,8 @@ function watched<T>(request: Promise<{ data: T }>): Promise<T> {
 }
 
 /** GET /v1/admin/<path>. */
-export function get<T>(path: string): Promise<T> {
-  return watched(api.get<T>(crmUrl(path)))
+export function get<T>(path: string, brandId?: number): Promise<T> {
+  return watched(api.get<T>(crmUrl(path, brandId)))
 }
 
 /** POST, PUT, PATCH or DELETE /v1/admin/<path>. A FormData body is sent as a multipart upload. */

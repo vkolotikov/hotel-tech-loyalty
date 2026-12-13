@@ -109,6 +109,9 @@ trait SetsUpCrmWorkspace
         if (! Schema::hasTable('crm_email_settings')) {
             (require database_path('migrations/2026_12_05_120000_create_crm_email_settings.php'))->up();
         }
+        if (! Schema::hasTable('crm_email_learning')) {
+            (require database_path('migrations/2026_12_13_120000_add_crm_email_learning.php'))->up();
+        }
         if (! Schema::hasColumn('crm_lead_assistant', 'approved_quote')) {
             (require database_path('migrations/2026_11_25_160000_add_reviewed_email_records.php'))->up();
         }

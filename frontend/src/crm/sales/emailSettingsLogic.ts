@@ -12,6 +12,13 @@ export const SPEEDS = ['fast', 'standard'] as const
 export const LENGTHS = ['as_instructed', 'brief', 'standard', 'detailed'] as const
 export const FORMALITIES = ['as_customer', 'formal', 'neutral', 'friendly'] as const
 export const GREETINGS = ['as_customer', 'first_name', 'title_surname'] as const
+export const MESSAGE_STYLES = {
+  reply_style: ['auto', 'direct', 'consultative', 'personal'],
+  proposal_style: ['auto', 'recommend', 'compare', 'summary'],
+  follow_up_style: ['auto', 'gentle', 'helpful', 'decision'],
+} as const
+export type StyleKey = keyof typeof MESSAGE_STYLES
+export const STYLE_KEYS = Object.keys(MESSAGE_STYLES) as StyleKey[]
 export const PRICE_POLICIES = ['state_supported', 'link_only', 'manager_only'] as const
 /** The customer's own language, or one fixed language for every email (named by the browser, not by a bundle). */
 export const CUSTOMER_LANGUAGE = 'customer'
@@ -24,6 +31,8 @@ export type Greeting = (typeof GREETINGS)[number]
 export type PricePolicy = (typeof PRICE_POLICIES)[number]
 
 export type EmailSettings = {
+  [K in StyleKey]?: (typeof MESSAGE_STYLES)[K][number]
+} & {
   model: string
   effort: Effort
   speed: Speed
@@ -63,13 +72,14 @@ export type EmailSettingsAnswer = {
     lengths: Record<string, [number, number] | null>
     formalities: string[]
     greetings: string[]
+    styles?: Record<StyleKey, string[]>
     languages: string[]
     price_policies: string[]
   }
   limits: EmailSettingsLimits
 }
 
-const KEYS = ['model', 'effort', 'speed', 'length', 'formality', 'greeting', 'language', 'price_policy', 'follow_up_after_days',
+const KEYS = [...STYLE_KEYS, 'model', 'effort', 'speed', 'length', 'formality', 'greeting', 'language', 'price_policy', 'follow_up_after_days',
   'open_points_named', 'closing_line', 'always_mention', 'never_say'] as const satisfies readonly (keyof EmailSettings)[]
 
 function same(a: unknown, b: unknown): boolean {

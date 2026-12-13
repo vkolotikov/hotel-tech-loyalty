@@ -112,16 +112,16 @@ export interface ItemForm {
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const USES: readonly UseIn[] = ['all', 'email', 'chat']
 
-export function itemForm(item?: KnowledgeItem | null): ItemForm {
+export function itemForm(item?: KnowledgeItem | null, emailQuestion?: string): ItemForm {
   return {
-    question: item?.question ?? '',
+    question: item?.question ?? emailQuestion ?? '',
     answer: item?.answer ?? '',
     category_id: item?.category_id ?? null,
     keywords: item?.keywords ?? [],
     priority: String(item?.priority ?? 0),
     is_active: item?.is_active ?? true,
     markets: cleanMarkets(item?.markets ?? []),
-    use_in: USES.includes(item?.use_in as UseIn) ? (item?.use_in as UseIn) : 'all',
+    use_in: !item && emailQuestion ? 'email' : USES.includes(item?.use_in as UseIn) ? (item?.use_in as UseIn) : 'all',
     always_in_emails: item?.always_in_emails === true,
     valid_from: DAY.test(item?.valid_from ?? '') ? String(item?.valid_from) : '',
     valid_until: DAY.test(item?.valid_until ?? '') ? String(item?.valid_until) : '',

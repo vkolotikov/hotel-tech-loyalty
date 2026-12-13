@@ -5,6 +5,10 @@ Until now the CRM read customer email for one brand of one organisation, named b
 mailbox its customers' email is read from. A brand without one has no email history, no reply badges and no
 captured email in its drafts, and nothing reads another brand's mailbox in its place.
 
+Managers can use this connection in **AI assistant → Email replies → Learn from sent mail**. The scan is manual
+and uses the brand's existing contact checks. It only considers confirmed messages. See
+[Email settings and learning from sent mail](crm-email-settings.md) for what leaves the CRM and how to review a rule.
+
 It is set in **HexaTech CRM → Settings → Business & email → Mailbox** (`/crm/settings?tab=business&part=mailbox`; a
 part of its own since round 6, 2026-12-05). A dot beside "Mailbox" in the part list says the state before the part is
 opened: green while the brand's email is read, amber while the connection is switched off, grey with none.

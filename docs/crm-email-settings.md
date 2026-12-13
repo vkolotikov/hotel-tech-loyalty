@@ -1,12 +1,11 @@
-# The email assistant's settings (2026-12-05)
+# Email settings and learning from sent mail (2026-12-13)
 
 Owner 2026-12-05: "more control … more settings, more instructions, style … some AI model and high / extra high".
 
 Each brand has one set of switches for its customer emails: which model writes them and how hard it thinks, the
 length, tone, greeting and language, what may be said about prices, when a follow-up is due, how many open points an
-email names, and three lines of the brand's own. They are in **HexaTech CRM → Settings → Business & email → Email
-assistant** (`/crm/settings?tab=business&part=email`; a part of its own since round 6, 2026-12-05). Everyone who
-drafts reads them; a manager changes them.
+email names, the structure of each kind of message and three lines of the brand's own. Open **HexaTech CRM → AI
+assistant → Email replies → Email assistant** (`/crm/assistant?tab=email&part=settings`). A manager saves the settings.
 
 They act on the three customer emails (reply, proposal, follow-up), in the CRM workspace and in the full admin's own
 proposal screen, which use the same writer. A brief and a strategy are not affected. A brand that never opened the card
@@ -15,6 +14,46 @@ the same to the byte.
 
 Read `docs/crm-workspace.md` first ("How an email is planned and written", "What the writer is taught", "The market an
 enquiry belongs to"): the settings sit on top of that writer and change none of its rules.
+
+## Learn from sent mail
+
+1. Select the brand. In **AI assistant → Email replies → Learn from sent mail**, check the brand beside the heading.
+   Connect its mailbox if needed. Opening the page only reads the last review. **Scan sent mail** uses the AI allowance.
+2. Read the counts beside each percentage. A reply is an incoming message in the same conversation within seven
+   days, before the next send. It can be a refusal. Different enquiries, a small sample and other channels can
+   change these rates. The comparisons cannot establish which wording caused a reply or a sale.
+3. Check each suggestion against the way the team wants to write. Edit it, choose **Use rule**, or dismiss it.
+   A rule can cover all messages, replies, proposals or follow-ups. **All rules** opens **What the writer learned**,
+   where a manager can reword, disable or delete an approved rule. A new scan replaces pending suggestions only.
+4. For a recurring question, check the existing knowledge first. With permission to manage knowledge, **Add an
+   answer** opens the normal editor with the question filled in and email selected. Supply a verified answer and
+   check the audience, market and channels before saving. A question cannot be approved as a writing rule.
+
+The scan does not train a model, send emails, change the business profile or make a price or promise authoritative.
+The writer combines the brand's instructions, the selected structure, active rules for this kind of message and the
+customer's own conversation. Existing evidence, price, terms, permission and follow-up checks still apply.
+
+### How the sample works
+
+- `GET`, `POST` and `PUT /api/v1/admin/crm/email-learning` are manager-only reads, scan requests and review actions.
+  The POST limit is five per hour. The `ai` queue runs `LearnFromSentMail` once per scan. It rechecks access,
+  allowance and mailbox identity. One review per brand lives in `crm_email_learning`. A changed mailbox hides it,
+  a stale approval fails with 409 and a stuck job can be replaced after 15 minutes.
+- The worker takes up to 24 different valid addresses from this brand's leads, preferring established contacts
+  with recent activity. It reads through the normal mailbox bridge. Per contact it considers the latest 16 confirmed
+  messages in 180 days and up to three eligible sends at least seven days old. It excludes incomplete histories,
+  automated replies it can identify, uncertain delivery, ambiguous timestamps, empty subjects and very short snippets.
+  A thread is the same address and subject after removing reply prefixes. A second send within 30 days of a prior
+  send in the thread is counted separately. It may be a reminder or a continuation.
+- `EmailLearningSample` computes all counts locally. With at least three eligible sends across at least two contacts,
+  `EmailLearningAi` uses the selected email model for one request with storage disabled. Usage appears under
+  `crm_email_learning`. The model receives short outgoing excerpts, per-scan group numbers and measurements.
+  The scan strips recognizable quotes, signatures, links, numbers, contact names and credentials where possible.
+  Masking can miss details in free text. Incoming bodies, attachments and subject fields stay out of the model input.
+- The report keeps aggregate counts and up to six proposed rules and three questions. It stores no example records
+  or message bodies. Each suggestion needs supporting examples from two distinct contacts. The server checks cited
+  IDs and counts replies itself. A manager decides whether the interpretation is useful. Approval uses
+  `EmailLessons` and its normal checks. Older rules and new manual corrections apply to all message types.
 
 ## The settings
 
@@ -26,6 +65,9 @@ enquiry belongs to"): the settings sit on top of that writer and change none of 
 | `length` | `as_instructed`, `brief` (60–120 words), `standard` (120–220), `detailed` (220–350) | The length the writer is told; its upper bound is the limit of the "too many open points" note | `EmailSettings::words()`, `LeadAssistantWriter::notedOpenPoints()` |
 | `formality` | `as_customer`, `formal`, `neutral`, `friendly` | The tone, whatever the customer's own | `EmailSettings::words()` |
 | `greeting` | `as_customer`, `first_name`, `title_surname` | How the email opens | `EmailSettings::words()` |
+| `reply_style` | `auto`, `direct`, `consultative`, `personal` | Adaptive, Direct, Advisory or Personal | `EmailSettings::words()` for replies |
+| `proposal_style` | `auto`, `recommend`, `compare`, `summary` | Adaptive, Best fit, Compare options or Summary | `EmailSettings::words()` for proposals |
+| `follow_up_style` | `auto`, `gentle`, `helpful`, `decision` | Adaptive, Gentle, Helpful or Ask for a decision | `EmailSettings::words()` for follow-ups |
 | `language` | `customer`, or one of `en de fr es ru lv et lt it pl` | One fixed language for every email of the brand | `EmailSettings::words()` |
 | `price_policy` | `state_supported`, `link_only`, `manager_only` | Which amounts an email may state | `EmailPriceCheck::supported()`, and told to the writer |
 | `follow_up_after_days` | 3 (2 to 14) | How old our last message has to be before a follow-up is due | `EmailDraftBrief::state()` |
@@ -163,11 +205,10 @@ again to the result.
 
 ## On the screens
 
-- `frontend/src/crm/sales/EmailSettingsCard.tsx`, the **Email assistant** part of Settings → Business & email
-  (`settings/BusinessSection.tsx`, `?part=email`; beside its name in the part list: "Default", or how many settings
-  differ from the default). Four cards in two stacks: Model and Prices and follow-up, then Style and Your own lines.
-  A manager (`can.manage_integrations`) edits and saves; staff see the same settings, disabled, with "A manager can
-  change these settings."
+- `frontend/src/crm/sales/EmailSettingsCard.tsx` appears in the **Email assistant** part of **Email replies**
+  (`assistant/EmailRepliesTab.tsx`). **Message styles** precedes the model, prices and follow-up, style and custom
+  lines. A manager (`can.manage_integrations`) edits and saves. `EmailLearningCard.tsx` and the new style choices use
+  `crm/i18n/learning.<lang>.json` in all five CRM languages.
 - A top line says **Default settings** or **Changed from the default: N**, with **Reset to defaults** beside it.
   Reset only fills the form with the defaults: it is an unsaved change like any other, and Save sends it.
 - Saving is the section's sticky bar ("N unsaved changes · Discard · Save", `settings/parts.tsx` `SaveBar`), and
@@ -187,6 +228,10 @@ again to the result.
   `check_never_say` and `check_open_points_named`.
 
 ## Tests
+
+- `tests/Feature/CrmWorkspace/EmailLearningTest.php` fakes the bridge and provider. `tests/Unit/Support/EmailLearningSampleTest.php`
+  checks the time window and conversation boundaries. From `frontend`, `node scripts/crm-email-learning.mjs` exercises
+  the manager workflow in a browser against local fixtures.
 
 - `php artisan test tests/Feature/CrmWorkspace/EmailSettingsTest.php`: the endpoint and its refusals, a brand per
   brand, the plan's models, a brand that set nothing, what reaches the provider and what is counted, both effort
