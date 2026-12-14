@@ -47,6 +47,7 @@ export interface LeadGuest {
 
 /** A row of `GET inquiries` (the paginator's `data`). */
 export interface AccountingInvoice {
+  items?: { name: string; quantity: number | null; unit_price: number | null; amount: number | null }[]
   id: string
   number: string
   currency: string
@@ -60,6 +61,8 @@ export interface AccountingInvoice {
 }
 
 export interface LeadRow {
+  deal_product?: string | null
+  builder_paid_at?: string | null
   qbo_invoice?: AccountingInvoice | null
   qbo_invoice_number?: string | null
   qbo_sync_state?: string | null

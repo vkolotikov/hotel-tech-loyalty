@@ -50,11 +50,34 @@ class LeadsAndDealsTest extends TestCase
         $this->setUpCrmPresetSchema();
         $this->setUpRealtimeEventsSchema();
         $this->widenTables();
+        if (!Schema::hasColumn('inquiries', 'deal_product')) {
+            (require database_path('migrations/2026_12_14_100000_add_deal_payment_sources.php'))->up();
+        }
 
         $this->pipeline = DB::table('pipelines')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Sales', 'slug' => 'sales', 'is_default' => true, 'created_at' => now(), 'updated_at' => now()]);
         foreach ([['New', 'open', 1], ['Contacted', 'open', 2], ['Booked', 'won', 3], ['Gone', 'lost', 4]] as [$name, $kind, $order]) {
             $this->stages[$name] = DB::table('pipeline_stages')->insertGetId(['organization_id' => $this->org->id, 'pipeline_id' => $this->pipeline, 'name' => $name, 'slug' => strtolower($name), 'kind' => $kind, 'sort_order' => $order, 'created_at' => now(), 'updated_at' => now()]);
         }
+    }
+
+    public function test_deal_price_and_product_can_be_set_together_without_losing_payments_or_overwriting_newer_prices(): void
+    {
+        $id = $this->lead(['status'=>'Confirmed','total_value'=>null]);
+        $url = $this->adminApi("deals/$id/payment");
+        $input = ['deal_product'=>'Presentation boxes','total_value'=>240.50,'currency'=>'GBP','previous_value'=>null];
+        $this->asStaffMember()->patchJson($url, $input)->assertOk();
+        $this->assertDatabaseHas('inquiries', ['id'=>$id, 'deal_product'=>'Presentation boxes', 'currency'=>'GBP','total_value'=>240.5]);
+        $this->patchJson($url, $input)->assertConflict();
+        $this->patchJson($url, ['paid_amount'=>50,'payment_status'=>'partial'])->assertOk();
+        $this->patchJson($url, ['total_value'=>45])->assertUnprocessable();
+        $this->patchJson($url, ['total_value'=>90,'currency'=>'EUR'])->assertUnprocessable();
+        $this->patchJson($url, ['total_value'=>90,'currency'=>'GBP','previous_value'=>240.5])->assertOk();
+        $this->assertDatabaseHas('inquiries', ['id'=>$id, 'paid_amount'=>50,'total_value'=>90]);
+        DB::table('inquiries')->where('id', $id)->update(['builder_paid_at'=>now(),'paid_amount'=>90,'payment_status'=>'paid']);
+        $this->patchJson($url, ['total_value'=>91])->assertConflict();
+        $this->putJson($this->adminApi("inquiries/$id"), ['total_value'=>91])->assertConflict();
+        $this->patchJson($url, ['paid_amount'=>0])->assertConflict();
+        $this->patchJson($url, ['deal_product'=>'Boxes'])->assertOk();
     }
 
     public function test_workflow_keys_survive_renames_and_reordering_and_cannot_be_removed_while_used(): void

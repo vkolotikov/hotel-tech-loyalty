@@ -7,6 +7,7 @@ use App\Models\Inquiry;
 use App\Models\Organization;
 use App\Services\Crm\DealListQuery;
 use App\Services\Crm\DealSteps;
+use App\Services\Crm\EmailPriceCheck;
 use App\Services\CustomFieldService;
 use Illuminate\Validation\Rule;
 use App\Services\Crm\OpenLeadValue;
@@ -372,17 +373,49 @@ class DealController extends Controller
     {
         $validated = $request->validate([
             'payment_status' => 'nullable|string|in:' . implode(',', self::PAYMENT_STATUSES),
-            'paid_amount'    => 'nullable|numeric|min:0',
+            'paid_amount'    => 'nullable|numeric|min:0|max:9999999999.99',
+            'deal_product'   => 'sometimes|nullable|string|max:255',
+            'total_value'    => 'sometimes|nullable|numeric|decimal:0,2|min:0|max:9999999999.99',
+            'currency'       => ['sometimes', 'required', 'string', Rule::in(EmailPriceCheck::currencyCodes())],
+            'previous_value' => 'sometimes|nullable|numeric',
+            'previous_product' => 'sometimes|nullable|string|max:255',
         ]);
 
-        $inquiry = DealListQuery::deals(Inquiry::withoutGlobalScope(\App\Scopes\BrandScope::class))->findOrFail($id);
-        if (array_key_exists('payment_status', $validated)) {
-            $inquiry->payment_status = $validated['payment_status'];
-        }
-        if (array_key_exists('paid_amount', $validated)) {
-            $inquiry->paid_amount = $validated['paid_amount'];
-        }
-        $inquiry->save();
+        $inquiry = DB::transaction(function () use ($validated, $id) {
+            $row = DealListQuery::deals(Inquiry::query())->lockForUpdate()->findOrFail($id);
+            if (array_key_exists('previous_value', $validated)) {
+                $old = $validated['previous_value'];
+                abort_if(($old === null) !== ($row->total_value === null) || (float) $old !== (float) $row->total_value, 409);
+            }
+            if (array_key_exists('previous_product', $validated)) {
+                abort_if($validated['previous_product'] !== $row->deal_product, 409);
+            }
+            if (array_key_exists('total_value', $validated)) {
+                $value = $validated['total_value'];
+                abort_if($row->paid_amount > 0 && ($value === null || $value < $row->paid_amount), 422);
+                abort_if(($row->builder_paid_at || $row->qbo_payment_before) && (float) $value !== (float) $row->total_value, 409);
+                if ($row->payment_status === 'paid' && $row->paid_amount > 0 && $value > $row->paid_amount) {
+                    $row->payment_status = 'partial';
+                }
+                $row->total_value = $value;
+            }
+            if (isset($validated['currency'])) {
+                abort_unless(array_key_exists('total_value', $validated), 422);
+                abort_if($row->currency && $row->currency !== 'XXX' && $validated['currency'] !== $row->currency
+                    && ($row->paid_amount > 0 || $row->rate_offered !== null || $row->builder_paid_at || $row->qbo_payment_before), 422);
+                $row->currency = $validated['currency'];
+            }
+            if (array_key_exists('deal_product', $validated)) {
+                $row->deal_product = $validated['deal_product'];
+            }
+            if (array_key_exists('payment_status', $validated) || array_key_exists('paid_amount', $validated)) {
+                abort_if($row->qbo_invoice || $row->builder_paid_at, 409);
+                $row->fill(array_intersect_key($validated, array_flip(['payment_status', 'paid_amount'])));
+            }
+            $row->save();
+
+            return $row;
+        });
 
         return response()->json([
             'success' => true,

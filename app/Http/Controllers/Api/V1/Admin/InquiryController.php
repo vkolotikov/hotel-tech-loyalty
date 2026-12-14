@@ -441,6 +441,13 @@ class InquiryController extends Controller
         $previous = $inquiry->status;
         $wasWon = !isset($v['status']) || $this->isWon($inquiry);
         $syncedStage = DB::transaction(function () use ($inquiry, $v, $wasWon, $previous, $request) {
+            if (array_key_exists('total_value', $v)) {
+                $current = Inquiry::withoutGlobalScope(\App\Scopes\BrandScope::class)->lockForUpdate()->findOrFail($inquiry->id);
+                if ($current->builder_paid_at || $current->qbo_payment_before) {
+                    abort_if((float) $v['total_value'] !== (float) $current->total_value
+                        || ($v['currency'] ?? $current->currency) !== $current->currency, 409);
+                }
+            }
             $inquiry->update($v);
 
             // The full admin and CRM can move a lead by the stage's name as well as the dedicated Won action.

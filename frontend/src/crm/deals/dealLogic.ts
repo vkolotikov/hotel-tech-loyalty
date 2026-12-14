@@ -258,8 +258,8 @@ export function stillOwed(value: string | number | null | undefined, paid: strin
 }
 
 /** What a deal is for: the room type, the enquiry type, or the event (the full admin's "Product"). */
-export function dealItem(deal: Pick<DealRow, 'room_type_requested' | 'inquiry_type' | 'event_name'>): string | null {
-  return deal.room_type_requested || deal.inquiry_type || deal.event_name || null
+export function dealItem(deal: Pick<DealRow, 'deal_product' | 'room_type_requested' | 'inquiry_type' | 'event_name' | 'qbo_invoice'>): string | null {
+  return deal.deal_product || deal.qbo_invoice?.items?.map(item => item.name).join(', ') || deal.room_type_requested || deal.inquiry_type || deal.event_name || null
 }
 
 /* ─── Columns (crm-settings deal_fields, the full admin's own switch) ────── */

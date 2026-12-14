@@ -3,7 +3,8 @@ import { DealBulkActions } from './DealBulkActions'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, ArrowUpDown, ArrowRight, Ban, BadgeCheck, CheckCircle2, CircleCheckBig, ExternalLink, ListPlus, RotateCcw, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowRight, Ban, BadgeCheck, CheckCircle2, CircleCheckBig, ExternalLink, ListPlus, Pencil, RotateCcw, UserRound } from 'lucide-react'
+import { priceAction } from './dealPrice'
 import { useBoot } from '../CrmProvider'
 import { send } from '../lib/api'
 import { errorText } from '../lib/errors'
@@ -26,7 +27,7 @@ import { dealStateLabel } from './dealWords'
 import { useStep, type Step } from './useStep'
 
 /** What a row asks the page to open (a dialog or a form the page holds). */
-export type DealAsk = { kind: 'task' | 'cancel' | 'pay'; deal: DealRow }
+export type DealAsk = { kind: 'task' | 'cancel' | 'pay' | 'price'; deal: DealRow }
 
 /**
  * The deals as a list (round 2; round 5 "opening tabs, slides or popups"; owner 2026-12-06 "modernize and make
@@ -121,12 +122,13 @@ function useDealMenu(step: Step, onAsk: (ask: DealAsk) => void) {
     const out: (MenuItem | 'divider' | { heading: string })[] = [
       { key: 'open', label: t('crm.deals.open', 'Open the deal'), icon: ExternalLink, onSelect: () => records.open('lead', deal.id, 'deal') },
       { key: 'task', label: t('crm.leads.task_add_short', 'Add a task'), icon: ListPlus, onSelect: () => onAsk({ kind: 'task', deal }) },
+      { key: 'price', label: t(priceAction(deal)), icon: Pencil, onSelect: () => onAsk({ kind: 'price', deal }) },
     ]
     if (followUp(deal, boot.venue.today)) out.push({ key: 'done', label: t('crm.leads.next_mark_done_long', 'Next step done'), icon: CheckCircle2, onSelect: () => done.mutate(deal) })
     const work: MenuItem[] = []
     if (can.next) work.push({ key: 'next', label: t('crm.deals.step_next', 'Move on to {{step}}', { step: step.label(can.next) }), icon: ArrowRight, onSelect: () => step.set(deal.id, can.next as string) })
     if (can.complete) work.push({ key: 'complete', label: t('crm.deals.complete', 'Mark completed'), icon: CircleCheckBig, onSelect: () => step.set(deal.id, 'completed') })
-    if (can.paidInFull && !deal.qbo_invoice) work.push({ key: 'paid', label: t('crm.deals.pay_full', 'Paid in full'), icon: BadgeCheck, onSelect: () => paid.mutate(deal) })
+    if (can.paidInFull && !deal.qbo_invoice && !deal.builder_paid_at) work.push({ key: 'paid', label: t('crm.deals.pay_full', 'Paid in full'), icon: BadgeCheck, onSelect: () => paid.mutate(deal) })
     if (work.length) out.push('divider', ...work)
     if (deal.guest_id) out.push('divider', { key: 'contact', label: t('crm.leads.open_contact', 'Open the contact'), icon: UserRound, onSelect: () => records.open('contact', deal.guest_id as number) })
     if (can.reopen) {
@@ -193,11 +195,23 @@ function SelectDeal({ deal, name, choose, selected, bulkBusy }: Pick<RowProps, '
     aria-label={t('crm.leads.select_named', 'Choose {{name}}', { name })} className="h-4 w-4 shrink-0 accent-a-accent" />
 }
 
+function DealPrice({ deal, onAsk, name }: Pick<RowProps, 'deal' | 'onAsk' | 'name'>) {
+  const { t, i18n } = useTranslation()
+  const boot = useBoot()
+  const value = amount(deal.total_value)
+  const action = t(priceAction(deal))
+  return <button type="button" className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg px-1 text-sm font-medium hover:bg-a-surface-2 focus-visible:outline-2 focus-visible:outline-a-accent"
+    aria-label={action + ' · ' + name} title={action} onClick={() => onAsk({ kind: 'price', deal })}>
+    {value === null ? <span className="text-a-accent-text">{action}</span>
+      : <span className={dealState(deal) === 'cancelled' ? 'text-a-text-2 line-through' : 'text-a-text'}>{money(value, deal.value_currency ?? boot.venue.currency, i18n.language)}</span>}
+    <Pencil size={12} aria-hidden className="shrink-0 text-a-text-2" />
+  </button>
+}
+
 function WideRow({ deal, name, columns, fields, step, actions, onAsk, href, open, ...selection }: RowProps) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
-  const value = amount(deal.total_value)
   const late = dueIn(deal.next_task_completed ? null : deal.next_task_due, boot.venue.today)?.state === 'late'
   const item = dealItem(deal)
   const busy = step.busy(deal.id) || actions.busy(deal.id)
@@ -221,7 +235,7 @@ function WideRow({ deal, name, columns, fields, step, actions, onAsk, href, open
       )}
       {columns.amount && (
         <td className="px-3 py-3 text-right tabular-nums">
-          {value === null ? <span className="text-a-text-2">—</span> : <span className={`block font-medium ${dealState(deal) === 'cancelled' ? 'text-a-text-2 line-through' : 'text-a-text'}`}>{money(value, deal.value_currency ?? boot.venue.currency, lang)}</span>}
+          <DealPrice deal={deal} name={name} onAsk={onAsk} />
           <Owed deal={deal} />
         </td>
       )}
@@ -259,7 +273,6 @@ function PhoneCard({ deal, name, columns, fields, step, actions, onAsk, href, ..
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
-  const value = amount(deal.total_value)
   return (
     <li className={`space-y-2 px-4 py-3 ${selection.selected.has(deal.id) ? 'bg-a-accent/10' : ''} ${step.busy(deal.id) || actions.busy(deal.id) ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-2">
@@ -268,15 +281,15 @@ function PhoneCard({ deal, name, columns, fields, step, actions, onAsk, href, ..
           <Who deal={deal} name={name} href={href} />
           {columns.product_details && dealItem(deal) && <p className="mt-0.5 truncate pl-12 text-xs text-a-text-2">{dealItem(deal)}</p>}
         </div>
-        {columns.amount && value !== null && (
-          <span className="shrink-0 pt-0.5 text-right text-sm font-medium tabular-nums text-a-text">
-            {money(value, deal.value_currency ?? boot.venue.currency, lang)}
+        {columns.amount && (
+          <span className="min-w-0 max-w-[42%] text-right tabular-nums">
+            <DealPrice deal={deal} name={name} onAsk={onAsk} />
             <Owed deal={deal} />
           </span>
         )}
         <ActionMenu label={t('crm.deals.menu_named', 'More for the deal with {{name}}', { name })} items={actions.items(deal)} />
       </div>
-      {(columns.payment || columns.fulfillment) && <div className="flex items-start gap-3">
+      {(columns.payment || columns.fulfillment) && <div className="flex flex-wrap items-start gap-3">
         {columns.payment && <PayPill deal={deal} name={name} onPay={() => onAsk({ kind: 'pay', deal })} />}
         {columns.fulfillment && <DealStep deal={deal} name={name} step={step} onCancel={() => onAsk({ kind: 'cancel', deal })} />}
       </div>}

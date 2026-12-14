@@ -1,0 +1,19 @@
+{
+  "add_price": "Add price",
+  "edit_price": "Edit price",
+  "edit_product": "Edit product",
+  "product": "Product or service",
+  "details": "Deal details",
+  "source_price": "The confirmed payment sets the price and currency.",
+  "invalid": "Choose a currency and enter a price with up to two decimals, at least as much as has been paid.",
+  "changed": "The deal or invoice changed. Close this window and review the latest details.",
+  "scan": "Scan QuickBooks",
+  "manual": "Enter invoice number",
+  "link": "Link invoice",
+  "linked": "Linked",
+  "unlink": "Unlink invoice",
+  "import": "Use price and products",
+  "import_note": "This links the invoice and replaces the deal price, currency and any products listed on the invoice. A verified full payment moves an open lead to Deals.",
+  "link_note": "This replaces the current invoice link. A verified full payment sets the price and moves an open lead to Deals.",
+  "unlink_note": "Stop syncing this invoice and restore the previous payment record. The deal and QuickBooks invoice stay in place."
+}

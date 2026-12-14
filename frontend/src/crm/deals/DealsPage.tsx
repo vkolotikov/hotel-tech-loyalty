@@ -33,6 +33,7 @@ import { TaskForm } from '../tasks/TaskForm'
 import { CancelDealDialog } from './CancelDeal'
 import { DealList, type DealAsk } from './DealList'
 import { PaymentDialog } from './PaymentDialog'
+import { PriceDialog } from './PriceDialog'
 import {
   DEAL_COLUMNS, DEAL_SORTS, dealColumns, dealFilterCount, dealsExportQuery, dealsQuery, filterCount, PAYMENTS,
   readDealView, sortDirection, workflowOf, scopeOf, scopePills, withDealView, writeDealView, type DealKpis, type DealRow, type DealScope, type DealView,
@@ -218,6 +219,7 @@ export function DealsPage() {
       </Card>
       {deals.data && <Pager page={deals.data.current_page} last={deals.data.last_page} total={deals.data.total} onPage={page => set({ page })} />}
       {ask?.kind === 'pay' && <PaymentDialog deal={ask.deal} onClose={() => setAsk(null)} />}
+      {ask?.kind === 'price' && <PriceDialog deal={ask.deal} onClose={() => setAsk(null)} />}
       {ask?.kind === 'cancel' && <CancelDealDialog dealId={ask.deal.id} name={dealName(ask.deal)} onClose={() => setAsk(null)} />}
       {ask?.kind === 'task' && <TaskForm task={null} inquiryId={ask.deal.id} leadName={dealName(ask.deal)} onClose={() => setAsk(null)} />}
     </Page>

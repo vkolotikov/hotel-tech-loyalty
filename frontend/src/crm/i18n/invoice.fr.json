@@ -1,0 +1,19 @@
+{
+  "add_price": "Ajouter un prix",
+  "edit_price": "Modifier le prix",
+  "edit_product": "Modifier le produit",
+  "product": "Produit ou service",
+  "details": "Détails de l’affaire",
+  "source_price": "Le paiement confirmé fixe le prix et la devise.",
+  "invalid": "Choisissez une devise et saisissez un prix au moins égal au montant payé, avec deux décimales au maximum.",
+  "changed": "L’affaire ou la facture a changé. Fermez cette fenêtre et vérifiez les données à jour.",
+  "scan": "Rechercher dans QuickBooks",
+  "manual": "Saisir le numéro de facture",
+  "link": "Associer la facture",
+  "linked": "Associée",
+  "unlink": "Dissocier la facture",
+  "import": "Reprendre le prix et les produits",
+  "import_note": "La facture sera associée. Son prix, sa devise et les produits indiqués remplaceront ceux de l’affaire. Un paiement intégral vérifié convertit un prospect ouvert en affaire.",
+  "link_note": "Ce lien remplacera le lien actuel. Un paiement intégral vérifié fixe le prix et convertit un prospect ouvert en affaire.",
+  "unlink_note": "La synchronisation s’arrêtera et le paiement précédent sera rétabli. L’affaire et la facture QuickBooks seront conservées."
+}

@@ -18,6 +18,7 @@ import { useToast } from '../ui/Toast'
 import { useTeam } from '../tasks/taskData'
 import { nextStepWord } from '../tasks/taskWords'
 import { LeadCurrency } from './LeadCurrency'
+import { fixedPrice } from '../deals/dealPrice'
 import { InlineField, type InlineOption } from './InlineField'
 import { useLeadChanged, useLeadSettings } from './leadData'
 import {
@@ -81,7 +82,8 @@ export function KeyFacts({ lead, onEdit }: { lead: LeadDetail; onEdit: () => voi
     <div className="space-y-3">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
         <Fact icon={Coins} label={t('crm.leads.value', 'Value')}>
-          {lead.value_currency === 'XXX' && value !== null ? (
+          {fixedPrice(lead) ? <span className="font-a-display text-lg leading-tight" title={t('crm.invoice.source_price')}>{money(value, lead.value_currency ?? boot.venue.currency, lang)}</span>
+          : lead.value_currency === 'XXX' && value !== null ? (
             <button type="button" onClick={onEdit} className="text-start">
               <span className="block font-a-display text-lg leading-tight">{new Intl.NumberFormat(lang).format(value)}</span>
               <span className="text-xs text-a-accent-text underline">{t('crm.leads.set_currency', 'Set currency')}</span>
@@ -281,8 +283,8 @@ export function LeadEditPanel({ lead, onClose }: { lead: LeadDetail; onClose: ()
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('crm.leads.field_value', 'Value ({{currency}}, optional)', { currency: currencyLabel(currency, i18n.language) })}>
             <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-              <LeadCurrency value={currency} disabled={initialCurrency !== 'XXX' && (Number(lead.paid_amount ?? 0) > 0 || lead.rate_offered != null)} onChange={setCurrency} />
-              <TextInput type="number" inputMode="decimal" min={0} step="0.01" value={draft.value} onChange={e => set({ value: e.target.value })} aria-invalid={problem ? true : undefined} /></div>
+              <LeadCurrency value={currency} disabled={fixedPrice(lead) || (initialCurrency !== 'XXX' && (Number(lead.paid_amount ?? 0) > 0 || lead.rate_offered != null))} onChange={setCurrency} />
+              <TextInput type="number" inputMode="decimal" disabled={fixedPrice(lead)} min={0} step="0.01" value={draft.value} onChange={e => set({ value: e.target.value })} aria-invalid={problem ? true : undefined} /></div>
             {problem && <span className="mt-1 block text-xs text-a-danger">{problemText(t, 'number')}</span>}
           </Field>
           <Field label={t('crm.leads.field_priority', 'Priority')}>

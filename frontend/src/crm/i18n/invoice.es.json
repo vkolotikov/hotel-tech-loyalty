@@ -1,0 +1,19 @@
+{
+  "add_price": "Añadir precio",
+  "edit_price": "Editar precio",
+  "edit_product": "Editar producto",
+  "product": "Producto o servicio",
+  "details": "Detalles del negocio",
+  "source_price": "El pago confirmado fija el precio y la moneda.",
+  "invalid": "Seleccione una moneda e indique un precio igual o superior al importe pagado, con dos decimales como máximo.",
+  "changed": "El negocio o la factura ha cambiado. Cierre esta ventana y revise los datos actuales.",
+  "scan": "Buscar en QuickBooks",
+  "manual": "Introducir número de factura",
+  "link": "Vincular factura",
+  "linked": "Vinculada",
+  "unlink": "Desvincular factura",
+  "import": "Usar precio y productos",
+  "import_note": "Se vinculará la factura, y se usarán su precio, moneda y productos indicados. Un pago completo verificado convertirá un cliente potencial abierto en negocio.",
+  "link_note": "Se sustituirá el vínculo actual. Un pago completo verificado fijará el precio y convertirá un cliente potencial abierto en negocio.",
+  "unlink_note": "Se detendrá la sincronización y se restaurará el pago anterior. Se conservarán el negocio y la factura de QuickBooks."
+}

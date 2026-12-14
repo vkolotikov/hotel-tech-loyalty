@@ -54,6 +54,7 @@ export function DealStep({ deal, name, step, wide = false, onCancel }: { deal: D
 /** A deal's payment as a pill; a press opens the payment. */
 export function PayPill({ deal, name, onPay }: { deal: DealRow; name: string; onPay: () => void }) {
   const { t } = useTranslation()
+  if (deal.builder_paid_at) return <Pill tone={paymentTone(deal.payment_status)}>Builder · {paymentLabel(t, deal.payment_status)}</Pill>
   if (deal.qbo_invoice) return <InvoiceLine lead={deal} />
   return (
     <button type="button" onClick={onPay} className="inline-flex min-h-8 items-center gap-1 rounded-full focus-visible:outline-2 focus-visible:outline-a-accent"

@@ -17,7 +17,7 @@ final class CrmInvoiceController extends Controller
         $this->authorizeRecord($request, $inquiry);
         if ($request->has('history_page')) {
             $data = $request->validate(['history_page' => ['required', 'integer', 'min:1', 'max:100000']]);
-            return response()->json($invoices->history($inquiry, (int) $data['history_page']))->header('Cache-Control', 'private, no-store');
+            return response()->json($invoices->history($inquiry, (int) $data['history_page'], $request->boolean('scan')))->header('Cache-Control', 'private, no-store');
         }
         if (!$inquiry->qbo_checked_at || $inquiry->qbo_checked_at->lt(now()->subMinutes(5))) {
             $invoices->sync($inquiry);
@@ -29,9 +29,22 @@ final class CrmInvoiceController extends Controller
     public function update(Request $request, Inquiry $inquiry, CrmInvoice $invoices): JsonResponse
     {
         $this->authorizeRecord($request, $inquiry);
-        $data = $request->validate(['number' => ['present', 'nullable', 'string', 'max:21', 'regex:/^[\pL\pN][\pL\pN ._\/#-]{0,20}\z/u']]);
-        $inquiry->forceFill(['qbo_invoice_number' => $data['number'] ?? ''])->save();
-        $invoices->sync($inquiry->refresh());
+        $data = $request->validate([
+            'number' => ['present', 'required_if:import,true', 'nullable', 'string', 'max:21', 'regex:/^[\pL\pN][\pL\pN ._\/#-]{0,20}\z/u'],
+            'import' => 'sometimes|boolean',
+            'invoice_id' => ['required_if:import,true', 'string', 'regex:/^\d{1,32}\z/'],
+            'currency' => ['required_if:import,true', 'string', 'regex:/^[A-Z]{3}\z/'],
+            'total' => 'required_if:import,true|numeric|min:0|max:9999999999.99',
+            'previous' => ['sometimes', 'nullable', 'string', 'max:21'],
+            'previous_value' => 'sometimes|nullable|numeric',
+            'previous_product' => 'sometimes|nullable|string|max:255',
+        ]);
+        if (array_key_exists('previous', $data) && $data['previous'] !== CrmInvoice::number($inquiry)) {
+            return response()->json(['error' => 'changed'], 409);
+        }
+        if ($error = $invoices->sync($inquiry, $data)) {
+            return response()->json(['error' => $error], 409);
+        }
         return $this->result($inquiry->refresh());
     }
 

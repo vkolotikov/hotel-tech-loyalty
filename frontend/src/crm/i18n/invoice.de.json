@@ -1,0 +1,19 @@
+{
+  "add_price": "Preis hinzufügen",
+  "edit_price": "Preis ändern",
+  "edit_product": "Produkt ändern",
+  "product": "Produkt oder Leistung",
+  "details": "Auftragsdetails",
+  "source_price": "Preis und Währung stammen aus der bestätigten Zahlung.",
+  "invalid": "Währung auswählen und einen Preis mit bis zu zwei Nachkommastellen eingeben. Er muss mindestens dem gezahlten Betrag entsprechen.",
+  "changed": "Auftrag oder Rechnung wurde geändert. Fenster schließen und aktuelle Angaben prüfen.",
+  "scan": "QuickBooks durchsuchen",
+  "manual": "Rechnungsnummer eingeben",
+  "link": "Rechnung verknüpfen",
+  "linked": "Verknüpft",
+  "unlink": "Verknüpfung lösen",
+  "import": "Preis und Produkte übernehmen",
+  "import_note": "Die Rechnung wird verknüpft. Preis, Währung und vorhandene Produkte aus der Rechnung werden übernommen. Eine bestätigte vollständige Zahlung macht aus einem offenen Lead einen Auftrag.",
+  "link_note": "Die bisherige Verknüpfung wird ersetzt. Eine bestätigte vollständige Zahlung legt den Preis fest und macht aus einem offenen Lead einen Auftrag.",
+  "unlink_note": "Die Synchronisierung endet und der vorherige Zahlungsstand wird wiederhergestellt. Auftrag und QuickBooks-Rechnung bleiben erhalten."
+}

@@ -8,6 +8,8 @@ use App\Models\Guest;
 use App\Models\Inquiry;
 use App\Models\Pipeline;
 use App\Models\PipelineStage;
+use App\Services\Crm\DealPayment;
+use App\Services\Integrations\FdsBuilderKnowledge;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,6 +63,9 @@ class LeadIntakeController extends Controller
             'amount'             => 'nullable|numeric|min:0',
             'currency'           => 'nullable|string|size:3',
             'description'        => 'nullable|string',
+            'payment_status'     => 'exclude_unless:external_source,fds_card_builder|nullable|in:paid,refunded',
+            'paid_amount'        => 'exclude_unless:external_source,fds_card_builder|nullable|numeric|decimal:0,2|min:0|max:9999999999.99',
+            'product'            => 'exclude_unless:external_source,fds_card_builder|nullable|string|max:255',
         ]);
 
         $user = $request->user();
@@ -76,6 +81,14 @@ class LeadIntakeController extends Controller
 
         $orgId = $user->organization_id;
         $source = $validated['external_source'];
+        if (isset($validated['payment_status'])) {
+            $request->validate(['external_id' => ['required', 'string', 'regex:/^(?:v2-|parker-)?[a-fA-F0-9-]{36}\z/']]);
+            if ($validated['payment_status'] === 'paid') {
+                $request->validate(['paid_amount' => 'required|numeric|gt:0', 'amount' => 'required|numeric|decimal:0,2|gt:0|max:9999999999.99',
+                    'currency' => 'required|string|size:3']);
+                abort_unless((float) $validated['amount'] === (float) $validated['paid_amount'], 422);
+            }
+        }
         // Generate a fallback id when the caller doesn't supply one, so the
         // (org, source, external_id) unique index stays populated.
         $externalId = ($validated['external_id'] ?? null) ?: (string) Str::uuid();
@@ -83,6 +96,9 @@ class LeadIntakeController extends Controller
         // Security: a brand_id must belong to the token owner's organization —
         // never let a token push a lead into another org's brand.
         $brandId = $validated['brand_id'] ?? null;
+        if ($source === 'fds_card_builder' && (int) $orgId === FdsBuilderKnowledge::ORGANIZATION) {
+            $brandId ??= FdsBuilderKnowledge::BRAND;
+        }
         if ($brandId !== null) {
             $ownsBrand = Brand::withoutGlobalScopes()
                 ->where('id', $brandId)
@@ -102,6 +118,7 @@ class LeadIntakeController extends Controller
             ->where('external_id', $externalId)
             ->first();
         if ($existing) {
+            DealPayment::builder($existing, $validated);
             return response()->json([
                 'id'  => $existing->id,
                 'url' => $this->adminUrl($existing),
@@ -122,7 +139,7 @@ class LeadIntakeController extends Controller
                         ->first()
                     : null;
 
-                return Inquiry::create([
+                $lead = Inquiry::create([
                     'guest_id'              => $guest->id,
                     // Explicit brand_id wins over BelongsToBrand's auto-fill;
                     // when null it falls back to the org's default brand.
@@ -142,6 +159,9 @@ class LeadIntakeController extends Controller
                     'external_url'          => $validated['external_url']   ?? null,
                     'external_submitted_at' => $validated['submitted_at'] ?? now(),
                 ]);
+                DealPayment::builder($lead, $validated);
+
+                return $lead;
             });
         } catch (QueryException $e) {
             // 23505 = Postgres unique_violation. The partial unique index on
@@ -152,6 +172,7 @@ class LeadIntakeController extends Controller
                     ->where('external_id', $externalId)
                     ->first();
                 if ($existing) {
+                    DealPayment::builder($existing, $validated);
                     return response()->json([
                         'id'  => $existing->id,
                         'url' => $this->adminUrl($existing),
