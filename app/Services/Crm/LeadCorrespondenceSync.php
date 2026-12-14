@@ -5,6 +5,8 @@ namespace App\Services\Crm;
 use App\Models\Brand;
 use App\Models\CrmMailConnection;
 use App\Models\Guest;
+use App\Models\Inquiry;
+use App\Models\User;
 use App\Scopes\TenantScope;
 use App\Services\Integrations\CrmMail;
 use App\Services\Integrations\CrmWhatsApp;
@@ -41,6 +43,80 @@ final class LeadCorrespondenceSync
     public static function phoneIdentity(Guest $guest): string
     {
         return hash('sha256', implode(',', CrmWhatsApp::phones($guest)));
+    }
+
+    /**
+     * Read the newest headers for one visible record. Keep the scheduler's backfill position and due date,
+     * and share its claim so a concurrent disconnect or scan cannot overwrite newer data.
+     */
+    public function refresh(Inquiry $lead, User $user): string
+    {
+        $brand = (int) $lead->brand_id;
+        $guest = $lead->guest;
+        if (! $guest || ! $brand || (int) $guest->organization_id !== (int) $lead->organization_id) {
+            return 'skipped';
+        }
+        $mail = filter_var(trim((string) $guest->email), FILTER_VALIDATE_EMAIL) && $this->mail->available($user, $brand);
+        $chat = $brand === CrmWhatsApp::BRAND && CrmWhatsApp::phones($guest) && $this->whatsapp->available($user);
+        if (! $mail && ! $chat) {
+            return 'skipped';
+        }
+        $key = ['organization_id' => $lead->organization_id, 'brand_id' => $brand, 'guest_id' => $guest->id];
+        DB::table('crm_correspondence_syncs')->insertOrIgnore([...$key, 'due_at' => now()]);
+        $query = DB::table('crm_correspondence_syncs')->where($key);
+        $claim = (string) Str::uuid();
+        $row = DB::transaction(function () use ($query, $claim) {
+            $row = (clone $query)->where(fn ($q) => $q->whereNull('claim')->orWhere('due_at', '<=', now()))
+                ->lockForUpdate()->first();
+            if (! $row) {
+                return null;
+            }
+            $query->update(['claim' => $claim, 'due_at' => now()->addMinutes(3)]);
+
+            return $row;
+        });
+        if (! $row) {
+            return 'busy';
+        }
+
+        $changes = [];
+        $ok = true;
+        try {
+            if ($mail) {
+                $connection = $this->mail->connection($user, $brand);
+                try {
+                    $page = $this->mail->read($guest, $connection, ['action' => 'capture'], 16);
+                    if (isset($page['threads']) && is_array($page['threads']) && ! isset($page['code'])) {
+                        $state = json_decode($row->email ?? '[]', true);
+                        $identity = self::emailIdentity($guest);
+                        if (($state['identity'] ?? null) !== $identity) {
+                            $state = ['identity' => $identity];
+                        }
+                        $changes['email'] = json_encode([...$state, 'threads' => $page['threads'], 'head_checked_at' => now()->timestamp], JSON_THROW_ON_ERROR);
+                    } elseif (isset($page['code'])) {
+                        $changes['email'] = null;
+                        $ok = false;
+                    } else {
+                        $ok = false;
+                    }
+                } catch (HttpExceptionInterface) {
+                    $ok = false;
+                }
+            }
+            if ($chat) {
+                $page = $this->whatsapp->messages($guest, 1, true);
+                if ($page['state'] === 'bridge_unavailable') {
+                    $ok = false;
+                } else {
+                    $changes['whatsapp'] = json_encode(self::chatState($guest, $page), JSON_THROW_ON_ERROR);
+                    $ok = $ok && in_array($page['state'], ['connected', 'awaiting_messages'], true);
+                }
+            }
+        } finally {
+            $saved = $query->where('claim', $claim)->update([...$changes, 'claim' => null, 'due_at' => $row->due_at]);
+        }
+
+        return $ok && $saved ? 'updated' : 'partial';
     }
 
     public function run(int $limit = 12): int
@@ -196,6 +272,13 @@ final class LeadCorrespondenceSync
         if ($page['state'] === 'bridge_unavailable') {
             return ($previous['identity'] ?? null) === $identity ? $previous : $state;
         }
+
+        return self::chatState($guest, $page);
+    }
+
+    private static function chatState(Guest $guest, array $page): array
+    {
+        $state = ['identity' => self::phoneIdentity($guest), 'threads' => []];
         if (in_array($page['state'], ['connected', 'needs_attention', 'awaiting_messages'], true)) {
             $state['threads'] = $page['threads'] ?? [];
         }

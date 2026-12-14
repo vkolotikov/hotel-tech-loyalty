@@ -19,6 +19,14 @@ class CrmWhatsAppController extends Controller
         return $this->json($this->whatsapp->available($request->user()) ? $this->whatsapp->status() : ['available' => false]);
     }
 
+    public function lookup(Request $request): JsonResponse
+    {
+        abort_unless($this->whatsapp->available($request->user()), 403);
+        $input = $request->validate(['phone' => 'required|string|max:40']);
+
+        return $this->json($this->whatsapp->lookup($input['phone'], $this->page($request)));
+    }
+
     public function guest(Request $request, Guest $guest): JsonResponse
     {
         return $this->json($this->whatsapp->available($request->user()) && $this->contacts->owns($guest, CrmWhatsApp::BRAND)

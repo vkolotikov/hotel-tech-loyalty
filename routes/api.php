@@ -311,6 +311,8 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
     // The mail service's check of a contact of another brand whose mailbox it reads (the feed keeps its one brand).
     Route::post('integrations/contacts-feed/mail-lookup', [\App\Http\Controllers\Api\V1\Integrations\MailIdentityController::class, 'lookup'])
         ->middleware('throttle:120,1,mail-lookup-permit');
+    Route::post('integrations/contacts-feed/whatsapp-lookup', [\App\Http\Controllers\Api\V1\Integrations\MailIdentityController::class, 'whatsapp'])
+        ->middleware('throttle:120,1,whatsapp-lookup-permit');
     Route::get('integrations/contacts-feed/mail-identity', \App\Http\Controllers\Api\V1\Integrations\MailIdentityController::class)
         ->middleware('throttle:240,1,mail-identity');
 
@@ -1696,6 +1698,8 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
             // (`php artisan workspace:crm <organisation id> --off`).
             Route::prefix('crm')->middleware('workspace:crm')->group(function () {
                 Route::get('whatsapp-status', [\App\Http\Controllers\Api\V1\Admin\CrmWhatsAppController::class, 'status']);
+                Route::post('refresh-lead/{inquiry}', \App\Http\Controllers\Api\V1\Admin\Crm\RefreshLeadController::class)->whereNumber('inquiry')->middleware('throttle:50,1,crm-refresh-lead');
+                Route::post('whatsapp-lookup', [\App\Http\Controllers\Api\V1\Admin\CrmWhatsAppController::class, 'lookup'])->middleware('throttle:20,1,crm-whatsapp-lookup');
                 Route::match(['get', 'put'], 'sales-profile', \App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class);
                 Route::get('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture']);
                 Route::post('sales-profile/capture', [\App\Http\Controllers\Api\V1\Admin\Crm\SalesProfileController::class, 'capture'])

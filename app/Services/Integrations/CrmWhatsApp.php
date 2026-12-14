@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\Guest;
 use App\Models\User;
 use App\Services\Crm\CrmBrands;
+use App\Support\SharedCache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -43,7 +44,43 @@ final class CrmWhatsApp
 
         $input = $summary ? ['phones' => $phones, 'summary' => true] : ['phones' => $phones, 'page' => $page];
 
-        return $this->request((string) $guest->id, $input);
+        return $this->permitted((string) $guest->id, $input);
+    }
+
+    public function lookup(string $phone, int $page): array
+    {
+        $number = self::phone($phone);
+        if ($number === null) {
+            return ['available' => true, 'state' => 'phone_required', 'messages' => [], 'has_more' => false];
+        }
+
+        return $this->permitted('0', ['phones' => [$number], 'page' => $page]);
+    }
+
+    /** The independent feed callback may verify only the numbers chosen for this single in-flight read. */
+    private function permitted(string $guest, array $input): array
+    {
+        $permit = bin2hex(random_bytes(32));
+        $cache = SharedCache::store();
+        $key = 'crm:whatsapp-lookup:'.$permit;
+        $cache->put($key, self::fingerprint($guest, $input['phones']), now()->addSeconds(30));
+        try {
+            return $this->request($guest, [...$input, 'permit' => $permit]);
+        } finally {
+            $cache->forget($key);
+        }
+    }
+
+    private static function fingerprint(string $guest, array $phones): string
+    {
+        return hash('sha256', json_encode([self::BRAND, $guest, $phones], JSON_THROW_ON_ERROR));
+    }
+
+    public static function authorized(string $guest, array $phones, string $permit): bool
+    {
+        $expected = SharedCache::store()->get('crm:whatsapp-lookup:'.$permit);
+
+        return is_string($expected) && hash_equals($expected, self::fingerprint($guest, $phones));
     }
 
     public static function phones(Guest $guest): array

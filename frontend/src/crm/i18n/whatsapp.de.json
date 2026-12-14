@@ -2,7 +2,7 @@
   "title": "WhatsApp",
   "description": "Die Verbindung wird in der Kontaktdatenbank verwaltet.",
   "history": "WhatsApp-Verlauf",
-  "history_description": "In der Kontaktdatenbank erfasste Nachrichten dieses Kunden.",
+  "history_description": "Nachrichten des Geschäftskontos zur gespeicherten Telefonnummer.",
   "handoff": "WhatsApp im Chat-Widget",
   "captured": "{{messages}} Nachrichten erfasst",
   "last_received": "Letztes Ereignis {{time}}",
@@ -36,10 +36,17 @@
     "setup_required": "Schließen Sie die Verbindung mit WhatsApp Business in der Kontaktdatenbank ab.",
     "awaiting_messages": "Die Verbindung ist eingerichtet. Die Kontaktdatenbank wartet auf die ersten Nachrichten.",
     "needs_attention": "Prüfen Sie die WhatsApp-Verbindung in der Kontaktdatenbank.",
-    "review_required": "Verknüpfen Sie diesen CRM-Eintrag und bestätigen Sie die WhatsApp-Zuordnung in der Kontaktdatenbank.",
+    "review_required": "Prüfen Sie in Contacts DB, ob die Nummer geteilt oder neu vergeben wurde.",
     "phone_required": "Ergänzen Sie eine Telefonnummer mit internationaler Vorwahl.",
     "bridge_unavailable": "Aktualisieren Sie die Ansicht oder prüfen Sie WhatsApp in der Kontaktdatenbank.",
-    "empty": "Zugeordnete Nachrichten aus der Kontaktdatenbank erscheinen hier.",
+    "empty": "Prüfen Sie die Nummer. Nur im Geschäftskonto erfasste oder importierte Nachrichten sind verfügbar.",
     "not_available": "Für diesen Eintrag ist kein WhatsApp-Verlauf verfügbar."
-  }
+  },
+  "find": "In WhatsApp suchen",
+  "back": "Zurück zum Kunden",
+  "search": "Suchen",
+  "number": "WhatsApp-Nummer",
+  "format": "Geben Sie die vollständige Nummer mit + oder 00 und Landesvorwahl ein.",
+  "hint": "Gesendete und empfangene Nachrichten der Geschäftsnummer von FDS Cards finden. Ein gespeicherter Kontakt ist nicht erforderlich.",
+  "review_lead": "Neuen Lead prüfen"
 }

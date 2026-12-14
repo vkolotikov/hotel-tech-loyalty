@@ -9,6 +9,7 @@ use App\Scopes\TenantScope;
 use App\Services\Crm\MailConnections;
 use App\Services\Crm\MailboxCapture;
 use App\Services\Integrations\CrmMail;
+use App\Services\Integrations\CrmWhatsApp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -32,6 +33,21 @@ class MailIdentityController extends Controller
         $home = Brand::withoutGlobalScope(TenantScope::class)->find((int) config('contacts_feed.brand_id'));
         abort_unless($home !== null, 403, 'The export brand is unavailable.');
         return (int) $home->organization_id;
+    }
+
+    public function whatsapp(Request $request): JsonResponse
+    {
+        $this->organization($request);
+        abort_unless((int) config('contacts_feed.brand_id') === CrmWhatsApp::BRAND, 403);
+        $data = $request->validate([
+            'permit' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
+            'guest' => ['required', 'string', 'regex:/^[0-9]{1,19}$/D'],
+            'phones' => 'required|array|list|max:2',
+            'phones.*' => ['required', 'string', 'regex:/^[1-9][0-9]{7,14}$/D'],
+        ]);
+
+        return response()->json(['authorized' => CrmWhatsApp::authorized($data['guest'], $data['phones'], $data['permit'])])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function lookup(Request $request, MailboxCapture $capture): JsonResponse

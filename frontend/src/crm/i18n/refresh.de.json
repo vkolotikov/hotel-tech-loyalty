@@ -1,0 +1,8 @@
+{
+  "title": "CRM aktualisieren und Nachrichten für bis zu 25 angezeigte Kunden prüfen",
+  "lead": "Nachrichten für diesen Lead aktualisieren",
+  "loading": "Aktualisierung läuft…",
+  "done": "CRM aktualisiert",
+  "checked": "CRM aktualisiert. Nachrichten für {{total}} Kunden geprüft.",
+  "partial": "Einige Aktualisierungen stehen noch aus oder sind nicht verfügbar. Versuchen Sie es gleich erneut."
+}

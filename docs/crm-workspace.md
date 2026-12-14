@@ -409,18 +409,25 @@ The scheduler runs `crm:sync-lead-correspondence` every minute and checks up to 
 depends on the number of contacts and provider availability. Each contact's Zoho cursor resumes older pages in the
 background. The CRM keeps reply metadata and hashed contact identifiers. Message content stays in the existing channel
 history. Zoho's Sent folder or a successful delivery recorded by Zoho confirms outgoing email, including a reply moved to a project folder. A shared contact
-needs an exclusive, logged project subject to put an email badge on an opportunity. WhatsApp matching uses the reviewed
-contact and business number. Staff can review uncertain matches in Contacts DB.
+needs an exclusive, logged project subject to put an email badge on an opportunity. WhatsApp uses the exact international
+number on the record and the business number. Staff can review uncertain matches in Contacts DB.
 
-**FDS Cards WhatsApp.** In **Integrations → Channels**, the WhatsApp card reads the Contacts DB connection and reports
-the captured message count and most recent event. Open **Contacts DB → Integrations** to complete Meta Embedded Signup
-for the business number. The lead and contact **WhatsApp** tabs read incoming messages, business-app echoes and imported
-history from Contacts DB. Open original media in WhatsApp. The CRM uses the existing FDS Cards server bridge, and
-Contacts DB requires an active linked contact and the same international number in both systems. Captured history
-becomes visible as soon as the saved number identifies one contact and the CRM feed has the updated record.
-If the WhatsApp tab shows **Link this CRM contact** or **Sync the WhatsApp number**, open Contacts DB, use
-**Fetch contacts** on the FDS Cards CRM card and review the relevant change. Existing verified links and explicit
-exclusions take precedence. Conversations with a shared or reassigned number stay available for review.
+**Refresh.** Use the header beside search to reload the current lists. On Leads and Deals the button also checks
+the newest email headers and WhatsApp activity for up to 25 visible customers, once per brand and customer.
+Use Refresh in an open lead or deal to check just that customer and reload the open history. This does not page
+back through older mail or interrupt an active capture. If a provider is busy, the scheduler continues its normal checks.
+
+**FDS Cards WhatsApp.** Open **Leads → WhatsApp** to search with an international number beginning with + or 00.
+The same search is available on the WhatsApp tab of a lead or contact. Searching reads the captured conversation
+without changing matches or saving a contact. **Review new lead** opens the normal form with the number and source
+filled in. Choose an existing customer if appropriate. Nothing is created until the form is submitted.
+
+For an existing record, **Messages → WhatsApp** reads both directions automatically by saved phone or mobile.
+A CRM feed import or a Contacts DB link is no longer needed. Each request is authorized by the CRM for its own
+guest and numbers through the private feed callback. Shared numbers, conflicting links and exclusions stay protected.
+In **Integrations → Channels** the WhatsApp card reports the captured count and last event. Complete Meta Embedded
+Signup in Contacts DB for the business number. History includes inbound messages, business-app echoes and imports
+that the connection has received. Open original media in WhatsApp. Personal accounts and unsynced chats are unavailable.
 
 Use **Review matches** in **Integrations → Channels** to open the Contacts DB queue directly. Search by the full
 number or its last four digits. Only conversations containing captured messages count toward the review total.

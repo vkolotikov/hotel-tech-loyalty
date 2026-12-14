@@ -2,7 +2,7 @@
   "title": "WhatsApp",
   "description": "Подключение WhatsApp управляется в Contacts DB.",
   "history": "История WhatsApp",
-  "history_description": "Сообщения этого клиента, полученные в Contacts DB.",
+  "history_description": "Сообщения бизнес-аккаунта для сохранённого номера.",
   "handoff": "WhatsApp в виджете чата",
   "captured": "Получено сообщений: {{messages}}",
   "last_received": "Последнее событие {{time}}",
@@ -36,10 +36,17 @@
     "setup_required": "Завершите подключение WhatsApp Business в Contacts DB.",
     "awaiting_messages": "Подключение настроено. Contacts DB ожидает первые сообщения.",
     "needs_attention": "Проверьте подключение WhatsApp в Contacts DB.",
-    "review_required": "Свяжите эту запись CRM и подтвердите соответствие контакта WhatsApp в Contacts DB.",
+    "review_required": "Проверьте в Contacts DB, не используется ли номер несколькими людьми и не менялся ли его владелец.",
     "phone_required": "Добавьте номер телефона контакта с международным кодом страны.",
     "bridge_unavailable": "Обновите страницу или проверьте WhatsApp в Contacts DB.",
-    "empty": "Здесь появятся сообщения, сопоставленные в Contacts DB.",
+    "empty": "Проверьте номер. Доступны только сообщения, полученные или импортированные бизнес-аккаунтом.",
     "not_available": "История WhatsApp недоступна для этой записи."
-  }
+  },
+  "find": "Найти в WhatsApp",
+  "back": "Назад к клиенту",
+  "search": "Найти",
+  "number": "Номер WhatsApp",
+  "format": "Укажите полный номер с + или 00 и кодом страны.",
+  "hint": "Поиск входящих и исходящих сообщений рабочего номера FDS Cards. Сохранять контакт не нужно.",
+  "review_lead": "Проверить новый лид"
 }

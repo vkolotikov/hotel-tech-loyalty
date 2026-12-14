@@ -125,6 +125,30 @@ class LeadCorrespondenceTest extends TestCase
         return $lead->getAttribute('reply_status');
     }
 
+    public function test_manual_refresh_checks_new_headers_immediately_without_losing_backfill_or_claims(): void
+    {
+        $lead = $this->lead();
+        $guest = DB::table('inquiries')->where('id', $lead)->value('guest_id');
+        DB::table('guests')->where('id', $guest)->update(['mobile' => '+44 7700 900123']);
+        $this->email['next_cursor'] = 'older';
+        app(LeadCorrespondenceSync::class)->run();
+        $this->assertSame('needs_reply', $this->badges($lead)['email']);
+        $this->email['threads'] = [$this->thread('Artwork', 'outbound')];
+        $this->wa['threads'] = [$this->thread('Chat', 'inbound')];
+        $url = $this->crmApi("refresh-lead/$lead?brand_id=23");
+        $this->asStaffMember()->postJson($url)->assertOk()->assertJsonPath('status', 'updated');
+        $this->assertSame(['email' => 'awaiting_customer', 'whatsapp' => 'needs_reply'], $this->badges($lead));
+        $sync = DB::table('crm_correspondence_syncs')->where('guest_id', $guest);
+        $this->assertSame('older', json_decode($sync->value('email'), true)['cursor']);
+        $this->email['http_status'] = 503;
+        $this->postJson($url)->assertOk()->assertJsonPath('status', 'partial');
+        $this->assertSame('awaiting_customer', $this->badges($lead)['email']);
+        $sync->update(['claim' => (string) str()->uuid(), 'due_at' => now()->addMinute()]);
+        $this->postJson($url)->assertOk()->assertJsonPath('status', 'busy');
+        $this->postJson($this->crmApi("refresh-lead/$lead?brand_id=80000023"))->assertNotFound();
+        Http::assertSentCount(6);
+    }
+
     public function test_background_capture_tracks_channels_and_threads_independently_and_preserves_stage(): void
     {
         $lead = $this->lead();

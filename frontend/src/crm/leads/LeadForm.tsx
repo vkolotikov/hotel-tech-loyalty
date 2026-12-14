@@ -96,15 +96,15 @@ export function LeadForm({ presetGuest, initial, deal = false, onClose }: { pres
       if (!lead) {
         let guestId = draft.contact === 'existing' ? draft.guestId : madeGuest
         if (!guestId) {
-          const guest = await send<{ id: number }>('post', 'guests', guestBody(draft), draft.mailbox?.brandId)
+          const guest = await send<{ id: number }>('post', 'guests', guestBody(draft), draft.mailbox?.brandId ?? draft.whatsappBrandId)
           guestId = guest.id
           setMadeGuest(guest.id)
         }
-        lead = await send<LeadDetail>('post', 'inquiries', leadBody({ ...draft, status }, guestId, { stay, fields }), draft.mailbox?.brandId)
+        lead = await send<LeadDetail>('post', 'inquiries', leadBody({ ...draft, status }, guestId, { stay, fields }), draft.mailbox?.brandId ?? draft.whatsappBrandId)
       }
       if (deal) {
         setMadeLead(lead)
-        await send('post', `inquiries/${lead.id}/won`, { deal_custom_data: dealValues }, draft.mailbox?.brandId)
+        await send('post', `inquiries/${lead.id}/won`, { deal_custom_data: dealValues }, draft.mailbox?.brandId ?? draft.whatsappBrandId)
       }
       return lead
     },

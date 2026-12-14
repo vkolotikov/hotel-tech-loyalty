@@ -7,6 +7,7 @@ import { useRecords } from './lib/useRecords'
 import type { LeadDraft } from './leads/leadLogic'
 
 const LeadForm = lazy(() => import('./leads/LeadForm').then(m => ({ default: m.LeadForm })))
+const WhatsAppCaptureDialog = lazy(() => import('./whatsapp/WhatsAppHistory').then(m => ({ default: m.WhatsAppCaptureDialog })))
 const MailboxCaptureDialog = lazy(() => import('./leads/MailboxCaptureDialog').then(m => ({ default: m.MailboxCaptureDialog })))
 const CaptureDialog = lazy(() => import('./leads/CaptureDialog').then(m => ({ default: m.CaptureDialog })))
 const NewContactPanel = lazy(() => import('./contacts/NewContactPanel').then(m => ({ default: m.NewContactPanel })))
@@ -36,14 +37,17 @@ function CreatePanel() {
   const close = () => { setCaptured(null); records.create(null) }
   const fromMessage = kind === 'capture' || kind === 'deal_capture'
   const fromMail = kind === 'mail_capture' || kind === 'deal_mail_capture'
+  const fromWhatsApp = kind === 'whatsapp_capture' && !!boot.features.whatsapp_brand_id
   const asDeal = kind === 'deal' || kind === 'deal_capture' || kind === 'deal_mail_capture'
 
   let body = null
-  if (fromMail && boot.features.ai_capture && !captured) {
+  if (fromWhatsApp && !captured) {
+    body = <WhatsAppCaptureDialog onClose={close} onRead={setCaptured} />
+  } else if (fromMail && boot.features.ai_capture && !captured) {
     body = <MailboxCaptureDialog deal={asDeal} onClose={close} onRead={setCaptured} />
   } else if (fromMessage && boot.features.ai_capture && !captured) {
     body = <CaptureDialog deal={asDeal} onClose={close} onRead={setCaptured} />
-  } else if (kind === 'lead' || kind === 'deal' || fromMessage || fromMail) {
+  } else if (kind === 'lead' || kind === 'deal' || fromMessage || fromMail || fromWhatsApp) {
     body = <LeadForm deal={asDeal} initial={captured} presetGuest={records.presetGuest} onClose={close} />
   } else if (kind === 'contact') {
     body = <NewContactPanel onClose={close} onCreated={guest => records.open('contact', guest.id)} />

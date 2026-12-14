@@ -22,6 +22,7 @@ import { QueryState } from '../ui/QueryState'
 import { RecordFrame, RecordPanel, type RecordHostProps, type RecordTab } from '../ui/RecordPanel'
 import { useToast } from '../ui/Toast'
 import { WhatsAppHistory } from '../whatsapp/WhatsAppHistory'
+import { RefreshButton } from '../RefreshButton'
 import { TaskForm } from '../tasks/TaskForm'
 import { CancelDealDialog } from '../deals/CancelDeal'
 import { dealActions } from '../deals/dealLogic'
@@ -246,6 +247,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
             {deal && shown !== 'deal' && <ActionMenu label={t('crm.leads.change_stage', 'Change the stage')} items={stageItems} align="left"
               className={`${actionStyle} border border-a-border bg-a-surface text-a-text hover:bg-a-surface-2`}
               button={<><ArrowRightLeft size={15} aria-hidden />{t('crm.leads.nav_stage')}<ChevronDown size={13} aria-hidden className="text-a-text-2" /></>} />}
+            <RefreshButton lead={lead.id} />
             <ActionMenu label={t('crm.leads.more_actions', 'More for this lead')} title={t('crm.leads.more_actions', 'More for this lead')} items={more}
               className="grid h-10 w-10 place-items-center rounded-full text-a-text-2 hover:bg-a-surface-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent" />
           </>

@@ -90,6 +90,8 @@ final class AccessMap
         'admin/crm/mail-settings'               => ['staff',              'manager',            'crm'],           // The emails' sender name and reply-to only (read by everyone, as admin/settings; changes: an owner, SenderSettings)
         'admin/crm/ai-usage'                    => ['manager',            'manager',            'crm'],           // This month's AI spend against the allowance, this organisation's own (manager, as admin/ai-usage)
         'admin/crm/whatsapp-status'             => ['manager',            'manager',            'crm'],
+        'admin/crm/whatsapp-lookup'             => ['staff',              'staff',              'crm'],
+        'admin/crm/refresh-lead/{inquiry}'      => ['staff',              'staff',              'crm'],
         'admin/crm/sales-profile'               => ['staff',              'manager',            'crm'],
         'admin/crm/team-day-plan'               => ['staff',              'staff',              'crm'],
         'admin/crm/team-dashboard'              => ['staff',              'staff',              'crm'],

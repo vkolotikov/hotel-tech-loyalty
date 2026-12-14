@@ -20,6 +20,7 @@ import { PageBoundary } from '../workspace/ui/PageBoundary'
 import { ShortcutsSheet } from '../workspace/ui/ShortcutsSheet'
 import { usePageFocus } from '../workspace/lib/pageFocus'
 import { useCrm } from './CrmProvider'
+import { RefreshButton } from './RefreshButton'
 import { useCrmAlerts } from './alerts/useCrmAlerts'
 import { CrmFind } from './find/CrmFind'
 import { failureOf } from './lib/api'
@@ -160,7 +161,7 @@ export function CrmShell({ children }: { children: ReactNode }) {
           <span className="hidden min-w-0 truncate sm:inline">{findLabel}</span>
           <kbd aria-hidden="true" className="ml-auto hidden shrink-0 rounded-md border border-a-border px-1.5 font-a-mono text-xs sm:inline">{modKey} K</kbd>
         </button>
-        {ready && <QuickCreate />}
+        {ready && <><RefreshButton /><QuickCreate /></>}
       </div>}
       overlays={ready ? <>
         <CrmFind open={findOpen} onClose={() => setFindOpen(false)} onRun={runFind} nav={nav} dark={look.resolved === 'dark'} slim={slim}

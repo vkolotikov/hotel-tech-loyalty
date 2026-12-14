@@ -1,0 +1,8 @@
+{
+  "title": "Refresh CRM and check messages for up to 25 visible customers",
+  "lead": "Refresh messages for this lead",
+  "loading": "Checking for updates…",
+  "done": "CRM refreshed",
+  "checked": "Checked {{total}} customer records for new messages.",
+  "partial": "Some updates are still pending or unavailable. Try again shortly."
+}

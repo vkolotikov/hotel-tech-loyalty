@@ -2,7 +2,7 @@
   "title": "WhatsApp",
   "description": "WhatsApp connection managed in Contacts DB.",
   "history": "WhatsApp history",
-  "history_description": "Messages captured by Contacts DB for this customer.",
+  "history_description": "Messages from the business account for the saved phone number.",
   "handoff": "WhatsApp on the chat widget",
   "captured": "{{messages}} messages captured",
   "last_received": "Last event {{time}}",
@@ -36,10 +36,17 @@
     "setup_required": "Complete the WhatsApp Business connection in Contacts DB.",
     "awaiting_messages": "The connection is configured. Contacts DB is waiting for the first messages.",
     "needs_attention": "Check the WhatsApp connection in Contacts DB.",
-    "review_required": "Link this CRM record and confirm its WhatsApp match in Contacts DB.",
+    "review_required": "Check for a shared or reassigned number in Contacts DB.",
     "phone_required": "Add a phone number with its international country code to the contact.",
     "bridge_unavailable": "Try refreshing or check WhatsApp in Contacts DB.",
-    "empty": "Matched messages from Contacts DB will appear here.",
+    "empty": "Check the number and try again. Only messages received or imported by the business account are available.",
     "not_available": "WhatsApp history is unavailable for this record."
-  }
+  },
+  "find": "Find in WhatsApp",
+  "back": "Back to customer",
+  "search": "Search",
+  "number": "WhatsApp number",
+  "format": "Use the full number with + or 00 and the country code.",
+  "hint": "Find sent and received messages on the FDS Cards business number. No saved contact is needed.",
+  "review_lead": "Review new lead"
 }

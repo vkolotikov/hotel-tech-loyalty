@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CalendarClock, Mail, Plus, Sparkles, Target, TrendingUp, UserPlus } from 'lucide-react'
+import { CalendarClock, Mail, MessageCircle, Plus, Sparkles, Target, TrendingUp, UserPlus } from 'lucide-react'
 import { useRecordList, useRecords } from '../lib/useRecords'
 import { Button } from '../../workspace/ui/Button'
 import { useBoot } from '../CrmProvider'
@@ -110,6 +110,10 @@ export function LeadsPage() {
     <Page wide icon={Target} title={t('crm.nav.leads', 'Leads')} line={t('crm.leads.line', 'Every open enquiry, from the website chat and everywhere else.')}
       actions={(
         <>
+          {boot.features.whatsapp_brand_id && <Button variant="secondary" onClick={() => records.create('whatsapp_capture')}
+            title={t('crm.whatsapp.find')} aria-label={t('crm.whatsapp.find')}>
+            <MessageCircle size={15} aria-hidden className="text-a-st-success" /><span className="hidden sm:inline">{t('crm.whatsapp.title')}</span>
+          </Button>}
           {/* The AI capture is every staff member's (the server's `ai_capture`, the same answer its route gives). */}
           {boot.features.ai_capture && <Button variant="secondary" onClick={() => records.create('mail_capture')} title={t('crm.mail.capture.from')}>
             <Mail size={15} aria-hidden /><span className="hidden sm:inline">{t('crm.mail.capture.from')}</span><span className="sr-only sm:hidden">{t('crm.mail.capture.from')}</span>

@@ -330,6 +330,7 @@ export const CLEAR_NEXT_STEP = { next_task_type: null, next_task_due: null, next
 /* ─── The create form ────────────────────────────────────────────────────── */
 
 export interface LeadDraft {
+  whatsappBrandId?: number
   mailbox?: { brandId: number; subject: string; read: number; total: number; guestId?: number; guestName?: string; address: string; missing: ('company' | 'phone' | 'country' | 'website')[] }
   contact: 'new' | 'existing'
   guestId: number | null

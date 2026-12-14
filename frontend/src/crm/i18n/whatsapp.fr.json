@@ -2,7 +2,7 @@
   "title": "WhatsApp",
   "description": "La connexion WhatsApp est gérée dans Contacts DB.",
   "history": "Historique WhatsApp",
-  "history_description": "Messages de ce client enregistrés par Contacts DB.",
+  "history_description": "Messages du compte professionnel pour le numéro enregistré.",
   "handoff": "WhatsApp dans le widget de chat",
   "captured": "{{messages}} messages enregistrés",
   "last_received": "Dernier événement {{time}}",
@@ -36,10 +36,17 @@
     "setup_required": "Terminez la connexion WhatsApp Business dans Contacts DB.",
     "awaiting_messages": "La connexion est configurée. Contacts DB attend les premiers messages.",
     "needs_attention": "Vérifiez la connexion WhatsApp dans Contacts DB.",
-    "review_required": "Associez cette fiche CRM et confirmez le contact WhatsApp dans Contacts DB.",
+    "review_required": "Vérifiez dans Contacts DB si le numéro est partagé ou a été réattribué.",
     "phone_required": "Ajoutez au contact un numéro avec l’indicatif international.",
     "bridge_unavailable": "Actualisez la page ou vérifiez WhatsApp dans Contacts DB.",
-    "empty": "Les messages associés depuis Contacts DB apparaîtront ici.",
+    "empty": "Vérifiez le numéro. Seuls les messages capturés ou importés par le compte professionnel sont disponibles.",
     "not_available": "L’historique WhatsApp est indisponible pour cette fiche."
-  }
+  },
+  "find": "Rechercher dans WhatsApp",
+  "back": "Retour au client",
+  "search": "Rechercher",
+  "number": "Numéro WhatsApp",
+  "format": "Saisissez le numéro complet avec + ou 00 et l’indicatif du pays.",
+  "hint": "Retrouvez les messages envoyés et reçus sur le numéro professionnel de FDS Cards, même sans contact enregistré.",
+  "review_lead": "Vérifier le nouveau prospect"
 }

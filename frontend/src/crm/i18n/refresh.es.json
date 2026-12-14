@@ -1,0 +1,8 @@
+{
+  "title": "Actualizar el CRM y comprobar mensajes de hasta 25 clientes visibles",
+  "lead": "Actualizar los mensajes de este cliente potencial",
+  "loading": "Buscando novedades…",
+  "done": "CRM actualizado",
+  "checked": "CRM actualizado. Mensajes revisados para {{total}} clientes.",
+  "partial": "Algunas actualizaciones siguen pendientes o no están disponibles. Vuelva a intentarlo en unos instantes."
+}
