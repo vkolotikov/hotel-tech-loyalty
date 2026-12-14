@@ -180,7 +180,7 @@ describe('the organisation\'s lists', () => {
   })
 
   it('offers each source and owner once, the person first', () => {
-    expect(sourceOptions(['Website', 'chatbot'], 'Fair')).toEqual(['chatbot', 'booking_widget', 'booking_widget_failed', 'Website', 'Fair'])
+    expect(sourceOptions(['Website', 'chatbot', 'Phone'], 'Fair')).toEqual(['chatbot', 'booking_widget', 'booking_widget_failed', 'Website', 'Phone', 'Fair', 'website_form', 'fds_card_builder', 'WhatsApp'])
     expect(ownerOptions('Vitalij K', ['Anna', 'vitalij k'], [{ name: 'Ben' }, { name: 'Anna' }], 'Old owner')).toEqual(['Vitalij K', 'Anna', 'Ben', 'Old owner'])
   })
 })

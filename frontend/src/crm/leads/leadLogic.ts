@@ -473,7 +473,7 @@ export const SYSTEM_SOURCES = ['chatbot', 'booking_widget', 'booking_widget_fail
 
 /** The sources to offer: the system's, the organisation's, and the one a lead already has. */
 export function sourceOptions(saved: readonly string[], current?: string | null): string[] {
-  return unique([...SYSTEM_SOURCES, ...saved, ...(current ? [current] : [])])
+  return unique([...SYSTEM_SOURCES, ...saved, ...(current ? [current] : []), 'website_form', 'fds_card_builder', 'Phone', 'WhatsApp'])
 }
 
 /** Who a lead can belong to: the person first, the organisation's lead owners, the team, and whoever has it now. */

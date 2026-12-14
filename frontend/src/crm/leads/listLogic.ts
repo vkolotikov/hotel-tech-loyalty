@@ -50,11 +50,11 @@ export function withColumn(settings: Record<string, unknown> | null | undefined,
 }
 
 /** The leads list's optional columns (the full admin's `INQUIRY_LIST_FIELD_META`, without its bulk-select switch). */
-export type LeadColumn = 'value' | 'ai_signal' | 'next_task' | 'owner' | 'touches' | 'stay' | 'country'
-export const LEAD_COLUMNS: readonly LeadColumn[] = ['value', 'ai_signal', 'next_task', 'owner', 'touches', 'stay', 'country']
+export type LeadColumn = 'source' | 'value' | 'ai_signal' | 'next_task' | 'owner' | 'touches' | 'stay' | 'country'
+export const LEAD_COLUMNS: readonly LeadColumn[] = ['source', 'value', 'ai_signal', 'next_task', 'owner', 'touches', 'stay', 'country']
 /** The full admin's defaults (`DEFAULT_INQUIRY_FIELDS.list`). */
 export const LEAD_COLUMN_DEFAULTS: Record<LeadColumn, boolean> = {
-  value: true, ai_signal: true, next_task: true, owner: true, touches: true, stay: true, country: false,
+  source: true, value: true, ai_signal: true, next_task: true, owner: true, touches: true, stay: true, country: false,
 }
 
 /** The columns a person sees: the organisation's choice; the stay only at a hotel. */

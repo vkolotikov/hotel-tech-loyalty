@@ -143,6 +143,24 @@ describe('Leads', () => {
     expect(html).toMatch(/Overdue<span[^>]*>3<\/span>/)
   })
 
+  it('shows the saved source independently of owner and later replies, on rows and phone cards', () => {
+    const sources = ['website_form · studio.example', 'chatbot', 'fds_card_builder', 'Phone', 'WhatsApp', 'email', 'Trade fair', null]
+    const list = (source: boolean) => render('/crm/leads', qc => {
+      qc.setQueryData(['crm', 'leads', 'settings'], { inquiry_fields: { list: { source, owner: false } } })
+      qc.setQueryData(['crm', 'leads', 'list', listQuery(readFilters(new URLSearchParams('')), 'Anna')],
+        page(sources.map((value, id) => ({ ...ada, id: id + 1, source: value, reply_status: { whatsapp: 'needs_reply' as const } }))))
+    })
+    const html = list(true)
+    expect(html).toMatch(/>Source<\/th>/)
+    const [desktop, phone] = html.split('</table>')
+    for (const view of [desktop, phone]) {
+      for (const label of ['Website form', 'studio.example', 'Chatbot', 'Builder', 'Phone call', 'WhatsApp', 'Email', 'Trade fair', 'Added by hand']) {
+        expect(view).toContain('>' + label + '<')
+      }
+    }
+    expect(list(false)).not.toContain('studio.example')
+  })
+
   it('shows no row of zeros first: no figures while there is no open lead, none that hold nothing', () => {
     const empty = render('/crm/leads', qc => {
       qc.setQueryData(['crm', 'pipeline', 'pipelines'], pipelines)
@@ -218,7 +236,7 @@ describe('Leads', () => {
     })
     expect(html).toContain('Ada Lovelace')
     expect(html).toContain('href="/crm/leads"') // All leads
-    expect(html).toContain('Analytical Engines · Website chat · came in')
+    expect(html).toContain('Analytical Engines · Chatbot · came in')
     expect(html).toContain('Change the stage')
     expect(html).toContain('Send email')
     expect(html).toContain('aria-label="Other ways to contact"')

@@ -2,7 +2,7 @@ import { InvoiceLine } from './InvoiceCard'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, ChevronDown, ExternalLink, Globe, ListPlus, Mail, Phone, Trash2, Trophy, UserRound, XCircle } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Bot, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, CreditCard, ExternalLink, Globe, ListPlus, Mail, MessageCircle, Phone, Tag, Trash2, Trophy, UserRound, XCircle } from 'lucide-react'
 import { useBoot } from '../CrmProvider'
 import { send } from '../lib/api'
 import { errorText } from '../lib/errors'
@@ -17,7 +17,7 @@ import { priorityTone, type LeadColumn } from './listLogic'
 import { ActionMenu, type MenuItem } from '../ui/Menu'
 import { AiCell, ContactLinks, FreshChip, ReplyBadges, NextCell, StagePill } from './parts'
 import type { CustomField, LeadRow, Stage } from './leadTypes'
-import { sourceLabel } from './leadWords'
+import { leadSource } from './leadWords'
 import { rowOpens } from './recordLogic'
 
 /** What a row asks the page to open (a dialog or a form the page holds). */
@@ -73,7 +73,7 @@ export function LeadList({ leads, stages, selected, onSelect, onSelectAll, colum
   return (
     <>
       {/* A wide screen: a table with a header row. */}
-      <div className="hidden md:block">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-a-border text-left text-xs font-medium text-a-text-2">
@@ -83,6 +83,7 @@ export function LeadList({ leads, stages, selected, onSelect, onSelectAll, colum
                   : <span className="sr-only">{t('crm.leads.choose_col', 'Choose')}</span>}
               </th>
               {heading('name', t('crm.leads.col_lead', 'Lead'))}
+              {columns.source && <th scope="col" className="px-3 py-2.5 font-medium">{t('crm.leads.col_source')}</th>}
               {heading('newest', t('crm.leads.lead_date', 'Lead date'))}
               {heading('stage', t('crm.leads.field_stage', 'Stage'))}
               {columns.value && heading('value', t('crm.leads.col_value', 'Value'), 'text-right')}
@@ -106,10 +107,30 @@ export function LeadList({ leads, stages, selected, onSelect, onSelectAll, colum
       {/* A phone: a card per lead. */}
       <ul className="divide-y divide-a-border md:hidden">
         {leads.map(lead => (
-          <PhoneCard key={lead.id} lead={lead} name={name(lead)} chosen={selected.has(lead.id)} onSelect={() => onSelect(lead.id)} {...row} />
+          <PhoneCard key={lead.id} lead={lead} name={name(lead)} showSource={columns.source} chosen={selected.has(lead.id)} onSelect={() => onSelect(lead.id)} {...row} />
         ))}
       </ul>
     </>
+  )
+}
+
+const SOURCE_ICONS = {
+  form: ClipboardList, website: Globe, chatbot: Bot, builder: CreditCard, phone: Phone,
+  whatsapp: MessageCircle, email: Mail, booking: CalendarDays, manual: UserRound, custom: Tag,
+}
+
+function LeadSource({ source }: Pick<LeadRow, 'source'>) {
+  const { t } = useTranslation()
+  const { kind, label, detail } = leadSource(t, source)
+  const Icon = SOURCE_ICONS[kind]
+  return (
+    <span className="inline-flex max-w-full items-start gap-1.5 text-xs text-a-text">
+      <Icon aria-hidden size={14} className="mt-0.5 shrink-0 text-a-text-2" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-medium">{label}</span>
+        {detail && <span className="block text-a-text-2">{detail}</span>}
+      </span>
+    </span>
   )
 }
 
@@ -229,6 +250,7 @@ function WideRow({ leadDate, lead, name, stages, columns, fields, now, prioritie
           <span className="shrink-0 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100"><ContactLinks guest={lead.guest} name={name} /></span>
         </div>
       </td>
+      {columns.source && <td className="w-36 min-w-28 max-w-44 px-3 py-3"><LeadSource source={lead.source} /></td>}
       <td className="px-3 py-3">
         {leadDate(lead)}
       </td>
@@ -249,8 +271,7 @@ function WideRow({ leadDate, lead, name, stages, columns, fields, now, prioritie
       )}
       {columns.owner && (
         <td className="hidden max-w-44 px-3 py-3 lg:table-cell">
-          {/* Where it came from is the lead's subtitle in its panel; here it is the owner's tooltip. */}
-          <span className="flex min-w-0 items-center gap-2" title={sourceLabel(t, lead.source)}>
+          <span className="flex min-w-0 items-center gap-2">
             <Avatar name={lead.assigned_to} size="sm" />
             <span className={`min-w-0 truncate text-sm ${lead.assigned_to ? 'text-a-text' : 'font-medium text-a-st-pending'}`}>{lead.assigned_to || t('crm.leads.owner_none', 'Nobody yet')}</span>
           </span>
@@ -288,7 +309,7 @@ function WideRow({ leadDate, lead, name, stages, columns, fields, now, prioritie
   )
 }
 
-function PhoneCard({ leadDate, lead, name, stages, now, priorities, chosen, onSelect, actions, href }: RowProps) {
+function PhoneCard({ leadDate, lead, name, showSource, stages, now, priorities, chosen, onSelect, actions, href }: RowProps & { showSource: boolean }) {
   const { t, i18n } = useTranslation()
   const boot = useBoot()
   const lang = i18n.language
@@ -312,6 +333,10 @@ function PhoneCard({ leadDate, lead, name, stages, now, priorities, chosen, onSe
           {value !== null && <span className="shrink-0 pt-0.5 text-sm font-medium tabular-nums text-a-text">{money(value, lead.value_currency ?? boot.venue.currency, lang)}</span>}
           <ActionMenu label={t('crm.leads.menu_named', 'More for {{name}}', { name })} items={actions.menu(lead, priorities)} />
         </div>
+        {showSource && <div className="flex min-w-0 items-start gap-2 text-xs">
+          <span className="text-a-text-2">{t('crm.leads.col_source')}</span>
+          <LeadSource source={lead.source} />
+        </div>}
         <div className="flex flex-wrap items-center gap-1.5">
           <StageMenu lead={lead} name={name} stages={stages} actions={actions} wide={false} />
           {lead.priority && <Pill tone={priorityTone(lead.priority, priorities) ?? 'neutral'}>{lead.priority}</Pill>}

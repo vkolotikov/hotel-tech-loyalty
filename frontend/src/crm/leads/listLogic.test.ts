@@ -20,7 +20,9 @@ describe('the columns the organisation shows (crm-settings inquiry_fields, the f
   it('reads a setting saved as JSON or as a string, and falls back to the full admin\'s defaults', () => {
     expect(settingObject({ inquiry_fields: '{"list":{"touches":false}}' }, 'inquiry_fields')).toEqual({ list: { touches: false } })
     expect(settingObject({ inquiry_fields: 'not json' }, 'inquiry_fields')).toEqual({})
-    expect(leadColumns(undefined, false)).toEqual({ value: true, ai_signal: true, next_task: true, owner: true, touches: true, stay: false, country: false })
+    expect(leadColumns(undefined, false)).toEqual({ source: true, value: true, ai_signal: true, next_task: true, owner: true, touches: true, stay: false, country: false })
+    expect(leadColumns({ inquiry_fields: { list: { source: false } } }, false)).toMatchObject({ source: false, owner: true })
+    expect(leadColumnChoices(false)).toContain('source')
     expect(leadColumns({ inquiry_fields: { list: { touches: false, country: true, stay: true } } }, true)).toMatchObject({ touches: false, country: true, stay: true })
     expect(leadColumnChoices(false)).not.toContain('stay')
   })

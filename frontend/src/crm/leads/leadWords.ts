@@ -4,15 +4,34 @@ import type { View } from './board'
 import type { ActivityType, ContactChannel, DueFilter, LeadProblem, PhoneFilter, SortKey } from './leadLogic'
 import type { DueIn, Freshness, LeadColumn, TimelineKind } from './listLogic'
 
-/** A lead's source: the system's own in our words, an organisation's own as it wrote it. */
-export function sourceLabel(t: TFunction, source: string | null | undefined): string {
-  switch (source) {
-    case 'chatbot': return t('crm.leads.source_chatbot', 'Website chat')
-    case 'booking_widget': return t('crm.leads.source_booking_widget', 'Booking form')
-    case 'booking_widget_failed': return t('crm.leads.source_booking_failed', 'Unfinished booking')
-    case null: case undefined: case '': return t('crm.leads.source_none', 'Added by hand')
-    default: return source
+/** Keep the recorded origin separate from later contact, including calls and WhatsApp replies. */
+export function leadSource(t: TFunction, source: string | null | undefined) {
+  const raw = source?.trim() ?? ''
+  const [name, ...site] = raw.split(/\s*·\s*/)
+  const detail = site.join(' · ')
+  const key = name.toLowerCase().replace(/[\s-]+/g, '_')
+  switch (key) {
+    case 'website_form': case 'web_form': case 'contact_form':
+      return { kind: 'form', label: t('crm.leads.source_form'), detail } as const
+    case 'website': return { kind: 'website', label: t('crm.leads.source_website'), detail } as const
+    case 'chatbot': case 'website_chat': case 'chat_widget':
+      return { kind: 'chatbot', label: t('crm.leads.source_chatbot'), detail } as const
+    case 'fds_card_builder': case 'card_builder': case 'builder':
+      return { kind: 'builder', label: 'Builder', detail } as const
+    case 'phone_call': case 'phone': case 'call':
+      return { kind: 'phone', label: t('crm.leads.source_phone'), detail } as const
+    case 'whatsapp': case 'whats_app': return { kind: 'whatsapp', label: 'WhatsApp', detail } as const
+    case 'email': case 'e_mail': return { kind: 'email', label: t('crm.leads.source_email'), detail } as const
+    case 'booking_widget': return { kind: 'booking', label: t('crm.leads.source_booking_widget'), detail } as const
+    case 'booking_widget_failed': return { kind: 'booking', label: t('crm.leads.source_booking_failed'), detail } as const
+    case '': return { kind: 'manual', label: t('crm.leads.source_none'), detail } as const
+    default: return { kind: 'custom', label: raw, detail: '' } as const
   }
+}
+
+export function sourceLabel(t: TFunction, source: string | null | undefined): string {
+  const { label, detail } = leadSource(t, source)
+  return detail ? label + ' · ' + detail : label
 }
 
 export function dueLabel(t: TFunction, due: DueFilter): string {
@@ -62,7 +81,8 @@ export function columnLabel(t: TFunction, column: LeadColumn): string {
     case 'value': return t('crm.leads.col_value', 'Value')
     case 'ai_signal': return t('crm.leads.col_ai', 'AI signal')
     case 'next_task': return t('crm.leads.col_next', 'Next step')
-    case 'owner': return t('crm.leads.col_owner', 'Owner and source')
+    case 'source': return t('crm.leads.col_source')
+    case 'owner': return t('crm.leads.col_owner_short', 'Owner')
     case 'touches': return t('crm.leads.col_touches', 'Calls and emails')
     case 'stay': return t('crm.leads.col_stay', 'Stay')
     default: return t('crm.leads.col_country', 'Country')
