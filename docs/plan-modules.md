@@ -175,6 +175,21 @@ The umbrella `/register` and the full admin's Billing page still list only the f
 | Billing does not sell the plan (e.g. `appointments-loyalty`) | Refused with `not_available`, and the page says "Contact HexaTech". |
 | No billing application configured (local development only) | The organisation's own row changes. |
 
+## Display currency (2026-12-14)
+
+The suite and product trial pages, `/tools`, `/account/products` and `/billing` default to GBP. A visitor can
+choose GBP, EUR or USD at the top. `hexatech.planCurrency` remembers the choice in this browser on this host.
+Language, venue currency and the subscription currency are independent.
+
+The plan pickers add `?display_prices=1` to `GET /v1/plans`, `GET /v1/modules` and requests returning an
+`auth/modules` state. `Billing\PlanDisplayPrices` adds optional `estimates` keyed by ISO currency on each priced
+row. One cached ECB snapshot supplies the rates per response. Convert each monthly or annual total in minor units.
+The yearly card divides the converted annual total by twelve for its monthly equivalent. The change to a package
+is the difference between converted totals. The original amount and currency remain on the same row for the
+exact bill next to the payment action. A missing or stale rate leaves original prices visible with an explanation.
+The full suite needs a catalogue response to quote prices. Product packages retain the server's built-in fallback.
+No amounts, rates or display currency go to billing or Stripe.
+
 ## From trial to subscription (2026-12-04)
 
 The owner's request: "an option to use trial, then buy only this tool … easy, logical to get trial and make a

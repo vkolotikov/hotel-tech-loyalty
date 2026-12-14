@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, Minus } from 'lucide-react'
+import { CurrencyNotice } from './PlanCurrencyPicker'
+import type { PlanCurrency } from './planPrices'
 import { PACKAGE_NAMES, type ModulePlan, type PackageKey, type SignupProduct } from './productSignup'
 import { fromPrice, packageCards, packageWords, shownPeriod, suiteCards, suiteFromPrice, suiteWords, suiteYearlySaving, tiersOf, yearlyOffered, type PackageCardModel, type Period, type SuitePlan, type TierRow } from './productPackages'
 
@@ -75,6 +77,7 @@ export function PackageCards<K extends string = PackageKey>({ cards, tone, marks
         </div>
       )}
       {card.note && <div className={`text-xs ${c.soft}`}>{card.note}</div>}
+      {card.charge && <div className={`mt-1 text-xs ${c.soft}`}>{card.charge}</div>}
       {why && <div className={`mt-1 text-xs ${c.soft}`}>{why}</div>}
       <ul className="mt-3 space-y-1.5 text-[13px] leading-snug">
         {card.lines.map(line => (
@@ -151,7 +154,8 @@ export function PeriodSwitch({ value, onChange, tone, label, monthly, yearly, sa
  * asked for (owner 2026-11-03: the sign-up itself stays one card in two steps; 2026-12-04: the packages are one press
  * away). `?packages=1` opens it from the first paint.
  */
-export function ProductPackages({ product, brand, plans, trialDays, discountPercent = 15, startOpen = false }: {
+export function ProductPackages({ product, brand, plans, trialDays, discountPercent = 15, startOpen = false, currency }: {
+  currency?: PlanCurrency
   product: SignupProduct
   brand: string
   /** The catalogue; null while it is being read. */
@@ -166,7 +170,7 @@ export function ProductPackages({ product, brand, plans, trialDays, discountPerc
   const panel = useId()
   const words = packageWords(t)
   const tiers = tiersOf(plans, product)
-  const from = fromPrice(tiers, i18n.language)
+  const from = fromPrice(tiers, i18n.language, currency)
   const shown = shownPeriod(tiers, period)
 
   return (
@@ -179,9 +183,10 @@ export function ProductPackages({ product, brand, plans, trialDays, discountPerc
           <ChevronDown size={14} aria-hidden="true" className={open ? 'rotate-180 transition-transform' : 'transition-transform'} />
         </button>
       </p>
+      {from && <CurrencyNotice plan={tiers[0]} currency={currency} className="relative z-10 text-center text-xs text-slate-400" />}
       {open && (
         <section id={panel} data-packages={product} aria-label={words.title(brand)} className="relative z-10 mt-3 w-full max-w-4xl">
-          <ProductPackageCards product={product} tiers={tiers} period={shown} onPeriod={setPeriod} discountPercent={discountPercent} loading={plans === null}
+          <ProductPackageCards product={product} tiers={tiers} period={shown} onPeriod={setPeriod} discountPercent={discountPercent} loading={plans === null} currency={currency}
             marks={{ standard: words.trialMark }} />
           <p className="mt-3 text-center text-[13px] text-slate-400">{words.trialNote(trialDays)}</p>
         </section>
@@ -191,7 +196,8 @@ export function ProductPackages({ product, brand, plans, trialDays, discountPerc
 }
 
 /** The dark cards with their period switch: a product's packages for a visitor (the sign-up page, the list of tools). */
-export function ProductPackageCards({ product, tiers, period, onPeriod, discountPercent, loading, marks }: {
+export function ProductPackageCards({ product, tiers, period, onPeriod, discountPercent, loading, marks, currency }: {
+  currency?: PlanCurrency
   product: SignupProduct
   tiers: TierRow[]
   period: Period
@@ -212,7 +218,7 @@ export function ProductPackageCards({ product, tiers, period, onPeriod, discount
         </div>
       )}
       <PackageCards tone="dark" marks={marks} perMonth={words.perMonth} notIncluded={words.notIncluded}
-        cards={packageCards(product, tiers, period, t, i18n.language, words.billedYearly)} />
+        cards={packageCards(product, tiers, period, t, i18n.language, words.billedYearly, currency)} />
     </>
   )
 }
@@ -222,7 +228,8 @@ export function ProductPackageCards({ product, tiers, period, onPeriod, discount
  * trial and, on request, Starter, Growth and Enterprise. The card marked "Your trial" is the plan the trial starts on;
  * choosing another card changes it. `plans` is null while the plans are read.
  */
-export function SuitePlans({ plans, value, onChange, period, onPeriod, trialDays, startOpen = false }: {
+export function SuitePlans({ plans, value, onChange, period, onPeriod, trialDays, startOpen = false, currency }: {
+  currency?: PlanCurrency
   plans: SuitePlan[] | null
   value: string
   onChange: (slug: string) => void
@@ -239,7 +246,7 @@ export function SuitePlans({ plans, value, onChange, period, onPeriod, trialDays
   const list = plans ?? []
   const saving = suiteYearlySaving(list)
   const shown: Period = saving == null ? 'MONTHLY' : period
-  const from = suiteFromPrice(list, i18n.language)
+  const from = suiteFromPrice(list, i18n.language, currency)
   const chosen = list.find(plan => plan.slug === value)
 
   return (
@@ -252,6 +259,7 @@ export function SuitePlans({ plans, value, onChange, period, onPeriod, trialDays
           <ChevronDown size={14} aria-hidden="true" className={open ? 'rotate-180 transition-transform' : 'transition-transform'} />
         </button>
       </p>
+      {from && <CurrencyNotice plan={list[0]} currency={currency} className="relative z-10 text-center text-xs text-slate-400" />}
       {open && (
         <section id={panel} data-suite-plans="" aria-label={suite.title} className="relative z-10 mt-3 w-full max-w-4xl">
           {plans === null
@@ -264,7 +272,7 @@ export function SuitePlans({ plans, value, onChange, period, onPeriod, trialDays
                   </div>
                 )}
                 <PackageCards<string> tone="dark" perMonth={words.perMonth} notIncluded={words.notIncluded}
-                  cards={suiteCards(list, shown, t, i18n.language, words.billedYearly)} marks={{ [value]: words.trialMark }}
+                  cards={suiteCards(list, shown, t, i18n.language, words.billedYearly, currency)} marks={{ [value]: words.trialMark }}
                   choose={{ name: 'suite-plan', legend: suite.legend, value, onChange }} />
                 {chosen && <p className="mt-3 text-center text-[13px] text-slate-400">{suite.trialNote(trialDays, chosen.name)}</p>}
               </>

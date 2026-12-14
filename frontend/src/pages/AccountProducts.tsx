@@ -10,6 +10,9 @@ import { formatMonthly, PACKAGE_NAMES, type PackageKey } from './productSignup'
 import { packageCards, packageWords, type Period } from './productPackages'
 import { PackageCards } from './PackageCards'
 import { SubscribePanel } from './AccountSubscribe'
+import { CurrencyNotice, PlanCurrencyPicker } from './PlanCurrencyPicker'
+import { usePlanCurrency } from '../hooks/usePlanCurrency'
+import { amounts, billingLabel, DISPLAY_PRICES } from './planPrices'
 import {
   awaitsPayment, canChangePackage, canRemove, firstPick, optionCards, orderedProducts, PAYMENT_READINGS, PRODUCT_HOME, planAction, planName,
   planStatus, productAction, productName, subscribeStartsOpen, trialNoticeIsStale, wantsSubscribe, type ModuleKey, type ModulesState, type ProductRow,
@@ -30,6 +33,7 @@ type Panel = { kind: 'add' | 'change' | 'remove'; module: ModuleKey } | null
  */
 export function AccountProducts() {
   const { t, i18n } = useTranslation()
+  const picker = usePlanCurrency()
   const { token, user } = useAuthStore()
   const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
@@ -52,7 +56,7 @@ export function AccountProducts() {
 
   const query = useQuery({
     queryKey: ['account-products'],
-    queryFn: () => api.get<ModulesState>('/v1/auth/modules').then(r => r.data),
+    queryFn: () => api.get<ModulesState>('/v1/auth/modules', DISPLAY_PRICES).then(r => r.data),
     enabled: Boolean(token) && user?.user_type === 'staff',
   })
 
@@ -75,7 +79,7 @@ export function AccountProducts() {
     setParams({}, { replace: true })
     if (returnedFrom !== 'paid') return
     const read = async (attempt: number) => {
-      const data = await api.post<ModulesState>('/v1/auth/modules/refresh').then(r => r.data).catch(() => null)
+      const data = await api.post<ModulesState>('/v1/auth/modules/refresh', {}, DISPLAY_PRICES).then(r => r.data).catch(() => null)
       if (!mounted.current) return
       if (data) queryClient.setQueryData(['account-products'], data)
       const next = attempt + 1
@@ -104,6 +108,7 @@ export function AccountProducts() {
   if (user?.user_type !== 'staff') return <Navigate to="/portal" replace />
 
   const state = query.data
+  const currentPrice = state?.plan && amounts(state.plan, picker.currency)
   const home = moduleHome(user) ?? '/'
   const money = (amount: number | null | undefined, currency?: string) => formatMonthly(amount, currency ?? 'eur', i18n.language)
   const failure = (err: unknown) => {
@@ -135,7 +140,7 @@ export function AccountProducts() {
     begin(module)
     try {
       const path = kind === 'add' ? '/v1/auth/modules/add' : kind === 'change' ? '/v1/auth/modules/package' : '/v1/auth/modules/remove'
-      const { data } = await api.post<ModulesState & { charged?: string }>(path, kind === 'remove' ? { module } : { module, package: pkg })
+      const { data } = await api.post<ModulesState & { charged?: string }>(path, kind === 'remove' ? { module } : { module, package: pkg }, DISPLAY_PRICES)
       queryClient.setQueryData(['account-products'], data)
       // The sign-in answer changes too: a workspace added or taken away shows without signing in again.
       const me = await api.get('/v1/auth/me').then(r => r.data).catch(() => null)
@@ -160,7 +165,7 @@ export function AccountProducts() {
   const pay = async (action: 'activate' | 'portal' | 'restart', interval?: Period, packages?: Partial<Record<ModuleKey, PackageKey>>) => {
     begin(action === 'portal' ? 'portal:' : 'subscribe')
     try {
-      const { data } = await api.post(action === 'portal' ? '/v1/auth/modules/portal' : '/v1/auth/modules/activate', action === 'portal' ? {} : { interval, packages })
+      const { data } = await api.post(action === 'portal' ? '/v1/auth/modules/portal' : '/v1/auth/modules/activate', action === 'portal' ? {} : { interval, packages }, DISPLAY_PRICES)
       const url = data?.checkoutUrl ?? data?.portalUrl
       if (url) { window.location.assign(url); return }
       if (data?.modules) queryClient.setQueryData(['account-products'], data)
@@ -199,7 +204,10 @@ export function AccountProducts() {
           <Link to={home} className="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm text-hx-c1cdd4 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white">
             <ArrowLeft size={16} aria-hidden="true" /> {t('account.products.back', 'Back to your workspace')}
           </Link>
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight sm:text-3xl">{t('account.products.title', 'Plan & products')}</h1>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('account.products.title', 'Plan & products')}</h1>
+            {state?.on_modules && <PlanCurrencyPicker {...picker} />}
+          </div>
           <p className="mt-2 wrap-break-word text-sm text-hx-c1cdd4">{state?.organization.name ?? user.email}</p>
           {state?.on_modules && <Link to="/account/team" className="mt-3 inline-flex min-h-10 items-center text-sm text-hx-c1cdd4 underline hover:text-white">{t('account.team.title', 'Team')}</Link>}
         </div>
@@ -229,12 +237,13 @@ export function AccountProducts() {
                   <h2 className="mt-1 text-lg font-semibold">{planName(state.packages, names, PACKAGE_NAMES)}</h2>
                   <p className="mt-1 text-sm text-hx-54626e">{statusLine}</p>
                 </div>
-                {state.plan && money(state.plan.monthly_amount, state.plan.currency) && (
+                {currentPrice && currentPrice.monthly_amount != null && (
                   <div className="text-right">
-                    <div><span className="text-2xl font-bold">{money(state.plan.monthly_amount, state.plan.currency)}</span><span className="ml-1 text-sm text-hx-54626e">{t('account.products.per_month', 'a month')}</span></div>
-                    {state.plan.yearly_amount != null && (
-                      <div className="text-xs text-hx-54626e">{t('account.products.or_yearly', { price: money(state.plan.yearly_amount, state.plan.currency), save, defaultValue: 'or {{price}} a year ({{save}})' })}</div>
+                    <div><span className="text-2xl font-bold">{money(currentPrice.monthly_amount, currentPrice.currency)}</span><span className="ml-1 text-sm text-hx-54626e">{t('account.products.per_month', 'a month')}</span></div>
+                    {currentPrice.yearly_amount != null && (
+                      <div className="text-xs text-hx-54626e">{t('account.products.or_yearly', { price: money(currentPrice.yearly_amount, currentPrice.currency), save, defaultValue: 'or {{price}} a year ({{save}})' })}</div>
                     )}
+                    <CurrencyNotice plan={state.plan} currency={picker.currency} className="mt-1 text-xs text-hx-54626e" />
                   </div>
                 )}
               </div>
@@ -256,7 +265,7 @@ export function AccountProducts() {
                 </div>
               )}
               {subscribeOpen && (
-                <SubscribePanel state={state} names={names} canPay={canPay} busy={busy !== null} working={busy === 'subscribe'}
+                <SubscribePanel state={state} names={names} currency={picker.currency} canPay={canPay} busy={busy !== null} working={busy === 'subscribe'}
                   onPay={(interval, packages) => { if (action === 'activate' || action === 'restart') void pay(action, interval, packages) }}
                   onClose={action === 'restart' ? undefined : () => setSubscribe(false)} />
               )}
@@ -268,7 +277,8 @@ export function AccountProducts() {
               {orderedProducts(state.products).map((row: ProductRow) => {
                 const what = productAction(row, state)
                 const options = row.options ?? []
-                const cheapest = options.filter(o => o.available).map(o => o.extra_monthly_amount).filter((a): a is number => a != null).sort((a, b) => a - b)[0]
+                const cheapest = options.filter(o => o.available).map(o => amounts(o, picker.currency))
+                  .filter(o => o.extra_monthly_amount != null).sort((a, b) => a.extra_monthly_amount! - b.extra_monthly_amount!)[0]
                 const isOpen = panel?.module === row.key
                 return (
                   <article key={row.key} data-product={row.key} className="rounded-xl bg-hx-f4f6f8 p-5 shadow-sm">
@@ -293,7 +303,7 @@ export function AccountProducts() {
                         )}
                         {what === 'add' && !isOpen && (
                           <button type="button" onClick={() => open('add', row)} disabled={busy !== null} className={BUTTON}>
-                            <Plus size={16} aria-hidden="true" />{cheapest != null ? t('account.products.add_from', { price: money(cheapest, options[0]?.currency), defaultValue: 'Add from {{price}} a month' }) : t('account.products.add', 'Add')}
+                            <Plus size={16} aria-hidden="true" />{cheapest != null ? t('account.products.add_from', { price: money(cheapest.extra_monthly_amount, cheapest.currency), defaultValue: 'Add from {{price}} a month' }) : t('account.products.add', 'Add')}
                           </button>
                         )}
                         {what === 'ask' && <span className="text-sm text-hx-54626e">{t('account.products.ask', 'Ask an owner or a manager to add it')}</span>}
@@ -307,7 +317,7 @@ export function AccountProducts() {
                         {/* Each package with what it includes and what the plan's price changes by (the server's difference). */}
                         <p className="mb-2 text-sm font-medium">{panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?')}</p>
                         <PackageCards tone="light" perMonth={words.perMonth} notIncluded={words.notIncluded}
-                          cards={optionCards(options, packageCards(row.key, row.tiers ?? [], 'MONTHLY', t, i18n.language, words.billedYearly), i18n.language)}
+                          cards={optionCards(options, packageCards(row.key, row.tiers ?? [], 'MONTHLY', t, i18n.language, words.billedYearly), i18n.language, picker.currency)}
                           choose={{
                             name: `package-${row.key}`,
                             legend: panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?'),
@@ -319,9 +329,14 @@ export function AccountProducts() {
                         {pick && (() => {
                           const chosen = options.find(o => o.package === pick)
                           const next = { ...state.packages, [row.key]: pick }
-                          return chosen ? (
-                            <p className="mt-3 text-sm">{t('account.products.confirm_plan', { plan: planName(next, names, PACKAGE_NAMES), price: money(chosen.monthly_amount, chosen.currency) ?? '—', defaultValue: 'Your plan becomes {{plan}} at {{price}} a month.' })}</p>
-                          ) : null
+                          if (!chosen) return null
+                          const shown = amounts(chosen, picker.currency)
+                          return (
+                            <div className="mt-3 text-sm">
+                              <p>{t('account.products.confirm_plan', { plan: planName(next, names, PACKAGE_NAMES), price: money(shown.monthly_amount, shown.currency) ?? '—', defaultValue: 'Your plan becomes {{plan}} at {{price}} a month.' })}</p>
+                              {chosen.estimates?.[picker.currency] && <p className="font-semibold">{billingLabel(chosen, false, t, i18n.language)}</p>}
+                            </div>
+                          )
                         })()}
                         <p className="mt-1 text-xs text-hx-54626e">
                           {status === 'trial'

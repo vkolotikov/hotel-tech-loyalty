@@ -11,6 +11,7 @@ use App\Models\LoyaltyMember;
 use App\Models\Organization;
 use App\Models\Staff;
 use App\Models\User;
+use App\Services\Billing\PlanDisplayPrices;
 use App\Services\GuestMemberLinkService;
 use App\Services\Loyalty\Programme\ProgrammeOptions;
 use App\Services\Loyalty\Visits\ReferralRewards;
@@ -1054,7 +1055,7 @@ class AuthController extends Controller
     /**
      * GET /v1/plans — Proxy to SaaS platform to fetch available plans.
      */
-    public function plans(): JsonResponse
+    public function plans(Request $request): JsonResponse
     {
         $saasApi = config('services.saas.api_url');
         if (!$saasApi) {
@@ -1067,9 +1068,11 @@ class AuthController extends Controller
             // The full plan pickers (the umbrella sign-up, the full admin's Billing) keep the plans they always listed:
             // Loyalty and Content on their own are sold on their own pages (/v1/modules); the Appointments plan stays.
             if (is_array($body) && is_array($body['plans'] ?? null)) {
-                $body['plans'] = array_values(array_filter($body['plans'], fn ($plan) => !is_array($plan)
-                    || ($plan['slug'] ?? null) === 'appointments'
-                    || \App\Support\PlanModules::fromPlanSlug($plan['slug'] ?? null) === null));
+                $plans = array_filter($body['plans'], fn ($plan) => is_array($plan)
+                    && (($plan['slug'] ?? null) === 'appointments'
+                        || \App\Support\PlanModules::fromPlanSlug($plan['slug'] ?? null) === null));
+                $prices = PlanDisplayPrices::forRequest($request);
+                $body['plans'] = array_values(array_map($prices->withEstimates(...), $plans));
             }
             return response()->json($body);
         } catch (\Exception $e) {

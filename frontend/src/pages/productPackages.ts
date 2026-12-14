@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { amounts, cardPrice, type PlanCurrency, type PlanMoney } from './planPrices'
 import { ALL_FEATURES, PLAN_DISPLAY_ORDER, PLAN_FEATURES, featureDetail, featureLabel } from '../lib/planFeatures'
 import { formatMonthly, packageLines, packageSlug, PACKAGES, type ModulePlan, type PackageKey, type PackageLine, type SignupProduct } from './productSignup'
 
@@ -10,11 +11,10 @@ import { formatMonthly, packageLines, packageSlug, PACKAGES, type ModulePlan, ty
  */
 
 /** One package of one product on its own: its price and what it grants. */
-export interface TierRow {
+export interface TierRow extends PlanMoney {
   package: PackageKey
   monthly_amount: number | null
   yearly_amount?: number | null
-  currency: string
   features?: Record<string, string>
 }
 
@@ -29,6 +29,7 @@ export interface PackageCardModel<K extends string = PackageKey> {
   price: string | null
   /** Under the price: the year's price for yearly ("€867 billed yearly"), else nothing. */
   note: string | null
+  charge?: string | null
   lines: PackageLine[]
 }
 
@@ -37,7 +38,7 @@ export function tiersOf(plans: ModulePlan[] | null | undefined, product: SignupP
   return PACKAGES.flatMap(key => {
     const plan = (plans ?? []).find(p => p.slug === packageSlug(product, key))
     return plan && plan.available !== false
-      ? [{ package: key, monthly_amount: plan.monthly_amount, yearly_amount: plan.yearly_amount ?? null, currency: plan.currency, features: plan.features }]
+      ? [{ package: key, monthly_amount: plan.monthly_amount, yearly_amount: plan.yearly_amount ?? null, currency: plan.currency, estimates: plan.estimates, features: plan.features }]
       : []
   })
 }
@@ -51,8 +52,8 @@ export function fromAmount(tiers: TierRow[]): { amount: number; currency: string
 }
 
 /** "€49", in the visitor's language; null when no package has a price. */
-export function fromPrice(tiers: TierRow[], locale: string): string | null {
-  const least = fromAmount(tiers)
+export function fromPrice(tiers: TierRow[], locale: string, currency?: PlanCurrency): string | null {
+  const least = fromAmount(tiers.map(tier => ({ ...tier, ...amounts(tier, currency) })))
   return least ? formatMonthly(least.amount, least.currency, locale) : null
 }
 
@@ -67,17 +68,13 @@ export function shownPeriod(tiers: TierRow[], wanted: Period): Period {
 }
 
 /** A product's cards for a period. `billedYearly` words the year's price ("€867 billed yearly"). */
-export function packageCards(product: SignupProduct, tiers: TierRow[], period: Period, t: TFunction, locale: string, billedYearly: (price: string) => string): PackageCardModel[] {
+export function packageCards(product: SignupProduct, tiers: TierRow[], period: Period, t: TFunction, locale: string, billedYearly: (price: string) => string, currency?: PlanCurrency): PackageCardModel[] {
   const lite = tiers.find(tier => tier.package === 'lite')?.features
   const yearly = shownPeriod(tiers, period) === 'YEARLY'
   return tiers.map(tier => {
-    const year = yearly && tier.yearly_amount != null ? formatMonthly(tier.yearly_amount, tier.currency, locale) : null
     return {
       key: tier.package,
-      price: yearly && tier.yearly_amount != null
-        ? formatMonthly(Math.round(tier.yearly_amount / 12), tier.currency, locale)
-        : formatMonthly(tier.monthly_amount, tier.currency, locale),
-      note: year ? billedYearly(year) : null,
+      ...cardPrice(tier, yearly, t, locale, billedYearly, currency),
       lines: packageLines(product, tier.features, lite, t, locale),
     }
   })
@@ -122,13 +119,12 @@ export function packageWords(t: TFunction) {
  * Appointments on its own); a tool sold on its own has its own sign-up page, so this page keeps Starter, Growth and
  * Enterprise alone, in that order.
  */
-export interface SuitePlan {
+export interface SuitePlan extends PlanMoney {
   slug: string
   name: string
   /** In cents, as billing gives them. */
   monthlyAmount: number
   yearlyAmount?: number | null
-  currency: string
   trialDays?: number
 }
 
@@ -150,25 +146,22 @@ export function suiteYearlySaving(plans: readonly SuitePlan[]): number | null {
 }
 
 /** "Then from $149 a month": the cheapest plan's monthly price. */
-export function suiteFromPrice(plans: readonly SuitePlan[], locale: string): string | null {
+export function suiteFromPrice(plans: readonly SuitePlan[], locale: string, currency?: PlanCurrency): string | null {
   if (plans.length === 0) return null
   const cheapest = plans.reduce((least, p) => (p.monthlyAmount < least.monthlyAmount ? p : least))
-  return formatMonthly(cheapest.monthlyAmount, cheapest.currency, locale)
+  const shown = amounts(cheapest, currency)
+  return formatMonthly(shown.monthly_amount, shown.currency, locale)
 }
 
 /** The suite's cards for a period: each plan's price and every feature line, included or not (lib/planFeatures). */
-export function suiteCards(plans: readonly SuitePlan[], period: Period, t: TFunction, locale: string, billedYearly: (price: string) => string): PackageCardModel<string>[] {
+export function suiteCards(plans: readonly SuitePlan[], period: Period, t: TFunction, locale: string, billedYearly: (price: string) => string, currency?: PlanCurrency): PackageCardModel<string>[] {
   const yearly = period === 'YEARLY' && suiteYearlyOffered(plans)
   return plans.map(plan => {
     const features = PLAN_FEATURES[plan.slug] ?? {}
-    const year = yearly ? formatMonthly(plan.yearlyAmount as number, plan.currency, locale) : null
     return {
       key: plan.slug,
       name: plan.name,
-      price: yearly
-        ? formatMonthly(Math.round((plan.yearlyAmount as number) / 12), plan.currency, locale)
-        : formatMonthly(plan.monthlyAmount, plan.currency, locale),
-      note: year ? billedYearly(year) : null,
+      ...cardPrice(plan, yearly, t, locale, billedYearly, currency),
       lines: ALL_FEATURES.map(feature => {
         const value = features[feature.key]
         const included = value === true || typeof value === 'string'

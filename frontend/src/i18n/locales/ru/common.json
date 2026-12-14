@@ -435,6 +435,15 @@
         "trial_banner": "В пробный период входит всё, что есть в HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Вход"
       },
+      "currency": {
+        "label": "Валюта цен",
+        "estimate": "Примерные цены в {{currency}}. Оплата в {{billed}}.",
+        "unavailable": "Курс {{currency}} недоступен. Цены указаны в {{billed}}.",
+        "billed_monthly": "К оплате {{price}} в месяц",
+        "billed_yearly": "К оплате {{price}} в год",
+        "annual_estimate": "Около {{price}} в год",
+        "no_prices": "Цены временно недоступны."
+      },
       "packages": {
         "see": "Смотреть пакеты",
         "hide": "Скрыть пакеты",

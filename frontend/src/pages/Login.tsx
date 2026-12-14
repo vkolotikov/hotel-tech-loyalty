@@ -16,8 +16,11 @@ import { sessionBoundTask } from '../lib/sessionBoundTask'
 import { IndustryTiles } from './IndustryTiles'
 import { accountStepProblem, authPath, emailFromFragment, industryOrder, packagesFor, productCopy, productHome, productTrialTerms, sharedProductWords, signupCodeIsOnItsWay, signupWords, viewFromPath, type ModulePlan, type SignupProduct } from './productSignup'
 import { countryName, DIAL_CODES, flagOf, fullPhone, guessCountry } from '../lib/dialCodes'
-import { packageWords, suitePlansOnly, wantsPackages } from './productPackages'
+import { packageWords, suitePlansOnly, wantsPackages, type SuitePlan } from './productPackages'
 import { ProductPackages, SuitePlans } from './PackageCards'
+import { PlanCurrencyPicker } from './PlanCurrencyPicker'
+import { usePlanCurrency } from '../hooks/usePlanCurrency'
+import { DISPLAY_PRICES } from './planPrices'
 
 /**
  * Industry Platform Plan Phase 2 — registration captures industry at
@@ -147,9 +150,10 @@ function InlineLangPicker({ i18n }: { i18n: any }) {
     ?? SUPPORTED_LANGUAGES.find(l => l.code === i18n.resolvedLanguage)
     ?? SUPPORTED_LANGUAGES[0]
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={ref} className="relative shrink-0" onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         title={`Language: ${current.label}`}
         className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/50 border border-white/8 hover:border-white/20 text-xs text-slate-300 transition"
@@ -162,7 +166,7 @@ function InlineLangPicker({ i18n }: { i18n: any }) {
         <ChevronDown size={12} className={'text-slate-500 transition-transform ' + (open ? 'rotate-180' : '')} />
       </button>
       {open && (
-        <div className="absolute top-full right-0 mt-1.5 min-w-[190px] rounded-lg border border-white/8 bg-slate-900/95 backdrop-blur-md shadow-xl py-1 z-50">
+        <div className="absolute top-full right-0 mt-1.5 min-w-[190px] rounded-lg border border-white/10 bg-slate-900 shadow-xl py-1 z-50">
           {SUPPORTED_LANGUAGES.map((l: { code: LangCode; label: string; flag: string }) => {
             const isActive = l.code === current.code
             return (
@@ -193,41 +197,6 @@ function InlineLangPicker({ i18n }: { i18n: any }) {
 type View = 'login' | 'trial' | 'verify' | 'forgot' | 'reset'
 type BillingInterval = 'monthly' | 'yearly'
 
-interface PlanData {
-  id: string
-  name: string
-  slug: string
-  description: string
-  monthlyAmount: number
-  yearlyAmount: number
-  currency: string
-  trialDays: number
-  planProducts?: { product: { name: string } }[]
-  planFeatures?: { feature: { name: string; key: string }; value: string }[]
-}
-
-
-/** Hardcoded fallback — mirrors the SaaS plan catalog so prices never go stale.
- *  Industry-neutral descriptions (post HexaTech rebrand) — the trial card
- *  serves hotels + salons + clinics + restaurants + 4 more verticals. */
-const FALLBACK_PLANS: PlanData[] = [
-  {
-    id: 'starter', name: 'Starter', slug: 'starter',
-    description: 'For single-location service businesses getting started with customer data, basic loyalty and the member mobile app.',
-    monthlyAmount: 14900, yearlyAmount: 149000, currency: 'usd', trialDays: 7,
-  },
-  {
-    id: 'growth', name: 'Growth', slug: 'growth',
-    description: 'For growing businesses that need bookings, AI chat, campaigns, reviews and member engagement.',
-    monthlyAmount: 26900, yearlyAmount: 269000, currency: 'usd', trialDays: 7,
-  },
-  {
-    id: 'enterprise', name: 'Enterprise', slug: 'enterprise',
-    description: 'For multi-location and multi-brand operators — adds the Time Management Platform, staff AI copilot, API access and a 99.9% uptime SLA.',
-    monthlyAmount: 35900, yearlyAmount: 359000, currency: 'usd', trialDays: 7,
-  },
-]
-
 const pathToView = (pathname: string): View => viewFromPath(pathname)
 
 /**
@@ -250,7 +219,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const [hotelName, setHotelName] = useState('')
   const [selectedPlan, setSelectedPlan] = useState('growth')
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
-  const [plans, setPlans] = useState<PlanData[]>([])
+  const [plans, setPlans] = useState<SuitePlan[] | null>(null)
+  const picker = usePlanCurrency()
   // A product's page: its catalogue rows from GET /v1/modules (the server's prices), null until they arrive.
   const [modulePlans, setModulePlans] = useState<ModulePlan[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -370,20 +340,20 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       })
   }, [searchParams, setAuth, navigate])
 
-  // Fetch plans on mount — use fallback only if API fails. A product's page reads the modules' catalogue instead,
-  // which always answers with a price (billing's, or the built-in one when billing cannot be read).
+  // Only registration needs prices. Currency changes reuse the same catalogue and keep the form intact.
   useEffect(() => {
-    if (product) {
-      api.get('/v1/modules').then(({ data }) => setModulePlans(Array.isArray(data?.plans) ? data.plans : []))
-        .catch(() => setModulePlans([]))
-      return
-    }
-    // The full suite's three plans alone: /v1/plans also lists what the admin's Billing sells on its own.
-    api.get('/v1/plans').then(({ data }) => {
-      const suite = suitePlansOnly<PlanData>(Array.isArray(data?.plans) ? data.plans : [])
-      setPlans(suite.length ? suite : FALLBACK_PLANS)
-    }).catch(() => setPlans(FALLBACK_PLANS))
-  }, [product])
+    if (view !== 'trial') return
+    let active = true
+    api.get(product ? '/v1/modules' : '/v1/plans', DISPLAY_PRICES)
+      .then(({ data }) => Array.isArray(data?.plans) ? data.plans : [])
+      .catch(() => [])
+      .then(rows => {
+        if (!active) return
+        if (product) setModulePlans(rows)
+        else setPlans(suitePlansOnly<SuitePlan>(rows))
+      })
+    return () => { active = false }
+  }, [product, view])
 
   // Countdown timer for resend
   useEffect(() => {
@@ -711,7 +681,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     const trialBrand = productWords?.brand ?? (hostIndustry ? industryCopy.brand : 'HexaTech')
     const trialMonogram = productWords?.monogram ?? (hostIndustry ? INDUSTRY_MONOGRAM[hostIndustry] : 'HX')
     const trialBadge = productWords?.badge ?? t('auth.hero.badge', 'AI-native service business suite')
-    const days = product ? trialDays : (plans.find(p => p.slug === selectedPlan)?.trialDays || 7)
+    const days = product ? trialDays : (plans?.find(p => p.slug === selectedPlan)?.trialDays || 7)
     const field = 'w-full px-3.5 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition'
     const label = 'block text-[13px] font-medium text-slate-300 mb-1.5'
     const primary = 'w-full py-3 rounded-lg text-sm font-semibold text-on-fill bg-linear-to-br from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 transition disabled:opacity-60 shadow-lg shadow-blue-500/25'
@@ -737,7 +707,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       <div className="relative min-h-screen bg-hx-060b1e text-white flex flex-col items-center px-4 py-6 sm:py-10">
         <div aria-hidden className="absolute inset-x-0 top-0 h-[520px] pointer-events-none"
           style={{ background: 'radial-gradient(900px 500px at 50% -10%, rgba(59,130,246,0.22), transparent 65%)' }} />
-        <div className="relative z-10 w-full max-w-[440px] flex justify-end">
+        <div className="relative z-20 flex w-full max-w-[440px] items-center justify-end gap-2">
+          <PlanCurrencyPicker {...picker} />
           <InlineLangPicker i18n={i18n} />
         </div>
         <div className="relative z-10 mt-2 mb-3 flex justify-center">
@@ -850,11 +821,12 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
             </>
           )}
         </main>
-        {product && !productUnavailable && (
-          <ProductPackages product={product} brand={trialBrand} plans={modulePlans} trialDays={trialDays} startOpen={wantsPackages(location.search)} />
-        )}
-        {!product && (
-          <SuitePlans plans={plans.length ? plans : null} value={selectedPlan} onChange={setSelectedPlan}
+        {(product ? modulePlans : plans)?.length === 0 ? (
+          <p role="status" className="relative z-10 mt-4 text-sm text-slate-400">{t('auth.product.currency.no_prices', 'Prices are temporarily unavailable.')}</p>
+        ) : product ? !productUnavailable && (
+          <ProductPackages product={product} brand={trialBrand} plans={modulePlans} currency={picker.currency} trialDays={trialDays} startOpen={wantsPackages(location.search)} />
+        ) : (
+          <SuitePlans plans={plans} currency={picker.currency} value={selectedPlan} onChange={setSelectedPlan}
             period={billingInterval === 'yearly' ? 'YEARLY' : 'MONTHLY'} onPeriod={p => setBillingInterval(p === 'YEARLY' ? 'yearly' : 'monthly')}
             trialDays={days} startOpen={wantsPackages(location.search)} />
         )}

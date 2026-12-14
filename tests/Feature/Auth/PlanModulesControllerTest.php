@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Crm\EuroReferenceRates;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -81,6 +82,59 @@ class PlanModulesControllerTest extends TestCase
     private function manager(): static
     {
         return $this->actingAs($this->staff, 'sanctum');
+    }
+
+    private function exchangeRates(string $date): void
+    {
+        config(['cache.shared' => 'array']);
+        Http::fake([EuroReferenceRates::URL => Http::response(
+            "<Envelope><Cube><Cube time='{$date}'><Cube currency='USD' rate='1.25'/><Cube currency='GBP' rate='0.8'/></Cube></Cube></Envelope>"
+        )]);
+    }
+
+    public function test_suite_estimates_use_the_bill_currency_and_leave_checkout_prices_unchanged(): void
+    {
+        $this->exchangeRates(now('Europe/Berlin')->toDateString());
+        $this->withBilling([
+            array_replace($this->plan('starter', 14900, 'monthly'), ['currency' => 'usd', 'yearlyAmount' => 149000]),
+            array_replace($this->plan('growth', 26900), ['currency' => 'usd', 'yearlyAmount' => null]),
+            $this->plan('appointments', 8500),
+        ], []);
+        $this->getJson('/api/v1/plans?display_prices=1')->assertOk()
+            ->assertJsonPath('plans.0.currency', 'usd')->assertJsonPath('plans.0.monthlyAmount', 14900)
+            ->assertJsonPath('plans.0.monthlyPriceId', 'monthly')->assertJsonPath('plans.0.yearlyAmount', 149000)
+            ->assertJsonPath('plans.0.estimates.GBP.monthly_amount', 9536)->assertJsonPath('plans.0.estimates.GBP.yearly_amount', 95360)
+            ->assertJsonPath('plans.0.estimates.EUR.monthly_amount', 11920)->assertJsonMissingPath('plans.0.estimates.USD')
+            ->assertJsonPath('plans.1.estimates.GBP.yearly_amount', null)
+            ->assertJsonPath('plans.2.estimates.GBP.monthly_amount', 6800);
+    }
+
+    public function test_product_cards_combined_prices_and_plan_changes_share_one_snapshot(): void
+    {
+        $this->exchangeRates(now('Europe/Berlin')->toDateString());
+        $plans = collect($this->getJson('/api/v1/modules?display_prices=1')->assertOk()->json('plans'))->keyBy('slug');
+        $this->assertSame(6800, $plans['loyalty']['estimates']['GBP']['monthly_amount']);
+        $this->assertSame(13600, $plans['loyalty-content']['estimates']['GBP']['monthly_amount']);
+        $state = $this->manager()->getJson('/api/v1/auth/modules?display_prices=1')->assertOk()->json();
+        $this->assertSame('eur', $state['plan']['currency']);
+        $this->assertSame(8500, $state['plan']['monthly_amount']);
+        $this->assertSame(69360, $state['plan']['estimates']['GBP']['yearly_amount']);
+        $products = collect($state['products'])->keyBy('key');
+        $this->assertSame(10625, $products['loyalty']['tiers'][1]['estimates']['USD']['monthly_amount']);
+        $this->assertSame(-2880, $products['loyalty']['options'][0]['estimates']['GBP']['extra_monthly_amount']);
+        $this->assertSame(3120, $products['content']['options'][0]['estimates']['GBP']['extra_monthly_amount']);
+        $this->assertSame(6800, $state['choices'][1]['estimates']['GBP']['monthly_amount']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_no_current_rate_keeps_original_prices_and_unrequested_estimates_do_not_fetch(): void
+    {
+        $this->exchangeRates(now('Europe/Berlin')->subDays(10)->toDateString());
+        $this->getJson('/api/v1/modules')->assertOk()->assertJsonMissingPath('plans.0.estimates');
+        Http::assertNothingSent();
+        $this->getJson('/api/v1/modules?display_prices=1')->assertOk()->assertJsonMissingPath('plans.0.estimates')
+            ->assertJsonPath('plans.0.currency', 'eur')->assertJsonPath('plans.0.monthly_amount', 4900);
+        Http::assertSentCount(1);
     }
 
     public function test_the_catalogue_shows_the_built_in_prices_when_there_is_no_billing(): void

@@ -435,6 +435,15 @@
         "trial_banner": "Su prueba incluye todo HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Iniciar sesión"
       },
+      "currency": {
+        "label": "Moneda de visualización",
+        "estimate": "Precios estimados en {{currency}}. Se factura en {{billed}}.",
+        "unavailable": "Cambio a {{currency}} no disponible. Precios en {{billed}}.",
+        "billed_monthly": "Se facturan {{price}} al mes",
+        "billed_yearly": "Se facturan {{price}} al año",
+        "annual_estimate": "Unos {{price}} al año",
+        "no_prices": "Los precios no están disponibles temporalmente."
+      },
       "packages": {
         "see": "Ver paquetes",
         "hide": "Ocultar paquetes",

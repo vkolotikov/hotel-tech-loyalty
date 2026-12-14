@@ -435,6 +435,15 @@
         "trial_banner": "Votre essai comprend tout HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Connexion"
       },
+      "currency": {
+        "label": "Devise d’affichage",
+        "estimate": "Estimations en {{currency}}. Facturation en {{billed}}.",
+        "unavailable": "Taux de change indisponible pour {{currency}}. Prix en {{billed}}.",
+        "billed_monthly": "Facturé {{price}} par mois",
+        "billed_yearly": "Facturé {{price}} par an",
+        "annual_estimate": "Environ {{price}} par an",
+        "no_prices": "Les prix sont temporairement indisponibles."
+      },
       "packages": {
         "see": "Voir les formules",
         "hide": "Masquer les formules",

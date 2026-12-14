@@ -45,7 +45,14 @@ describe('/tools: the five tools sold on their own, on one page (owner 2026-12-0
     const html = render()
     expect(html.match(/Start free trial/g)).toHaveLength(5)
     expect(html).not.toContain('data-from-price')
-    expect(html).not.toContain('€')
+    expect(html).toContain('data-plan-currency')
+    expect(html).not.toMatch(/[€£$]\s*\d/)
+  })
+
+  it('uses the server estimates for all five starting prices and keeps the billing currency visible', () => {
+    const html = render(all.map(row => ({ ...row, estimates: { GBP: { monthly_amount: 3375 } } })))
+    expect(html.match(/From £33.75 a month/g)).toHaveLength(5)
+    expect(html).toContain('Estimates in GBP. Billed in EUR.')
   })
 
   it('offers no trial for a tool the catalogue does not sell', () => {

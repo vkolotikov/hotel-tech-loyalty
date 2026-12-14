@@ -435,6 +435,15 @@
         "trial_banner": "Your trial includes everything in HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Sign in"
       },
+      "currency": {
+        "label": "Display currency",
+        "estimate": "Estimates in {{currency}}. Billed in {{billed}}.",
+        "unavailable": "{{currency}} rate unavailable. Showing prices in {{billed}}.",
+        "billed_monthly": "Billed at {{price}} per month",
+        "billed_yearly": "Billed at {{price}} per year",
+        "annual_estimate": "About {{price}} per year",
+        "no_prices": "Prices are temporarily unavailable."
+      },
       "packages": {
         "see": "See packages",
         "hide": "Hide packages",

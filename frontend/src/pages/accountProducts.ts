@@ -1,5 +1,6 @@
 import { formatMonthly, type PackageKey } from './productSignup'
 import type { PackageCardModel, Period, TierRow } from './productPackages'
+import { amounts, type PlanCurrency, type PlanMoney } from './planPrices'
 
 /**
  * Plan & products (/account/products, owner 2026-11-02): what the page decides, kept pure so it is tested without a
@@ -8,7 +9,7 @@ import type { PackageCardModel, Period, TierRow } from './productPackages'
 export type ModuleKey = 'appointments' | 'loyalty' | 'content' | 'crm' | 'time'
 
 /** One package a product could move to (or be added in), as the server prices it. */
-export interface PackageOption {
+export interface PackageOption extends PlanMoney {
   package: PackageKey
   plan_slug: string
   available: boolean
@@ -16,7 +17,6 @@ export interface PackageOption {
   yearly_amount: number | null
   /** What the whole plan's monthly price changes by; negative for a smaller package. */
   extra_monthly_amount: number | null
-  currency: string
   features: Record<string, string>
 }
 
@@ -33,13 +33,12 @@ export interface ProductRow {
 }
 
 /** One choice of packages for the products held, with the plan it makes and that plan's price. */
-export interface PlanChoice {
+export interface PlanChoice extends PlanMoney {
   packages: Partial<Record<ModuleKey, PackageKey>>
   plan_slug: string
   available: boolean
   monthly_amount: number | null
   yearly_amount: number | null
-  currency: string
 }
 
 export interface ModulesState {
@@ -48,7 +47,7 @@ export interface ModulesState {
   modules: ModuleKey[]
   packages: Partial<Record<ModuleKey, PackageKey>>
   landing: ModuleKey | null
-  plan: { slug: string; monthly_amount: number | null; yearly_amount: number | null; currency: string; features?: Record<string, string> } | null
+  plan: (PlanMoney & { slug: string; monthly_amount: number | null; yearly_amount: number | null; features?: Record<string, string> }) | null
   subscription: {
     status: string | null; active: boolean; plan_slug: string | null; trial_end: string | null; period_end: string | null
     /** In a trial: whether Stripe already has the subscription (a card was saved). Null or absent: not known. */
@@ -177,10 +176,11 @@ export function canRemove(row: ProductRow, state: Pick<ModulesState, 'can_manage
  * monthly price changes by in large type ("+€64", "−€36": the server's difference, never the package's own price,
  * which is not what the customer pays more) and the package's lines from the product's own cards.
  */
-export function optionCards(options: PackageOption[], tierCards: PackageCardModel[], locale: string): PackageCardModel[] {
+export function optionCards(options: PackageOption[], tierCards: PackageCardModel[], locale: string, currency?: PlanCurrency): PackageCardModel[] {
   return options.map(option => {
-    const diff = option.extra_monthly_amount
-    const amount = diff == null ? null : formatMonthly(Math.abs(diff), option.currency, locale)
+    const shown = amounts(option, currency)
+    const diff = shown.extra_monthly_amount
+    const amount = diff == null ? null : formatMonthly(Math.abs(diff), shown.currency, locale)
     return {
       key: option.package,
       price: amount == null || diff == null ? null : `${diff < 0 ? '−' : '+'}${amount}`,

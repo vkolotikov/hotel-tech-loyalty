@@ -7,6 +7,9 @@ import { api } from '../lib/api'
 import { authPath, productCopy, sharedProductWords, SIGNUP_PRODUCTS, type ModulePlan, type SignupProduct } from './productSignup'
 import { fromPrice, packageWords, shownPeriod, tiersOf, type Period } from './productPackages'
 import { ProductPackageCards } from './PackageCards'
+import { CurrencyNotice, PlanCurrencyPicker } from './PlanCurrencyPicker'
+import { usePlanCurrency } from '../hooks/usePlanCurrency'
+import { DISPLAY_PRICES } from './planPrices'
 
 const ICONS: Record<SignupProduct, LucideIcon> = { appointments: CalendarCheck, loyalty: Gift, content: PenLine, crm: MessagesSquare, time: CalendarClock }
 
@@ -24,10 +27,11 @@ export function Tools() {
   const [period, setPeriod] = useState<Period>('MONTHLY')
   const panel = useId()
   const words = packageWords(t)
+  const picker = usePlanCurrency()
   const shared = sharedProductWords(t)
   const catalogue = useQuery({
     queryKey: ['modules-catalogue'],
-    queryFn: () => api.get<Catalogue>('/v1/modules').then(r => ({ plans: Array.isArray(r.data?.plans) ? r.data.plans : [], yearly_discount_percent: r.data?.yearly_discount_percent })),
+    queryFn: () => api.get<Catalogue>('/v1/modules', DISPLAY_PRICES).then(r => ({ plans: Array.isArray(r.data?.plans) ? r.data.plans : [], yearly_discount_percent: r.data?.yearly_discount_percent })),
     staleTime: 10 * 60 * 1000,
   })
   const plans = catalogue.data?.plans ?? null
@@ -46,9 +50,13 @@ export function Tools() {
       </div>
       <main className="relative z-10 mx-auto w-full max-w-4xl">
         <header className="text-center">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-300">{words.toolsTitle}</p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-300">{words.toolsTitle}</p>
+            <PlanCurrencyPicker {...picker} />
+          </div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{words.toolsHeading}</h1>
           <p className="mx-auto mt-3 max-w-2xl text-[15px] text-slate-400">{words.toolsSub}</p>
+          <CurrencyNotice plan={plans?.find(p => p.available)} currency={picker.currency} className="mt-3 text-xs text-slate-400" />
         </header>
 
         <ul className="mt-8 space-y-4">
@@ -56,7 +64,7 @@ export function Tools() {
             const copy = productCopy(product, t)
             const Icon = ICONS[product]
             const tiers = tiersOf(plans, product)
-            const from = fromPrice(tiers, i18n.language)
+            const from = fromPrice(tiers, i18n.language, picker.currency)
             const trialDays = (plans ?? []).find(p => p.slug === product)?.trial_days || 7
             // The catalogue was read and does not sell this tool: no trial to start here.
             const unsold = plans !== null && tiers.length === 0
@@ -101,7 +109,7 @@ export function Tools() {
                 </div>
                 {isOpen && (
                   <section id={`${panel}-${product}`} data-packages={product} aria-label={words.title(copy.brand)} className="mt-5 border-t border-white/10 pt-5">
-                    <ProductPackageCards product={product} tiers={tiers} period={shownPeriod(tiers, period)} onPeriod={setPeriod} discountPercent={discount}
+                    <ProductPackageCards product={product} tiers={tiers} period={shownPeriod(tiers, period)} onPeriod={setPeriod} discountPercent={discount} currency={picker.currency}
                       loading={plans === null} marks={{ standard: words.trialMark }} />
                     <p className="mt-3 text-center text-[13px] text-slate-400">{words.trialNote(trialDays)}</p>
                   </section>

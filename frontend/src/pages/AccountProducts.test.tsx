@@ -64,6 +64,15 @@ function render(data: ModulesState | undefined, path = '/account/products') {
 }
 
 describe('Plan & products', () => {
+  it('displays the estimate for the actual choice, then its unchanged bill next to payment', () => {
+    const estimates = { GBP: { monthly_amount: 6800, yearly_amount: 69360 } }
+    const html = render({ ...loyaltyOnly, plan: { ...loyaltyOnly.plan!, estimates },
+      choices: [choice('standard', 8500, { estimates })] }, '/account/products?subscribe=1')
+    expect(html).toContain('Estimates in GBP. Billed in EUR.')
+    expect(html).toMatch(/data-subscribe-total=""[^>]*>HexaTech Loyalty: £68 a month/)
+    expect(html).toMatch(/data-subscribe-charge=""[^>]*>Billed at €85 per month[\s\S]*data-pay="MONTHLY"/)
+  })
+
   it('shows a Loyalty-only plan, its price and trial, and offers Content for the server\'s difference', () => {
     const html = render(loyaltyOnly)
     expect(html).toContain('Plan &amp; products')

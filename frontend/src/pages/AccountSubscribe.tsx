@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CreditCard } from 'lucide-react'
 import { formatMonthly, PACKAGE_NAMES, type PackageKey } from './productSignup'
+import { amounts, billingLabel, type PlanCurrency } from './planPrices'
 import { packageCards, packageWords, type Period } from './productPackages'
 import { PackageCards, PeriodSwitch } from './PackageCards'
 import {
-  canPayFor, choiceAmount, choiceFor, heldProducts, planName, planStatus, yearlyChoices, type ModuleKey, type ModulesState,
+  canPayFor, choiceFor, heldProducts, planName, planStatus, yearlyChoices, type ModuleKey, type ModulesState,
 } from './accountProducts'
 
 /**
@@ -15,7 +16,8 @@ import {
  * reads. Every price is the server's: each card the product's own (`tiers`), the total the plan's (`choices`). The
  * page sends the packages and the period, never an amount.
  */
-export function SubscribePanel({ state, names, canPay, busy, working, onPay, onClose }: {
+export function SubscribePanel({ state, names, canPay, busy, working, onPay, onClose, currency }: {
+  currency?: PlanCurrency
   state: ModulesState
   names: Record<ModuleKey, string>
   /** An owner or a manager whose plan can be paid for now; false only shows the packages. */
@@ -37,7 +39,8 @@ export function SubscribePanel({ state, names, canPay, busy, working, onPay, onC
   const yearly = yearlyChoices(state)
   const period: Period = yearly ? wanted : 'MONTHLY'
   const choice = choiceFor(state, picks)
-  const price = formatMonthly(choiceAmount(choice, period), choice?.currency ?? state.plan?.currency ?? 'eur', i18n.language)
+  const shown = choice && amounts(choice, currency)
+  const price = shown && formatMonthly(period === 'YEARLY' ? shown.yearly_amount : shown.monthly_amount, shown.currency, i18n.language)
   const payable = canPayFor(choice, period)
   const plan = planName(picks, names, PACKAGE_NAMES)
   const save = words.save(state.yearly_discount_percent ?? 15)
@@ -55,7 +58,7 @@ export function SubscribePanel({ state, names, canPay, busy, working, onPay, onC
 
       <div className="mt-3 space-y-4">
         {held.map(row => {
-          const cards = packageCards(row.key, row.tiers ?? [], period, t, i18n.language, words.billedYearly)
+          const cards = packageCards(row.key, row.tiers ?? [], period, t, i18n.language, words.billedYearly, currency)
           const current = state.packages[row.key]
           return (
             <div key={row.key} data-subscribe-product={row.key}>
@@ -83,6 +86,9 @@ export function SubscribePanel({ state, names, canPay, busy, working, onPay, onC
                 ? t('account.products.subscribe.total_yearly', { plan, price, save, defaultValue: '{{plan}}: {{price}} a year ({{save}})' })
                 : t('account.products.subscribe.total_monthly', { plan, price, defaultValue: '{{plan}}: {{price}} a month' })}
           </p>
+          {payable && choice && currency && choice.estimates?.[currency] && (
+            <p data-subscribe-charge="" className="mt-1 text-sm font-semibold">{billingLabel(choice, period === 'YEARLY', t, i18n.language)}</p>
+          )}
           <p className="mt-1 text-xs text-hx-54626e">
             {status === 'trial' && trialEnd
               ? t('account.products.subscribe.note_trial', { date: trialEnd, defaultValue: 'Your card is charged when your free trial ends on {{date}}, not before. You can cancel at any time.' })

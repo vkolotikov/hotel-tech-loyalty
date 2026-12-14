@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CreditCard, Check, ArrowRight, X,
@@ -9,25 +10,18 @@ import toast from 'react-hot-toast'
 import { api } from '../lib/api'
 import { useSubscription } from '../hooks/useSubscription'
 import { logoutAndRedirect } from '../lib/logout'
-
-interface PlanData {
-  id: string; name: string; slug: string; description: string
-  monthlyAmount: number; yearlyAmount: number; currency: string; trialDays: number
-}
-
-// Plan feature taxonomy is shared with the public /register trial-view
-// plan picker (Login.tsx) so admins and prospects see the same
-// comparison. Edit it in lib/planFeatures.ts.
 import { ALL_FEATURES, PLAN_FEATURES } from '../lib/planFeatures'
+import { CurrencyNotice, PlanCurrencyPicker } from './PlanCurrencyPicker'
+import { usePlanCurrency } from '../hooks/usePlanCurrency'
+import { amounts, billingLabel, cardPrice, DISPLAY_PRICES } from './planPrices'
+import { packageWords, type SuitePlan } from './productPackages'
+import { formatMonthly } from './productSignup'
 
-// Hardcoded fallback — used only when /v1/plans is empty or errors.
-// Industry-neutral phrasing (post HexaTech rebrand); the full per-tier
-// feature inclusion lives in lib/planFeatures.ts and renders below.
-const FALLBACK_PLANS: PlanData[] = [
-  { id: 'starter', name: 'Starter', slug: 'starter', description: 'For single-location service businesses getting started with customer data, basic loyalty and the member mobile app.', monthlyAmount: 14900, yearlyAmount: 149000, currency: 'usd', trialDays: 7 },
-  { id: 'growth', name: 'Growth', slug: 'growth', description: 'For growing businesses that need bookings, AI chat and member engagement. Adds the booking engine, website chatbot, live chat inbox, email campaigns, reviews, Wallet passes, analytics and member push.', monthlyAmount: 26900, yearlyAmount: 269000, currency: 'usd', trialDays: 7 },
-  { id: 'enterprise', name: 'Enterprise', slug: 'enterprise', description: 'For multi-location and multi-brand operators. Adds unlimited locations, brand portfolios, the Time Management Platform for staff scheduling, API access, the staff AI copilot and a 99.9% uptime SLA.', monthlyAmount: 35900, yearlyAmount: 359000, currency: 'usd', trialDays: 7 },
-]
+interface PlanData extends SuitePlan {
+  id: string
+  description: string
+  trialDays: number
+}
 
 type BillingInterval = 'monthly' | 'yearly'
 
@@ -37,7 +31,9 @@ export function Billing() {
   const isSuperAdmin = !!(sub as any)?.isSuperAdmin
   const queryClient = useQueryClient()
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
-  const [plans, setPlans] = useState<PlanData[]>(FALLBACK_PLANS)
+  const { t, i18n } = useTranslation()
+  const words = packageWords(t)
+  const picker = usePlanCurrency()
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null)
   const [activateLoading, setActivateLoading] = useState(false)
   const [portalLoading, setPortalLoading] = useState(false)
@@ -47,20 +43,13 @@ export function Billing() {
   // (sign out + switch workspace) instead of a dead button + transient toast.
   const [billingError, setBillingError] = useState<string | null>(null)
 
-  // Fetch live plans from SaaS — use fallback only if API fails or returns empty
-  const { data: plansData, isLoading: plansLoading, isError: plansError } = useQuery({
+  const { data: plans = [], isLoading: plansLoading, refetch } = useQuery({
     queryKey: ['billing-plans'],
-    queryFn: () => api.get('/v1/plans').then(r => r.data),
+    queryFn: () => api.get<{ plans: PlanData[] }>('/v1/plans', DISPLAY_PRICES)
+      .then(({ data }) => Array.isArray(data?.plans) ? data.plans : []),
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
-
-  useEffect(() => {
-    if (plansData?.plans?.length) setPlans(plansData.plans)
-  }, [plansData])
-
-  // True when we have definitive plan data (either from API or fallback after failure)
-  const plansReady = !plansLoading || plansError || ((plansData as any)?.plans?.length > 0)
 
   // Check URL for checkout result
   useEffect(() => {
@@ -169,20 +158,16 @@ export function Billing() {
     }
   }
 
-  const formatPrice = (cents: number, currency?: string) => {
-    const cur = (currency || 'usd').toLowerCase()
-    const symbol = cur === 'eur' ? '\u20AC' : cur === 'gbp' ? '\u00A3' : '$'
-    return symbol + Math.round(cents / 100).toLocaleString()
-  }
-
-  const getPlanPrice = (plan: PlanData) => {
-    if (billingInterval === 'yearly') return formatPrice(Math.round(plan.yearlyAmount / 12), plan.currency)
-    return formatPrice(plan.monthlyAmount, plan.currency)
-  }
-
+  const yearly = billingInterval === 'yearly'
+  const currentPlan = plans.find(plan => plan.slug === sub?.plan?.slug)
+  const chargeFor = (plan: PlanData) => yearly && !plan.yearlyAmount ? null : billingLabel(plan, yearly, t, i18n.language)
+  const currentCharge = currentPlan && chargeFor(currentPlan)
+  const currentDisplay = currentPlan?.estimates?.[picker.currency] && amounts(currentPlan, picker.currency)
+  const estimate = currentDisplay && formatMonthly(yearly ? currentDisplay.yearly_amount : currentDisplay.monthly_amount, currentDisplay.currency, i18n.language)
+  const currentSummary = currentCharge && (estimate ? `≈ ${estimate} · ${currentCharge}` : currentCharge)
   const getYearlySaving = (plan: PlanData) => {
     const monthly = plan.monthlyAmount * 12
-    if (plan.yearlyAmount >= monthly) return 0
+    if (!plan.yearlyAmount || plan.yearlyAmount >= monthly) return 0
     return Math.round(((monthly - plan.yearlyAmount) / monthly) * 100)
   }
 
@@ -196,11 +181,12 @@ export function Billing() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-white">Billing & Subscription</h1>
           <p className="text-sm text-t-secondary mt-0.5">Manage your plan, view trial status, and upgrade</p>
         </div>
+        {!isSuperAdmin && <PlanCurrencyPicker {...picker} />}
       </div>
 
       {billingError && (
@@ -233,7 +219,7 @@ export function Billing() {
       {/* Trial countdown banner */}
       {status === 'TRIALING' && daysLeft !== null && (
         <div className={
-          'rounded-xl border p-5 flex items-center gap-4 ' +
+          'rounded-xl border p-5 flex flex-wrap items-center gap-4 ' +
           (daysLeft <= 2 ? 'border-orange-500/30 bg-orange-500/5' : 'border-primary-500/20 bg-primary-500/5')
         }>
           <div className={
@@ -253,10 +239,11 @@ export function Billing() {
               {sub?.plan?.name && <>On the <strong className="text-white">{sub.plan.name}</strong> plan &middot; </>}
               {trialEnd && <>Expires {trialEnd.toLocaleDateString()}</>}
             </p>
+            {currentSummary && <p className="mt-1 text-xs text-white">{currentSummary}</p>}
           </div>
           <button
             onClick={() => handleActivate()}
-            disabled={activateLoading}
+            disabled={activateLoading || !currentCharge}
             className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-on-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50 shrink-0"
           >
             {activateLoading ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
@@ -367,11 +354,12 @@ export function Billing() {
 
             {/* Quick actions */}
             <div className="flex flex-col gap-3 pt-1">
+              {(status === 'TRIALING' || status === 'EXPIRED') && currentSummary && <p className="text-sm text-white">{currentSummary}</p>}
               <div className="flex gap-3">
                 {(status === 'TRIALING' || status === 'EXPIRED') && (
                   <button
                     onClick={() => handleActivate()}
-                    disabled={activateLoading}
+                    disabled={activateLoading || !currentCharge}
                     className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-on-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
                   >
                     {activateLoading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
@@ -417,13 +405,14 @@ export function Billing() {
 
       {/* Plans Comparison — hide for super admin */}
       {!isSuperAdmin && <div className="rounded-xl border border-dark-border bg-dark-surface p-5">
-        <div className="flex items-center justify-between mb-5">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-t-secondary uppercase tracking-wider">
             {currentSlug ? 'Compare Plans' : 'Available Plans'}
           </h2>
           <div className="flex items-center gap-2">
             <span className={'text-xs font-medium ' + (billingInterval === 'monthly' ? 'text-white' : 'text-t-secondary')}>Monthly</span>
             <button
+              aria-label={words.yearly} aria-pressed={yearly}
               onClick={() => setBillingInterval(b => b === 'monthly' ? 'yearly' : 'monthly')}
               className={'relative w-10 h-5 rounded-full transition-colors ' + (billingInterval === 'yearly' ? 'bg-primary-600' : 'bg-dark-surface3')}
             >
@@ -436,10 +425,15 @@ export function Billing() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {!plansReady ? (
-            <div className="col-span-3 flex items-center justify-center gap-3 p-8">
+          {plansLoading ? (
+            <div className="col-span-full flex items-center justify-center gap-3 p-8">
               <Loader2 size={20} className="animate-spin text-primary-400" />
               <span className="text-sm text-t-secondary">Loading plans...</span>
+            </div>
+          ) : !plans.length ? (
+            <div className="col-span-full text-sm text-t-secondary">
+              {t('auth.product.currency.no_prices', 'Prices are temporarily unavailable.')}
+              <button type="button" className="ml-2 underline" onClick={() => void refetch()}>Retry</button>
             </div>
           ) : (plans.map((plan) => {
             const isCurrent = currentSlug === plan.slug && !isNoPlan
@@ -447,6 +441,8 @@ export function Billing() {
             const features = PLAN_FEATURES[plan.slug] || {}
             const saving = getYearlySaving(plan)
             const isLoading = checkoutLoading === plan.slug
+            const charge = chargeFor(plan)
+            const shown = cardPrice(plan, yearly, t, i18n.language, words.billedYearly, picker.currency)
 
             return (
               <div key={plan.id} className={
@@ -468,8 +464,10 @@ export function Billing() {
 
                 <h3 className="text-white font-bold text-base">{plan.name}</h3>
                 <div className="mt-2 mb-0.5">
-                  <span className="text-2xl font-bold text-white">{getPlanPrice(plan)}</span>
-                  <span className="text-t-secondary text-xs">/mo{billingInterval === 'yearly' ? ' (billed yearly)' : ''}</span>
+                  <span className="text-2xl font-bold text-white">{charge ? shown.price : '—'}</span>
+                  {charge && <span className="ml-1 text-xs text-t-secondary">{words.perMonth}</span>}
+                  {charge && shown.note && <p className="text-xs text-t-secondary">{shown.note}</p>}
+                  {charge && <CurrencyNotice plan={plan} currency={picker.currency} className="mt-1 text-xs text-t-secondary" />}
                 </div>
                 {billingInterval === 'yearly' && saving > 0 && (
                   <p className="text-green-400 text-[11px] font-medium mb-1">Save {saving}% vs monthly</p>
@@ -495,12 +493,13 @@ export function Billing() {
                 </div>
 
                 <div className="text-[11px] text-t-secondary mb-3 text-center">{plan.trialDays}-day free trial included</div>
+                <p className="mb-2 text-center text-xs font-medium text-white">{charge ?? t('auth.product.currency.no_prices', 'Prices are temporarily unavailable.')}</p>
 
                 {isCurrent ? (
                   status === 'TRIALING' ? (
                     <button
                       onClick={() => handleActivate(plan.slug)}
-                      disabled={activateLoading}
+                      disabled={activateLoading || !charge}
                       className="w-full py-2 rounded-lg text-center text-xs font-medium bg-primary-600 hover:bg-primary-500 text-on-primary transition-colors mt-auto inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       {activateLoading ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
@@ -514,7 +513,7 @@ export function Billing() {
                 ) : (
                   <button
                     onClick={() => handleCheckout(plan.slug)}
-                    disabled={!!checkoutLoading}
+                    disabled={!!checkoutLoading || !charge}
                     className={
                       'w-full py-2 rounded-lg text-center text-xs font-medium transition-colors mt-auto inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ' +
                       (isPopular

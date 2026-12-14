@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { IndustryId } from '../lib/industryHosts'
+import type { PlanMoney } from './planPrices'
 
 /**
  * HexaTech Loyalty and HexaTech Content sold on their own (owner 2026-11-02), HexaTech Appointments since
@@ -24,7 +25,7 @@ export const PACKAGES: readonly PackageKey[] = ['lite', 'standard', 'pro']
 export const PACKAGE_NAMES: Record<PackageKey, string> = { lite: 'Lite', standard: 'Standard', pro: 'Pro' }
 
 /** One row of GET /v1/modules. */
-export interface ModulePlan {
+export interface ModulePlan extends PlanMoney {
   slug: string
   modules: string[]
   /** module => package, e.g. { loyalty: 'pro' } */
@@ -32,7 +33,6 @@ export interface ModulePlan {
   monthly_amount: number | null
   /** A year's price, 15 % less a month than monthly; null when billing has none. */
   yearly_amount?: number | null
-  currency: string
   trial_days: number
   /** What the plan grants, as billing stores it: limits as numbers in strings, switches as 'true' / 'false'. */
   features?: Record<string, string>

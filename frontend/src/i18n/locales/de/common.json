@@ -435,6 +435,15 @@
         "trial_banner": "Ihre Testphase umfasst alles in HexaTech Time Planner.",
         "tab_title": "HexaTech Time Planner — Anmelden"
       },
+      "currency": {
+        "label": "Anzeigewährung",
+        "estimate": "Schätzpreise in {{currency}}. Abrechnung in {{billed}}.",
+        "unavailable": "Kein Wechselkurs für {{currency}} verfügbar. Preise in {{billed}}.",
+        "billed_monthly": "Monatliche Abrechnung über {{price}}",
+        "billed_yearly": "Jährliche Abrechnung über {{price}}",
+        "annual_estimate": "Ca. {{price}} pro Jahr",
+        "no_prices": "Preise sind vorübergehend nicht verfügbar."
+      },
       "packages": {
         "see": "Pakete ansehen",
         "hide": "Pakete ausblenden",

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\Staff;
+use App\Services\Billing\PlanDisplayPrices;
 use App\Services\Billing\SaasBilling;
 use App\Services\Billing\TrialCard;
 use App\Services\PlanLimitGuard;
@@ -45,10 +46,11 @@ class PlanModulesController extends Controller
     }
 
     /** GET /v1/modules — the module plans billing sells, with the built-in prices where it cannot be read. */
-    public function catalogue(): JsonResponse
+    public function catalogue(Request $request): JsonResponse
     {
+        $prices = PlanDisplayPrices::forRequest($request);
         return response()->json([
-            'plans' => array_values($this->catalogueRows($this->billingPlans(null))),
+            'plans' => array_values(array_map($prices->withEstimates(...), $this->catalogueRows($this->billingPlans(null)))),
             'yearly_discount_percent' => PlanModules::YEARLY_DISCOUNT_PERCENT,
         ]);
     }
@@ -430,6 +432,7 @@ class PlanModulesController extends Controller
             TrialCard::note($org, $cardOnFile);
         }
 
+        $prices = PlanDisplayPrices::forRequest($request);
         $products = [];
         foreach (PlanModules::all() as $module) {
             $row = ['key' => $module, 'held' => $held === null || isset($current[$module])];
@@ -441,13 +444,13 @@ class PlanModulesController extends Controller
                 $row['tiers'] = [];
                 foreach (PlanModules::tiers($module) as $package) {
                     $own = $plans[PlanModules::planSlug([$module => $package])] ?? null;
-                    $row['tiers'][] = [
+                    $row['tiers'][] = $prices->withEstimates([
                         'package'        => $package,
                         'monthly_amount' => $own['monthly_amount'] ?? null,
                         'yearly_amount'  => $own['yearly_amount'] ?? null,
                         'currency'       => $own['currency'] ?? PlanModules::FALLBACK_CURRENCY,
                         'features'       => $own['features'] ?? [],
-                    ];
+                    ]);
                 }
                 $row['options'] = [];
                 foreach (PlanModules::tiers($module) as $package) {
@@ -455,16 +458,17 @@ class PlanModulesController extends Controller
                         continue;
                     }
                     $target = $plans[PlanModules::planSlug([...$current, $module => $package])] ?? null;
-                    $row['options'][] = [
+                    $row['options'][] = $prices->withEstimates([
                         'package'              => $package,
                         'plan_slug'            => PlanModules::planSlug([...$current, $module => $package]),
                         'available'            => (bool) ($target['available'] ?? false),
                         'monthly_amount'       => $target['monthly_amount'] ?? null,
                         'yearly_amount'        => $target['yearly_amount'] ?? null,
-                        'extra_monthly_amount' => isset($target['monthly_amount'], $plan['monthly_amount']) ? $target['monthly_amount'] - $plan['monthly_amount'] : null,
+                        'extra_monthly_amount' => isset($target['monthly_amount'], $plan['monthly_amount']) && $target['currency'] === $plan['currency']
+                            ? $target['monthly_amount'] - $plan['monthly_amount'] : null,
                         'currency'             => $target['currency'] ?? PlanModules::FALLBACK_CURRENCY,
                         'features'             => $target['features'] ?? [],
-                    ];
+                    ]);
                 }
             }
             $products[] = $row;
@@ -476,10 +480,10 @@ class PlanModulesController extends Controller
             'modules'      => $held ?? PlanModules::all(),
             'packages'     => (object) $current,
             'landing'      => $held === null ? null : collect($held)->first(fn (string $m) => $org->workspace($m)['landing']),
-            'plan'         => $plan ? [
+            'plan'         => $plan ? $prices->withEstimates([
                 'slug' => $plan['slug'], 'monthly_amount' => $plan['monthly_amount'], 'yearly_amount' => $plan['yearly_amount'],
                 'currency' => $plan['currency'], 'features' => $plan['features'],
-            ] : null,
+            ]) : null,
             'subscription' => [
                 'status'     => $status,
                 'active'     => in_array($status, ['ACTIVE', 'TRIALING'], true),
@@ -491,18 +495,18 @@ class PlanModulesController extends Controller
             'products'     => $products,
             // Every choice of packages for the products held, with the plan it makes and that plan's price: what
             // paying for the plan (activate) can name. One product: three; two: nine.
-            'choices'      => $held === null ? [] : array_map(function (array $selection) use ($plans) {
+            'choices'      => $held === null ? [] : array_map(function (array $selection) use ($plans, $prices) {
                 $slug = PlanModules::planSlug($selection);
                 $row = $plans[$slug] ?? null;
 
-                return [
+                return $prices->withEstimates([
                     'packages'       => (object) $selection,
                     'plan_slug'      => $slug,
                     'available'      => (bool) ($row['available'] ?? false),
                     'monthly_amount' => $row['monthly_amount'] ?? null,
                     'yearly_amount'  => $row['yearly_amount'] ?? null,
                     'currency'       => $row['currency'] ?? PlanModules::FALLBACK_CURRENCY,
-                ];
+                ]);
             }, self::packageChoices($current)),
             'can_manage'   => $canManage,
             'billing_available' => (bool) config('services.saas.api_url'),
