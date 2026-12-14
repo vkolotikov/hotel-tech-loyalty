@@ -62,6 +62,8 @@ export type Result = {
   reason?: string
   reason_code?: string
   can_revise?: boolean
+  can_prepare?: boolean
+  timing_advice?: string
   new_correspondence?: boolean
   /** The rule this draft's comment taught the writer for later emails, while it still stands. */
   learned?: { id: number; text: string }

@@ -71,6 +71,9 @@ final class LeadAssistant
                     unset($results[$mode]);
                     continue;
                 }
+                if (self::canPrepare($mode, $results[$mode], $policy)) {
+                    $results[$mode]['can_prepare'] = true;
+                }
                 unset($results[$mode]['manager_guidance']);
                 // A lesson taken back since (removed or switched off on the settings page) is no longer reported.
                 if (isset($result['learned']['id']) && ! EmailLessons::standing($brand, (int) $result['learned']['id'])) {
@@ -98,6 +101,15 @@ final class LeadAssistant
         ];
     }
 
+    /** Only advice about timing can be set aside. A second reply is also subject to sales contact restrictions. */
+    private static function canPrepare(string $mode, array $result, array $policy): bool
+    {
+        return in_array($mode, ['reply', 'follow_up'], true)
+            && ($result['decision'] ?? null) === 'wait' && empty($result['reason_code'])
+            && array_key_exists('contact_id', $result)
+            && LeadEmailEvidence::stopReason($policy, 'follow_up') === null;
+    }
+
     public function start(Inquiry $lead, Brand $brand, Organization $org, array $input, int $userId): void
     {
         self::checkAvailability($org);
@@ -107,7 +119,7 @@ final class LeadAssistant
             abort_unless(SalesBrand::leadBrandId($current) === (int) $brand->id, 409);
             $state = CrmLeadAssistant::query()->lockForUpdate()->find($lead->id);
             if ($state?->brand_id === (int) $brand->id && $this->active($state->run) && ! $this->expired($state->run)) {
-                if (isset($input['revise'])) {
+                if (isset($input['revise']) || isset($input['prepare_draft'])) {
                     EmailDraftRevision::changed();
                 }
                 return null;
@@ -117,18 +129,28 @@ final class LeadAssistant
             }
             $state ??= new CrmLeadAssistant(['inquiry_id' => $lead->id, 'brand_id' => $brand->id, 'revision' => 0]);
             $revision = [];
-            if (isset($input['revise'])) {
+            $request = $input['prepare_draft'] ?? $input['revise'] ?? null;
+            if ($request !== null) {
                 $original = $state->results[$input['mode']] ?? [];
-                if (! in_array($input['mode'], self::EMAIL_MODES, true) || empty($original['body'])
-                    || (int) $input['revise']['revision'] !== (int) $state->revision
-                    || ($original['id'] ?? null) !== $input['revise']['source_id']
+                $policy = LeadEmailEvidence::policy($current);
+                $prepare = isset($input['prepare_draft']);
+                if (! in_array($input['mode'], self::EMAIL_MODES, true)
+                    || ($prepare ? ! self::canPrepare($input['mode'], $original, $policy) : empty($original['body']))
+                    || (int) $request['revision'] !== (int) $state->revision
+                    || ($original['id'] ?? null) !== $request['source_id']
                     || ! array_key_exists('contact_id', $original) || $original['contact_id'] !== $current->guest_id
-                    || LeadEmailEvidence::recheck(LeadEmailEvidence::policy($current), $input['mode'], LeadEmailEvidence::currentQuote($state, $current), (int) $brand->organization_id, $original)) {
+                    || LeadEmailEvidence::recheck($policy, $input['mode'], LeadEmailEvidence::currentQuote($state, $current), (int) $brand->organization_id, $original)) {
                     EmailDraftRevision::changed();
                 }
-                $revision = ['revise' => $input['revise'], 'contact_id' => $current->guest_id,
+                $revision = ['contact_id' => $current->guest_id,
                     'prior_guidance' => $original['manager_guidance'] ?? [],
                     'quote_stamp' => $original['quote_stamp'] ?? LeadEmailEvidence::quoteStamp(null, (int) $brand->organization_id)];
+                if (! $prepare) {
+                    $revision['revise'] = $request;
+                }
+                if ($prepare || isset($original['timing_advice'])) {
+                    $revision['timing_advice'] = $prepare ? ($original['reason'] ?? '') : $original['timing_advice'];
+                }
             }
             $source = array_key_exists('source_message', $input) ? $input['source_message'] : ($original['source_message'] ?? '');
             $id = (string) Str::uuid();

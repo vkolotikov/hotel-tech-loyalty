@@ -56,6 +56,7 @@ final class LeadAssistantWriter
     {
         $mode = $run['mode'];
         $email = in_array($mode, LeadAssistant::EMAIL_MODES, true);
+        $prepare = isset($run['timing_advice']) && in_array($mode, ['reply', 'follow_up'], true);
         // The brand's own switches for its emails (EmailSettings): which model writes, how hard it thinks and how
         // fast it is served here; what the finished draft is held to further down. A brief and a strategy have none.
         // A draft answered inside a web request (the full admin's proposal screen) keeps the time that request has.
@@ -69,15 +70,17 @@ final class LeadAssistantWriter
         if ($email) {
             $evidence = $snapshot['input']['project_evidence'];
             $meta += ['quote_stamp' => $evidence['quote_stamp'], 'contact_id' => $lead->guest_id, 'language' => $run['language']];
-            if ($code = LeadEmailEvidence::stopReason($evidence['contact_policy'], $mode)) {
+            if ($code = LeadEmailEvidence::stopReason($evidence['contact_policy'], $prepare ? 'follow_up' : $mode)) {
                 return [...LeadEmailEvidence::hold($code, $run['language']), ...$meta];
             }
         }
         $input = $snapshot['input'];
-        if (isset($run['revise'])) {
+        if ($prepare || isset($run['revise'])) {
             if (! $email || $lead->guest_id !== $run['contact_id'] || $meta['quote_stamp'] !== $run['quote_stamp']) {
                 EmailDraftRevision::changed();
             }
+        }
+        if (isset($run['revise'])) {
             // The brand's closing line is the server's to add, last: the writer revises the email without it.
             $input['editable_draft'] = ['subject' => $run['revise']['subject'], 'body' => EmailSettings::unclosed($run['revise']['body'], $settings)];
         }
@@ -90,7 +93,7 @@ final class LeadAssistantWriter
                 $input['conversation']['pasted_correspondence'] = $run['source_message'];
                 $meta['source_message'] = $run['source_message'];
             }
-            $guidance = isset($run['revise']) ? ($run['prior_guidance'] ?? []) : [];
+            $guidance = $run['prior_guidance'] ?? [];
             $focus = trim($run['focus'] ?? '');
             $managerFocus = $focus !== '' && CrmAccess::isManager($user);
             if ($managerFocus) {
@@ -228,9 +231,12 @@ final class LeadAssistantWriter
             return $output;
         };
 
-        $write = fn (array $context, bool $retry = false) => $this->request($ask, $mode, $email, $run['language'], $run['focus'] ?? '', $context, $retry);
+        $write = fn (array $context, bool $retry = false) => $this->request($ask, $mode, $email, $run['language'], $run['focus'] ?? '', $context, $retry, $prepare);
         $raw = $write($input);
         $result = $this->result($raw, $mode, $email, $run['language']);
+        if ($prepare && ! in_array($result['decision'], ['draft', 'stop'], true)) {
+            throw new CrmAssistantGenerationFailed('draft', 'invalid_response');
+        }
         if ($mode === 'follow_up' && $result['decision'] === 'wait'
             && (EmailDraftBrief::from($input)['conversation']['state']['follow_up']['due'] ?? false)) {
             // A person asked for this follow-up and the dates call for one (audit: a "wait" five days after our
@@ -286,6 +292,9 @@ final class LeadAssistantWriter
         // The mail app adds the signature below it.
         if ($email && $result['decision'] === 'draft') {
             $result['body'] = EmailSettings::closed($result['body'], $settings);
+            if ($prepare) {
+                $meta['timing_advice'] = $run['timing_advice'];
+            }
         }
 
         return [...$result, ...$meta];
@@ -531,20 +540,22 @@ final class LeadAssistantWriter
         return $draft;
     }
 
-    private function request(\Closure $ask, string $mode, bool $email, string $language, string $focus, array $context, bool $retry): array
+    private function request(\Closure $ask, string $mode, bool $email, string $language, string $focus, array $context, bool $retry, bool $prepare): array
     {
         $task = match ($mode) {
             'brief' => 'Write an internal brief with the situation, confirmed requirements, open questions and next actions. Provide a lead intent, an approximate win probability from 0 to 100, a going-cold risk, and one suggested next action. Use the pipeline stage and history. Use null for scores that the available evidence cannot support.',
             'sales_strategy' => 'Write an internal sales plan for this lead. Cover fit, buyer priorities, relevant offers and differentiators, objections, likely decision steps, and a phased follow-up plan.',
             'marketing_strategy' => 'Write an internal marketing plan for the opportunity. Connect the customer audience, markets and positioning to our relevant services. Propose messages, channels, deliverables, a first test, and how to measure it. Identify expansion ideas worth validating.',
-            'proposal', 'follow_up', 'reply' => EmailDraftPrompt::task($mode),
+            'proposal', 'follow_up', 'reply' => EmailDraftPrompt::task($mode, $prepare),
             default => throw new \InvalidArgumentException('Unknown CRM assistant mode.'),
         };
         $str = ['type' => 'string'];
         $reviewNotes = ['type' => 'array', 'items' => $str];
         // The provider writes the fields in this order: the reading of the buyer comes before the email it leads to.
+        $decisions = $prepare ? ['draft', 'stop']
+            : ($mode === 'follow_up' ? ['draft', 'wait', 'internal_action', 'stop'] : ['draft', 'wait', 'stop']);
         $fields = $email
-            ? ['decision' => ['type' => 'string', 'enum' => $mode === 'follow_up' ? ['draft', 'wait', 'internal_action', 'stop'] : ['draft', 'wait', 'stop']], 'reason' => $str,
+            ? ['decision' => ['type' => 'string', 'enum' => $decisions], 'reason' => $str,
                 'email_language' => $str, 'intent' => $str, 'confirmed_points' => $reviewNotes, 'unanswered' => $reviewNotes, 'next_step' => $str,
                 'subject' => $str, 'body' => $str, 'review_notes' => $reviewNotes, 'unsafe_statement' => $str]
             : ['summary' => $str, 'sections' => ['type' => 'array', 'items' => $this->object(['title' => $str, 'body' => $str])], 'review_notes' => $reviewNotes];

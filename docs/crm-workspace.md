@@ -517,6 +517,13 @@ The result can recommend waiting, completing an internal action or stopping cont
 A lost opportunity or a recorded marketing refusal stops a sales follow-up. An address on the applicable suppression
 list stops all three email modes. Staff can review the proposed email and its actionable recommendations.
 
+**Draft anyway.** When Reply or Follow-up recommends **Wait before emailing**, use **Draft anyway** to prepare
+an editable email for later review. Add an optional instruction under **Focus** first. The original timing advice
+stays above the editor when revising the email. It is separate from the subject and body. **Recheck timing**
+asks for a fresh assessment instead. Neither action sends or schedules an email or resets the reminder clock.
+This option applies only to timing advice. It is unavailable for contact restrictions, declines, changed quotes
+or an internal action. The queued writer checks the contact and terms again and can still stop on a refusal.
+
 A manager opens **Approved quote for this opportunity** and selects a quantity, total price and currency. Quantity and total also accept a custom value. The total dropdown offers recorded amounts from this opportunity in the selected currency. A new approval covers the stated batch. The writer can use its exact per-unit equivalent where one exists. Earlier itemised quotes still carry their approved terms and inclusive expiry date in the organisation’s time zone. Changing an approved quote holds an existing draft for regeneration.
 The lead's recorded commercial fields, intake reference, custom fields, task outcomes, file metadata and linked reservations in workspaces with booking access can also inform
 a reply. This workflow reads existing CRM records. A file listing identifies received materials. Its contents and any

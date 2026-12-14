@@ -48,7 +48,7 @@ final class LeadEmailEvidence
 
     public static function recheck(array $policy, string $mode, ?array $quote, int $orgId, array $result): ?string
     {
-        if ($code = self::stopReason($policy, $mode)) {
+        if ($code = self::stopReason($policy, isset($result['timing_advice']) ? 'follow_up' : $mode)) {
             return $code;
         }
         if (($quote || isset($result['quote_stamp'])) && ($result['quote_stamp'] ?? null) !== self::quoteStamp($quote, $orgId)) {

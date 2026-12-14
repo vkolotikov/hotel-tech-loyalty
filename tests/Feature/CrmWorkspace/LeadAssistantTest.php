@@ -575,6 +575,76 @@ class LeadAssistantTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_early_reply_and_follow_up_can_be_prepared_and_revised_without_sending_or_changing_the_clock(): void
+    {
+        $seen = [];
+        Http::fake(['api.openai.com/v1/responses' => function (Request $request) use (&$seen) {
+            $choices = $request['text']['format']['schema']['properties']['decision']['enum'];
+            $seen[] = [$choices, $request['instructions'], json_decode($request['input'], true)];
+            $answer = in_array('wait', $choices, true)
+                ? ['decision' => 'wait', 'reason' => 'We sent a reminder yesterday.', 'subject' => '', 'body' => '']
+                : ['decision' => 'draft', 'subject' => 'Artwork proof', 'body' => 'Would a PDF proof be useful?', 'review_notes' => []];
+            return Http::response($this->providerOutput($answer));
+        }]);
+        $lead = $this->lead(['notes' => 'Please send the artwork proof.']);
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $this->asStaffMember();
+        foreach (['reply', 'follow_up'] as $mode) {
+            $base = ['mode' => $mode, 'language' => 'en'];
+            $this->postJson($path, $base)->assertAccepted();
+            $this->runLatest();
+            $initial = $this->getJson($path)->assertJsonPath("results.$mode.can_prepare", true)
+                ->assertJsonPath("results.$mode.body", '')->json();
+            $source = ['revision' => $initial['revision'], 'source_id' => $initial['results'][$mode]['id']];
+            $this->postJson($path, $base + ['prepare_draft' => [...$source, 'source_id' => (string) Str::uuid()]])->assertConflict();
+            $this->postJson($path, $base + ['prepare_draft' => $source, 'focus' => 'Ask about the proof.'])->assertAccepted();
+            $this->runLatest();
+            $draft = $this->getJson($path)->assertJsonPath("results.$mode.decision", 'draft')
+                ->assertJsonPath("results.$mode.timing_advice", 'We sent a reminder yesterday.')
+                ->assertJsonPath("results.$mode.body", 'Would a PDF proof be useful?')
+                ->assertJsonMissingPath("results.$mode.can_prepare")->json();
+            [$choices, $instructions, $context] = end($seen);
+            $this->assertSame(['draft', 'stop'], $choices);
+            $this->assertStringContainsString('editable draft for later review', $instructions);
+            $this->assertSame('Ask about the proof.', $context['staff_focus']);
+            $this->assertSame($seen[count($seen) - 2][2]['conversation']['state'], $context['conversation']['state']);
+            $this->postJson($path, $base + ['prepare_draft' => $source])->assertConflict();
+            $this->postJson($path, $base + ['focus' => 'Make this shorter.', 'revise' => [
+                'source_id' => $draft['results'][$mode]['id'], 'revision' => $draft['revision'],
+                'subject' => 'A proof', 'body' => 'Edited email.',
+            ]])->assertAccepted();
+            $this->runLatest();
+            $this->assertSame(['draft', 'stop'], end($seen)[0]);
+            $this->getJson($path)->assertJsonPath("results.$mode.timing_advice", 'We sent a reminder yesterday.');
+        }
+        Http::assertSentCount(6);
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+    }
+
+    public function test_preparing_a_wait_cannot_override_a_stop_or_a_restriction_added_before_the_job_runs(): void
+    {
+        $lead = $this->lead();
+        $path = $this->crmApi("leads/$lead/assistant?brand_id=all");
+        $base = ['mode' => 'reply', 'language' => 'en'];
+        Http::fake(['api.openai.com/v1/responses' => Http::response($this->providerOutput([
+            'decision' => 'wait', 'reason' => 'Recent email.', 'subject' => '', 'body' => '', 'review_notes' => [],
+        ]))]);
+        $this->asManager()->postJson($path, $base)->assertAccepted();
+        $this->runLatest();
+        $first = $this->getJson($path)->json();
+        $request = $base + ['prepare_draft' => ['revision' => $first['revision'], 'source_id' => $first['results']['reply']['id']]];
+        $this->postJson($path, $request + ['source_message' => 'Replacement'])->assertUnprocessable();
+        $this->postJson($path, $request)->assertAccepted();
+        DB::table('inquiries')->where('id', $lead)->update(['status' => 'Lost']);
+        $this->runLatest();
+        $stop = $this->getJson($path)->assertJsonPath('results.reply.decision', 'stop')
+            ->assertJsonPath('results.reply.reason_code', 'declined')->assertJsonMissingPath('results.reply.can_prepare')->json();
+        $this->postJson($path, $base + ['prepare_draft' => ['revision' => $stop['revision'], 'source_id' => $stop['results']['reply']['id']]])->assertConflict();
+        Http::assertSentCount(1);
+        Mail::assertNothingSent();
+    }
+
     public function test_follow_up_holds_and_suppression_never_offer_an_email_to_send(): void
     {
         $lead = $this->lead();

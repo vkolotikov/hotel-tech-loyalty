@@ -32,6 +32,21 @@ function render(coverage: Coverage, decision: 'draft' | 'internal_action' = 'dra
 }
 
 describe('lead AI tools', () => {
+  it('offers an editable draft for a timing recommendation only and keeps the warning outside the email', () => {
+    const waiting = render(original, 'draft', { decision: 'wait', can_prepare: true, reason: 'Too early.' })
+    expect(waiting).toContain('Too early.')
+    expect(waiting).toContain('crm.sales.email.prepare')
+    expect(waiting).toContain('crm.sales.email.recheck')
+    expect(waiting).not.toContain('mailto:')
+    for (const decision of ['internal_action', 'stop', 'wait'] as const) {
+      expect(render(original, 'draft', { decision, can_prepare: false })).not.toContain('crm.sales.email.prepare')
+    }
+    const html = render(original, 'draft', { timing_advice: 'Too early.' })
+    expect(html).toContain('Too early.')
+    expect(html).toContain('crm.sales.email.body')
+    expect(html.match(/href="mailto:[^"]+"/)?.[0]).not.toContain('early')
+  })
+
   it('opens previously generated drafts and keeps verification notes out of the email', () => {
     const html = render(original)
     expect(html).toContain('Verify the finish internally.')

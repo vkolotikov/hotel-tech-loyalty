@@ -89,8 +89,18 @@ The colleague asked for their comment (staff_focus) to be remembered for later e
 PROMPT;
     }
 
-    public static function task(string $mode): string
+    public static function task(string $mode, bool $prepare = false): string
     {
+        if ($prepare && in_array($mode, ['reply', 'follow_up'], true)) {
+            $purpose = $mode === 'reply'
+                ? 'Write a reply that continues the actual exchange. Answer any outstanding question or offer one useful next step. If our team already answered, avoid sending the same answer again. Keep the existing subject when appropriate.'
+                : 'Write a short, low-pressure follow-up about the specific choice or item still open. One easy question is enough. If we owe them work, give an honest update based on confirmed facts. Do not ask the customer to chase us or repeat the sales pitch.';
+
+            return $purpose."\n".<<<'PROMPT'
+The colleague explicitly requested an editable draft for later review. Prepare the email now regardless of whether a reminder is due today, whether we already replied, or who wrote last. This is a drafting request only. Never assume a new message or a payment, or describe a reminder as overdue. Do not claim a promised step is complete unless verified. Avoid relative timing that would become inaccurate when sent later. Put any requested waiting period, future decision date or outstanding internal check in review_notes. Keep that advice and this request out of the email. Choose draft unless the customer declined, asked to stop or another actual contact restriction applies. In that case choose stop with the reason and leave the subject and body empty.
+PROMPT;
+        }
+
         return match ($mode) {
             'reply' => <<<'PROMPT'
 RESPONSE EMAIL

@@ -24,7 +24,8 @@ const isEmailMode = (mode: Mode) => EMAIL_MODES.some(key => key === mode)
 const ICONS = { brief: Sparkles, sales_strategy: Target, marketing_strategy: Megaphone, proposal: FileText, reply: Reply, follow_up: Clock3 }
 const OUTPUT_TEXT = 'whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-a-text'
 type Email = { subject: string; body: string }
-type DraftAction = { focus: string; learn?: true; revise?: Email & { source_id: string; revision: number } }
+type DraftSource = { source_id: string; revision: number }
+type DraftAction = { focus: string; learn?: true; revise?: Email & DraftSource; prepare_draft?: DraftSource }
 type Actions = { onUse: (email: Email) => void }
 
 export function LeadAssistantPanel({ leadId, recipient, mode, onMode, query, onUse }: {
@@ -78,6 +79,7 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
   const result = data.results[mode]
   const emailMode = isEmailMode(mode)
   const held = result?.decision && result.decision !== 'draft'
+  const canPrepare = result?.decision === 'wait' && result.can_prepare && (mode === 'reply' || mode === 'follow_up')
   const review = data.reviews?.[mode]
   const showSetup = !emailMode || !result || held
   const notes = [...new Set(result?.review_notes ?? [])].filter(note => note.trim() && (!held || note !== result?.reason)).slice(0, emailMode ? 3 : 6)
@@ -104,9 +106,11 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
             <textarea aria-label={t('crm.sales.focus')} className={`${SALES_FIELD} mt-2`} rows={2} maxLength={emailMode ? 2000 : 600}
               value={focus} disabled={generating || generate.isPending} onChange={event => setFocus(event.target.value)} />
           </details>
-          <Button size="sm" className="crm-ai-fill" loading={generate.isPending || (generating && data.run?.mode === mode)}
-            disabled={generating} onClick={() => generate.mutate()}>
-            <Sparkles size={15} aria-hidden />{t(result ? 'crm.sales.regenerate' : 'crm.sales.generate')}
+          <Button size="sm" variant={canPrepare ? 'secondary' : undefined} className={canPrepare ? '' : 'crm-ai-fill'}
+            loading={!canPrepare && (generate.isPending || (generating && data.run?.mode === mode))}
+            disabled={generating || generate.isPending} onClick={() => generate.mutate()}>
+            {canPrepare ? <RotateCcw size={15} aria-hidden /> : <Sparkles size={15} aria-hidden />}
+            {t(canPrepare ? 'crm.sales.email.recheck' : result ? 'crm.sales.regenerate' : 'crm.sales.generate')}
           </Button>
         </div>
       </div>}
@@ -118,7 +122,20 @@ function AssistantMode({ data, leadId, mode, recipient, onUse }: {
           <Card title={t(held ? `crm.sales.email.${result.decision}` : emailMode ? 'crm.sales.email.draft' : 'crm.sales.result')} icon={held ? Clock3 : emailMode ? Mail : FileText} tone="ai"
             hint={timeAgo(result.generated_at, i18n.language)}>
             {emailMode && result.new_correspondence && result.reason_code !== 'conversation_changed' && <div role="status" className="mb-3"><Notice tone="warning">{t('crm.sales.email.new_correspondence')}</Notice></div>}
-            {held ? <p role="status" className={OUTPUT_TEXT}>{result.reason}</p> : emailMode
+            {!held && emailMode && result.timing_advice !== undefined && <div className="mb-3">
+              <Notice tone="warning"><strong>{t('crm.sales.email.timing')}</strong> {result.timing_advice || t('crm.sales.email.wait')}</Notice>
+            </div>}
+            {held ? <>
+              <p role="status" className={OUTPUT_TEXT}>{result.reason}</p>
+              {canPrepare && <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-a-border pt-3">
+                <Button type="button" size="sm" className="crm-ai-fill" disabled={generating || generate.isPending}
+                  loading={!!generate.variables?.prepare_draft && (generate.isPending || (generating && data.run?.mode === mode))}
+                  onClick={() => generate.mutate({ focus: focus.trim(), prepare_draft: { source_id: result.id, revision: data.revision } })}>
+                  <PencilLine size={15} aria-hidden />{t('crm.sales.email.prepare')}
+                </Button>
+                <p className="min-w-0 flex-1 basis-52 text-xs leading-relaxed text-a-text-2">{t('crm.sales.email.prepare_hint')}</p>
+              </div>}
+            </> : emailMode
               ? <DraftEditor key={result.id} initial={review?.source_id === result.id ? review : { subject: result.subject ?? '', body: result.body ?? '' }}
                 recipient={recipient} onUse={onUse} leadId={leadId} mode={mode} resultId={result.id} data={data}
                 busy={generate.isPending || generating} onGenerate={action => generate.mutate(action)} />
