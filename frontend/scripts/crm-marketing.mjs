@@ -50,7 +50,8 @@ try {
     const paid = { channel:'google_ads', campaign_id:'465', website:'shop.de', country:'DE', keyword:'metal cards', utm_campaign:'Business cards' }
     const totals = {spend:270,leads:17,qualified:9,paid:3,new:2,repeat:1,revenue:1490,profit:570,after_ads:300,roas:5.52,clicks:145}
     data['crm/marketing'] = {currency:'EUR',summary:totals,groups:[{key:'google_ads',...totals},{key:'google_organic',leads:6,paid:1}],
-      options:{channel:['google_ads','google_organic']}, health:{coverage:94.1,paid_coverage:100,upload_failures:0},
+      options:{channel:['google_ads','google_organic']}, health:{coverage:94.1,paid_coverage:100,upload_failures:0,sync_failures:1,missing_net:2},
+      imports:[{brand:23,provider:'meta',state:'stale',through:'2026-12-10',rows:0}],
       total:1,records:[{id:41,channel:'google_ads',campaign:'Business cards',product:'Metal',revenue:720,profit:245,status:'Confirmed',at:lead.created_at}]}
     data['crm/marketing-profile'] = {sites:[{host:'shop.de',country:'DE'}],connected:[],uploads:false,collect_clicks:false}
     data['crm/marketing-lead/41'] = {first:paid,last:paid,events:{quote_saved:lead.created_at},paid:true,currency:'EUR',profit:245,quality:'complete'}
@@ -66,6 +67,8 @@ try {
     await visit('insights?tab=marketing')
     await page.getByText('Channel and campaign results',{exact:true}).first().waitFor()
     await page.getByText('#41').waitFor()
+    await page.getByText('No successful import in 36 hours').waitFor()
+    await page.getByText('Needs attention',{exact:true}).waitFor()
     await capture('marketing-desktop')
     await page.getByRole('button',{name:'Google Ads',exact:true}).click()
     await page.getByText('#41').waitFor()
@@ -79,9 +82,16 @@ try {
     await capture('marketing-phone')
     await visit('integrations?tab=marketing')
     await page.getByText('Websites and properties',{exact:true}).first().waitFor()
+    await page.getByRole('button',{name:'Add rule'}).click()
+    const rule = page.locator('fieldset').filter({hasText:'Additional fee'})
+    await rule.getByLabel('Product',{exact:true}).fill('Metal')
+    for (const input of await rule.getByRole('spinbutton').all()) await input.fill('1.50')
     await page.getByRole('button',{name:'Save',exact:true}).first().click()
     await page.getByText('Saved',{exact:true}).waitFor()
     assert.equal(writes.filter(([path,brand])=>path==='crm/marketing-profile'&&brand==='23').length,1)
+    const saved = writes.find(([path])=>path==='crm/marketing-profile')[2]
+    assert.equal(saved.cost_rules[0].percent,'1.50')
+    assert.equal(saved.cost_rules[0].product,'Metal')
     await capture('marketing-setup')
     assert.deepEqual(errors,[])
     console.log('Marketing report, filter, record and setup passed')

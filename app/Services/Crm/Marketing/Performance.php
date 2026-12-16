@@ -100,9 +100,12 @@ final class Performance
 
             return (float) $amount / $rates['rates'][$code] * $rates['rates'][$currency];
         };
-        $excluded = $excludedCosts = [];
+        $excluded = $excludedCosts = $rules = $imports = [];
+        $health += ['missing_net' => 0, 'missing_costs' => 0, 'estimated_orders' => 0, 'unknown_source' => 0];
         foreach (DB::table('crm_marketing_profiles')->where('organization_id', $org)->whereIn('brand_id', $brands)->get(['brand_id', 'settings']) as $p) {
             $settings = json_decode($p->settings, true);
+            $rules[$p->brand_id] = OrderCosts::index($settings['cost_rules'] ?? []);
+            array_push($imports, ...ReportingHealth::reports($p->brand_id, $settings));
             $excluded[$p->brand_id] = $settings['exclude_emails'] ?? [];
             $excludedCosts[$p->brand_id] = array_fill_keys($settings['exclude_google_costs'] ?? [], true);
         }
@@ -164,10 +167,26 @@ final class Performance
                 $isNew = ($paidHistory[$lead->brand_id.':'.$lead->guest_id][1] ?? null) === $lead->id;
                 $net = $paid ? $convert($m['net_amount'] ?? null, $lead->currency) : null;
                 $costs = $m['costs'] ?? [];
-                $profit = $net !== null && count($costs) === 4 ? $net - $convert(array_sum($costs), $lead->currency) : null;
+                $actual = OrderCosts::total($costs);
+                $profit = $net !== null && $actual !== null ? $net - $convert($actual, $lead->currency) : null;
+                $estimate = null;
+                if ($paid) {
+                    $health['missing_net'] += (int) ! isset($m['net_amount']);
+                    $health['missing_costs'] += (int) ($actual === null);
+                    if ($net !== null && ! $costs && ! isset($cancelled[$lead->id])) {
+                        $amount = OrderCosts::estimate($rules[$lead->brand_id] ?? [], $dims['product'], $lead->currency,
+                            $convertedAt->copy()->setTimezone($from->timezone)->toDateString(), $lead->paid_amount);
+                        if ($amount !== null) {
+                            $estimate = $net - $convert($amount, $lead->currency);
+                            $health['estimated_orders']++;
+                        }
+                    }
+                }
                 $genuine = ! isset($events['checkout_started']) || $paid || $refund || isset($events['quote_saved']) || isset($events['quote_requested']);
                 if ($genuine && $channel !== 'unknown') {
                     $health['attributed']++;
+                } elseif ($genuine) {
+                    $health['unknown_source']++;
                 }
                 if (! empty($m['paid_delivery'])) {
                     $health['duplicates'] = ($health['duplicates'] ?? 0) + ($m['repeat_deliveries'] ?? 0);
@@ -202,6 +221,11 @@ final class Performance
                     if ($paid) {
                         $r['revenue'] += $net ?? 0;
                         $r['profit'] += $profit ?? 0;
+                        $r['estimated_profit'] += $profit ?? $estimate ?? 0;
+                        $r['estimated_orders'] += (int) ($estimate !== null);
+                        if ($profit === null && $estimate === null) {
+                            $r['incomplete_estimate'] = true;
+                        }
                         if ($net === null) {
                             $r['incomplete_revenue'] = true;
                         }
@@ -213,6 +237,7 @@ final class Performance
                 unset($r);
                 $records[] = ['id' => $lead->id, 'channel' => $channel, 'campaign' => $campaign ?? $cid, 'status' => $lead->status,
                     'product' => $dims['product'], 'paid' => $paid, 'revenue' => $net === null ? null : round($net, 2),
+                    'estimated_profit' => $estimate === null ? null : round($estimate, 2),
                     'profit' => $profit === null ? null : round($profit, 2), 'at' => ($basis === 'payment' ? $convertedAt : $lead->created_at)?->toIso8601String()];
             }
         }
@@ -247,13 +272,17 @@ final class Performance
             if (! $r['paid'] || $r['incomplete_profit']) {
                 $r['profit'] = null;
             }
+            if (! $r['estimated_orders'] || $r['incomplete_estimate']) {
+                $r['estimated_profit'] = null;
+            }
             $ratio = fn ($a, $b) => $a !== null && $b > 0 ? round($a / $b, 2) : null;
             $r += ['cpc' => $ratio($r['spend'], $r['clicks']), 'cpl' => $ratio($r['spend'], $r['leads']),
                 'cpql' => $ratio($r['spend'], $r['qualified']), 'cac' => $ratio($r['spend'], $r['new']),
                 'rate' => $ratio(100 * $r['paid'], $r['leads']), 'roas' => $ratio($r['revenue'], $r['spend']),
+                'estimated_after_ads' => $r['estimated_profit'] !== null && $r['spend'] !== null ? $r['estimated_profit'] - $r['spend'] : null,
                 'after_ads' => $r['profit'] !== null && $r['spend'] !== null ? $r['profit'] - $r['spend'] : null];
             if ($r['unmatched'] ?? false) {
-                $r['after_ads'] = $r['roas'] = $r['cpl'] = $r['cpql'] = $r['cac'] = null;
+                $r['estimated_after_ads'] = $r['after_ads'] = $r['roas'] = $r['cpl'] = $r['cpql'] = $r['cac'] = null;
             }
             if ($basis === 'payment') {
                 $r['leads'] = $r['qualified'] = $r['proposals'] = $r['entries'] = $r['quotes'] =
@@ -270,7 +299,7 @@ final class Performance
         $health['coverage'] = $summary['leads'] ? round(100 * $health['attributed'] / $summary['leads'], 1) : null;
         $health['paid_coverage'] = $summary['paid'] ? round(100 * $health['paid_campaign'] / $summary['paid'], 1) : null;
         $health['upload_failures'] = DB::table('crm_conversion_outbox')->where('organization_id', $org)->whereIn('brand_id', $brands)->where('state', 'failed')->count();
-        $health['sync_failures'] = null;
+        $health['sync_failures'] = $imports ? count(array_filter($imports, fn ($item) => in_array($item['state'], ['stale', 'failed', 'disconnected'], true))) : null;
         $health['duplicates'] ??= null;
         if ($basis === 'payment') {
             $health['coverage'] = null;
@@ -279,7 +308,7 @@ final class Performance
         uasort($groups, fn ($a, $b) => [$b['leads'], $b['paid'], $b['spend']] <=> [$a['leads'], $a['paid'], $a['spend']]);
         usort($records, fn ($a, $b) => strcmp($b['at'] ?? '', $a['at'] ?? ''));
 
-        return ['currency' => $currency, 'rates' => $rates, 'summary' => $finish($summary), 'health' => $health,
+        return ['currency' => $currency, 'rates' => $rates, 'summary' => $finish($summary), 'health' => $health, 'imports' => $imports,
             'groups' => array_map(fn ($key, $r) => ['key' => (string) $key] + $finish($r), array_keys($groups), $groups),
             'options' => array_map(fn ($o) => array_map('strval', array_keys($o)), $options), 'total' => count($records),
             'records' => array_slice($records, 50 * (($filters['page'] ?? 1) - 1), 50)];
@@ -288,6 +317,7 @@ final class Performance
     private function blank(): array
     {
         return array_fill_keys(self::COUNTS, 0) + ['revenue' => 0, 'profit' => 0, 'spend' => 0, 'clicks' => 0, 'impressions' => 0,
+            'estimated_profit' => 0, 'estimated_orders' => 0, 'incomplete_estimate' => false,
             'has_spend' => false, 'missing_rate' => false, 'incomplete_profit' => false, 'incomplete_revenue' => false];
     }
 

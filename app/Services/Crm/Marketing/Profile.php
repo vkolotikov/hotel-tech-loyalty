@@ -49,9 +49,20 @@ final class Profile
             'payment_received' => 'nullable|regex:/^[0-9]{1,20}$/D',
             'exclude_google_costs' => 'sometimes|array|list|max:200',
             'exclude_google_costs.*' => 'required|string|distinct|regex:~^[0-9]{10}/[0-9]{1,20}$~D',
+            'cost_rules' => 'sometimes|array|list|max:100',
+            'cost_rules.*' => 'array:product,currency,from,production,packaging,shipping,processing,percent',
+            'cost_rules.*.product' => 'required|string|max:160',
+            'cost_rules.*.currency' => 'required|in:GBP,EUR,USD',
+            'cost_rules.*.from' => 'required|date_format:Y-m-d',
+            'cost_rules.*.production' => 'required|numeric|min:0|max:99999999|decimal:0,2',
+            'cost_rules.*.packaging' => 'required|numeric|min:0|max:99999999|decimal:0,2',
+            'cost_rules.*.shipping' => 'required|numeric|min:0|max:99999999|decimal:0,2',
+            'cost_rules.*.processing' => 'required|numeric|min:0|max:99999999|decimal:0,2',
+            'cost_rules.*.percent' => 'required|numeric|min:0|max:100|decimal:0,2',
             'exclude_emails' => 'sometimes|array|max:100',
             'exclude_emails.*' => 'email|max:254',
         ])->validate();
+        OrderCosts::index($v['cost_rules'] ?? []);
         $sites = [];
         foreach ($v['sites'] as $s) {
             $host = Acquisition::host($s['host']);
@@ -80,10 +91,19 @@ final class Profile
         ])->validate();
         DB::transaction(function () use ($scope, $settings, $keys) {
             $profile = DB::table('crm_marketing_profiles')->where($scope)->lockForUpdate()->first();
-            if ($profile && ! array_key_exists('exclude_google_costs', $settings)) {
-                $prior = json_decode($profile->settings, true);
-                if (isset($prior['exclude_google_costs'])) {
-                    $settings['exclude_google_costs'] = $prior['exclude_google_costs'];
+            $prior = $profile ? json_decode($profile->settings, true) : [];
+            foreach (['exclude_google_costs', 'cost_rules'] as $name) {
+                if (! array_key_exists($name, $settings) && isset($prior[$name])) {
+                    $settings[$name] = $prior[$name];
+                }
+            }
+            if (! empty($settings['sync_daily']) && empty($keys['disconnect'])) {
+                foreach (ReportingHealth::PROVIDERS as $provider => $key) {
+                    if (! empty($settings[$provider])) {
+                        $same = ($prior[$provider] ?? null) === $settings[$provider] && empty($keys['keys'][$key]);
+                        $settings['daily_status'][$provider] = ($same ? ($prior['daily_status'][$provider] ?? null) : null)
+                            ?? ['since' => now()->timestamp];
+                    }
                 }
             }
             $existing = $profile ? self::keys($profile) : [];

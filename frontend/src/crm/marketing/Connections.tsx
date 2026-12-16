@@ -8,7 +8,7 @@ import { get, send } from '../lib/api'
 import { brandParam } from '../lib/brand'
 import { QueryState } from '../ui/QueryState'
 import { Card } from '../ui/Card'
-import { action, ghost, field, siteKeys, windowOf, type Profile, type Site } from './logic'
+import { action, ghost, field, costs, type CostRule, siteKeys, windowOf, type Profile, type Site } from './logic'
 
 const path = 'crm/marketing-profile'
 const ids = ['google_ads','login_account','meta','qualified_lead','order_confirmed','payment_received'] as const
@@ -27,6 +27,7 @@ function EditProfile({profile,refresh}:{profile:Profile,refresh:()=>Promise<unkn
   const {t} = useTranslation()
   const {venue} = useBoot()
   const word = (k:string)=>t(`crm.marketing.${k}`)
+  const [rules,setRules] = useState<CostRule[]>(profile.cost_rules ?? [])
   const [sites,setSites] = useState<Site[]>(profile.sites.length ? profile.sites : [{}])
   const [state,setState] = useState('')
   const [pending,setPending] = useState(false)
@@ -63,7 +64,7 @@ function EditProfile({profile,refresh}:{profile:Profile,refresh:()=>Promise<unkn
     setPending(true)
     try {
       const current = Object.fromEntries(ids.map(k=>[k,f.get(k)||null]))
-      await send('put','crm/marketing-profile',{...current,sites,currency:f.get('currency'),collect_clicks:f.has('collect_clicks'),enhanced:f.has('enhanced'),
+      await send('put','crm/marketing-profile',{...current,sites,cost_rules:rules,currency:f.get('currency'),collect_clicks:f.has('collect_clicks'),enhanced:f.has('enhanced'),
         uploads:f.has('uploads'),sync_daily:f.has('sync_daily'),disconnect:f.has('disconnect'),exclude_emails:String(f.get('exclude_emails')||'').split(',').map(s=>s.trim()).filter(Boolean),
         exclude_google_costs:String(f.get('exclude_google_costs')||'').split(',').map(s=>s.trim()).filter(Boolean),
         keys:{google_refresh:f.get('google_refresh')||null,meta_token:f.get('meta_token')||null}})
@@ -94,6 +95,26 @@ function EditProfile({profile,refresh}:{profile:Profile,refresh:()=>Promise<unkn
         </div>)}
         <label className="inline-flex items-center gap-2 text-sm">{word('currency')}
           <select className={field} name="currency" defaultValue={profile.currency||'EUR'}>{['EUR','GBP','USD'].map(c=><option key={c}>{c}</option>)}</select></label>
+      </Card>
+      <Card title={word('cost_rules')} description={word('rules_note')}
+        action={<button type="button" className={ghost} disabled={rules.length>=100}
+          onClick={()=>setRules([...rules,{from:venue.today,currency:profile.currency ?? 'EUR'}])}><Plus size={16} className="inline"/> {word('add_rule')}</button>}>
+        {rules.map((rule,i)=>{
+          const change = (key:keyof CostRule,value:string)=>setRules(rules.map((r,j)=>i===j ? {...r,[key]:value} : r))
+          return <fieldset key={i} className="mb-3 grid items-end gap-2 border-t border-a-border pt-3 sm:grid-cols-3 xl:grid-cols-5">
+            <label className="flex min-w-0 flex-col gap-1 text-xs sm:col-span-2">{word('product')}
+              <input required maxLength={160} className={field} value={rule.product ?? ''} onChange={e=>change('product',e.target.value)}/></label>
+            <label className="flex min-w-0 flex-col gap-1 text-xs">{word('currency')}
+              <select className={field} value={rule.currency} onChange={e=>change('currency',e.target.value)}>
+                {['EUR','GBP','USD'].map(code=><option key={code}>{code}</option>)}</select></label>
+            <label className="flex min-w-0 flex-col gap-1 text-xs">{word('from')}
+              <input type="date" required className={field} value={rule.from} onChange={e=>change('from',e.target.value)}/></label>
+            <button type="button" className={ghost} onClick={()=>setRules(rules.filter((_,j)=>j!==i))}>{word('remove')}</button>
+            {([...costs,'percent'] as const).map(key=><label key={key} className="flex min-w-0 flex-col gap-1 text-xs">{word(key)}
+              <input type="number" step="0.01" min="0" max={key==='percent'?100:99999999} required className={field}
+                value={rule[key] ?? ''} onChange={e=>change(key,e.target.value)}/></label>)}
+          </fieldset>
+        })}
       </Card>
       <Card title={word('connections')} icon={Cable} description={word('credentials')}>
         <div className="mb-4 flex flex-wrap gap-2">

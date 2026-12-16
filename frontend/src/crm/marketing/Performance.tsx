@@ -10,12 +10,12 @@ import { dateTime, money } from '../lib/format'
 import { useRecords } from '../lib/useRecords'
 import { QueryState } from '../ui/QueryState'
 import { Card } from '../ui/Card'
-import { currencyFields, dimensions, eligibleRange, field, ghost, healthMetrics, measures, periods, windowOf, type Summary } from './logic'
+import { alerts, currencyFields, dimensions, eligibleRange, field, ghost, healthMetrics, measures, periods, windowOf, type Summary } from './logic'
 
 export function MarketingPerformance() {
   const { t,i18n } = useTranslation()
   const word = (k:string) => t(`crm.marketing.${k}`)
-  const {venue} = useBoot()
+  const {venue,staff} = useBoot()
   const records = useRecords()
   const [period,setPeriod] = useState('30')
   const [start,setStart] = useState(windowOf(venue.today,'30','','').from)
@@ -29,8 +29,9 @@ export function MarketingPerformance() {
   const {from,to} = windowOf(venue.today,period,start,end)
   const valid = eligibleRange(from,to)
   const path = 'crm/marketing'+params({from,to,group,basis:basis==='payment_date'?'payment':basis,touch,currency,page,...filters})
-  const query = useQuery({queryKey:['crm','marketing',brandParam(),path],queryFn:()=>get<Summary>(path),enabled:valid,staleTime:30000})
+  const query = useQuery({queryKey:['crm','marketing',brandParam(),path],queryFn:()=>get<Summary>(path),enabled:valid,staleTime:30000,refetchInterval:300000})
   const report = query.data
+  const issues = report ? alerts(report.health) : []
   const fmt = (key:string,n:number|null|undefined) => n == null ? '—' : currencyFields.has(key) ? money(n,report?.currency ?? 'EUR',i18n.language)
     : n.toLocaleString(i18n.language)+(key==='roas'?'×':['rate','coverage','paid_coverage'].includes(key)?'%':'')
   function choice(key:string,value:string,set:(v:string)=>void,items:readonly string[]) {
@@ -74,6 +75,12 @@ export function MarketingPerformance() {
     </Card>
     {valid && <QueryState loading={query.isLoading} error={query.error} onRetry={()=>void query.refetch()}>
       {report && <div className="min-w-0 space-y-4">
+        {issues.length>0 && <Card icon={Activity} title={word('alerts')} description={word('alerts_note')}
+          action={staff.can.manage_integrations && <Link className="text-sm font-semibold text-a-accent" to="/crm/integrations?tab=marketing">{word('connections')}</Link>}>
+          <div role="status" className="flex flex-wrap gap-2">{issues.map(key=><span className="rounded-lg bg-a-surface-2 px-3 py-2 text-sm" key={key}>
+            {word(key)} <strong className="ml-1 tabular-nums">{fmt(key,report.health[key])}</strong>
+          </span>)}</div>
+        </Card>}
         <Card title={word('comparison')} description={word('cost_scope')} padded={false}
           hint={<span className="hidden sm:inline">{from+' – '+to}</span>}>
           <div className="px-4 pt-3 text-xs text-a-text-2 sm:hidden">{from+' – '+to}</div>
@@ -83,6 +90,11 @@ export function MarketingPerformance() {
               <strong className="mt-1 block break-words text-xl tabular-nums">{fmt(k,report.summary[k])}</strong>
             </div>)}
           </div>
+          {!!report.summary.estimated_orders && <div className="space-y-1 border-b border-a-border px-4 py-3 text-sm">
+            <div className="flex flex-wrap gap-4">{['estimated_orders','estimated_profit','estimated_after_ads'].map(k=><span key={k}>
+              {word(k)} <strong>{fmt(k,report.summary[k])}</strong></span>)}</div>
+            <p className="text-xs text-a-text-2">{word('estimate_note')}</p>
+          </div>}
           <div tabIndex={0} role="region" aria-label={word('comparison')} className="overflow-auto">
             <table className="w-full border-separate border-spacing-0">
               <thead><tr><th className="sticky left-0 z-10 bg-a-surface px-4 text-left text-xs text-a-text-2">{word(group)}</th>
@@ -107,17 +119,22 @@ export function MarketingPerformance() {
           <div className="border-t border-a-border px-4 py-3 text-xs text-a-text-2">{word('missing')}</div>
         </Card>
         <Card icon={Activity} title={word('health')} description={word('health_note')}>
+          {report.imports?.map(item=><div key={item.brand+item.provider} className="mb-3 flex flex-wrap gap-2 border-b border-a-border pb-2 text-sm">
+            <strong>{word(item.provider)} · #{item.brand}</strong>
+            <span>{word('daily_'+item.state)}</span>
+            {item.through && <span className="text-a-text-2">{word('through')} {item.through} · {item.rows} {word('rows')}</span>}
+          </div>)}
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
             {healthMetrics.map(k=><div key={k} className="flex justify-between gap-3 text-sm"><dt className="text-a-text-2">{word(k)}</dt><dd className="font-semibold tabular-nums">{fmt(k,report.health[k])}</dd></div>)}
           </dl>
         </Card>
         <Card icon={Users} title={word('records')} hint={String(report.total)} padded={false}>
           <div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr>
-            {['lead','channel','campaign','product','status','revenue','profit'].map(k=><th key={k} className="px-4 py-2 text-xs font-medium text-a-text-2">{word(k)}</th>)}
+            {['lead','channel','campaign','product','status','revenue','profit','estimated_profit'].map(k=><th key={k} className="px-4 py-2 text-xs font-medium text-a-text-2">{word(k)}</th>)}
           </tr></thead><tbody>{report.records.map(r=><tr key={r.id} className="border-t border-a-border">
             <td className="whitespace-nowrap px-4 py-3"><Link className="font-semibold text-a-accent" to={records.href('lead',r.id)}>#{r.id} <ArrowUpRight size={14} className="inline"/></Link>
               <div className="text-xs text-a-text-2">{dateTime(r.at,i18n.language,venue.timezone)}</div></td>
-            {[word(r.channel),r.campaign,r.product,r.status,fmt('revenue',r.revenue),fmt('profit',r.profit)].map((s,i)=><td key={i} className="px-4 py-2 tabular-nums">{s || '—'}</td>)}
+            {[word(r.channel),r.campaign,r.product,r.status,fmt('revenue',r.revenue),fmt('profit',r.profit),fmt('estimated_profit',r.estimated_profit)].map((s,i)=><td key={i} className="px-4 py-2 tabular-nums">{s || '—'}</td>)}
           </tr>)}</tbody></table></div>
           {report.total>50 && <div className="flex justify-end gap-2 p-3"><button className={ghost} disabled={page===1} onClick={()=>setPage(page-1)}>{word('previous')}</button>
             <button className={ghost} disabled={page*50>=report.total} onClick={()=>setPage(page+1)}>{word('next')}</button></div>}

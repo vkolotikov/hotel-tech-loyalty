@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Appointments\VenueClock;
 use App\Services\Crm\Marketing\Platforms;
+use App\Services\Crm\Marketing\ReportingHealth;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,15 +26,23 @@ final class MarketingSpend extends Command
             }
             $scope = ['organization_id' => $profile->organization_id, 'brand_id' => $profile->brand_id];
             $day = now(VenueClock::zone($profile->organization_id))->toImmutable();
-            foreach (['google_ads' => 'google_refresh', 'meta' => 'meta_token'] as $provider => $credential) {
+            foreach (ReportingHealth::PROVIDERS as $provider => $credential) {
                 if (empty($s[$provider]) || ! in_array($credential, $s['connected'] ?? [], true)) {
                     continue;
                 }
+                $rows = null;
                 try {
                     $result = Platforms::check($scope, $provider, $day->subDays(4)->toDateString(), $day->subDay()->toDateString());
-                    $imported += $result['imported'];
+                    $rows = $result['imported'];
+                    $imported += $rows;
                 } catch (\Throwable) {
                     Log::warning('Marketing daily report unavailable', $scope + ['provider' => $provider]);
+                    $failures++;
+                }
+                try {
+                    ReportingHealth::record($scope, $s, $provider, $rows, $day->subDay()->toDateString());
+                } catch (\Throwable) {
+                    Log::warning('Marketing import status unavailable', $scope + ['provider' => $provider]);
                     $failures++;
                 }
             }

@@ -109,6 +109,60 @@ class MarketingTest extends TestCase
         $this->assertSame(0, DB::table('crm_marketing_matches')->count());
     }
 
+    public function test_estimates_use_payment_day_product_and_currency_without_changing_actuals(): void
+    {
+        $rule = ['product' => 'Cards', 'currency' => 'EUR', 'from' => now()->toDateString(),
+            'production' => 20, 'packaging' => 4, 'processing' => 1, 'shipping' => 5, 'percent' => '2.50'];
+        $rules = [array_replace($rule, ['from' => now()->addDay()->toDateString(), 'shipping' => 20]),
+            array_replace($rule, ['from' => now()->subDay()->toDateString(), 'production' => 15]), $rule];
+        Profile::save($this->scope, $this->settings + ['cost_rules' => $rules]);
+        Profile::save($this->scope, $this->settings);
+        $lead = $this->receive($this->record());
+        $lead->forceFill(['payment_status' => 'paid', 'paid_amount' => 120, 'currency' => 'EUR', 'deal_product' => ' cards '])->save();
+        $this->assertSame(1, $this->report()['health']['missing_net']);
+        $this->assertNull($this->report()['summary']['estimated_profit']);
+        $lead->marketing = $lead->marketing + ['net_amount' => 100];
+        $lead->save();
+        $report = $this->report();
+        $this->assertNull($report['summary']['profit']);
+        $this->assertNull($report['summary']['estimated_after_ads']);
+        $this->assertEquals(67, $report['summary']['estimated_profit']);
+        $this->assertArrayNotHasKey('costs', $lead->refresh()->marketing);
+        Profile::spend($this->scope, [['day' => now()->toDateString(), 'channel' => 'google_ads', 'campaign_id' => '1289',
+            'account' => '1234567890', 'currency' => 'EUR', 'cost' => 20, 'clicks' => 4, 'impressions' => 20]]);
+        $this->assertEquals(47, $this->report()['summary']['estimated_after_ads']);
+        Profile::save($this->scope, $this->settings + ['cost_rules' => [array_replace($rule, ['currency' => 'GBP'])]]);
+        $this->assertNull($this->report()['summary']['estimated_profit']);
+        Profile::save($this->scope, $this->settings + ['cost_rules' => $rules]);
+        $lead->marketing = $lead->marketing + ['costs' => ['production' => 15, 'packaging' => 0, 'processing' => 0, 'shipping' => 0]];
+        $lead->save();
+        $this->assertEquals(85, $this->report()['summary']['profit']);
+        $this->assertNull($this->report()['summary']['estimated_profit']);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        Profile::validate($this->settings + ['cost_rules' => [$rule, array_replace($rule, ['product' => 'cards'])]]);
+    }
+
+    public function test_daily_import_health_tracks_empty_reports_failure_recovery_and_account_changes(): void
+    {
+        $settings = $this->settings + ['sync_daily' => true];
+        Profile::save($this->scope, $settings);
+        $this->assertSame('disconnected', $this->report()['imports'][0]['state']);
+        Profile::save($this->scope, $settings + ['keys' => ['google_refresh' => 'synthetic-refresh']]);
+        $this->assertSame('pending', $this->report()['imports'][0]['state']);
+        $this->artisan('marketing:spend')->assertFailed();
+        $this->assertSame(1, $this->report()['health']['sync_failures']);
+        $today = now()->toDateString();
+        \App\Services\Crm\Marketing\ReportingHealth::record($this->scope, $settings, 'google_ads', 0, $today);
+        Profile::save($this->scope, $settings + ['daily_status' => []]);
+        $this->assertSame('ok', $this->report()['imports'][0]['state']);
+        $this->assertSame(0, $this->report()['imports'][0]['rows']);
+        $this->travel(37)->hours();
+        $this->assertSame('stale', $this->report()['imports'][0]['state']);
+        Profile::save($this->scope, array_replace($settings, ['google_ads' => '1234567891']));
+        \App\Services\Crm\Marketing\ReportingHealth::record($this->scope, $settings, 'google_ads', 10, $today);
+        $this->assertNull($this->report()['imports'][0]['through']);
+    }
+
     public function test_channel_evidence_and_untrusted_inputs(): void
     {
         foreach ([
