@@ -9,8 +9,18 @@ const origin = 'http://signin.localhost:5187'
 const out = process.env.E2E_OUTPUT || 'test-results/signin'
 await fs.mkdir(out, { recursive: true })
 const options = { host: '127.0.0.1', port: 5187, strictPort: true }
+// Serve the same root-level pages as Laravel, including the second request after an HTTP redirect.
+const shell = {
+  name: 'sign-in-shell',
+  configurePreviewServer(server) {
+    server.middlewares.use((request, _response, next) => {
+      if (request.headers['sec-fetch-dest'] === 'document') request.url = '/spa/index.html'
+      next()
+    })
+  },
+}
 const server = process.env.E2E_BUILT
-  ? await preview({ preview: options, base: '/spa/' })
+  ? await preview({ preview: options, base: '/spa/', plugins: [shell] })
   : await createServer({ server: options }).then(server => server.listen())
 const browser = await chromium.launch({ channel: 'chrome' })
 const failures = []
@@ -35,8 +45,6 @@ try {
       if (url.pathname === '/authorize') return route.fulfill({
         status: 303, headers: { Location: origin + startPath + '#signin=' + receipt },
       })
-      // Laravel serves the shell on root-level app routes. Vite preview only serves assets under /spa/.
-      if (process.env.E2E_BUILT && request.isNavigationRequest()) return route.fulfill({ path: 'dist/index.html' })
       if (url.pathname === '/assets/images/hexatech_logo.webp') return route.fulfill({ path: '../public/assets/images/hexatech_logo.webp' })
       if (!url.pathname.startsWith('/api/')) return route.continue()
       const body = request.postDataJSON() || {}
