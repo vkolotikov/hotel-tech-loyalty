@@ -980,7 +980,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       </aside>
 
       {/* ─── Form column ───────────────────────────────────────── */}
-      <main className="relative flex flex-col justify-center px-5 py-8 sm:px-14 sm:py-12"
+      <main className="relative flex min-w-0 flex-col justify-center px-5 py-8 sm:px-14 sm:py-12"
         style={{
           background:
             'radial-gradient(circle at 80% 10%, rgba(59,130,246,0.08), transparent 55%), #0b1226',
@@ -996,8 +996,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
         </div>
 
         <div className={`w-full mx-auto rounded-2xl border border-white/8 sm:bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-9 sm:shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)] max-w-[440px]`}>
-          <div className="flex items-start justify-between gap-3 mb-6">
-            <div className="min-w-0">
+          <div className="flex flex-wrap-reverse items-start justify-end gap-3 mb-6">
+            <div className="min-w-0 grow basis-48">
               {(isForgot || isReset) && (
                 <button
                   onClick={() => { navigate(authPath(product, 'login')); setError('') }}

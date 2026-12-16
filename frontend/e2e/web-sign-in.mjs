@@ -88,6 +88,19 @@ try {
     await page.goto(origin + '/login')
     await button('Continue with Apple').waitFor()
     await capture('login')
+    if (width === 390) {
+      // The longest heading must fit next to the picker or wrap below it on a narrow phone.
+      await page.getByTitle('Language: English').click()
+      await page.getByRole('button', { name: /Русский/ }).click()
+      await page.getByTitle('Language: Русский').waitFor()
+      await page.setViewportSize({ width: 320, height: 740 })
+      assert.ok(await page.locator('main h1').evaluate(title =>
+        document.documentElement.scrollWidth <= innerWidth && title.scrollWidth <= title.clientWidth + 1,
+      ))
+      await page.getByTitle('Language: Русский').click()
+      await page.getByRole('button', { name: /English/ }).click()
+      await page.setViewportSize({ width, height: 844 })
+    }
     await button('Use a one-time email code').click()
     await page.locator('input[name=email]').fill('user@example.test')
     await button('Email me a code').click()
