@@ -43,12 +43,10 @@ final class Platforms
 
     public static function ads(PendingRequest $http, array $settings): PendingRequest
     {
-        if (! config('crm_marketing.google_developer')) {
-            throw new RuntimeException('credentials_missing');
-        }
-
-        return $http->withHeaders(array_filter(['developer-token' => config('crm_marketing.google_developer'),
-            'login-customer-id' => $settings['login_account'] ?? null]));
+        // Google Ads API access is granted to the OAuth client’s Cloud project.
+        return empty($settings['login_account'])
+            ? $http
+            : $http->withHeaders(['login-customer-id' => $settings['login_account']]);
     }
 
     public static function check(array $scope, string $provider, string $from, string $to): array

@@ -143,7 +143,7 @@ class MarketingTest extends TestCase
         $lead->update(['status' => 'Qualified']);
         $lead->forceFill(['payment_status' => 'paid', 'paid_amount' => 110, 'currency' => 'EUR',
             'marketing' => $lead->marketing + ['net_amount' => 99]])->save();
-        config(['crm_marketing.uploads' => false, 'crm_marketing.google_client' => 'fixture', 'crm_marketing.google_secret' => 'fixture', 'crm_marketing.google_developer' => 'fixture']);
+        config(['crm_marketing.uploads' => false, 'crm_marketing.google_client' => 'fixture', 'crm_marketing.google_secret' => 'fixture']);
         $settings = array_replace($this->settings, ['uploads' => true, 'qualified_lead' => '12', 'enhanced' => true, 'keys' => ['google_refresh' => 'synthetic-fixture']]);
         Profile::save($this->scope, $settings);
         $this->artisan('marketing:conversions')->expectsOutput('Dry run 2')->assertSuccessful();
@@ -218,7 +218,7 @@ class MarketingTest extends TestCase
     public function test_oauth_is_single_use_bound_to_manager_and_brand_and_imports_costs(): void
     {
         config(['cache.shared' => 'array', 'crm_marketing.origin' => 'https://crm.shop.de', 'crm_marketing.google_client' => 'fixture',
-            'crm_marketing.google_secret' => 'fixture', 'crm_marketing.google_developer' => 'fixture', 'crm_marketing.uploads' => false]);
+            'crm_marketing.google_secret' => 'fixture', 'crm_marketing.uploads' => false]);
         $path = $this->crmApi('marketing-profile/connect');
         $this->asStaffMember()->postJson($path, ['provider' => 'google'])->assertForbidden();
         $url = $this->asManager()->postJson($path, ['provider' => 'google'])->assertOk()->json('url');
@@ -242,6 +242,8 @@ class MarketingTest extends TestCase
         $this->asManager()->postJson($this->crmApi('marketing-profile/sync'), ['provider' => 'google_ads', 'from' => now()->toDateString(), 'to' => now()->toDateString()])
             ->assertOk()->assertJsonPath('imported', 1);
         $this->assertEquals(1.522, DB::table('crm_marketing_spend')->value('cost'));
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://googleads.googleapis.com/')
+            && ! $request->hasHeader('developer-token'));
         Http::assertSentCount(3);
     }
 
