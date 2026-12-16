@@ -47,6 +47,8 @@ final class Profile
             'qualified_lead' => 'nullable|regex:/^[0-9]{1,20}$/D',
             'order_confirmed' => 'nullable|regex:/^[0-9]{1,20}$/D',
             'payment_received' => 'nullable|regex:/^[0-9]{1,20}$/D',
+            'exclude_google_costs' => 'sometimes|array|list|max:200',
+            'exclude_google_costs.*' => 'required|string|distinct|regex:~^[0-9]{10}/[0-9]{1,20}$~D',
             'exclude_emails' => 'sometimes|array|max:100',
             'exclude_emails.*' => 'email|max:254',
         ])->validate();
@@ -78,6 +80,12 @@ final class Profile
         ])->validate();
         DB::transaction(function () use ($scope, $settings, $keys) {
             $profile = DB::table('crm_marketing_profiles')->where($scope)->lockForUpdate()->first();
+            if ($profile && ! array_key_exists('exclude_google_costs', $settings)) {
+                $prior = json_decode($profile->settings, true);
+                if (isset($prior['exclude_google_costs'])) {
+                    $settings['exclude_google_costs'] = $prior['exclude_google_costs'];
+                }
+            }
             $existing = $profile ? self::keys($profile) : [];
             $secrets = ($keys['disconnect'] ?? false) ? [] : array_filter($keys['keys'] ?? []) + $existing;
             $settings['connected'] = array_keys($secrets);

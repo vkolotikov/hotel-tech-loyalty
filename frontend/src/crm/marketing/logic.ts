@@ -28,7 +28,7 @@ export const siteKeys = ['host','country','property','measurement','container'] 
 export type Site = Partial<Record<typeof siteKeys[number],string>>
 export type Profile = {sites:Site[], select_brand?:boolean, connected:string[], currency?:string, collect_clicks:boolean, uploads:boolean,
   sync_daily?:boolean, enhanced?:boolean, meta_ready?:boolean, google_ready?:boolean, send_enabled?:boolean, google_ads?:string, meta?:string, login_account?:string,
-  payment_received?:string, order_confirmed?:string, qualified_lead?:string, exclude_emails?:string[]}
+  payment_received?:string, order_confirmed?:string, qualified_lead?:string, exclude_emails?:string[], exclude_google_costs?:string[]}
 
 export const field = 'min-h-10 max-w-full rounded-lg border border-a-border bg-a-surface px-3 text-sm text-a-text focus-visible:outline-2 focus-visible:outline-a-accent'
 export const action = 'min-h-10 rounded-full bg-a-accent px-4 text-sm font-semibold text-a-on-accent disabled:opacity-50 hover:bg-a-accent-deep'

@@ -141,6 +141,7 @@
   "google_connect": "Conectar Google",
   "meta_connect": "Conectar Meta",
   "stored": "Guardado de forma segura",
+  "exclude_google_costs": "Excluir costes de Google Ads (ID de cuenta/ID de campaña, separados por comas)",
   "exclude_emails": "Correos de prueba separados por comas",
   "collect_clicks": "Guardar ID de clic autorizados 30 días",
   "enhanced": "Usar hash del correo con consentimiento",

@@ -65,6 +65,7 @@ function EditProfile({profile,refresh}:{profile:Profile,refresh:()=>Promise<unkn
       const current = Object.fromEntries(ids.map(k=>[k,f.get(k)||null]))
       await send('put','crm/marketing-profile',{...current,sites,currency:f.get('currency'),collect_clicks:f.has('collect_clicks'),enhanced:f.has('enhanced'),
         uploads:f.has('uploads'),sync_daily:f.has('sync_daily'),disconnect:f.has('disconnect'),exclude_emails:String(f.get('exclude_emails')||'').split(',').map(s=>s.trim()).filter(Boolean),
+        exclude_google_costs:String(f.get('exclude_google_costs')||'').split(',').map(s=>s.trim()).filter(Boolean),
         keys:{google_refresh:f.get('google_refresh')||null,meta_token:f.get('meta_token')||null}})
       for (const input of form.querySelectorAll<HTMLInputElement>('input[type=password]')) input.value=''
       await refresh()
@@ -106,6 +107,9 @@ function EditProfile({profile,refresh}:{profile:Profile,refresh:()=>Promise<unkn
             <input className={field} name={k} defaultValue={profile[k]||''} inputMode="numeric" pattern="[0-9]+"/></label>)}
           {(['google_refresh','meta_token'] as const).map(k=><label key={k} className="flex flex-col gap-1 text-sm">{word(k)}
             <input className={field} name={k} type="password" autoComplete="new-password" placeholder={profile.connected.includes(k)?word('stored'):''}/></label>)}
+          <label className="flex flex-col gap-1 text-sm">{word('exclude_google_costs')}
+            <input name="exclude_google_costs" className={field} placeholder="1234567890/123456789"
+              defaultValue={profile.exclude_google_costs?.join(', ')}/></label>
           <label className="flex flex-col gap-1 text-sm">{word('exclude_emails')}
             <input name="exclude_emails" className={field} defaultValue={profile.exclude_emails?.join(', ')}/></label>
         </div>

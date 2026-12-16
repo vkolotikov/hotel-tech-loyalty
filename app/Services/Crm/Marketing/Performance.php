@@ -100,8 +100,17 @@ final class Performance
 
             return (float) $amount / $rates['rates'][$code] * $rates['rates'][$currency];
         };
+        $excluded = $excludedCosts = [];
+        foreach (DB::table('crm_marketing_profiles')->where('organization_id', $org)->whereIn('brand_id', $brands)->get(['brand_id', 'settings']) as $p) {
+            $settings = json_decode($p->settings, true);
+            $excluded[$p->brand_id] = $settings['exclude_emails'] ?? [];
+            $excludedCosts[$p->brand_id] = array_fill_keys($settings['exclude_google_costs'] ?? [], true);
+        }
+        // Keep the original account ledger for reconciliation and later corrections.
         $spend = DB::table('crm_marketing_spend')->where('organization_id', $org)->whereIn('brand_id', $brands)
-            ->whereBetween('day', [$from->toDateString(), $until->toDateString()])->get();
+            ->whereBetween('day', [$from->toDateString(), $until->toDateString()])->get()
+            ->reject(fn ($row) => $row->channel === 'google_ads'
+                && isset($excludedCosts[$row->brand_id][$row->account.'/'.$row->campaign_id]));
         $names = [];
         $accounts = [];
         foreach ($spend as $s) {
@@ -120,10 +129,6 @@ final class Performance
         };
         $list = $dateQuery->select(['id', 'organization_id', 'brand_id', 'guest_id', 'status', 'payment_status', 'paid_amount', 'currency', 'fulfillment_stage',
             'deal_product', 'builder_paid_at', 'marketing_paid_at', 'created_at', 'marketing', 'external_source']);
-        $excluded = [];
-        foreach (DB::table('crm_marketing_profiles')->where('organization_id', $org)->whereIn('brand_id', $brands)->get(['brand_id', 'settings']) as $p) {
-            $excluded[$p->brand_id] = json_decode($p->settings, true)['exclude_emails'] ?? [];
-        }
         foreach ($list->lazyById(400)->chunk(400) as $chunk) {
             $chats = self::chats($org, $chunk->pluck('id')->all());
             $emails = DB::table('guests')->where('organization_id', $org)->whereIn('id', $chunk->pluck('guest_id')->filter()->all())->pluck('email', 'id');

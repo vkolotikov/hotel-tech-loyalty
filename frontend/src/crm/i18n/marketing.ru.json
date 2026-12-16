@@ -141,6 +141,7 @@
   "google_connect": "Подключить Google",
   "meta_connect": "Подключить Meta",
   "stored": "Защищено",
+  "exclude_google_costs": "Исключить расходы Google Ads (ID аккаунта/ID кампании через запятую)",
   "exclude_emails": "Тестовые адреса через запятую",
   "collect_clicks": "Хранить ID кликов с согласия 30 дней",
   "enhanced": "Использовать хеш почты с согласия",

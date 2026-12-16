@@ -247,6 +247,26 @@ class MarketingTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_shared_account_exclusions_preserve_raw_costs_and_other_accounts_and_networks(): void
+    {
+        $item = ['channel' => 'google_ads', 'account' => '1234567890', 'campaign_id' => '1289',
+            'day' => now()->toDateString(), 'currency' => 'EUR', 'cost' => 12, 'clicks' => 5, 'impressions' => 40];
+        $rows = [$item, ['campaign_id' => '1290'] + $item, ['account' => '2234567890'] + $item, ['channel' => 'meta_ads'] + $item];
+        Profile::spend($this->scope, $rows);
+        Profile::save($this->scope, $this->settings + ['exclude_google_costs' => ['1234567890/1289']]);
+        Profile::save($this->scope, $this->settings);
+        Profile::spend($this->scope, $rows);
+        $summary = $this->report()['summary'];
+        $this->assertEquals(36, $summary['spend']);
+        $this->assertEquals(15, $summary['clicks']);
+        $this->assertEquals(120, $summary['impressions']);
+        $this->assertSame(4, DB::table('crm_marketing_spend')->where($this->scope)->count());
+        Profile::save($this->scope, $this->settings + ['exclude_google_costs' => []]);
+        $this->assertEquals(48, $this->report()['summary']['spend']);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        Profile::validate($this->settings + ['exclude_google_costs' => ['*']]);
+    }
+
     public function test_daily_sync_requires_opt_in_and_supports_meta_and_google_admin_checks(): void
     {
         config(['crm_marketing.google_client' => 'fixture', 'crm_marketing.google_secret' => 'fixture']);
