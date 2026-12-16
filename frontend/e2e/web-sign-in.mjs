@@ -35,6 +35,8 @@ try {
       if (url.pathname === '/authorize') return route.fulfill({
         status: 303, headers: { Location: origin + startPath + '#signin=' + receipt },
       })
+      // Laravel serves the shell on root-level app routes. Vite preview only serves assets under /spa/.
+      if (process.env.E2E_BUILT && request.isNavigationRequest()) return route.fulfill({ path: 'dist/index.html' })
       if (url.pathname === '/assets/images/hexatech_logo.webp') return route.fulfill({ path: '../public/assets/images/hexatech_logo.webp' })
       if (!url.pathname.startsWith('/api/')) return route.continue()
       const body = request.postDataJSON() || {}
