@@ -10,6 +10,7 @@ import { DealsSection } from './DealsSection'
 import { PERIODS, REPORT_MONTHS, arg, monthsOf, periodOf, sectionOf, type InsightsSection } from './insightsMath'
 import { PipelineSection } from './PipelineSection'
 import { ReportsSection } from './ReportsSection'
+import { MarketingPerformance } from '../marketing/Performance'
 
 const PANEL = 'crm-insights-panel'
 const PREFIX = 'crm-insights-section'
@@ -31,7 +32,7 @@ export function InsightsPage() {
   // say (older servers) shows it, and the server's refusal decides, as before.
   const reports = boot.staff.can.view_analytics !== false
   const asked = sectionOf(arg(search, 'tab'), fallback)
-  const tab: InsightsSection = asked === 'reports' && !reports ? fallback : asked
+  const tab: InsightsSection = ['reports','marketing'].includes(asked) && !reports ? fallback : asked
   const set = (key: string, value: string | null) => setSearch(prev => {
     const out = new URLSearchParams(prev)
     if (value === null) out.delete(key)
@@ -44,10 +45,11 @@ export function InsightsPage() {
     { key: 'pipeline', icon: Target, tone: 'progress', title: t('crm.insights.pipeline_tab', 'Pipeline'), caption: t('crm.insights.pipeline_caption', 'New leads, where they stand, and what needs attention') },
     { key: 'deals', icon: Handshake, tone: 'success', title: t('crm.insights.deals_tab', 'Deals'), caption: t('crm.insights.deals_caption', 'Revenue, new deals, steps, payments and the best customers') },
     { key: 'reports', icon: FileBarChart, tone: 'pending', title: t('crm.insights.reports_tab', 'Reports'), caption: t('crm.insights.reports_caption', 'Funnel, forecast, lost reasons, sources, the team and companies') },
+    { key:'marketing', icon:BarChart3, tone:'accent', title:t('crm.marketing.title'), caption:t('crm.marketing.model') },
   ]
-  const sections = offered.filter(section => section.key !== 'reports' || reports)
+  const sections = offered.filter(section => !['reports','marketing'].includes(section.key) || reports)
 
-  const period = tab === 'reports'
+  const period = tab === 'marketing' ? null : tab === 'reports'
     ? <Tabs label={t('crm.insights.period', 'Period')} value={String(months)} onChange={next => set('months', next === '6' ? null : next)}
         items={REPORT_MONTHS.map(m => ({ key: String(m), label: t('crm.insights.months_short', '{{count}} mo', { count: m }) }))} />
     : <Tabs label={t('crm.insights.period', 'Period')} value={String(days)} onChange={next => set('days', next === '30' ? null : next)}
@@ -64,6 +66,7 @@ export function InsightsPage() {
         {tab === 'chat' ? <ChatSection days={days} />
           : tab === 'pipeline' ? <PipelineSection days={days} />
           : tab === 'deals' ? <DealsSection days={days} />
+          : tab === 'marketing' ? <MarketingPerformance />
           : <ReportsSection months={months} />}
       </div>
     </Page>

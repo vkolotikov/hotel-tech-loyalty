@@ -69,9 +69,9 @@ function render(at: string, data: Partial<Bootstrap> = {}) {
 const staff = { staff: { ...boot.staff, role: 'staff', can: { ...boot.staff.can, manage_integrations: false } } }
 
 describe('IntegrationsPage', () => {
-  it('shows a manager five sections with their state, and the lead API with the token list and the guide with the brands', () => {
+  it('shows a manager six sections with their state, and the lead API with the token list and the guide with the brands', () => {
     const first = render('/crm/integrations')
-    expect(first.match(/role="tab"/g)).toHaveLength(5)
+    expect(first.match(/role="tab"/g)).toHaveLength(6)
     for (const label of ['crm.mail.connection.title', 'Email sender', 'Channels', 'Lead forms', 'Lead API']) expect(first).toContain(label)
     expect(first).toContain('aria-labelledby="integrations-section-mailbox"')
     // Each tile says how its section stands: the sender's name, the pages connected, the tokens made.

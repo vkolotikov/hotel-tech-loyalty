@@ -1697,6 +1697,11 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
             // has it unless an operator switched it off
             // (`php artisan workspace:crm <organisation id> --off`).
             Route::prefix('crm')->middleware('workspace:crm')->group(function () {
+                Route::get('marketing', [\App\Http\Controllers\Api\V1\Admin\Crm\MarketingController::class, 'performance']);
+                Route::match(['get','put'], 'marketing-profile', [\App\Http\Controllers\Api\V1\Admin\Crm\MarketingController::class, 'settings']);
+                Route::post('marketing-profile/sync', [\App\Http\Controllers\Api\V1\Admin\Crm\MarketingController::class, 'sync'])->middleware('throttle:10,1,crm-marketing-sync');
+                Route::post('marketing-profile/connect', [\App\Http\Controllers\Api\V1\Admin\Crm\MarketingController::class, 'connect'])->middleware('throttle:10,1,crm-marketing-connect');
+                Route::match(['get','put'], 'marketing-lead/{id}', [\App\Http\Controllers\Api\V1\Admin\Crm\MarketingController::class, 'lead']);
                 Route::get('whatsapp-status', [\App\Http\Controllers\Api\V1\Admin\CrmWhatsAppController::class, 'status']);
                 Route::post('refresh-lead/{inquiry}', \App\Http\Controllers\Api\V1\Admin\Crm\RefreshLeadController::class)->whereNumber('inquiry')->middleware('throttle:50,1,crm-refresh-lead');
                 Route::post('whatsapp-lookup', [\App\Http\Controllers\Api\V1\Admin\CrmWhatsAppController::class, 'lookup'])->middleware('throttle:20,1,crm-whatsapp-lookup');

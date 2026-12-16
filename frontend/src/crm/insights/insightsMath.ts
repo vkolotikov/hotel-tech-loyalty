@@ -28,7 +28,7 @@ export function periodOf(value: string | null): Period {
  * 2026-11-12, "implement all features we have in our main platform"): the deals' analytics and the sales reports of the
  * full admin's Analytics and Reports pages.
  */
-export const SECTIONS = ['chat', 'pipeline', 'deals', 'reports'] as const
+export const SECTIONS = ['chat', 'pipeline', 'deals', 'reports', 'marketing'] as const
 export type InsightsSection = (typeof SECTIONS)[number]
 
 export function sectionOf(value: string | null, fallback: InsightsSection = 'chat'): InsightsSection {

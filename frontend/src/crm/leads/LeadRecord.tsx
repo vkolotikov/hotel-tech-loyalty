@@ -31,6 +31,7 @@ import { DealTab } from './LeadDeal'
 import { MailboxCaptureDialog } from './MailboxCaptureDialog'
 import { LostDialog, WonDialog } from './LeadClose'
 import { LeadEditPanel } from './LeadFacts'
+import { Attribution } from '../marketing/Attribution'
 import { useLeadChanged, useLeadSettings, usePipelines } from './leadData'
 import { DeleteLead } from './LeadDelete'
 import { defaultPipeline, kindOf, moveTo, resolveStage, sortedStages } from './leadLogic'
@@ -252,6 +253,7 @@ export function LeadRecordView({ lead, tab, onTab, tools, titleId, onDeleted, ba
               className="grid h-10 w-10 place-items-center rounded-full text-a-text-2 hover:bg-a-surface-2 hover:text-a-text focus-visible:outline-2 focus-visible:outline-a-accent" />
           </>
         )}>
+        {(shown === 'overview' || shown === 'deal') && <Attribution key={lead.id} id={lead.id} />}
         {shown === 'overview' && (
           <OverviewTab lead={lead} stages={stages} brief={assistant.data?.results.brief}
             onBrief={() => openAssistant('brief')}

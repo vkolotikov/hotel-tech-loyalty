@@ -12,7 +12,7 @@
  * brand's customer email is read from (from Settings), the sender of the emails we send, the messaging channels, the
  * lead forms for the website (from Settings) and the lead API. The AI's spend went to the AI assistant's page.
  */
-export const INTEGRATION_TABS = ['mailbox', 'email', 'channels', 'forms', 'leads'] as const
+export const INTEGRATION_TABS = ['mailbox', 'email', 'channels', 'forms', 'leads', 'marketing'] as const
 export type IntegrationsTab = (typeof INTEGRATION_TABS)[number]
 
 /**

@@ -11,6 +11,7 @@ class BusinessOutcomeReport
     public const HOSTS = [
         'fds-cards.co.uk' => 'fds', 'fdscards.de' => 'fds-de', 'fdscards.fr' => 'fds-fr',
         'fdscards.es' => 'fds-es', 'fdscards.ee' => 'fds-ee', 'fdscards.lv' => 'fds-lv',
+        'fdscards.it' => 'fds-it', 'fdscards.com' => 'fds-us',
         'hexa-academy.co.uk' => 'academy-uk', 'hexa-academy.lv' => 'academy-lv',
         'hexa-tech.uk' => 'hexa', 'hotel-tech.ai' => 'hotel', 'hospitality.hexa-tech.uk' => 'hospitality',
         'gym.hexa-tech.uk' => 'gym', 'med.hexa-tech.uk' => 'med', 'beauty-tech.uk' => 'beauty',

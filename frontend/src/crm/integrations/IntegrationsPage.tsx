@@ -7,6 +7,7 @@ import { get } from '../lib/api'
 import { MailConnectionCard, useMailConnection } from '../mail/MailConnectionCard'
 import { stateOf } from '../mail/mailConnectionLogic'
 import { LeadFormsTab } from '../settings/LeadFormsTab'
+import { Connections } from '../marketing/Connections'
 import { LEAD_FORMS_KEY } from '../settings/queryKeys'
 import type { LeadFormSummary } from '../settings/leadForms'
 import { mailboxMark } from '../settings/lists'
@@ -59,6 +60,7 @@ function Sections() {
   const sender = mail.data ? (mail.data.identity.from_name || mail.data.identity.from_address) : null
 
   const all: Record<IntegrationsTab, Section<IntegrationsTab>> = {
+    marketing: { key:'marketing', icon:Plug, tone:'accent', title:t('crm.marketing.connections'), caption:t('crm.marketing.sites_note') },
     mailbox: {
       key: 'mailbox', icon: Mailbox, tone: 'progress', title: t('crm.mail.connection.title'),
       caption: t('crm.integrations.caption.mailbox', 'The mailbox your customer emails are read from, for each brand.'),
@@ -96,6 +98,7 @@ function Sections() {
       <div id={PANEL_ID} role={allowed.length > 1 ? 'tabpanel' : undefined} aria-labelledby={allowed.length > 1 ? `${ID_PREFIX}-${tab}` : undefined}
         className="min-w-0 animate-a-fade" key={tab}>
         {tab === 'mailbox' && <MailConnectionCard canEdit={canManage} zone={boot.venue.timezone} />}
+        {tab === 'marketing' && <Connections />}
         {tab === 'email' && <EmailTab />}
         {tab === 'channels' && <ChannelsTab />}
         {tab === 'forms' && <LeadFormsTab />}

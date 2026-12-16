@@ -35,6 +35,9 @@ class CrmInvoiceTest extends TestCase
         if (!Schema::hasColumn('inquiries', 'qbo_invoice_id')) {
             (require database_path('migrations/2026_12_09_180000_add_quickbooks_invoice_to_inquiries.php'))->up();
         }
+        if (!Schema::hasColumn('inquiries', 'marketing')) {
+            (require database_path('migrations/2026_12_16_100000_add_crm_marketing.php'))->up();
+        }
         $this->org = new Organization(['name' => 'FDS test', 'slug' => 'invoice-fixture']);
         $this->org->forceFill(['id' => 19])->saveQuietly();
         $this->brandId = 23;
@@ -189,15 +192,24 @@ class CrmInvoiceTest extends TestCase
             $request->setUserResolver(fn () => (object) ['organization_id'=>19]);
             return app(LeadIntakeController::class)->store($request)->getStatusCode();
         };
-        $this->assertSame(200, $post([]));
+        $this->assertSame(200, $post(['marketing'=>['analytics'=>true,'events'=>['quote_saved'],
+            'first'=>['website'=>'shop.de','utm_medium'=>'cpc','utm_source'=>'google','campaign_id'=>'123456','observed_at'=>now()->subDay()->toIso8601String()]]]));
         $this->assertSame('New', $row->refresh()->status);
-        $payment = ['payment_status'=>'paid','paid_amount'=>199.99,'product'=>'Metal cards'];
+        $paidAt = now()->subHour()->startOfSecond();
+        $payment = ['payment_status'=>'paid','paid_amount'=>199.99,'product'=>'Metal cards',
+            'marketing'=>['analytics'=>true,'events'=>['checkout_started'],'first'=>['channel'=>'direct'],
+                'net_amount'=>165.25,'paid_at'=>$paidAt->toIso8601String()]];
         $this->assertSame(200, $post($payment));
         $this->assertSame('Confirmed', $row->refresh()->status);
         $this->assertSame('paid', $row->payment_status);
         $this->assertSame('GBP', $row->currency);
         $this->assertEquals(199.99, $row->paid_amount);
         $this->assertSame('Metal cards', $row->deal_product);
+        $this->assertSame('123456',$row->marketing['last']['campaign_id']);
+        $this->assertEquals(165.25,$row->marketing['net_amount']);
+        $this->assertSame($paidAt->timestamp,$row->marketing_paid_at->timestamp);
+        $this->assertArrayHasKey('quote_saved',$row->marketing['events']);
+        $this->assertArrayHasKey('payment_received',$row->marketing['events']);
         $this->assertSame('New', Inquiry::findOrFail($other)->status);
         $row->forceFill(['fulfillment_stage'=>'cancelled'])->saveQuietly();
         $post($payment);

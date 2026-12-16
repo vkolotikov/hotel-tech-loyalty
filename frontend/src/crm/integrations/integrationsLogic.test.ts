@@ -14,7 +14,7 @@ const WORDS: GuideWords = {
 
 describe('sections', () => {
   it('shows a manager every section and a staff member the mailbox, the sender and the lead forms, keeping the tab in the address', () => {
-    expect(tabsFor(true)).toEqual(['mailbox', 'email', 'channels', 'forms', 'leads'])
+    expect(tabsFor(true)).toEqual(['mailbox', 'email', 'channels', 'forms', 'leads', 'marketing'])
     expect(tabsFor(false)).toEqual(['mailbox', 'email', 'forms'])
     expect(pickTab('leads', tabsFor(true))).toBe('leads')
     expect(pickTab('leads', tabsFor(false))).toBe('mailbox')

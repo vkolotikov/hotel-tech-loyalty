@@ -89,6 +89,31 @@ class LeadIntakeApiTest extends TestCase
         $this->withToken($user->createToken('lead-intake-test')->plainTextToken);
     }
 
+    public function test_marketing_form_replay_is_scoped_preserves_campaign_and_redacts_private_data(): void
+    {
+        [$org,$user] = $this->makeOrgWithStaff();
+        $brand = \App\Models\Brand::withoutGlobalScopes()->where('organization_id',$org->id)->firstOrFail();
+        $scope = ['organization_id'=>$org->id,'brand_id'=>$brand->id];
+        \App\Services\Crm\Marketing\Profile::save($scope,['sites'=>[['host'=>'shop.de','country'=>'DE']],
+            'currency'=>'EUR','collect_clicks'=>false,'uploads'=>false]);
+        $this->authenticate($user);
+        $body = $this->validPayload(['external_source'=>'website_form','brand_id'=>$brand->id,
+            'marketing'=>['analytics'=>true,'events'=>['sample_requested'],'clicks'=>['gclid'=>'synthetic-click'],
+                'first'=>['website'=>'shop.de','utm_source'=>'google','utm_medium'=>'cpc','utm_id'=>'445',
+                    'utm_term'=>'metal cards','landing'=>'/products','observed_at'=>now()->toIso8601String()]]]);
+        $id = $this->postJson(self::ENDPOINT,$body)->assertCreated()->json('id');
+        $body['marketing']['first']['utm_id']='333';
+        $this->postJson(self::ENDPOINT,$body)->assertOk()->assertJsonPath('id',$id);
+        $lead = \App\Models\Inquiry::withoutGlobalScopes()->findOrFail($id);
+        $this->assertSame('445',$lead->marketing['last']['campaign_id']);
+        $this->assertSame('DE',$lead->marketing['first']['country']);
+        $this->assertArrayHasKey('sample_requested',$lead->marketing['events']);
+        $this->assertSame($body['description'],$lead->notes);
+        $this->assertStringNotContainsString('synthetic-click',json_encode($lead->marketing));
+        $this->assertDatabaseCount('inquiries',1);
+        $this->assertDatabaseCount('crm_marketing_matches',0);
+    }
+
     private function validPayload(array $overrides = []): array
     {
         return array_replace_recursive([

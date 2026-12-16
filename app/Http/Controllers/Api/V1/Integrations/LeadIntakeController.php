@@ -9,6 +9,7 @@ use App\Models\Inquiry;
 use App\Models\Pipeline;
 use App\Models\PipelineStage;
 use App\Services\Crm\DealPayment;
+use App\Services\Crm\Marketing\Journey;
 use App\Services\Integrations\FdsBuilderKnowledge;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -63,6 +64,7 @@ class LeadIntakeController extends Controller
             'amount'             => 'nullable|numeric|min:0',
             'currency'           => 'nullable|string|size:3',
             'description'        => 'nullable|string',
+            'marketing'          => 'nullable|array|max:20',
             'payment_status'     => 'exclude_unless:external_source,fds_card_builder|nullable|in:paid,refunded',
             'paid_amount'        => 'exclude_unless:external_source,fds_card_builder|nullable|numeric|decimal:0,2|min:0|max:9999999999.99',
             'product'            => 'exclude_unless:external_source,fds_card_builder|nullable|string|max:255',
@@ -119,6 +121,7 @@ class LeadIntakeController extends Controller
             ->first();
         if ($existing) {
             DealPayment::builder($existing, $validated);
+            Journey::receive($existing, $validated, $brandId);
             return response()->json([
                 'id'  => $existing->id,
                 'url' => $this->adminUrl($existing),
@@ -160,6 +163,7 @@ class LeadIntakeController extends Controller
                     'external_submitted_at' => $validated['submitted_at'] ?? now(),
                 ]);
                 DealPayment::builder($lead, $validated);
+                Journey::receive($lead, $validated, $brandId);
 
                 return $lead;
             });
@@ -173,6 +177,7 @@ class LeadIntakeController extends Controller
                     ->first();
                 if ($existing) {
                     DealPayment::builder($existing, $validated);
+                    Journey::receive($existing, $validated, $brandId);
                     return response()->json([
                         'id'  => $existing->id,
                         'url' => $this->adminUrl($existing),

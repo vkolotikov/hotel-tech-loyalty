@@ -79,6 +79,8 @@ Schedule::command('loyalty:reward-nudges')
 // clean and "active" / "waiting" stats reflect reality.
 Schedule::command('chat:reap')->hourly();
 Schedule::command('crm:sync-quickbooks-invoices')->everyFiveMinutes()->withoutOverlapping(20)->runInBackground();
+Schedule::command('marketing:conversions --process')->everyFiveMinutes()->withoutOverlapping(30)->runInBackground();
+Schedule::command('marketing:spend')->dailyAt('06:20')->withoutOverlapping(180)->runInBackground();
 Schedule::command('crm:sync-fds-builder-prices')->hourlyAt(17)->withoutOverlapping(5);
 Schedule::command('crm:sync-lead-correspondence')->everyMinute()->withoutOverlapping(3)->runInBackground();
 

@@ -40,7 +40,7 @@ class Inquiry extends Model
     }
 
     protected $appends = ['value_currency'];
-    protected $hidden = ['qbo_payment_before'];
+    protected $hidden = ['qbo_payment_before','marketing','marketing_paid_at'];
 
     public function getValueCurrencyAttribute(): ?string
     {
@@ -91,11 +91,15 @@ class Inquiry extends Model
         });
 
         static::updating(function (self $lead): void {
+
             if (($lead->qbo_invoice_id || $lead->qbo_checked_at) && ($lead->isDirty(['guest_id','brand_id','organization_id','qbo_invoice_number'])
                 || ($lead->isDirty(['deal_custom_data','custom_data']) && !$lead->qbo_invoice_number
                     && \App\Services\Integrations\CrmInvoice::number($lead) !== ($lead->qbo_invoice['number'] ?? null)))) {
                 \App\Services\Crm\DealPayment::releaseInvoice($lead);
                 $lead->qbo_invoice_id = $lead->qbo_invoice = $lead->qbo_payment_status = $lead->qbo_sync_state = $lead->qbo_checked_at = null;
+            }
+            if ($lead->isDirty(['status','paid_amount','payment_status','builder_paid_at','qbo_invoice_id','fulfillment_stage'])) {
+                \App\Services\Crm\Marketing\Journey::transition($lead);
             }
             if ($lead->isFdsCards() && $lead->isDirty('total_value') && $lead->getOriginal('total_value') === null && $lead->total_value !== null) {
                 $lead->currency ??= 'EUR';
@@ -154,6 +158,8 @@ class Inquiry extends Model
         'qbo_invoice'               => 'array',
         'qbo_payment_before'        => 'array',
         'builder_paid_at'           => 'datetime',
+        'marketing'                 => 'array',
+        'marketing_paid_at'         => 'datetime',
         'qbo_checked_at'            => 'datetime',
         // Deals & Fulfillment casts
         'paid_amount'               => 'decimal:2',
