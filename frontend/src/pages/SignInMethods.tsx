@@ -33,7 +33,7 @@ type Props = {
 }
 
 const focus = ' focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300'
-const submit = 'min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60' + focus
+const submit = 'min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-on-fill hover:bg-blue-700 disabled:opacity-60' + focus
 const field = 'w-full rounded-lg border border-white/20 bg-slate-950/60 px-3.5 py-2.5 text-sm text-white' + focus
 
 export function ProviderButtons({ enabled, disabled, begin }: {
@@ -45,7 +45,7 @@ export function ProviderButtons({ enabled, disabled, begin }: {
     <div className="grid gap-2.5">
       {enabled.map(provider => (
         <button key={provider} type="button" disabled={disabled} onClick={() => begin(provider)}
-          className={'relative flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-10 py-2 text-sm font-medium text-slate-950 hover:bg-slate-100 motion-safe:transition-colors disabled:opacity-60' + focus}>
+          className={'relative flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-on-fill px-10 py-2 text-sm font-medium text-slate-950 hover:bg-slate-100 motion-safe:transition-colors disabled:opacity-60' + focus}>
           <img alt="" src={logos[provider]} width="19" height="19" className="absolute left-4 size-[19px] object-contain" />
           {t('auth.quick.provider', { provider: providerNames[provider] })}
         </button>
