@@ -145,6 +145,26 @@
     "all_brands": "All brands"
   },
   "auth": {
+    "quick": {
+      "provider": "Continue with {{provider}}",
+      "or": "or",
+      "use": "Use a one-time email code",
+      "send": "Email me a code",
+      "connect": "Confirm your HexaTech email to connect {{provider}}. You’ll only need to do this once.",
+      "sent": "We sent a code to {{email}}. It expires in 10 minutes.",
+      "code": "6-digit code",
+      "working": "Please wait…",
+      "confirm": "Confirm code",
+      "back": "Other ways to continue",
+      "new": "No staff account uses {{email}} yet. You can start a free trial with this address.",
+      "trial": "Start a free trial",
+      "invalid": "That code doesn’t match. Check the latest email and try again.",
+      "locked": "Too many attempts. Try again in 15 minutes or use your password.",
+      "wait": "Please wait a minute before trying again.",
+      "expired": "This sign-in has expired. Start again to get a new code.",
+      "account": "Use your password or your team invitation to sign in to this account.",
+      "unavailable": "We couldn’t complete sign-in. Try again or choose another method."
+    },
     "access_off": "Your access to this organisation has been switched off. Ask an owner or a manager to turn it back on.",
     "login": {
       "title": "Sign in",

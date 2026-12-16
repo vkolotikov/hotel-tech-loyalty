@@ -48,6 +48,12 @@ class User extends Authenticatable
 
     protected static function booted(): void
     {
+        static::updated(function (self $user) {
+            if ($user->wasChanged(['email', 'organization_id', 'user_type'])) {
+                \App\Services\Auth\StaffSignIn::disconnect($user);
+            }
+        });
+
         static::updating(function (self $user) {
             if (!$user->isDirty('email')) return;
             // A previous address's proof cannot follow an email change. A

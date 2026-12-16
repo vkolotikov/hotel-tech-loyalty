@@ -3,6 +3,7 @@
 \Illuminate\Support\Facades\Route::get('v1/reports/business-outcomes', [\App\Http\Controllers\Api\V1\Integrations\BusinessReportController::class, 'show'])->middleware('throttle:30,1');
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\SignInController;
 use App\Http\Controllers\Api\V1\Member\MemberController;
 use App\Http\Controllers\Api\V1\Member\PointsController;
 use App\Http\Controllers\Api\V1\Member\OfferController;
@@ -151,6 +152,12 @@ Route::prefix('v1')->group(function () {
         // is normal traffic, not abuse.
         Route::post('register',    [AuthController::class, 'register']);
         Route::post('login',       [AuthController::class, 'login'])->middleware('throttle:8,1,login');
+        Route::get('social', [SignInController::class, 'options']);
+        Route::post('social/{provider}/start', [SignInController::class, 'begin'])->middleware('throttle:12,1,signin-start');
+        Route::match(['get', 'post'], 'social/{provider}/callback', [SignInController::class, 'callback']);
+        Route::post('social/finish', [SignInController::class, 'finish'])->middleware('throttle:12,1,signin-finish');
+        Route::post('email-code', [SignInController::class, 'send'])->middleware('throttle:5,1,signin-code');
+        Route::post('email-code/verify', [SignInController::class, 'verify'])->middleware('throttle:8,1,signin-verify');
         // Org CREATION — the expensive verb. Each call provisions a
         // property, tier ladder, pipeline, planner, chat widget and a
         // welcome email, so it gets a dedicated bucket rather than sharing

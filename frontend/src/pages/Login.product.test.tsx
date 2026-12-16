@@ -19,6 +19,15 @@ const render = (path: string, product?: 'appointments' | 'loyalty' | 'content') 
 )
 
 describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02)', () => {
+  it('offers email codes alongside passwords only on sign-in and trial pages', () => {
+    for (const product of [undefined, 'appointments', 'content', 'loyalty'] as const) {
+      const base = product ? '/' + product : ''
+      for (const path of ['/login', '/register']) {
+        expect(render(base + path, product)).toContain('Use a one-time email code')
+      }
+      expect(render(base + '/forgot-password', product)).not.toContain('Use a one-time email code')
+    }
+  })
   it('names sign-in fields for assistive technology and password managers on every product', () => {
     for (const product of [undefined, 'loyalty', 'content', 'appointments'] as const) {
       const html = render(product ? `/${product}/login` : '/login', product)

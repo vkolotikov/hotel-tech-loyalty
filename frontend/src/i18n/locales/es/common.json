@@ -145,6 +145,26 @@
     "all_brands": "Todas las marcas"
   },
   "auth": {
+    "quick": {
+      "provider": "Continuar con {{provider}}",
+      "or": "o",
+      "use": "Usar un código de un solo uso por correo",
+      "send": "Enviarme un código",
+      "connect": "Confirme su correo de HexaTech para vincular {{provider}}. Solo tendrá que hacerlo una vez.",
+      "sent": "Hemos enviado un código a {{email}}. Caduca en 10 minutos.",
+      "code": "Código de 6 dígitos",
+      "working": "Espere un momento…",
+      "confirm": "Confirmar código",
+      "back": "Otras formas de continuar",
+      "new": "Todavía no hay una cuenta de equipo con {{email}}. Puede iniciar una prueba gratuita con esta dirección.",
+      "trial": "Iniciar una prueba gratuita",
+      "invalid": "El código no coincide. Revise el último correo e inténtelo de nuevo.",
+      "locked": "Demasiados intentos. Espere 15 minutos o use su contraseña.",
+      "wait": "Espere un minuto antes de volver a intentarlo.",
+      "expired": "Esta solicitud ha caducado. Vuelva a empezar para obtener otro código.",
+      "account": "Use su contraseña o la invitación de su equipo para iniciar sesión en esta cuenta.",
+      "unavailable": "No se pudo completar el inicio de sesión. Inténtelo de nuevo o elija otro método."
+    },
     "access_off": "Su acceso a esta organización se ha desactivado. Pida a un propietario o a un responsable que lo vuelva a activar.",
     "login": {
       "title": "Iniciar sesión",

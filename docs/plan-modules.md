@@ -138,6 +138,8 @@ and `crm_pro-time`. Only that spelling is a module plan.
 
 ## The pages
 
+For staff sign-in and password-free trial registration, see [Web sign-in](web-sign-in.md). The business form, plan and billing checks are shared across sign-in methods.
+
 | Address | What it is |
 |---|---|
 | `/tools` | **All five tools on one page** (2026-12-04), public: what each is, "From €49 a month" (the catalogue's cheapest package), Start free trial (its sign-up page), See packages (the three packages in place, monthly or yearly) and Sign in. A tool the catalogue does not sell says so and offers no trial. Linked from every product's sign-up page and from the full suite's ("Only need one tool?"). |

@@ -11,6 +11,7 @@ use App\Models\LoyaltyMember;
 use App\Models\Organization;
 use App\Models\Staff;
 use App\Models\User;
+use App\Services\Auth\StaffSignIn;
 use App\Services\Billing\PlanDisplayPrices;
 use App\Services\GuestMemberLinkService;
 use App\Services\Loyalty\Programme\ProgrammeOptions;
@@ -292,6 +293,12 @@ class AuthController extends Controller
             }
         }
 
+        return $this->loginResponse($user, $validated['device'] ?? 'api');
+    }
+
+    /** Password, mailbox and linked provider sign-ins all use the same local access checks and session payload. */
+    public function loginResponse(User $user, string $device): JsonResponse
+    {
         if ($user->isStaff() && !$user->isPlatformAdmin() && !Staff::withoutGlobalScopes()->where('organization_id', $user->organization_id)
             ->where('user_id', $user->id)->where('is_active', true)->exists()) {
             throw ValidationException::withMessages(['email' => 'Access to this organisation has been switched off.']);
@@ -302,7 +309,7 @@ class AuthController extends Controller
             app()->instance('current_organization_id', $user->organization_id);
         }
 
-        $token = $user->createToken($validated['device'] ?? 'api')->plainTextToken;
+        $token = $user->createToken($device)->plainTextToken;
 
         // Industry Platform Plan mobile follow-up — the login response
         // mirrors /v1/auth/me's industry payload so the mobile app gets
@@ -353,7 +360,7 @@ class AuthController extends Controller
             $response['staff'] = $staff;
         }
 
-        return response()->json($response);
+        return response()->json($response, 200, ['Cache-Control' => 'no-store']);
     }
 
     /**
@@ -1095,7 +1102,8 @@ class AuthController extends Controller
             'name'       => 'required|string|max:191',
             'email'      => 'required|email|max:191',
             'phone'      => 'required|string|max:30',
-            'password'   => 'required|string|min:8',
+            'password'   => $request->has('trial_ticket') ? 'prohibited' : 'required|string|min:8',
+            'trial_ticket' => 'sometimes|required|string|size:64',
             // 100, not 191: the name is copied into the set-up of the new workspace (the chat widget's company name,
             // the assistant's name: 180 and 120 characters there). A longer one finished the sign-up with a workspace
             // half set up; on PostgreSQL staff.hotel_name (100 until 2026-12-02) failed it outright.
@@ -1114,6 +1122,21 @@ class AuthController extends Controller
             'industry'   => 'nullable|string|max:32',
         ]);
 
+        $validated['email'] = strtolower(trim($validated['email']));
+        if (isset($validated['trial_ticket'])) {
+            // Both stores still require a password hash. No client chooses or receives this random secret.
+            $validated['password'] = bin2hex(random_bytes(32)).'Aa1!';
+
+            return StaffSignIn::startTrial($validated['trial_ticket'], $validated['email'],
+                fn (?array $identity) => $this->provisionTrial($request, $validated, $identity));
+        }
+
+        return $this->provisionTrial($request, $validated, null);
+    }
+
+    private function provisionTrial(Request $request, array $validated, ?array $identity): JsonResponse
+    {
+        $passwordless = isset($validated['trial_ticket']);
         // Normalise + validate the picked industry. Aliases
         // (`hospitality` → `restaurant`) are translated here so the
         // column holds canonical ids only. Invalid / missing falls back
@@ -1122,11 +1145,9 @@ class AuthController extends Controller
         $industry = \App\Models\Organization::normaliseIndustry($validated['industry'] ?? null)
             ?? \App\Models\Organization::DEFAULT_INDUSTRY;
 
-        $validated['email'] = strtolower(trim($validated['email']));
-
         // Require a verified email — unless verification cannot be had at all (see mailIsDown()): then the sign-up
         // goes through unverified and is recorded as such below.
-        $emailVerified = EmailVerificationCode::where('email', $validated['email'])
+        $emailVerified = $passwordless || EmailVerificationCode::where('email', $validated['email'])
             ->whereNull('user_id')->where(fn ($q) => $q->where('purpose', 'verify')->orWhereNull('purpose'))
             ->whereNotNull('verified_at')
             ->where('verified_at', '>', now()->subMinutes(30))
@@ -1245,6 +1266,9 @@ class AuthController extends Controller
                     if (($body['reason'] ?? null) === 'trial_guard' && is_string($body['error'] ?? null)) {
                         return response()->json(['error' => 'not_available', 'message' => $body['error']], 422);
                     }
+                    if ($passwordless) {
+                        return response()->json(['error' => 'Could not register this trial. If you have an account, sign in with your password.'], 422);
+                    }
                     // Name the fields billing refused (names only, never the values sent).
                     $fields = is_array($body['errors'] ?? null) ? implode(', ', array_keys($body['errors'])) : '';
                     report(new \RuntimeException("SaaS register [{$regResponse->status()}]: {$msg}" . ($fields !== '' ? " ({$fields})" : '')));
@@ -1252,116 +1276,128 @@ class AuthController extends Controller
             } catch (\Exception $e) {
                 report($e);
             }
+            if ($passwordless && !$saasOrgId) {
+                return response()->json(['error' => 'Trial registration is temporarily unavailable. Please try again.'], 503);
+            }
         }
 
         // Step 3: Create or complete local organization + staff user
         try {
-            $org = null;
-            if ($saasOrgId) {
-                // A slug free among all organisations. This was the business name's bare slug: the second business
-                // called "Sunrise Spa" failed here with a raw SQL error (organizations.slug is unique) AFTER billing
-                // had registered it, and its retry made an organisation billing knew nothing about (2026-12-02).
-                $org = \App\Models\Organization::where('saas_org_id', $saasOrgId)->first()
-                    ?? \App\Models\Organization::create([
-                        'saas_org_id' => $saasOrgId,
+            [$org, $localUser] = \DB::transaction(function () use ($saasOrgId, $validated, $industry, $existingUser, $existingStaff, $emailVerified, $identity) {
+                $org = null;
+                if ($saasOrgId) {
+                    // A slug free among all organisations. This was the business name's bare slug: the second business
+                    // called "Sunrise Spa" failed here with a raw SQL error (organizations.slug is unique) AFTER billing
+                    // had registered it, and its retry made an organisation billing knew nothing about (2026-12-02).
+                    $org = \App\Models\Organization::where('saas_org_id', $saasOrgId)->first()
+                        ?? \App\Models\Organization::create([
+                            'saas_org_id' => $saasOrgId,
+                            'name'     => $validated['hotel_name'],
+                            'slug'     => \App\Models\Organization::freeSlug($validated['hotel_name']),
+                            // Phase 2 — stamp the canonical industry on the
+                            // row at create time so every reader (sidebar,
+                            // dashboard, AI prompts in later phases) sees
+                            // the right value from the very first request.
+                            'industry' => $industry,
+                        ]);
+                }
+
+                if (!$org && $existingUser?->organization_id) {
+                    $org = \App\Models\Organization::find($existingUser->organization_id);
+                }
+                if (!$org) {
+                    $org = \App\Models\Organization::create([
                         'name'     => $validated['hotel_name'],
-                        'slug'     => \App\Models\Organization::freeSlug($validated['hotel_name']),
-                        // Phase 2 — stamp the canonical industry on the
-                        // row at create time so every reader (sidebar,
-                        // dashboard, AI prompts in later phases) sees
-                        // the right value from the very first request.
+                        'slug'     => \Illuminate\Support\Str::slug($validated['hotel_name']) . '-' . \Illuminate\Support\Str::random(4),
                         'industry' => $industry,
                     ]);
-            }
-
-            if (!$org && $existingUser?->organization_id) {
-                $org = \App\Models\Organization::find($existingUser->organization_id);
-            }
-            if (!$org) {
-                $org = \App\Models\Organization::create([
-                    'name'     => $validated['hotel_name'],
-                    'slug'     => \Illuminate\Support\Str::slug($validated['hotel_name']) . '-' . \Illuminate\Support\Str::random(4),
-                    'industry' => $industry,
-                ]);
-            }
-
-            // Phase 2 — orgs found via existing-user or saas-org-id match
-            // may pre-date Phase 1 and lack the column value. Stamp now
-            // (only when truly unset — we never overwrite an explicit
-            // choice in this path). Same defensive guarantee as Phase 10
-            // backfill would do, just per-org-on-signup.
-            if (!$org->hasExplicitIndustry()) {
-                $org->industry = $industry;
-                $org->save();
-            }
-
-            // Bind org context for BelongsToOrganization trait
-            app()->instance('current_organization_id', $org->id);
-
-            // Create or re-use local user. When an existing user completes
-            // their trial signup (they had a half-set-up account), honor the
-            // password they just typed — otherwise they'll be locked out.
-            $localUser = $existingUser;
-            $signupLang = $validated['language'] ?? 'en';
-            if (!$localUser) {
-                $localUser = User::create([
-                    'name'            => $validated['name'],
-                    'email'           => $validated['email'],
-                    'phone'           => $validated['phone'] ?? null,
-                    'password'        => Hash::make($validated['password']),
-                    'user_type'       => 'staff',
-                    'organization_id' => $org->id,
-                    'language'        => $signupLang,
-                ]);
-
-                // Record the ACTUAL verification outcome. When mail is down
-                // (or unconfigured) the gate above lets the signup through
-                // unverified — previously indistinguishable from a verified
-                // one because nothing ever wrote this column. Ops can now
-                // find them: users where email_verified_at is null.
-                //
-                // Set directly rather than through create(): the column is
-                // deliberately absent from User::$fillable (mass-assigning
-                // it would let a crafted signup body self-verify), so
-                // passing it above would be silently dropped.
-                if ($emailVerified) {
-                    $localUser->email_verified_at = now();
-                    $localUser->save();
                 }
-            } else {
-                $updates = [
-                    'password' => Hash::make($validated['password']),
-                    'name'     => $validated['name'],
-                    'phone'    => $validated['phone'] ?? $localUser->phone,
-                ];
-                if (!$localUser->organization_id) {
-                    $updates['organization_id'] = $org->id;
-                }
-                if (!$localUser->language) {
-                    $updates['language'] = $signupLang;
-                }
-                $localUser->update($updates);
 
-                // Not mass-assignable — see the create() branch above.
-                if ($emailVerified && !$localUser->email_verified_at) {
-                    $localUser->email_verified_at = now();
-                    $localUser->save();
+                // Phase 2 — orgs found via existing-user or saas-org-id match
+                // may pre-date Phase 1 and lack the column value. Stamp now
+                // (only when truly unset — we never overwrite an explicit
+                // choice in this path). Same defensive guarantee as Phase 10
+                // backfill would do, just per-org-on-signup.
+                if (!$org->hasExplicitIndustry()) {
+                    $org->industry = $industry;
+                    $org->save();
                 }
-            }
 
-            // Create staff record if missing (bypass scopes for check)
-            if (!$existingStaff) {
-                Staff::withoutGlobalScopes()->create([
-                    'user_id'             => $localUser->id,
-                    'organization_id'     => $org->id,
-                    'role'                => 'super_admin',
-                    'hotel_name'          => $validated['hotel_name'],
-                    'can_award_points'    => true,
-                    'can_redeem_points'   => true,
-                    'can_manage_offers'   => true,
-                    'can_view_analytics'  => true,
-                ]);
-            }
+                // Bind org context for BelongsToOrganization trait
+                app()->instance('current_organization_id', $org->id);
+
+                // Create or re-use local user. When an existing user completes
+                // their trial signup (they had a half-set-up account), honor the
+                // password they just typed — otherwise they'll be locked out.
+                $localUser = $existingUser;
+                $signupLang = $validated['language'] ?? 'en';
+                if (!$localUser) {
+                    $localUser = User::create([
+                        'name'            => $validated['name'],
+                        'email'           => $validated['email'],
+                        'phone'           => $validated['phone'] ?? null,
+                        'password'        => Hash::make($validated['password']),
+                        'user_type'       => 'staff',
+                        'organization_id' => $org->id,
+                        'language'        => $signupLang,
+                    ]);
+
+                    // Record the ACTUAL verification outcome. When mail is down
+                    // (or unconfigured) the gate above lets the signup through
+                    // unverified — previously indistinguishable from a verified
+                    // one because nothing ever wrote this column. Ops can now
+                    // find them: users where email_verified_at is null.
+                    //
+                    // Set directly rather than through create(): the column is
+                    // deliberately absent from User::$fillable (mass-assigning
+                    // it would let a crafted signup body self-verify), so
+                    // passing it above would be silently dropped.
+                    if ($emailVerified) {
+                        $localUser->email_verified_at = now();
+                        $localUser->save();
+                    }
+                } else {
+                    $updates = [
+                        'password' => Hash::make($validated['password']),
+                        'name'     => $validated['name'],
+                        'phone'    => $validated['phone'] ?? $localUser->phone,
+                    ];
+                    if (!$localUser->organization_id) {
+                        $updates['organization_id'] = $org->id;
+                    }
+                    if (!$localUser->language) {
+                        $updates['language'] = $signupLang;
+                    }
+                    $localUser->update($updates);
+
+                    // Not mass-assignable — see the create() branch above.
+                    if ($emailVerified && !$localUser->email_verified_at) {
+                        $localUser->email_verified_at = now();
+                        $localUser->save();
+                    }
+                }
+
+                // Create staff record if missing (bypass scopes for check)
+                if (!$existingStaff) {
+                    Staff::withoutGlobalScopes()->create([
+                        'user_id'             => $localUser->id,
+                        'organization_id'     => $org->id,
+                        'role'                => 'super_admin',
+                        'hotel_name'          => $validated['hotel_name'],
+                        'can_award_points'    => true,
+                        'can_redeem_points'   => true,
+                        'can_manage_offers'   => true,
+                        'can_view_analytics'  => true,
+                    ]);
+                }
+                if ($identity) {
+                    StaffSignIn::attach($localUser, $identity);
+                }
+
+                return [$org, $localUser];
+            });
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             report($e);
             // The reason is reported, not shown: it was the raw SQL error, table and column names included.
@@ -1618,7 +1654,7 @@ class AuthController extends Controller
             'staff'      => $staff,
             'org_id'     => $saasOrgId ?? $org->id,
             'message'    => 'Trial started! You have ' . $trialDays . ' days to explore.',
-        ], 201);
+        ], 201, ['Cache-Control' => 'no-store']);
     }
 
     /**

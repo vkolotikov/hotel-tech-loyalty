@@ -21,6 +21,8 @@ import { ProductPackages, SuitePlans } from './PackageCards'
 import { PlanCurrencyPicker } from './PlanCurrencyPicker'
 import { usePlanCurrency } from '../hooks/usePlanCurrency'
 import { DISPLAY_PRICES } from './planPrices'
+import { SignInMethods } from './SignInMethods'
+import type { SignInContext, TrialProof } from './webSignIn'
 
 /**
  * Industry Platform Plan Phase 2 — registration captures industry at
@@ -214,6 +216,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   // Kept from the first draw: the field that takes the focus must not jump while the person types.
   const [cameWithEmail] = useState(email !== '')
   const [password, setPassword] = useState('')
+  const [trialProof, setTrialProof] = useState<TrialProof | null>(null)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [hotelName, setHotelName] = useState('')
@@ -284,6 +287,31 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const [industryMissing, setIndustryMissing] = useState(false)
   // Billing was read and does not sell this product yet: no trial to start here.
   const productUnavailable = chosenPlan?.available === false
+
+  function signIn(data: { token: string; user: Parameters<typeof setAuth>[1]; staff?: Parameters<typeof setAuth>[2] }, redirect: string) {
+    setAuth(data.token, data.user, data.staff)
+    navigate(landingPath(data.user, productHome(product, redirect, data.user)), { replace: true })
+  }
+
+  const methods = {
+    email, onEmail: setEmail, onLogin: signIn, registering: view === 'trial',
+    clearError: () => setError(''),
+    disabled: loading || (view === 'trial' && productUnavailable),
+    context: { plan: selectedPlan, period: billingInterval, redirect: safeRedirect(searchParams.get('redirect')) },
+    onRestore: (saved: SignInContext) => {
+      setSelectedPlan(saved.plan)
+      setBillingInterval(saved.period)
+    },
+    onTrial: (proof: TrialProof) => {
+      setTrialProof(proof)
+      setEmail(proof.email)
+      setName(proof.name)
+      setPassword('')
+      setError('')
+      setTrialStep(2)
+      if (view !== 'trial') navigate(authPath(product, 'register'))
+    },
+  }
 
   // Persist picked industry so closing + re-opening the tab mid-flow
   // doesn't re-prompt + so the verify-code round-trip preserves choice.
@@ -376,12 +404,11 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     setError('')
     try {
       const { data } = await api.post('/v1/auth/login', { email, password })
-      setAuth(data.token, data.user, data.staff)
       // Members and staff share one sign-in but land in different apps.
       // Before the portal existed, a member who signed in here was bounced
       // straight back by ProtectedRoute's staff-only check. A local
       // `?redirect=` (the appointments workspace sends one) is honoured.
-      navigate(landingPath(data.user, productHome(product, safeRedirect(searchParams.get('redirect')), data.user)), { replace: true })
+      signIn(data, safeRedirect(searchParams.get('redirect')))
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid credentials. Please try again.')
     } finally {
@@ -495,7 +522,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
         email,
         // The country-code picker sits beside the number; the server still takes one string.
         phone: fullPhone(phoneCountry, phone),
-        password,
+        ...(trialProof ? { trial_ticket: trialProof.ticket } : { password }),
         hotel_name: hotelName,
         // A product's page starts a trial of that product alone (its plan slug is the product's name).
         ...(product ? productTrialTerms(product) : { plan: selectedPlan, billing_interval: billingInterval }),
@@ -518,7 +545,12 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     } catch (err: any) {
       // A refusal with a code (`not_available`) carries its sentence in `message`.
       const body = err.response?.data
-      setError((body?.message && /^[a-z_]+$/.test(body?.error ?? '') ? body.message : body?.error) || body?.message || 'Registration failed. Please try again.')
+      if (trialProof && (!body?.errors || body.errors.proof || body.errors.account)) {
+        setTrialProof(null)
+        setTrialStep(1)
+      }
+      setError(body?.errors?.proof ? t('auth.quick.expired') : body?.errors?.account ? t('auth.quick.account')
+        : (body?.message && /^[a-z_]+$/.test(body?.error ?? '') ? body.message : body?.error) || body?.message || 'Registration failed. Please try again.')
       setVerified(false)
       setCodeDigits(['', '', '', '', '', ''])
     } finally {
@@ -701,7 +733,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     const submitBusinessStep = (e: React.FormEvent) => {
       e.preventDefault()
       if (askIndustry && !pickedIndustry) { setIndustryMissing(true); setError(signup.chooseIndustry); return }
-      handleSendCode()
+      if (trialProof) void handleTrial()
+      else void handleSendCode()
     }
     return (
       <div className="relative min-h-screen bg-hx-060b1e text-white flex flex-col items-center px-4 py-6 sm:py-10">
@@ -735,6 +768,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
               </div>
               {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
               {productUnavailable && <p className="text-[13px] text-amber-300 mb-4">{shared.unavailable(trialBrand)}</p>}
+              <SignInMethods key={location.pathname} {...methods}>
               <form onSubmit={toBusinessStep} noValidate className="space-y-4">
                 <div>
                   <label htmlFor="trial-email" className={label}>{t('auth.login.email', 'Email')}</label>
@@ -757,7 +791,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 </div>
                 <button type="submit" disabled={productUnavailable} className={primary}>{signup.continue}</button>
               </form>
-              <p className="mt-6 text-center text-sm text-slate-400">
+              </SignInMethods>
+              <p className="mt-3 text-center text-sm text-slate-400">
                 {t('auth.register.have_account', 'Already have an account?')}{' '}
                 <button onClick={() => { navigate(authPath(product, 'login')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.register.sign_in', 'Sign in')}</button>
               </p>
@@ -767,12 +802,13 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
               <div className="text-center mb-6">
                 <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.businessTitle}</h1>
                 <p className="text-sm text-slate-400">{signup.businessSubtitle(trialBrand)}</p>
+                {trialProof && <p className="mt-2 break-words text-sm text-blue-200">{trialProof.email}</p>}
               </div>
               {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
               <form onSubmit={submitBusinessStep} className="space-y-4">
                 <div>
                   <label htmlFor="trial-name" className={label}>{t('auth.register.name', 'Your Name')}</label>
-                  <input id="trial-name" name="name" type="text" autoComplete="name" autoFocus required
+                  <input id="trial-name" name="name" type="text" autoComplete="name" autoFocus required maxLength={191}
                     value={name} onChange={e => setName(e.target.value)}
                     placeholder={t('auth.register.name_placeholder', 'John Smith')} className={field} />
                 </div>
@@ -810,11 +846,11 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                   </div>
                 </div>
                 <button type="submit" disabled={loading || productUnavailable} className={primary + ' flex items-center justify-center gap-2'}>
-                  {loading ? signup.sending : signup.start}
+                  {loading ? (trialProof ? t('auth.quick.working') : signup.sending) : signup.start}
                 </button>
-                <p className="text-[11px] text-slate-500 text-center">{t('auth.register.verification_hint', "We'll send a verification code to your email. No credit card required.")}</p>
+                {!trialProof && <p className="text-[11px] text-slate-500 text-center">{t('auth.register.verification_hint', "We'll send a verification code to your email. No credit card required.")}</p>}
               </form>
-              <button type="button" onClick={() => { setTrialStep(1); setError('') }}
+              <button type="button" disabled={loading} onClick={() => { setTrialProof(null); setTrialStep(1); setError('') }}
                 className="mt-5 mx-auto flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition">
                 <ArrowLeft size={14} /> {signup.back}
               </button>
@@ -986,6 +1022,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
           {/* ── Login ───────────────────────────────────────── */}
           {view === 'login' && (
             <>
+              <SignInMethods key={location.pathname} {...methods}>
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label htmlFor="signin-email" className="block text-[13px] font-medium text-slate-300 mb-1.5">{t('auth.login.email', 'Email')}</label>
@@ -1023,7 +1060,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                   {loading ? t('auth.login.submitting', 'Signing in…') : t('auth.login.submit', 'Sign in')}
                 </button>
               </form>
-              <p className="mt-6 text-center text-sm text-slate-400">
+              </SignInMethods>
+              <p className="mt-3 text-center text-sm text-slate-400">
                 {t('auth.login.no_account', "Don't have an account?")}{' '}
                 <button onClick={() => { navigate(authPath(product, 'register')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.login.create_account', 'Create one')}</button>
               </p>

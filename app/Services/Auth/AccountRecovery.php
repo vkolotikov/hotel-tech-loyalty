@@ -74,6 +74,7 @@ final class AccountRecovery
             $user->email_verified_at = now();
             $user->save();
             $user->tokens()->delete();
+            StaffSignIn::disconnect($user);
             $record->update(['verified_at' => now()]);
             // Every outstanding credential grant for this identity predates
             // the replacement password, including a long-lived invitation.
