@@ -115,7 +115,8 @@ final class OpenIdSignIn
         // The random receipt is delivered exclusively to the browser returning from the provider.
         $receipt = bin2hex(random_bytes(32));
         SignInPass::put('browser', hash('sha256', $state['browser'].$receipt), [
-            'identity' => $identity, 'register' => str_ends_with($state['path'], '/register'),
+            'identity' => $identity,
+            'account' => $identity['trusted'] ? StaffSignIn::snapshot($identity['email']) : null,
         ]);
 
         return $receipt;

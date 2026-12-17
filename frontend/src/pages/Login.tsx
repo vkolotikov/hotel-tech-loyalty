@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { isAxiosError } from 'axios'
 import {
   Lock, Mail, Check,
   ShieldCheck, Eye, EyeOff, ArrowLeft, Globe, ChevronDown,
@@ -81,7 +82,7 @@ function BrandMark({ onClick, compact = false, brand = 'HexaTech', monogram = 'H
   // the wide hero column. 112px gives the brand mark proper visual
   // weight without overwhelming the trial bullets below. Compact
   // variant (used on tighter contexts) stays a touch smaller.
-  const height = compact ? 72 : 112
+  const height = compact ? 52 : 112
 
   if (BRAND_LOGO_URL && !failed) {
     return (
@@ -94,7 +95,7 @@ function BrandMark({ onClick, compact = false, brand = 'HexaTech', monogram = 'H
           // significantly wider than tall) so it doesn't stretch the
           // hero column header on small viewports. Browser scales
           // proportionally because we set height + max-width.
-          style={{ height, width: 'auto', maxWidth: 360, display: 'block' }}
+          style={{ height, width: 'auto', maxWidth: compact ? '100%' : 360, objectFit: 'contain', display: 'block' }}
           className="drop-shadow-lg"
         />
       </Wrapper>
@@ -138,7 +139,8 @@ const INDUSTRY_MONOGRAM: Record<IndustryId, string> = {
  * On successful registration the chosen language is passed to the
  * /v1/auth/trial endpoint so it's stored as the user's preference.
  */
-function InlineLangPicker({ i18n }: { i18n: any }) {
+function InlineLangPicker() {
+  const { i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -196,10 +198,13 @@ function InlineLangPicker({ i18n }: { i18n: any }) {
   )
 }
 
-type View = 'login' | 'trial' | 'verify' | 'forgot' | 'reset'
 type BillingInterval = 'monthly' | 'yearly'
 
-const pathToView = (pathname: string): View => viewFromPath(pathname)
+type AuthError = { message?: string; error?: string; errors?: Record<string, string[]>; retry_after?: number }
+
+function authErrorResponse(error: unknown) {
+  return isAxiosError<AuthError>(error) ? error.response : undefined
+}
 
 /**
  * The sign-in screen. With `product` it is HexaTech Loyalty's or HexaTech Content's own (owner 2026-11-02:
@@ -208,13 +213,15 @@ const pathToView = (pathname: string): View => viewFromPath(pathname)
  */
 export function Login({ product }: { product?: SignupProduct } = {}) {
   const location = useLocation()
-  const initialHasToken = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('token')
-  const [view, setView] = useState<View>(pathToView(location.pathname))
-  const [ssoLoading, setSsoLoading] = useState(initialHasToken)
+  const [searchParams] = useSearchParams()
+  const [ssoFailed, setSsoFailed] = useState(false)
+  const [codeSent, setCodeSent] = useState(false)
+  const routeView = viewFromPath(location.pathname)
+  const view = codeSent && routeView === 'trial' ? 'verify' : routeView
   // A landing page's trial form hands the address over in the fragment (emailFromFragment says why not the query).
-  const [email, setEmail] = useState(() => (typeof window !== 'undefined' && pathToView(location.pathname) === 'trial' ? emailFromFragment(window.location.hash) : ''))
-  // Kept from the first draw: the field that takes the focus must not jump while the person types.
+  const [email, setEmail] = useState(() => (typeof window !== 'undefined' && routeView === 'trial' ? emailFromFragment(window.location.hash) : ''))
   const [cameWithEmail] = useState(email !== '')
+  const [passwordMode, setPasswordMode] = useState(false)
   const [password, setPassword] = useState('')
   const [trialProof, setTrialProof] = useState<TrialProof | null>(null)
   const [name, setName] = useState('')
@@ -231,7 +238,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
 
   // Verification state
   const [codeDigits, setCodeDigits] = useState(['', '', '', '', '', ''])
-  const [, setCodeSent] = useState(false)
   const [verified, setVerified] = useState(false)
   const [countdown, setCountdown] = useState(0)
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
@@ -251,7 +257,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   useEffect(() => {
     if (cameWithEmail && location.hash) navigate(location.pathname + location.search, { replace: true })
   }, [cameWithEmail, location.hash, location.pathname, location.search, navigate])
-  const [searchParams] = useSearchParams()
   const { setAuth } = useAuthStore()
   const { t, i18n } = useTranslation()
 
@@ -275,7 +280,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   const productPlans = product && modulePlans ? packagesFor(modulePlans, product) : null
   const chosenPlan = productPlans?.packages.find(p => p.key === 'standard')?.plan ?? null
   const trialDays = chosenPlan?.trial_days || 7
-  // The two steps: 1 the account (email, password), 2 the business. Going back keeps what was typed.
+  // The two steps: 1 the account, 2 the business. Going back keeps what was typed.
   const [trialStep, setTrialStep] = useState<1 | 2>(1)
   const [phoneCountry, setPhoneCountry] = useState(() => guessCountry(typeof navigator !== 'undefined' ? navigator.languages : undefined))
   // A product's page asks the type of business in step 2 when neither the host nor an earlier visit named one
@@ -295,6 +300,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
 
   const methods = {
     email, onEmail: setEmail, onLogin: signIn, registering: view === 'trial',
+    passwordMode, onPasswordMode: setPasswordMode,
     clearError: () => setError(''),
     disabled: loading || (view === 'trial' && productUnavailable),
     context: { plan: selectedPlan, period: billingInterval, redirect: safeRedirect(searchParams.get('redirect')) },
@@ -306,9 +312,11 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       setTrialProof(proof)
       setEmail(proof.email)
       setName(proof.name)
+      setPasswordMode(false)
       setPassword('')
       setError('')
       setTrialStep(2)
+      setCodeSent(false)
       if (view !== 'trial') navigate(authPath(product, 'register'))
     },
   }
@@ -343,7 +351,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   // and keep the user on the SSO loading screen until we decide what to do.
   useEffect(() => {
     const saasToken = searchParams.get('token')
-    if (!saasToken) { setSsoLoading(false); return }
+    if (!saasToken) return
 
     // Only honour local paths so an open-redirect via `?redirect=https://evil`
     // isn't possible.
@@ -364,7 +372,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       }, (err) => {
         setError(err instanceof Error ? err.message : 'Could not complete single sign-on. Please try signing in below.')
         useAuthStore.getState().logout()
-        setSsoLoading(false)
+        setSsoFailed(true)
       })
   }, [searchParams, setAuth, navigate])
 
@@ -390,14 +398,6 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     return () => clearTimeout(t)
   }, [countdown])
 
-  // Sync view with URL path (ignore transient 'verify' state)
-  useEffect(() => {
-    if (view !== 'verify') {
-      setView(pathToView(location.pathname))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname])
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -409,8 +409,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       // straight back by ProtectedRoute's staff-only check. A local
       // `?redirect=` (the appointments workspace sends one) is honoured.
       signIn(data, safeRedirect(searchParams.get('redirect')))
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid credentials. Please try again.')
+    } catch (err) {
+      setError(authErrorResponse(err)?.data?.message || 'Invalid credentials. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -424,32 +424,31 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       await api.post('/v1/auth/send-code', { email, name })
       setCodeSent(true)
       setCountdown(60)
-      setView('verify')
-    } catch (err: any) {
+    } catch (err) {
+      const response = authErrorResponse(err)
       // Mail outage → skip verification and go straight to the trial.
       // The backend returns 502 on a send failure; this previously only
       // matched 503, so the fallback was dead code and an SMTP outage
       // stranded every signup at "Could not send verification email".
-      if (err.response?.status === 502 || err.response?.status === 503) {
+      if (response?.status === 502 || response?.status === 503) {
         await handleTrial()
         return
       }
-      if (err.response?.status === 429) {
+      if (response?.status === 429) {
         // The 1-per-60s resend guard. Reuse the visible countdown instead
         // of a bare error so the user knows it's a wait, not a failure —
         // but only when a code really is on its way: the server says
         // `code_sent: false` when the earlier request never sent one, and
         // "enter the code we sent" would then be a wait for nothing.
-        if (signupCodeIsOnItsWay(err.response?.data)) {
+        if (signupCodeIsOnItsWay(response?.data)) {
           setCodeSent(true)
-          setCountdown(err.response?.data?.retry_after ?? 60)
-          setView('verify')
+          setCountdown(response?.data?.retry_after ?? 60)
           return
         }
         setError(t('auth.verify.not_sent_yet', 'No code has been sent yet. Please wait a minute, then try again.'))
         return
       }
-      setError(err.response?.data?.error || 'Could not send verification code.')
+      setError(response?.data?.error || 'Could not send verification code.')
     } finally {
       setLoading(false)
     }
@@ -503,8 +502,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       setVerified(true)
       // Small delay for the checkmark animation, then proceed to create account
       setTimeout(() => handleTrial(), 500)
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Invalid code. Please try again.')
+    } catch (err) {
+      setError(authErrorResponse(err)?.data?.error || 'Invalid code. Please try again.')
       setCodeDigits(['', '', '', '', '', ''])
       inputRefs.current[0]?.focus()
     } finally {
@@ -542,9 +541,9 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       setAuth(data.token, data.user, data.staff)
       // The sign-up answer carries the workspaces: a product's new customer lands in its workspace.
       navigate(landingPath(data.user, productHome(product, '/', data.user)))
-    } catch (err: any) {
+    } catch (err) {
       // A refusal with a code (`not_available`) carries its sentence in `message`.
-      const body = err.response?.data
+      const body = authErrorResponse(err)?.data
       if (trialProof && (!body?.errors || body.errors.proof || body.errors.account)) {
         setTrialProof(null)
         setTrialStep(1)
@@ -566,8 +565,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       await api.post('/v1/auth/forgot-password', { email })
       setResetSent(true)
       navigate(authPath(product, 'reset-password'))
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Could not send reset code. Please try again.')
+    } catch (err) {
+      setError(authErrorResponse(err)?.data?.message || 'Could not send reset code. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -590,6 +589,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       })
       setResetDone(true)
       setTimeout(() => {
+        setPasswordMode(true)
         setPassword(resetPassword)
         setResetCode('')
         setResetPassword('')
@@ -598,8 +598,8 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
         setResetSent(false)
         navigate(authPath(product, 'login'))
       }, 1800)
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid or expired reset code.')
+    } catch (err) {
+      setError(authErrorResponse(err)?.data?.message || 'Invalid or expired reset code.')
     } finally {
       setLoading(false)
     }
@@ -608,7 +608,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
   // ─── SSO handoff in progress ────────────────────────────────────────────────
   // While we exchange the SaaS JWT for a loyalty session, don't flash the
   // login form — the user just set their password and expects to be signed in.
-  if (ssoLoading) {
+  if (searchParams.get('token') && !ssoFailed) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-hx-060b1e text-white">
         <div className="flex flex-col items-center gap-4">
@@ -694,7 +694,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
 
               <div className="mt-6 pt-4 border-t border-white/6 text-center">
                 <button
-                  onClick={() => { setView('trial'); setError(''); setCodeDigits(['', '', '', '', '', '']); setVerified(false); navigate(authPath(product, 'register')) }}
+                  onClick={() => { setCodeSent(false); setError(''); setCodeDigits(['', '', '', '', '', '']); setVerified(false); navigate(authPath(product, 'register')) }}
                   className="text-sm text-gray-500 hover:text-gray-400"
                 >
                   {t('auth.verify.back_to_register', 'Back to registration')}
@@ -714,7 +714,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
     const trialMonogram = productWords?.monogram ?? (hostIndustry ? INDUSTRY_MONOGRAM[hostIndustry] : 'HX')
     const trialBadge = productWords?.badge ?? t('auth.hero.badge', 'AI-native service business suite')
     const days = product ? trialDays : (plans?.find(p => p.slug === selectedPlan)?.trialDays || 7)
-    const field = 'w-full px-3.5 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition'
+    const field = 'w-full px-3.5 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-base sm:text-sm text-white placeholder:text-sm placeholder:text-slate-500 placeholder:text-ellipsis transition'
     const label = 'block text-[13px] font-medium text-slate-300 mb-1.5'
     const primary = 'w-full py-3 rounded-lg text-sm font-semibold text-on-fill bg-linear-to-br from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 transition disabled:opacity-60 shadow-lg shadow-blue-500/25'
     const lang = i18n.language?.split('-')[0] || 'en'
@@ -737,49 +737,60 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       else void handleSendCode()
     }
     return (
-      <div className="relative min-h-screen bg-hx-060b1e text-white flex flex-col items-center px-4 py-6 sm:py-10">
+      <div className="relative min-h-screen bg-hx-060b1e text-white flex flex-col items-center px-4 py-4 sm:py-6">
         <div aria-hidden className="absolute inset-x-0 top-0 h-[520px] pointer-events-none"
           style={{ background: 'radial-gradient(900px 500px at 50% -10%, rgba(59,130,246,0.22), transparent 65%)' }} />
-        <div className="relative z-20 flex w-full max-w-[440px] items-center justify-end gap-2">
-          <PlanCurrencyPicker {...picker} />
-          <InlineLangPicker i18n={i18n} />
-        </div>
-        <div className="relative z-10 mt-2 mb-3 flex justify-center">
-          <BrandMark onClick={() => navigate(authPath(product, 'login'))} compact brand={trialBrand} monogram={trialMonogram} />
+        <div className="relative z-20 mb-3 flex w-full max-w-[440px] flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 max-w-[40%]">
+            <BrandMark onClick={() => navigate(authPath(product, 'login'))} compact brand={trialBrand} monogram={trialMonogram} />
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <PlanCurrencyPicker {...picker} />
+            <InlineLangPicker />
+          </div>
         </div>
         {/* Which tool this trial is for: the logo is the suite's picture and named the product only to a screen reader. */}
-        <div data-trial-product={product ?? 'suite'} className="relative z-10 mb-5 text-center">
-          <p className="text-lg font-semibold leading-tight text-white">{trialBrand}</p>
-          <p className="mt-0.5 text-sm text-slate-400">{trialBadge}</p>
-        </div>
+        {trialStep === 1 && (
+          <div data-trial-product={product ?? 'suite'} className="relative z-10 mb-4 text-center">
+            <p className="text-lg font-semibold leading-tight text-white">{trialBrand}</p>
+            <p className="mt-0.5 text-sm text-slate-400">{trialBadge}</p>
+          </div>
+        )}
 
-        <main className="relative z-10 w-full max-w-[440px] rounded-2xl border border-white/8 bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-8 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)]">
+        <main className="relative z-10 w-full max-w-[440px] rounded-2xl border border-white/8 bg-slate-900/50 sm:backdrop-blur-md p-5 sm:p-7 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)]">
           <div role="progressbar" aria-label={signup.step(trialStep)} aria-valuemin={1} aria-valuemax={2} aria-valuenow={trialStep}
-            data-trial-step={trialStep} className="flex gap-1.5 mb-6">
+            data-trial-step={trialStep} className="flex gap-1.5 mb-5">
             <span className="h-1 flex-1 rounded-full bg-blue-500" />
             <span className={'h-1 flex-1 rounded-full transition-colors ' + (trialStep === 2 ? 'bg-blue-500' : 'bg-white/10')} />
           </div>
 
           {trialStep === 1 ? (
-            <>
-              <div className="text-center mb-6">
-                <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.accountTitle(days)}</h1>
-                <p className="text-sm text-slate-400">{t('auth.register.subtitle', 'No credit card required. Cancel anytime.')}</p>
-              </div>
-              {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
-              {productUnavailable && <p className="text-[13px] text-amber-300 mb-4">{shared.unavailable(trialBrand)}</p>}
-              <SignInMethods key={location.pathname} {...methods}>
+            <SignInMethods key={location.pathname} {...methods}
+              heading={<>
+                <div className="text-center mb-5">
+                  <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.accountTitle(days)}</h1>
+                  <p className="text-sm text-slate-400">{t('auth.register.subtitle', 'No credit card required. Cancel anytime.')}</p>
+                </div>
+                {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
+                {productUnavailable && <p className="text-[13px] text-amber-300 mb-4">{shared.unavailable(trialBrand)}</p>}
+              </>}
+              footer={
+                <p className="mt-2 border-t border-white/10 pt-4 text-center text-sm text-slate-400">
+                  {t('auth.register.have_account', 'Already have an account?')}{' '}
+                  <button onClick={() => { navigate(authPath(product, 'login')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.register.sign_in', 'Sign in')}</button>
+                </p>
+              }>
               <form onSubmit={toBusinessStep} noValidate className="space-y-4">
                 <div>
                   <label htmlFor="trial-email" className={label}>{t('auth.login.email', 'Email')}</label>
-                  <input id="trial-email" name="email" type="email" autoComplete="email" inputMode="email" autoFocus={!cameWithEmail}
+                  <input id="trial-email" name="email" type="email" autoComplete="email" inputMode="email" autoFocus={!email}
                     value={email} onChange={e => setEmail(e.target.value.trim().toLowerCase())}
                     placeholder={t('auth.common.email_placeholder', 'you@company.com')} className={field} />
                 </div>
                 <div>
                   <label htmlFor="trial-password" className={label}>{t('auth.login.password', 'Password')}</label>
                   <div className="relative">
-                    <input id="trial-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoFocus={cameWithEmail}
+                    <input id="trial-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoFocus={!!email}
                       value={password} onChange={e => setPassword(e.target.value)} minLength={8}
                       placeholder={t('auth.common.password_placeholder', 'At least 8 characters')} className={field + ' pr-10'} />
                     <button type="button" onClick={() => setShowPassword(s => !s)}
@@ -791,32 +802,34 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 </div>
                 <button type="submit" disabled={productUnavailable} className={primary}>{signup.continue}</button>
               </form>
-              </SignInMethods>
-              <p className="mt-3 text-center text-sm text-slate-400">
-                {t('auth.register.have_account', 'Already have an account?')}{' '}
-                <button onClick={() => { navigate(authPath(product, 'login')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.register.sign_in', 'Sign in')}</button>
-              </p>
-            </>
+            </SignInMethods>
           ) : (
             <>
-              <div className="text-center mb-6">
+              <div className="text-center mb-4">
                 <h1 className="text-[24px] leading-tight tracking-tight font-semibold text-white mb-1.5">{signup.businessTitle}</h1>
                 <p className="text-sm text-slate-400">{signup.businessSubtitle(trialBrand)}</p>
-                {trialProof && <p className="mt-2 break-words text-sm text-blue-200">{trialProof.email}</p>}
+                {trialProof && (
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-blue-200">
+                    <ShieldCheck size={16} aria-hidden className="shrink-0 text-emerald-400" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{trialProof.email}</span>
+                  </p>
+                )}
               </div>
               {error && <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">{error}</div>}
-              <form onSubmit={submitBusinessStep} className="space-y-4">
-                <div>
-                  <label htmlFor="trial-name" className={label}>{t('auth.register.name', 'Your Name')}</label>
-                  <input id="trial-name" name="name" type="text" autoComplete="name" autoFocus required maxLength={191}
-                    value={name} onChange={e => setName(e.target.value)}
-                    placeholder={t('auth.register.name_placeholder', 'John Smith')} className={field} />
-                </div>
-                <div>
-                  <label htmlFor="trial-business" className={label}>{signup.businessName}</label>
-                  <input id="trial-business" name="organization" type="text" autoComplete="organization" required
-                    value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100}
-                    placeholder={signup.businessPlaceholder} className={field} />
+              <form onSubmit={submitBusinessStep} className="space-y-3">
+                <div className="grid items-end gap-3 min-[375px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                  <div>
+                    <label htmlFor="trial-name" className={label}>{t('auth.register.name', 'Your Name')}</label>
+                    <input id="trial-name" name="name" type="text" autoComplete="name" autoFocus={!trialProof?.name} required maxLength={191}
+                      value={name} onChange={e => setName(e.target.value)}
+                      placeholder={t('auth.register.name_placeholder', 'John Smith')} className={field} />
+                  </div>
+                  <div>
+                    <label htmlFor="trial-business" className={label}>{signup.businessName}</label>
+                    <input id="trial-business" name="organization" type="text" autoComplete="organization" autoFocus={!!trialProof?.name} required
+                      value={hotelName} onChange={e => setHotelName(e.target.value)} maxLength={100}
+                      placeholder={signup.businessPlaceholder} className={field} />
+                  </div>
                 </div>
                 {askIndustry && (
                   <div>
@@ -851,7 +864,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                 {!trialProof && <p className="text-[11px] text-slate-500 text-center">{t('auth.register.verification_hint', "We'll send a verification code to your email. No credit card required.")}</p>}
               </form>
               <button type="button" disabled={loading} onClick={() => { setTrialProof(null); setTrialStep(1); setError('') }}
-                className="mt-5 mx-auto flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition">
+                className="mt-2 min-h-11 mx-auto flex items-center gap-1.5 text-sm text-slate-400 hover:text-white transition">
                 <ArrowLeft size={14} /> {signup.back}
               </button>
             </>
@@ -913,6 +926,29 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       : isReset
         ? `Code sent to ${email}`
         : productWords ? productWords.loginSubtitle : 'Sign in to your HexaTech workspace'
+
+  const formHeading = (
+    <>
+      <div className="mb-5">
+        {(isForgot || isReset) && (
+          <button
+            onClick={() => { navigate(authPath(product, 'login')); setError('') }}
+            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 mb-3"
+          >
+            <ArrowLeft size={14} /> Back to sign in
+          </button>
+        )}
+        <h1 className="text-[26px] leading-tight tracking-tight font-semibold text-white mb-1.5">{formTitle}</h1>
+        <p className="text-sm text-slate-400">{formSubtitle}</p>
+      </div>
+      {view === 'login' && <AccessOffNotice reason={searchParams.get('reason')} />}
+      {error && (
+        <div role="alert" className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">
+          {error}
+        </div>
+      )}
+    </>
+  )
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.05fr_1fr] bg-hx-060b1e text-white">
@@ -980,49 +1016,35 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
       </aside>
 
       {/* ─── Form column ───────────────────────────────────────── */}
-      <main className="relative flex min-w-0 flex-col justify-center px-5 py-8 sm:px-14 sm:py-12"
+      <main className="relative flex min-w-0 flex-col justify-center px-4 py-5 sm:px-10 sm:py-10"
         style={{
           background:
             'radial-gradient(circle at 80% 10%, rgba(59,130,246,0.08), transparent 55%), #0b1226',
         }}
       >
-        <div className="lg:hidden mb-6 self-start">
-          <BrandMark
-            onClick={() => navigate(authPath(product, 'login'))}
-            compact
-            brand={productWords ? productWords.brand : industryCopy.brand}
-            monogram={productWords ? productWords.monogram : pickedIndustry ? INDUSTRY_MONOGRAM[pickedIndustry] : 'HT'}
-          />
+        <div className="mx-auto mb-4 flex w-full max-w-[440px] items-center justify-between gap-3 lg:justify-end">
+          <div className="min-w-0 lg:hidden">
+            <BrandMark
+              onClick={() => navigate(authPath(product, 'login'))}
+              compact
+              brand={productWords ? productWords.brand : industryCopy.brand}
+              monogram={productWords ? productWords.monogram : pickedIndustry ? INDUSTRY_MONOGRAM[pickedIndustry] : 'HT'}
+            />
+          </div>
+          <InlineLangPicker />
         </div>
 
-        <div className={`w-full mx-auto rounded-2xl border border-white/8 sm:bg-slate-900/50 sm:backdrop-blur-md p-6 sm:p-9 sm:shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)] max-w-[440px]`}>
-          <div className="flex flex-wrap-reverse items-start justify-end gap-3 mb-6">
-            <div className="min-w-0 grow basis-48">
-              {(isForgot || isReset) && (
-                <button
-                  onClick={() => { navigate(authPath(product, 'login')); setError('') }}
-                  className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 mb-3"
-                >
-                  <ArrowLeft size={14} /> Back to sign in
-                </button>
-              )}
-              <h1 className="text-[26px] leading-tight tracking-tight font-semibold text-white mb-1.5">{formTitle}</h1>
-              <p className="text-sm text-slate-400">{formSubtitle}</p>
-            </div>
-            <InlineLangPicker i18n={i18n} />
-          </div>
+        <div className="mx-auto w-full max-w-[440px] rounded-2xl border border-white/10 bg-slate-900/50 p-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.5)] sm:p-8 sm:backdrop-blur-md">
+          {view !== 'login' && formHeading}
 
-          {view === 'login' && <AccessOffNotice reason={searchParams.get('reason')} />}
-          {error && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">
-              {error}
-            </div>
-          )}
-
-          {/* ── Login ───────────────────────────────────────── */}
           {view === 'login' && (
-            <>
-              <SignInMethods key={location.pathname} {...methods}>
+            <SignInMethods key={location.pathname} {...methods} heading={formHeading}
+              footer={
+                <p className="mt-2 border-t border-white/10 pt-4 text-center text-sm text-slate-400">
+                  {t('auth.login.no_account', "Don't have an account?")}{' '}
+                  <button onClick={() => { navigate(authPath(product, 'register')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.login.create_account', 'Create one')}</button>
+                </p>
+              }>
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label htmlFor="signin-email" className="block text-[13px] font-medium text-slate-300 mb-1.5">{t('auth.login.email', 'Email')}</label>
@@ -1030,7 +1052,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                     <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input
                       id="signin-email" name="email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)}
-                      autoFocus required placeholder={t('auth.common.email_placeholder', 'you@company.com')}
+                      autoFocus={!email} required placeholder={t('auth.common.email_placeholder', 'you@company.com')}
                       className="w-full pl-9 pr-4 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition"
                     />
                   </div>
@@ -1044,7 +1066,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                   <div className="relative">
                     <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                     <input
-                      id="signin-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}
+                      id="signin-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus={!!email} value={password} onChange={e => setPassword(e.target.value)}
                       required placeholder={t('auth.login.password', 'Password')}
                       className="w-full pl-9 pr-10 py-2.5 bg-slate-950/60 border border-white/12 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-sm text-white placeholder-slate-600 transition"
                     />
@@ -1060,12 +1082,7 @@ export function Login({ product }: { product?: SignupProduct } = {}) {
                   {loading ? t('auth.login.submitting', 'Signing in…') : t('auth.login.submit', 'Sign in')}
                 </button>
               </form>
-              </SignInMethods>
-              <p className="mt-3 text-center text-sm text-slate-400">
-                {t('auth.login.no_account', "Don't have an account?")}{' '}
-                <button onClick={() => { navigate(authPath(product, 'register')); setError('') }} className="text-blue-400 hover:text-blue-300 font-medium">{t('auth.login.create_account', 'Create one')}</button>
-              </p>
-            </>
+            </SignInMethods>
           )}
 
           {/* ── Forgot password ─────────────────────────────── */}

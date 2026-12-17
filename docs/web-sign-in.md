@@ -1,6 +1,6 @@
 # Web sign-in and trial registration
 
-The full suite and the five product pages share Login.tsx and SignInMethods.tsx. A visitor can use a password, a one-time email code or a configured sign-in provider. Returning staff land in the same workspace as they do with a password. Only submitting the business form starts a trial. The member portal, native apps, invitation links and billing handoff keep their own sign-in paths.
+The full suite and the five product pages share Login.tsx and SignInMethods.tsx. Both pages offer configured providers and a visible email field. A visitor can request a one-time code or choose “Use a password”. The code field accepts paste and autofill and checks the sixth digit automatically. A new visitor can reach the business form from either page. Returning staff land in the same workspace as they do with a password. Only submitting the business form starts a trial. The member portal, native apps, invitation links and billing handoff keep their own sign-in paths.
 
 ## Enabling providers
 
@@ -20,7 +20,9 @@ On the configured origin GET /api/v1/auth/social returns only the enabled provid
 
 The redirect uses one-time state and nonce. Google and Microsoft also use PKCE. The browser tab holds one random secret. The callback delivers a separate one-use receipt in the URL fragment. Both are required by the finish request. Provider tokens are verified on the server and discarded. The database stores a digest of the provider subject scoped by issuer, the user and organisation, and a digest of the linked mailbox.
 
-An unlinked provider cannot sign in to a staff account on a matching email alone. The visitor confirms the HexaTech address by code. A new trial can skip the code for a verified Apple address or a [Google-hosted verified address](https://developers.google.com/identity/sign-in/web/backend-auth). A [Microsoft email](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference) is a suggestion. The first mailbox check is still required. Recovery and account email changes remove links.
+For [verified Gmail and hosted Google Workspace addresses](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), the server accepts the signed Google mailbox proof from either page. The first link checks the same active staff, prior sign-in and unique mailbox requirements as an email code. A snapshot binds the callback to the account, organisation and password at that point. A different Google identity cannot overwrite an existing link. A new verified Google or Apple address goes straight to business setup. Only the explicit trial submission provisions the account.
+
+For an unlinked Apple identity on an existing account, an external or unverified Google mailbox, or a [Microsoft email suggestion](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference), the browser automatically requests a code when the provider supplies an address. Otherwise it asks for the email first. The user can go back and choose a different method. Later logins use the linked provider subject. Recovery and account email changes remove links.
 
 Email codes are six digits and last ten minutes. The browser also needs the matching challenge. Resending is limited to once a minute per address, with five tries per fifteen minutes across devices. A code is separate from invitation, password reset and password-based registration codes. Configure a shared cache with locks and a working transactional mail queue. If sending fails, retry or use a password. Never use a mail outage as mailbox proof.
 

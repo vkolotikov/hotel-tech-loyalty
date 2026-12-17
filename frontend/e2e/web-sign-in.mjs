@@ -32,6 +32,9 @@ try {
     let startPath = ''
     let trials = []
     let exchanges = 0
+    const sends = []
+    const attempts = []
+    let existingGoogle = false
     let email = ''
     let provider = ''
     let enabled = ['google', 'apple', 'microsoft']
@@ -59,14 +62,16 @@ try {
       if (url.pathname.endsWith('/social/finish')) {
         exchanges++
         assert.deepEqual(body, { flow, receipt })
-        if (provider === 'apple') return reply({ token: 'fixture', user: { id: 8, user_type: 'staff', name: 'Sam' }, staff: { id: 4 } })
+        if (provider === 'apple' || (provider === 'google' && existingGoogle)) return reply({ token: 'fixture', user: { id: 8, user_type: 'staff', name: 'Sam' }, staff: { id: 4 } })
         return reply(provider === 'google' ? trial : { step: 'confirm', email: trial.email, proof: 'example', provider })
       }
       if (url.pathname.endsWith('/email-code')) {
+        sends.push(body)
         email = body.email
         return reply({ challenge: 'fixture' })
       }
       if (url.pathname.endsWith('/email-code/verify')) {
+        attempts.push(body.code)
         if (body.code !== '123456') return reply({ error: 'invalid' }, 422)
         return reply({ ...trial, email })
       }
@@ -85,6 +90,15 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
       await page.screenshot({ path: path.join(out, name + '-' + width + '.png'), fullPage: true })
     }
+    const passwordOption = async (id, autofill) => {
+      const field = page.locator('#' + id + '-password')
+      assert.equal(await field.count(), 0)
+      await button('Use a password').click()
+      await field.waitFor()
+      assert.equal(await field.getAttribute('name'), 'password')
+      assert.equal(await field.getAttribute('autocomplete'), autofill)
+      assert.equal(await page.locator('label[for=' + id + '-password]').innerText(), 'Password')
+    }
     await page.goto(origin + '/login')
     await button('Continue with Apple').waitFor()
     await capture('login')
@@ -101,25 +115,43 @@ try {
       await page.getByRole('button', { name: /English/ }).click()
       await page.setViewportSize({ width, height: 844 })
     }
+    await page.locator('#signin-email').fill('user@example.test')
+    await passwordOption('signin', 'current-password')
+    await button('Forgot password?').waitFor()
     await button('Use a one-time email code').click()
-    await page.locator('input[name=email]').fill('user@example.test')
+    assert.equal(await page.locator('#signin-email').inputValue(), 'user@example.test')
     await button('Email me a code').click()
     const code = page.locator('input[autocomplete=one-time-code]')
     await code.fill('111111')
-    await button('Confirm code').click()
     await page.getByRole('alert').waitFor()
-    await code.fill('123456')
-    await button('Confirm code').click()
-    await button('Start a free trial').click()
+    assert.equal(await code.inputValue(), '')
+    await code.fill('123 456')
     await page.locator('#trial-business').waitFor()
+    assert.deepEqual(attempts, ['111111', '123456'])
+    assert.equal(sends.length, 1)
+    assert.equal(page.url(), origin + '/register')
     assert.equal(trials.length, 0)
     await page.goto(origin + '/crm/register')
     await button('Continue with Google').waitFor()
     await capture('register')
+    await passwordOption('trial', 'new-password')
+    await page.locator('#trial-email').fill('owner@example.test')
+    await page.locator('#trial-password').fill('fixture-password')
+    await button('Continue').click()
+    await page.locator('#trial-business').waitFor()
+    await page.goto(origin + '/crm/login')
+    await button('Continue with Google').click()
+    await page.locator('#trial-business').waitFor()
+    assert.equal(page.url(), origin + '/crm/register')
+    assert.equal(trials.length, 0)
+    assert.equal(sends.length, 1)
+    await page.goto(origin + '/crm/register')
     await button('Continue with Google').click()
     await page.locator('#trial-business').waitFor()
     assert.equal(page.url(), origin + '/crm/register')
     assert.equal(await page.locator('#trial-name').inputValue(), 'Sam')
+    assert.equal(await page.locator('#trial-business').evaluate(input => input === document.activeElement), true)
+    await capture('business')
     await page.locator('#trial-business').fill('Example studio')
     await page.locator('[data-industry=beauty]').click()
     await page.locator('#trial-phone').fill('20000000')
@@ -132,21 +164,36 @@ try {
     assert.ok(!('password' in trials[0]))
     await page.goto(origin + '/crm/login')
     await button('Continue with Microsoft').click()
-    await button('Email me a code').click()
     await code.waitFor()
     await capture('confirm')
-    assert.equal(exchanges, 2)
+    assert.equal(exchanges, 3)
+    assert.deepEqual(sends, [{ email: 'user@example.test' }, { email: trial.email, proof: 'example' }])
+    await button('Other ways to continue').click()
+    await button('Email me a code').waitFor()
+    assert.equal(await page.locator('#signin-email').inputValue(), trial.email)
     enabled = []
     await page.goto(origin + '/login')
-    await page.locator('#signin-password').waitFor()
+    await button('Email me a code').waitFor()
     await capture('email')
-    await button('Use a one-time email code').waitFor()
     assert.equal(await button('Continue with Google').count(), 0)
     enabled = ['apple']
     await page.goto(origin + '/login?redirect=%2Ftools')
     await button('Continue with Apple').click()
     await page.waitForURL(origin + '/tools')
-    assert.equal(exchanges, 3)
+    assert.equal(exchanges, 4)
+    existingGoogle = true
+    enabled = ['google', 'apple']
+    // Clear the previous simulated session before the next page boots. Clearing it on
+    // the running tools page would trigger a competing redirect from the session guard.
+    await page.addInitScript(() => {
+      if (location.pathname === '/login' && !location.hash) localStorage.clear()
+    })
+    await page.goto(origin + '/login?redirect=%2Ftools')
+    await button('Continue with Google').click()
+    await page.waitForURL(origin + '/tools')
+    assert.equal(exchanges, 5)
+    assert.equal(sends.length, 2)
+    assert.equal(trials.length, 1)
     await page.close()
     console.log('Sign-in fixtures passed at width', width)
   }

@@ -73,11 +73,19 @@ class SignInController extends Controller
             if ($user = StaffSignIn::linked($identity)) {
                 return $auth->loginResponse($user, 'web-'.$identity['provider']);
             }
-            if ($attempt['register'] && $identity['trusted'] && !StaffSignIn::account($identity['email'])) {
-                return $this->reply(StaffSignIn::trial($identity['email'], $identity));
+            // Google proves mailbox ownership for verified Gmail and hosted Workspace accounts.
+            // A verified Apple address can start setup, but linking existing staff still needs a code.
+            if ($identity['trusted'] && isset($attempt['account'])
+                && ($identity['provider'] === 'google' || $attempt['account'] === 'new')) {
+                $user = StaffSignIn::confirmed([
+                    'email' => $identity['email'], 'identity' => $identity, 'account' => $attempt['account'],
+                ]);
+
+                return $user
+                    ? $auth->loginResponse($user, 'web-'.$identity['provider'])
+                    : $this->reply(StaffSignIn::trial($identity['email'], $identity));
             }
 
-            // A matching email alone never attaches an external identity. The person confirms the mailbox first.
             return $this->reply([
                 'step' => 'confirm', 'email' => $identity['email'], 'provider' => $identity['provider'],
                 'proof' => SignInPass::issue('connect', $identity),

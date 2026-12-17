@@ -23,9 +23,12 @@ describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02
     for (const product of [undefined, 'appointments', 'content', 'loyalty'] as const) {
       const base = product ? '/' + product : ''
       for (const path of ['/login', '/register']) {
-        expect(render(base + path, product)).toContain('Use a one-time email code')
+        const html = render(base + path, product)
+        expect(html).toContain('Email me a code')
+        expect(html).toContain('Use a password')
+        expect(html).not.toContain('type="password"')
       }
-      expect(render(base + '/forgot-password', product)).not.toContain('Use a one-time email code')
+      expect(render(base + '/forgot-password', product)).not.toContain('Email me a code')
     }
   })
   it('names sign-in fields for assistive technology and password managers on every product', () => {
@@ -35,10 +38,7 @@ describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02
       const email = html.match(/<input[^>]*id="signin-email"[^>]*>/i)?.[0]
       expect(email).toContain('name="email"')
       expect(email).toMatch(/autocomplete="email"/i)
-      expect(html).toMatch(/<label for="signin-password"[^>]*>Password<\/label>/)
-      const password = html.match(/<input[^>]*id="signin-password"[^>]*>/i)?.[0]
-      expect(password).toContain('name="password"')
-      expect(password).toMatch(/autocomplete="current-password"/i)
+      expect(html.match(/name="email"/g)).toHaveLength(1)
     }
   })
 
@@ -69,8 +69,8 @@ describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02
     expect(html).toContain('data-trial-step="1"')
     expect(html).toContain('aria-valuenow="1"')
     expect(html).toMatch(/<input[^>]*autoComplete="email"|<input[^>]*autocomplete="email"/)
-    expect(html).toMatch(/autocomplete="new-password"/i)
-    expect(html).toContain('>Continue<')
+    expect(html).toContain('id="trial-email"')
+    expect(html).toContain('Email me a code')
     // Step 2's fields are not on the page yet.
     expect(html).not.toMatch(/autocomplete="tel"/i)
     expect(html).not.toContain('About your business')
@@ -135,8 +135,8 @@ describe('HexaTech Loyalty\'s and Content\'s own sign-in pages (owner 2026-11-02
     expect(html).toContain('Start your 7-day free trial')
     expect(html).toContain('data-trial-step="1"')
     expect(html).toMatch(/autocomplete="email"/i)
-    expect(html).toMatch(/autocomplete="new-password"/i)
-    expect(html).toContain('>Continue<')
+    expect(html).toContain('id="trial-email"')
+    expect(html).toContain('Email me a code')
     // Gone: the split-screen hero, the page of business types, its chip, the banner and the plan cards in the form.
     expect(html).not.toContain('What kind of business do you run?')
     expect(html).not.toContain('Configuring for')

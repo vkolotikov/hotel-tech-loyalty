@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, KeyRound, Mail, MailCheck } from 'lucide-react'
 import { api } from '../lib/api'
 import { sessionBoundTask } from '../lib/sessionBoundTask'
 import type { useAuthStore } from '../stores/authStore'
@@ -29,12 +29,17 @@ type Props = {
   registering: boolean
   disabled: boolean
   clearError: () => void
+  heading: ReactNode
+  footer: ReactNode
+  passwordMode: boolean
+  onPasswordMode: (usePassword: boolean) => void
   children: ReactNode
 }
 
 const focus = ' focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300'
-const submit = 'min-h-11 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-on-fill hover:bg-blue-700 disabled:opacity-60' + focus
-const field = 'w-full rounded-lg border border-white/20 bg-slate-950/60 px-3.5 py-2.5 text-sm text-white' + focus
+const submit = 'flex items-center justify-center gap-2 min-h-12 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-on-fill hover:bg-blue-700 disabled:opacity-60' + focus
+const field = 'w-full min-h-12 rounded-lg border border-white/15 bg-slate-950/60 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-blue-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/30'
+const link = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium text-blue-300 hover:bg-white/5 hover:text-white disabled:text-slate-400' + focus
 
 export function ProviderButtons({ enabled, disabled, begin }: {
   enabled: Provider[]; disabled: boolean; begin: (provider: Provider) => void
@@ -67,10 +72,10 @@ export function SignInMethods(props: Props) {
   const [busy, setBusy] = useState(!!returnHash)
   const [problem, setProblem] = useState('')
   const [connection, setConnection] = useState<Connection | null>(null)
-  const [emailMode, setEmailMode] = useState(false)
   const [challenge, setChallenge] = useState('')
   const [code, setCode] = useState('')
-  const [offer, setOffer] = useState<TrialProof | null>(null)
+  const codeInput = useRef<HTMLInputElement>(null)
+  const checking = useRef(false)
   const [seconds, setSeconds] = useState(0)
   const redirect = useRef(props.context.redirect)
   const locked = busy || props.disabled
@@ -79,12 +84,13 @@ export function SignInMethods(props: Props) {
     if ('token' in result) {
       props.onLogin(result, redirect.current)
     } else if (result.step === 'trial') {
-      if (props.registering) props.onTrial(result)
-      else setOffer(result)
+      props.onTrial(result)
     } else {
       props.onEmail(result.email)
       setConnection(result)
-      setEmailMode(true)
+      // Only a completed browser exchange can start this automatic delivery.
+      // No effect on mount or rerender should send a second code.
+      if (result.email) void send(result.email, result.proof)
     }
   }
 
@@ -130,6 +136,11 @@ export function SignInMethods(props: Props) {
     return () => clearTimeout(timer)
   }, [seconds])
 
+  // Move focus only after the visitor requests a code, including when a new one is sent.
+  useEffect(() => {
+    if (challenge) codeInput.current?.focus()
+  }, [challenge])
+
   async function begin(provider: Provider) {
     setBusy(true)
     setProblem('')
@@ -144,11 +155,12 @@ export function SignInMethods(props: Props) {
     }
   }
 
-  async function send() {
+  async function send(email: string, proof?: string) {
+    props.clearError()
     setBusy(true)
     setProblem('')
     try {
-      const { data } = await api.post('/v1/auth/email-code', { email: props.email, proof: connection?.proof })
+      const { data } = await api.post('/v1/auth/email-code', { email, proof })
       setChallenge(data.challenge)
       setSeconds(60)
       setCode('')
@@ -157,72 +169,108 @@ export function SignInMethods(props: Props) {
     } finally { setBusy(false) }
   }
 
-  async function verify() {
+  async function verify(digits: string) {
+    if (digits.length !== 6 || locked || checking.current) return
+    checking.current = true
     setBusy(true)
     setProblem('')
     try {
-      const { data } = await api.post<Result>('/v1/auth/email-code/verify', { challenge, code })
+      const { data } = await api.post<Result>('/v1/auth/email-code/verify', { challenge, code: digits })
       accept(data)
     } catch (error) {
       setProblem(signInProblem(error))
       setCode('')
-    } finally { setBusy(false) }
+      codeInput.current?.focus()
+    } finally {
+      checking.current = false
+      setBusy(false)
+    }
   }
 
   function back() {
-    setOffer(null)
     setProblem('')
     setConnection(null)
-    setEmailMode(false)
     setChallenge('')
     setCode('')
+    setSeconds(0)
   }
 
-  if (busy && !emailMode) return <p role="status" className="py-5 text-center text-sm text-slate-200">{t('auth.sso.loading', 'Signing you in…')}</p>
-  return <>
-    {problem && <p role="alert" className="mb-4 text-sm text-red-300">{t('auth.quick.' + problem)}</p>}
-    {offer ? (
-      <div className="space-y-4">
-        <p className="break-words text-sm text-slate-200">{t('auth.quick.new', { email: offer.email })}</p>
-        <button type="button" onClick={() => props.onTrial(offer)} className={submit}>{t('auth.quick.trial')}</button>
+  const alert = problem && <p role="alert" className="mb-3 text-sm text-red-300">{t('auth.quick.' + problem)}</p>
+  const goBack = <button type="button" disabled={locked} onClick={back} className={link}>
+    <ArrowLeft size={16} aria-hidden />{t('auth.quick.back')}
+  </button>
+
+  if (challenge) return (
+    <div className="text-center">
+      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-blue-500/15 text-blue-300">
+        <MailCheck size={24} aria-hidden />
       </div>
-    ) : emailMode ? (
-      <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (!locked) void (challenge ? verify() : send()) }}>
-        {connection && !challenge && <p className="text-sm text-slate-200">{t('auth.quick.connect', { provider: providerNames[connection.provider] })}</p>}
-        {challenge ? <>
-          <p role="status" className="break-words text-sm text-slate-200">{t('auth.quick.sent', { email: props.email })}</p>
-          <label className="block text-sm text-slate-200">
-            {t('auth.quick.code')}
-            <input autoFocus required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
-              className={field + ' mt-1.5 text-center text-xl tracking-[0.35em] tabular-nums'} value={code}
-              onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
-          </label>
-        </> : (
-          <label className="block text-sm text-slate-200">
-            {t('auth.login.email')}
-            <input autoFocus required name="email" type="email" autoComplete="email" maxLength={191} value={props.email} disabled={busy}
-              onChange={event => props.onEmail(event.target.value.trim().toLowerCase())} className={field + ' mt-1.5'} />
-          </label>
-        )}
-        <button type="submit" className={submit} disabled={locked || (!!challenge && code.length !== 6)}>
-          {busy ? t('auth.quick.working') : challenge ? t('auth.quick.confirm') : t('auth.quick.send')}
-        </button>
-        {challenge && <button type="button" disabled={locked || seconds > 0} onClick={send}
-          className={'w-full text-center text-sm text-blue-300 hover:text-white disabled:text-slate-400' + focus}>
-          {seconds ? t('auth.verify.resend_in', { seconds }) : t('auth.verify.resend')}
-        </button>}
-      </form>
-    ) : <>
-      <ProviderButtons enabled={enabled} disabled={locked} begin={begin} />
-      {props.children}
-      <button type="button" disabled={locked} onClick={() => { props.clearError(); setProblem(''); setEmailMode(true) }}
-        className={'mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium text-blue-300 hover:bg-white/5 hover:text-white' + focus}>
-        {t('auth.quick.use')}
+      <h1 className="text-2xl font-semibold tracking-tight text-white">{t('auth.quick.check')}</h1>
+      <p id="signin-destination" className="mt-2 text-sm text-slate-300">
+        {connection ? t('auth.quick.linkSent', { provider: providerNames[connection.provider] }) : t('auth.quick.sent')}
+        <strong className="mt-1 block font-medium text-white [overflow-wrap:anywhere]">{props.email}</strong>
+      </p>
+      <label htmlFor="signin-code" className="sr-only">{t('auth.quick.code')}</label>
+      <input id="signin-code" ref={codeInput} autoComplete="one-time-code" inputMode="numeric"
+        aria-describedby="signin-destination signin-hint" aria-invalid={problem === 'invalid' || undefined}
+        className={field + ' mt-5 mb-3 text-center text-2xl font-semibold tracking-[0.32em] tabular-nums indent-[0.32em]'}
+        placeholder="······" readOnly={locked} value={code}
+        onChange={event => {
+          const digits = event.target.value.replace(/\D/g, '').slice(0, 6)
+          setCode(digits)
+          if (problem === 'invalid') setProblem('')
+          if (digits.length === 6) void verify(digits)
+        }} />
+      {alert}
+      <p id="signin-hint" role="status" className="text-sm text-slate-400">
+        {busy ? t('auth.quick.working') : t('auth.quick.automatic')}
+      </p>
+      <button type="button" disabled={locked || seconds > 0} onClick={() => void send(props.email, connection?.proof)}
+        className={link + ' mt-3'}>
+        {seconds ? t('auth.verify.resend_in', { seconds }) : t('auth.verify.resend')}
       </button>
+      {goBack}
+    </div>
+  )
+  if (busy && returnHash) {
+    return <p role="status" className="py-5 text-center text-sm text-slate-200">{t('auth.sso.loading', 'Signing you in…')}</p>
+  }
+
+  const password = props.passwordMode && !connection
+  const emailId = props.registering ? 'trial-email' : 'signin-email'
+  return <>
+    {props.heading}
+    {alert}
+    {!connection && <ProviderButtons enabled={enabled} disabled={locked} begin={begin} />}
+    {password ? props.children : (
+      <form className="space-y-3" onSubmit={event => {
+        event.preventDefault()
+        if (!locked) void send(props.email, connection?.proof)
+      }}>
+        {connection && <p role="status" className="text-sm text-slate-300">
+          {busy ? t('auth.quick.working') : t('auth.quick.connect', { provider: providerNames[connection.provider] })}
+        </p>}
+        <div>
+          <label htmlFor={emailId} className="mb-1.5 block text-sm font-medium text-slate-200">{t('auth.login.email')}</label>
+          <input id={emailId} required name="email" type="email" autoComplete="email" inputMode="email" maxLength={191}
+            value={props.email} disabled={locked} placeholder={t('auth.common.email_placeholder', 'you@company.com')}
+            onChange={event => props.onEmail(event.target.value.trim().toLowerCase())} className={field + ' text-base sm:text-sm'} />
+        </div>
+        <button type="submit" className={submit} disabled={locked}>
+          <Mail size={17} aria-hidden />{busy ? t('auth.quick.working') : t('auth.quick.send')}
+        </button>
+      </form>
+    )}
+    {connection ? goBack : <>
+      <button type="button" disabled={locked} onClick={() => {
+        props.clearError()
+        setProblem('')
+        props.onPasswordMode(!password)
+      }} className={link + ' mt-1.5'}>
+        {password ? <Mail size={16} aria-hidden /> : <KeyRound size={16} aria-hidden />}
+        {password ? t('auth.quick.use') : t('auth.quick.password')}
+      </button>
+      {props.footer}
     </>}
-    {(emailMode || offer) && <button type="button" disabled={busy} onClick={back}
-      className={'mx-auto mt-3 flex min-h-10 items-center gap-2 text-sm text-slate-300 hover:text-white' + focus}>
-      <ArrowLeft size={15} aria-hidden />{t('auth.quick.back')}
-    </button>}
   </>
 }

@@ -57,18 +57,18 @@ export function IndustryTiles({ ids, labels, value, onChange, labelledBy, invali
               onChange(ids[next])
               refs.current[next]?.focus()
             }}
-            className={'group flex min-h-[52px] items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left text-[13px] leading-snug transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/50 '
+            className={'group flex min-h-11 items-center gap-2 rounded-xl border px-2 py-1 text-left text-[13px] leading-snug transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/50 '
               + (chosen
                 ? 'border-blue-500 bg-blue-500/10 text-white ring-1 ring-blue-500/40'
                 : invalid
                   ? 'border-red-500/40 bg-slate-950/40 text-slate-300 hover:border-red-400/60'
                   : 'border-white/10 bg-slate-950/40 text-slate-300 hover:border-white/25 hover:bg-white/3')}
           >
-            <span className={'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition '
+            <span className={'flex size-7 shrink-0 items-center justify-center rounded-lg transition '
               + (chosen ? 'bg-blue-500 text-on-fill' : 'bg-white/5 text-slate-400 group-hover:text-slate-200')}>
               <Icon size={16} aria-hidden />
             </span>
-            <span className="min-w-0 flex-1">{labels[id] ?? id}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{labels[id] ?? id}</span>
             {chosen && <Check size={14} className="shrink-0 text-blue-400" aria-hidden />}
           </button>
         )

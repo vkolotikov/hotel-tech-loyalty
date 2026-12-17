@@ -241,17 +241,84 @@ class WebSignInTest extends TrialTestCase
         $this->postJson(self::API.'social/finish', $this->redirectFlow('google'))->assertUnprocessable();
     }
 
-    public function test_an_existing_account_requires_a_mailbox_proof_before_linking_and_email_change_removes_the_link(): void
+    public function test_verified_gmail_signs_in_established_staff_from_either_page_without_email_or_password_change(): void
     {
         $this->provider('google');
+        $user = $this->staffUser($this->org, ['last_login_at' => now()]);
+        $user->update(['email' => 'example@gmail.com']);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('google', '/login'))
+            ->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonStructure(['token']);
+        $this->assertSame($user->password, $user->fresh()->password);
+        $this->assertDatabaseHas('staff_sign_in_identities', ['provider' => 'google', 'user_id' => $user->id]);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('google'))->assertJsonPath('user.id', $user->id);
+        Mail::assertNothingQueued();
+        $user->update(['email' => self::MAILBOX]);
+        $this->assertDatabaseCount('staff_sign_in_identities', 0);
+    }
+
+    public function test_new_google_visitor_can_continue_from_login_without_mail_or_an_automatic_trial(): void
+    {
+        $this->provider('google', ['name' => 'Sam']);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('google', '/crm/login'))
+            ->assertOk()->assertJson(['step' => 'trial', 'email' => 'example@gmail.com', 'name' => 'Sam'])
+            ->assertJsonStructure(['ticket'])->assertJsonMissingPath('token');
+        $this->assertDatabaseMissing('users', ['email' => 'example@gmail.com']);
+        $this->assertDatabaseCount('staff_sign_in_identities', 0);
+        Mail::assertNothingQueued();
+    }
+
+    public function test_google_workspace_must_assert_a_hosted_verified_address_to_skip_the_code(): void
+    {
+        $this->provider('google', ['email' => self::MAILBOX, 'hd' => 'example.test']);
+        $user = $this->staffUser($this->org, ['last_login_at' => now()]);
+        $user->update(['email' => self::MAILBOX]);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('google'))
+            ->assertOk()->assertJsonPath('user.id', $user->id);
+        Mail::assertNothingQueued();
+    }
+
+    public function test_unverified_gmail_still_needs_mailbox_proof(): void
+    {
+        $this->provider('google', ['email_verified' => false]);
         $user = $this->staffUser($this->org, ['last_login_at' => now()]);
         $user->update(['email' => 'example@gmail.com']);
         $proof = $this->postJson(self::API.'social/finish', $this->redirectFlow('google'))->assertJsonPath('step', 'confirm')->json('proof');
         $this->assertDatabaseCount('staff_sign_in_identities', 0);
         $this->postJson(self::API.'email-code/verify', $this->code($user->email, $proof))->assertOk()->assertJsonPath('user.id', $user->id);
-        $this->postJson(self::API.'social/finish', $this->redirectFlow('google', '/login'))->assertJsonPath('user.id', $user->id);
-        $user->update(['email' => self::MAILBOX]);
+    }
+
+    public function test_fresh_google_identity_cannot_replace_another_link_or_use_a_stale_receipt(): void
+    {
+        $this->provider('google');
+        $user = $this->staffUser($this->org, ['last_login_at' => now()]);
+        $user->update(['email' => 'example@gmail.com']);
+        $receipt = $this->redirectFlow('google');
+        $user->update(['password' => 'different-test-password']);
+        $this->postJson(self::API.'social/finish', $receipt)->assertUnprocessable();
         $this->assertDatabaseCount('staff_sign_in_identities', 0);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('google'))->assertOk();
+        $this->claims['sub'] = 'another-person';
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('google'))->assertUnprocessable();
+        $this->assertDatabaseCount('staff_sign_in_identities', 1);
+    }
+
+    public function test_verified_google_cannot_sign_in_pending_disabled_ambiguous_or_reserved_accounts(): void
+    {
+        $this->provider('google');
+        $pending = $this->staffUser($this->org);
+        $disabled = $this->staffUser($this->org, ['last_login_at' => now(), 'is_active' => false]);
+        $multiple = $this->staffUser($this->org, ['last_login_at' => now()]);
+        $other = Organization::create(['name' => 'Other', 'slug' => 'other']);
+        $this->staffUser($other, ['last_login_at' => now()])->update(['email' => $multiple->email]);
+        config(['services.saas.platform_admin_emails' => self::MAILBOX]);
+        foreach ([$pending->email, $disabled->email, $multiple->email, self::MAILBOX] as $email) {
+            $this->claims['email'] = $email;
+            $this->claims['hd'] = explode('@', $email)[1];
+            $this->postJson(self::API.'social/finish', $this->redirectFlow('google', '/login'))
+                ->assertUnprocessable()->assertJsonValidationErrors('account');
+        }
+        $this->assertDatabaseCount('staff_sign_in_identities', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_apple_uses_form_post_and_the_signed_relay_address_only(): void
@@ -260,6 +327,12 @@ class WebSignInTest extends TrialTestCase
         $this->provider('apple', ['email' => $email, 'email_verified' => 'true']);
         $this->postJson(self::API.'social/finish', $this->redirectFlow('apple'))->assertOk()
             ->assertJson(['step' => 'trial', 'email' => $email, 'name' => 'Sam']);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('apple', '/login'))
+            ->assertJsonPath('step', 'trial');
+        $this->staffUser($this->org, ['last_login_at' => now()])->update(['email' => $email]);
+        $this->postJson(self::API.'social/finish', $this->redirectFlow('apple', '/login'))
+            ->assertJsonPath('step', 'confirm');
+        $this->assertDatabaseCount('staff_sign_in_identities', 0);
     }
 
     public function test_microsoft_email_is_a_hint_even_with_a_verified_claim(): void
