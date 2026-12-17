@@ -3926,6 +3926,7 @@
       "ending": "Ihr Abonnement endet am {{date}} und wird nicht verlängert.",
       "paused": "Ihr Abonnement pausiert. Öffnen Sie die Abrechnung, um es zu verwalten.",
       "unconfirmed": "Wir warten noch auf die Bestätigung. Bitte prüfen Sie den Status, bevor Sie erneut bezahlen.",
+      "manage_billing": "Abrechnung verwalten",
       "check_again": "Status prüfen",
       "confirming": "Ihre Zahlung wird bestätigt…"
     },

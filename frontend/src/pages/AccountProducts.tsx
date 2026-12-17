@@ -179,9 +179,10 @@ export function AccountProducts() {
   const QUIET = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-hx-0e1a24/20 px-3 text-sm font-medium disabled:opacity-60'
 
   const words = packageWords(t)
-  const canPay = !waiting && (action === 'activate' || action === 'restart')
+  const ending = state?.subscription.cancel_at_period_end && status !== 'ended'
+  const canPay = !waiting && !ending && (action === 'activate' || action === 'restart')
   // While the payment just made is being confirmed, nothing offers to pay again.
-  const subscribeOpen = !waiting && (subscribe ?? (state ? subscribeStartsOpen(state, asked) : false))
+  const subscribeOpen = !waiting && !ending && (subscribe ?? (state ? subscribeStartsOpen(state, asked) : false))
 
   return (
     <main className="min-h-screen bg-hx-eaeef2 text-hx-1b2a34">
@@ -243,11 +244,11 @@ export function AccountProducts() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {action === 'portal' && (
                     <button type="button" onClick={() => pay('portal')} disabled={busy !== null} className={BUTTON}>
-                      <CreditCard size={16} aria-hidden="true" />{busy === 'portal:' ? t('account.products.working', 'One moment…') : t('account.products.portal', 'Card and invoices')}
+                      <CreditCard size={16} aria-hidden="true" />{busy === 'portal:' ? t('account.products.working', 'One moment…') : ending || status === 'overdue' ? t('account.products.manage_billing') : t('account.products.portal', 'Card and invoices')}
                     </button>
                   )}
                   {/* The packages, with the way to pay for whoever may: one press away, and open already for a plan that ended. */}
-                  {!subscribeOpen && (
+                  {!subscribeOpen && !ending && (
                     <button type="button" data-subscribe-open="" aria-expanded={false} onClick={() => { setSubscribe(true); setError('') }} disabled={busy !== null} className={canPay ? BUTTON : QUIET}>
                       {canPay ? <CreditCard size={16} aria-hidden="true" /> : <LayoutList size={16} aria-hidden="true" />}
                       {canPay ? t('account.products.subscribe.open', 'Choose package and subscribe') : words.see}
@@ -270,7 +271,7 @@ export function AccountProducts() {
                 const options = row.options ?? []
                 const cheapest = options.filter(o => o.available).map(o => amounts(o, picker.currency))
                   .filter(o => o.extra_monthly_amount != null).sort((a, b) => a.extra_monthly_amount! - b.extra_monthly_amount!)[0]
-                const isOpen = panel?.module === row.key
+                const isOpen = !waiting && !ending && (status === 'trial' || status === 'active') && panel?.module === row.key
                 return (
                   <article key={row.key} data-product={row.key} className="rounded-xl bg-hx-f4f6f8 p-5 shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -298,7 +299,7 @@ export function AccountProducts() {
                           </button>
                         )}
                         {what === 'ask' && <span className="text-sm text-hx-54626e">{t('account.products.ask', 'Ask an owner or a manager to add it')}</span>}
-                        {what === 'inactive' && <span className="text-sm text-hx-54626e">{t('account.products.inactive', 'Start your plan again first, then add it')}</span>}
+                        {what === 'inactive' && status === 'ended' && <span className="text-sm text-hx-54626e">{t('account.products.inactive', 'Start your plan again first, then add it')}</span>}
                         {what === 'unavailable' && <span className="text-sm text-hx-54626e">{t('account.products.unavailable', 'Not available online yet. Contact HexaTech to add it.')}</span>}
                       </div>
                     </div>

@@ -4,7 +4,7 @@ import { authPath, formatMonthly, industryOrder, packageLines, packageSlug, pack
 import { PICKER_INDUSTRIES } from '../lib/industryCopy'
 import { stepIndex } from './radioKeys'
 import {
-  canChangePackage, canRemove, firstPick, orderedProducts, payIntervals, planAction, planName, planStatus, productAction, productName,
+  canChangePackage, canRemove, subscribeStartsOpen, firstPick, orderedProducts, payIntervals, planAction, planName, planStatus, productAction, productName,
   type ModulesState, type PackageOption,
 } from './accountProducts'
 
@@ -228,6 +228,17 @@ describe('Plan & products decisions', () => {
     expect(productAction(s.products[0], s)).toBe('unavailable')
     expect(productAction(s.products[2], state({ can_manage: false }))).toBe('ask')
     expect(productAction(s.products[2], state({ subscription: { ...s.subscription, status: 'EXPIRED', active: false } }))).toBe('inactive')
+  })
+
+  it('keeps workspace access and billing while a scheduled cancellation prevents plan edits', () => {
+    const s = state()
+    s.subscription.cancel_at_period_end = true
+    expect(productAction(s.products[1], s)).toBe('open')
+    expect(productAction(s.products[2], s)).toBe('inactive')
+    expect(canChangePackage(s.products[1], s)).toBe(false)
+    expect(canRemove({ ...s.products[1], can_remove: true }, s)).toBe(false)
+    expect(planAction(s)).toBe('portal')
+    expect(subscribeStartsOpen(s, true)).toBe(false)
   })
 
   it('changes a package and removes a product only where the server allows it', () => {

@@ -3926,6 +3926,7 @@
       "ending": "Votre abonnement prendra fin le {{date}} et ne sera pas renouvelé.",
       "paused": "Votre abonnement est en pause. Ouvrez la facturation pour le gérer.",
       "unconfirmed": "La confirmation est toujours en attente. Vérifiez le statut avant de tenter un nouveau paiement.",
+      "manage_billing": "Gérer la facturation",
       "check_again": "Vérifier le statut",
       "confirming": "Confirmation de votre paiement…"
     },

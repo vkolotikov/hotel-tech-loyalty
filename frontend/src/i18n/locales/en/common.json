@@ -3970,6 +3970,7 @@
       "ending": "Your subscription ends on {{date}}. It will not renew.",
       "paused": "Your subscription is paused. Open billing to manage it.",
       "unconfirmed": "We’re still waiting for confirmation. Please check the status before trying to pay again.",
+      "manage_billing": "Manage billing",
       "check_again": "Check status",
       "confirming": "Confirming your payment…"
     },

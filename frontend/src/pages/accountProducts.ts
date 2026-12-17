@@ -84,6 +84,7 @@ export function planStatus(state: Pick<ModulesState, 'subscription'>): PlanStatu
 export function planAction(state: ModulesState): 'activate' | 'portal' | 'restart' | null {
   if (!state.on_modules || !state.can_manage || !state.billing_available) return null
   const status = planStatus(state)
+  if (state.subscription.cancel_at_period_end && status !== 'ended') return 'portal'
   if (status === 'trial') return state.subscription.card_on_file === true ? 'portal' : 'activate'
   if (status === 'ended') return 'restart'
   return 'portal'
@@ -99,7 +100,7 @@ export function wantsSubscribe(search: string): boolean {
  * is nothing else to do), and wherever the address asks. Otherwise a button opens them.
  */
 export function subscribeStartsOpen(state: ModulesState, asked: boolean): boolean {
-  if (!state.on_modules) return false
+  if (!state.on_modules || state.subscription.cancel_at_period_end) return false
   return asked || planAction(state) === 'restart'
 }
 
@@ -158,21 +159,26 @@ export function payIntervals(state: Pick<ModulesState, 'plan'>): ('MONTHLY' | 'Y
 }
 
 /** What a product's card offers: open it, add it, ask someone who may, or say it cannot be bought online yet. */
+function canEditPlan(state: Pick<ModulesState, 'subscription'>) {
+  return state.subscription.active && !state.subscription.cancel_at_period_end &&
+    (planStatus(state) === 'trial' || planStatus(state) === 'active')
+}
+
 export function productAction(row: ProductRow, state: Pick<ModulesState, 'can_manage' | 'on_modules' | 'subscription'>): 'open' | 'add' | 'ask' | 'unavailable' | 'inactive' {
   if (row.held) return 'open'
   if (!(row.options ?? []).some(o => o.available)) return 'unavailable'
-  if (!state.subscription.active) return 'inactive'
+  if (!canEditPlan(state)) return 'inactive'
   return state.can_manage ? 'add' : 'ask'
 }
 
 /** Whether an owner or manager may move a held product to another package now. */
 export function canChangePackage(row: ProductRow, state: Pick<ModulesState, 'can_manage' | 'on_modules' | 'subscription'>): boolean {
-  return row.held && state.on_modules && state.can_manage && state.subscription.active && (row.options ?? []).some(o => o.available)
+  return row.held && state.on_modules && state.can_manage && canEditPlan(state) && (row.options ?? []).some(o => o.available)
 }
 
 /** Whether an owner or manager may take a held product off the plan (the server says which may go). */
 export function canRemove(row: ProductRow, state: Pick<ModulesState, 'can_manage' | 'subscription'>): boolean {
-  return row.held && row.can_remove === true && state.can_manage && state.subscription.active
+  return row.held && row.can_remove === true && state.can_manage && canEditPlan(state)
 }
 
 /**
