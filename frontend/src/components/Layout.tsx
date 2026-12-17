@@ -340,9 +340,9 @@ export function Layout({ children }: { children: ReactNode }) {
   // LOCAL as "wait" and don't render children. Skip the gate on
   // /billing (own subscription-aware UI) and for super_admin.
   const subKnownGood = subStatus === 'ACTIVE' || subStatus === 'TRIALING' || subStatus === 'PAST_DUE_GRACE' || subStatus === 'LOCAL'
+  const onBilling = location.pathname.startsWith('/billing')
   const allowRender = subKnownGood
-    || staff?.role === 'super_admin'
-    || location.pathname.startsWith('/billing')
+    || (staff?.role === 'super_admin' && !onBilling)
     || location.pathname.startsWith('/login')
   // Task 10b round 1 (review correction): NOT folded into allowRender
   // itself, because allowRender ALSO gates the background polling stack
@@ -358,7 +358,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // landingAccessDecision needs that much to render 'wait'/'teardown'/
   // 'redirect' at all, exactly as /billing needs it for its own
   // subscription-aware UI — and nothing else reads it.
-  const allowRenderContent = allowRender || location.pathname.startsWith('/landing-pages')
+  const allowRenderContent = allowRender || onBilling || location.pathname.startsWith('/landing-pages')
   const roleName = staff?.role === 'super_admin' ? 'Admin' : staff?.role === 'manager' ? 'Manager' : staff?.role ? staff.role.charAt(0).toUpperCase() + staff.role.slice(1) : ''
   // useRealtimeEvents polls /v1/admin/realtime/poll every 5 s. Gate
   // it on subKnownGood so an EXPIRED-trial user doesn't flood the
@@ -369,7 +369,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // during the subscription wall so we don't hit the API for blocked
   // users. Permission state is owned by the user — see Engagement
   // Hub's "Enable notifications" prompt for the request UX.
-  useTaskReminders(!blockForSub && !!user)
+  useTaskReminders(allowRender && !!user)
   const [showNotifPanel, setShowNotifPanel] = useState(false)
   const [seenCount, setSeenCount] = useState(0)
   const notifRef = useRef<HTMLDivElement>(null)
@@ -559,7 +559,8 @@ export function Layout({ children }: { children: ReactNode }) {
       // tear down", bouncing a legitimate teardown-eligible tenant
       // straight back to "/" — the precise failure this whole task
       // exists to fix, reintroduced by an unrelated widget's refusal.
-      if (!location.pathname.startsWith('/landing-pages')) {
+      // A late widget refusal must leave the price list and recovery status on /billing intact.
+      if (!location.pathname.startsWith('/landing-pages') && !location.pathname.startsWith('/billing')) {
         qc.cancelQueries()
       }
       qc.invalidateQueries({ queryKey: ['subscription-status'] })
@@ -1498,7 +1499,8 @@ function SubscriptionWall() {
   // Super admin bypass
   if (staff?.role === 'super_admin') return null
 
-  // Show wall for EXPIRED or NO_PLAN
+  const canceled = status === 'CANCELED'
+  const recovering = status === 'PAST_DUE' || status === 'UNPAID' || status === 'PAUSED'
   const isExpired = status === 'EXPIRED'
   const trialAlreadyUsed = !!data?.trialAlreadyUsed
   // Strict admin = super_admin (already returned above) or manager.
@@ -1518,12 +1520,16 @@ function SubscriptionWall() {
         {/* Heading */}
         <div>
           <h1 className="text-3xl font-bold text-white mb-2">
-            {isExpired ? 'Your trial has ended'
+            {canceled ? 'Your subscription has ended'
+              : recovering ? 'Review your subscription'
+              : isExpired ? 'Your trial has ended'
               : trialAlreadyUsed ? 'Free trial already used'
               : 'Subscription required'}
           </h1>
           <p className="text-gray-300 text-base">
-            {isExpired
+            {canceled ? 'Open billing to restart your subscription and restore access.'
+              : recovering ? 'Open billing to review your subscription and update your payment method.'
+              : isExpired
               ? 'Your free trial has expired. Subscribe to restore access to all features.'
               : trialAlreadyUsed
               ? 'You\'ve already used your free trial. Pick a plan below to continue using the platform — switching plans does not restart the trial.'

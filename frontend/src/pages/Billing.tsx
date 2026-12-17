@@ -411,7 +411,7 @@ export function Billing() {
             <span className={'text-xs font-medium ' + (billingInterval === 'monthly' ? 'text-white' : 'text-t-secondary')}>Monthly</span>
             <button
               aria-label={words.yearly} aria-pressed={yearly}
-              onClick={() => setBillingInterval(b => b === 'monthly' ? 'yearly' : 'monthly')}
+              onClick={() => setBillingInterval(yearly ? 'monthly' : 'yearly')}
               className={'relative w-10 h-5 rounded-full transition-colors ' + (billingInterval === 'yearly' ? 'bg-primary-600' : 'bg-dark-surface3')}
             >
               <div className={'absolute left-0 top-0.5 w-4 h-4 rounded-full bg-on-fill transition-transform ' + (billingInterval === 'yearly' ? 'translate-x-5' : 'translate-x-0.5')} />
