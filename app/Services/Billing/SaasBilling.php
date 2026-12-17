@@ -91,6 +91,7 @@ class SaasBilling
         }
         try {
             $state === 'PAST_DUE' ? PaymentGrace::mark($org) : PaymentGrace::clear($org);
+            SubscriptionSummary::remember($org, is_array($sub) ? $sub : null);
         } catch (\Throwable $e) {
             report($e);
         }

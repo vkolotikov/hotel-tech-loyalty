@@ -339,7 +339,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // flooding the console. Treat anything other than ACTIVE/TRIALING/
   // LOCAL as "wait" and don't render children. Skip the gate on
   // /billing (own subscription-aware UI) and for super_admin.
-  const subKnownGood = subStatus === 'ACTIVE' || subStatus === 'TRIALING' || subStatus === 'LOCAL'
+  const subKnownGood = subStatus === 'ACTIVE' || subStatus === 'TRIALING' || subStatus === 'PAST_DUE_GRACE' || subStatus === 'LOCAL'
   const allowRender = subKnownGood
     || staff?.role === 'super_admin'
     || location.pathname.startsWith('/billing')
@@ -1375,14 +1375,14 @@ function SidebarPlanBadge({ collapsed }: { collapsed: boolean }) {
             status === 'ACTIVE' ? 'bg-green-500/20 text-green-300' :
             'bg-red-500/20 text-red-300'
           )}>
-            {status === 'TRIALING' ? 'Trial' : status === 'ACTIVE' ? 'Active' : 'Expired'}
+            {status === 'TRIALING' ? 'Trial' : status === 'ACTIVE' ? 'Active' : status.startsWith('PAST_DUE') || status === 'UNPAID' ? 'Payment due' : status === 'PAUSED' ? 'Paused' : 'Ended'}
           </span>
         </div>
         {status === 'TRIALING' && daysLeft !== null && (
           <p className="text-[10px] text-t-secondary">{daysLeft} day{daysLeft === 1 ? '' : 's'} left &middot; <span className="text-primary-400 group-hover:text-primary-300">Upgrade &rarr;</span></p>
         )}
         {status === 'ACTIVE' && data.periodEnd && (
-          <p className="text-[10px] text-t-secondary">Renews {new Date(data.periodEnd).toLocaleDateString()}</p>
+          <p className="text-[10px] text-t-secondary">{data.cancelAtPeriodEnd ? 'Ends' : data.cancelAtPeriodEnd === false ? 'Renews' : 'Period ends'} {new Date(data.periodEnd).toLocaleDateString()}</p>
         )}
         {(status === 'EXPIRED' || !data.active) && (
           <p className="text-[10px] text-red-400">Renew to restore access</p>
@@ -1403,7 +1403,7 @@ function TrialExpiryBanner() {
   const location = useLocation()
   const trialEnd = data?.trialEnd ? new Date(data.trialEnd) : null
 
-  if (status !== 'TRIALING' || !trialEnd) return null
+  if (status !== 'TRIALING' || !trialEnd || data?.providerLinked || data?.cancelAtPeriodEnd) return null
   if (location.pathname === '/billing') return null
 
   const msLeft = trialEnd.getTime() - Date.now()
@@ -1483,7 +1483,7 @@ function SubscriptionWall() {
   if (isLoading || status === 'LOADING') return null
 
   // No wall for active/trialing subscriptions
-  if (status === 'ACTIVE' || status === 'TRIALING' || status === 'LOCAL') return null
+  if (status === 'ACTIVE' || status === 'TRIALING' || status === 'PAST_DUE_GRACE' || status === 'LOCAL') return null
 
   // Always allow access to billing page
   if (location.pathname === '/billing') return null

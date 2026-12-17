@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Billing\SubscriptionSummary;
 use App\Mail\VerificationCodeMail;
 use App\Mail\WelcomeTrialMail;
 use App\Models\AuditLog;
@@ -1728,7 +1729,8 @@ class AuthController extends Controller
                     $products = $response->json('products', []);
                     foreach ($subs as $sub) {
                         if (in_array($sub['status'] ?? '', ['ACTIVE', 'TRIALING'])) {
-                            return response()->json([
+                            if ($orgForBilling) \App\Services\Billing\PaymentGrace::clear($orgForBilling);
+                            return response()->json(SubscriptionSummary::fields($sub) + [
                                 'active'     => true,
                                 'status'     => $sub['status'],
                                 'plan'       => $sub['plan'] ?? null,
@@ -1740,32 +1742,18 @@ class AuthController extends Controller
                             ]);
                         }
                     }
-                    // PAST_DUE / UNPAID inside the grace window: the
-                    // middleware lets the request through but the user
-                    // needs to see a banner explaining what's wrong.
-                    // We still return the full features/products so the
-                    // dashboard works normally while they fix billing.
-                    foreach ($subs as $sub) {
-                        if (in_array($sub['status'] ?? '', ['PAST_DUE', 'UNPAID'])) {
-                            $periodEnd = $sub['currentPeriodEnd'] ?? null;
-                            $graceUntil = $periodEnd
-                                ? date('c', strtotime($periodEnd . ' +3 days'))
-                                : date('c', strtotime('+3 days'));
-                            $inGrace = strtotime($graceUntil) > time();
-                            return response()->json([
-                                'active'     => $inGrace,
-                                'status'     => $inGrace ? 'PAST_DUE_GRACE' : 'PAST_DUE',
-                                'plan'       => $sub['plan'] ?? null,
-                                'trialEnd'   => $sub['trialEnd'] ?? null,
-                                'periodEnd'  => $periodEnd,
-                                'graceUntil' => $graceUntil,
-                                'features'   => $inGrace ? $features : [],
-                                'products'   => $inGrace ? $products : [],
-                                'billingAvailable' => true,
-                            ]);
-                        }
-                    }
-                    return response()->json(['active' => false, 'status' => 'EXPIRED', 'features' => [], 'products' => [], 'billingAvailable' => true]);
+                    $sub = collect($subs)->firstWhere('status', 'PAST_DUE') ?? ($subs[0] ?? []);
+                    $status = $sub['status'] ?? 'EXPIRED';
+                    if ($status === 'CANCELED' && empty($sub['stripeSubscriptionId'])) $status = 'EXPIRED';
+                    $access = SubscriptionSummary::access($orgForBilling, $status);
+                    return response()->json($access + SubscriptionSummary::fields($sub) + [
+                        'plan' => $sub['plan'] ?? null,
+                        'trialEnd' => $sub['trialEnd'] ?? null,
+                        'periodEnd' => $sub['currentPeriodEnd'] ?? null,
+                        'features' => $access['active'] ? $features : [],
+                        'products' => $access['active'] ? $products : [],
+                        'billingAvailable' => true,
+                    ]);
                 }
             } catch (\Exception $e) {
                 // SaaS API unreachable — fall through to cached data
@@ -1796,9 +1784,8 @@ class AuthController extends Controller
                 $orgForBilling->update(['subscription_status' => 'EXPIRED']);
             }
 
-            return response()->json([
-                'active'   => in_array($status, ['ACTIVE', 'TRIALING'], true),
-                'status'   => $status,
+            $access = SubscriptionSummary::access($orgForBilling, $status);
+            return response()->json($access + SubscriptionSummary::cached($orgForBilling) + [
                 'plan'     => $orgForBilling->plan_slug
                     ? ['name' => ucfirst($orgForBilling->plan_slug), 'slug' => $orgForBilling->plan_slug]
                     : null,
@@ -1806,8 +1793,8 @@ class AuthController extends Controller
                 'trialStartedAt'  => $orgForBilling->trial_started_at?->toIso8601String(),
                 'trialAlreadyUsed'=> (bool) $orgForBilling->trial_started_at,
                 'periodEnd'=> $orgForBilling->period_end?->toIso8601String(),
-                'features' => $orgForBilling->plan_features ?: [],
-                'products' => $orgForBilling->entitled_products ?: [],
+                'features' => $access['active'] ? ($orgForBilling->plan_features ?: []) : [],
+                'products' => $access['active'] ? ($orgForBilling->entitled_products ?: []) : [],
                 'billingAvailable' => $billingAvailable,
             ]);
         }
@@ -1943,7 +1930,11 @@ class AuthController extends Controller
                 ]);
             }
 
-            // Direct trial/change (no Stripe) — refresh local entitlement cache
+            if (($data['subscription']['planId'] ?? null) !== $planId
+                || !in_array($data['subscription']['status'] ?? '', ['ACTIVE', 'TRIALING'], true)) {
+                return response()->json(['error' => 'Plan change could not be confirmed. Check your subscription.'], 502);
+            }
+            // Direct trial/change — refresh local entitlement cache
             $this->syncEntitlementsFromSaas($request, $saasToken);
 
             return response()->json([
@@ -2026,10 +2017,7 @@ class AuthController extends Controller
                 return response()->json(['checkoutUrl' => $data['checkoutUrl']]);
             }
 
-            // Direct activation — refresh local entitlement cache
-            $this->syncEntitlementsFromSaas($request, $saasToken);
-
-            return response()->json(['success' => true, 'message' => 'Subscription activated']);
+            return response()->json(['error' => 'Checkout could not be confirmed. Please check your subscription.'], 502);
         } catch (\Exception $e) {
             report($e);
             return response()->json(['error' => 'Billing service unavailable'], 422);
@@ -2143,7 +2131,8 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'subscription' => [
+            'subscription' => SubscriptionSummary::fields($sub ?? []) + [
+                'checkoutReference' => !empty($sub['providerLinked']) ? ($sub['checkoutReference'] ?? null) : null,
                 'status'   => $org->subscription_status,
                 'plan'     => $org->plan_slug,
                 'trialEnd' => $org->trial_end?->toIso8601String(),

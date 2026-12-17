@@ -3921,6 +3921,12 @@
         "note_ended": "Vous payez sur la page sécurisée de Stripe. Votre espace rouvre dès que le paiement est passé.",
         "pay": "Continuer vers le paiement"
       },
+      "card_confirmed": "Votre carte est enregistrée. Votre essai continue jusqu’à la date indiquée.",
+      "plan_confirmed": "Votre abonnement est actif.",
+      "ending": "Votre abonnement prendra fin le {{date}} et ne sera pas renouvelé.",
+      "paused": "Votre abonnement est en pause. Ouvrez la facturation pour le gérer.",
+      "unconfirmed": "La confirmation est toujours en attente. Vérifiez le statut avant de tenter un nouveau paiement.",
+      "check_again": "Vérifier le statut",
       "confirming": "Confirmation de votre paiement…"
     },
     "team": {

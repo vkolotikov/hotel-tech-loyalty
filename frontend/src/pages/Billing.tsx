@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useCallback } from 'react'
+import { useCheckoutConfirmation } from './useCheckoutConfirmation'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -26,11 +26,11 @@ interface PlanData extends SuitePlan {
 type BillingInterval = 'monthly' | 'yearly'
 
 export function Billing() {
-  const navigate = useNavigate()
   const { data: sub, status } = useSubscription()
-  const isSuperAdmin = !!(sub as any)?.isSuperAdmin
+  const isSuperAdmin = !!sub?.isSuperAdmin
   const queryClient = useQueryClient()
-  const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
+  const [choice, setBillingInterval] = useState<BillingInterval | null>(null)
+  const billingInterval = choice ?? (sub?.billingInterval === 'YEARLY' ? 'yearly' : 'monthly')
   const { t, i18n } = useTranslation()
   const words = packageWords(t)
   const picker = usePlanCurrency()
@@ -51,34 +51,24 @@ export function Billing() {
     retry: false,
   })
 
-  // Check URL for checkout result
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('success') === '1') {
-      toast.success('Payment successful! Your subscription is now active.')
-      // Force a backend entitlement re-sync so the org's cached plan_features
-      // and entitled_products reflect the just-purchased plan without waiting
-      // for the 5-min middleware staleness window. Without this, the user may
-      // see "feature locked" toasts for ~5 minutes after a successful upgrade.
-      api.post('/v1/auth/billing/refresh')
-        .catch(() => {
-          // The webhook will eventually sync the entitlements anyway — this is
-          // just an immediacy nicety. Tell the user the page may need a moment.
-          toast('New plan features may take a few minutes to appear.', { icon: 'ℹ️' })
-        })
-        .finally(() => {
-          queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
-          window.history.replaceState({}, '', window.location.pathname)
-          setTimeout(() => navigate('/'), 800)
-        })
-    } else if (params.get('canceled') === '1') {
-      toast('Checkout was canceled. No charges were made.')
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-  }, [queryClient, navigate])
+  const refresh = useCallback(async () => {
+    const { data } = await api.post('/v1/auth/billing/refresh', {}, { timeout: 15_000 })
+    await queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+    const subscription = data.subscription
+    return { status: subscription?.status, reference: subscription?.checkoutReference }
+  }, [queryClient])
+  const { result, waiting, retry } = useCheckoutConfirmation(refresh)
+  const recovering = ['PAST_DUE', 'PAST_DUE_GRACE', 'UNPAID', 'PAUSED'].includes(status)
+  const trialNeedsCard = status === 'TRIALING' && !sub?.providerLinked && !sub?.cancelAtPeriodEnd
 
   // Switch plan / start trial — backend auto-registers on SaaS if needed
   const handleCheckout = async (planSlug: string) => {
+    if (waiting || recovering || sub?.cancelAtPeriodEnd) return
+    if (status === 'ACTIVE' || (status === 'TRIALING' && sub?.providerLinked)) {
+      const target = plans.find(plan => plan.slug === planSlug)
+      if (!target || !window.confirm('Switch to ' + target.name + ' (' + billingInterval + ')? ' +
+        (chargeFor(target) ?? '') + '. The change takes effect immediately and may create a charge or credit.')) return
+    }
     setCheckoutLoading(planSlug)
     try {
       const { data } = await api.post('/v1/auth/billing/checkout', {
@@ -87,7 +77,7 @@ export function Billing() {
       })
 
       if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl
+        window.location.assign(data.checkoutUrl)
         return
       }
 
@@ -95,17 +85,8 @@ export function Billing() {
         toast.success('Plan updated!')
         queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
       }
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Checkout failed. Please try again.'
-      // If SaaS connection failed, fall back to local trial
-      if (err.response?.status === 422 || err.response?.status === 503) {
-        try {
-          const { data } = await api.post('/v1/auth/billing/start-trial', { plan_slug: planSlug })
-          toast.success(data.message || 'Free trial started!')
-          queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
-          return
-        } catch { /* ignore fallback error */ }
-      }
+    } catch (err) {
+      const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Checkout failed. Please try again.'
       toast.error(msg)
       setBillingError(msg)
     } finally {
@@ -115,6 +96,7 @@ export function Billing() {
 
   // Activate subscription — convert trial to paid via Stripe (backend auto-registers on SaaS)
   const handleActivate = async (planSlug?: string) => {
+    if (waiting || recovering || sub?.providerLinked || sub?.cancelAtPeriodEnd) return
     setActivateLoading(true)
     try {
       const { data } = await api.post('/v1/auth/billing/activate', {
@@ -123,7 +105,7 @@ export function Billing() {
       })
 
       if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl
+        window.location.assign(data.checkoutUrl)
         return
       }
 
@@ -131,8 +113,8 @@ export function Billing() {
         toast.success('Subscription activated!')
         queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
       }
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Activation failed. Please try again.'
+    } catch (err) {
+      const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Activation failed. Please try again.'
       toast.error(msg)
       setBillingError(msg)
     } finally {
@@ -145,12 +127,12 @@ export function Billing() {
     try {
       const { data } = await api.post('/v1/auth/billing/portal')
       if (data.portalUrl) {
-        window.location.href = data.portalUrl
+        window.location.assign(data.portalUrl)
         return
       }
       toast.error('Billing portal is not available')
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Could not open billing portal'
+    } catch (err) {
+      const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Could not open billing portal'
       toast.error(msg)
       setBillingError(msg)
     } finally {
@@ -176,7 +158,8 @@ export function Billing() {
   const daysLeft = trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86400000)) : null
   const currentSlug = sub?.plan?.slug ?? null
   const isLocal = status === 'LOCAL'
-  const isNoPlan = status === 'NO_PLAN' || status === 'EXPIRED'
+  const ended = status === 'CANCELED' || status === 'EXPIRED'
+  const isNoPlan = status === 'NO_PLAN' || ended
   const isLoadingSub = status === 'LOADING'
 
   return (
@@ -216,8 +199,17 @@ export function Billing() {
         </div>
       )}
 
+      {result && <div role="status" className="rounded-xl border border-dark-border bg-dark-surface p-4 text-sm">
+        {result === 'checking' && t('account.products.confirming')}
+        {result === 'active' && t('account.products.plan_confirmed')}
+        {result === 'saved' && t('account.products.card_confirmed')}
+        {result === 'canceled' && t('account.products.canceled')}
+        {result === 'pending' && <><p>{t('account.products.unconfirmed')}</p>
+          <button type="button" className="mt-2 underline" onClick={retry}>{t('account.products.check_again')}</button></>}
+      </div>}
+
       {/* Trial countdown banner */}
-      {status === 'TRIALING' && daysLeft !== null && (
+      {trialNeedsCard && !waiting && daysLeft !== null && (
         <div className={
           'rounded-xl border p-5 flex flex-wrap items-center gap-4 ' +
           (daysLeft <= 2 ? 'border-orange-500/30 bg-orange-500/5' : 'border-primary-500/20 bg-primary-500/5')
@@ -279,28 +271,28 @@ export function Billing() {
           </div>
         ) : isNoPlan ? (
           <div className={`flex items-center gap-4 p-5 rounded-lg border ${
-            status === 'EXPIRED'
+            ended
               ? 'bg-orange-500/5 border-orange-500/20'
               : 'bg-primary-500/5 border-primary-500/20'
           }`}>
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
-              status === 'EXPIRED' ? 'bg-orange-500/15' : 'bg-primary-500/15'
+              ended ? 'bg-orange-500/15' : 'bg-primary-500/15'
             }`}>
-              {status === 'EXPIRED'
+              {ended
                 ? <AlertTriangle size={22} className="text-orange-400" />
                 : <Crown size={22} className="text-primary-400" />}
             </div>
             <div className="flex-1">
-              <p className={`text-sm font-semibold ${status === 'EXPIRED' ? 'text-orange-300' : 'text-primary-300'}`}>
-                {status === 'EXPIRED' ? 'Your Trial Has Expired' : 'Get Started with a Free Trial'}
+              <p className={`text-sm font-semibold ${ended ? 'text-orange-300' : 'text-primary-300'}`}>
+                {ended ? 'Your subscription has ended' : 'Get Started with a Free Trial'}
               </p>
               <p className="text-xs text-t-secondary mt-0.5">
-                {status === 'EXPIRED'
-                  ? 'Your free trial has ended. Choose a plan below to continue using the platform.'
+                {ended
+                  ? 'Choose a plan below to restart your subscription. Checkout will show the amount due today.'
                   : 'Choose a plan below to start your free trial. No credit card required — explore all features risk-free.'}
               </p>
             </div>
-            <Zap size={18} className={`shrink-0 animate-pulse ${status === 'EXPIRED' ? 'text-orange-400' : 'text-primary-400'}`} />
+            <Zap size={18} className={`shrink-0 animate-pulse ${ended ? 'text-orange-400' : 'text-primary-400'}`} />
           </div>
         ) : (
           <div className="space-y-4">
@@ -318,7 +310,7 @@ export function Billing() {
                      status === 'ACTIVE' ? 'bg-green-500/20 text-green-300' :
                      'bg-red-500/20 text-red-300')
                   }>
-                    {status === 'TRIALING' ? 'Free Trial' : status === 'ACTIVE' ? 'Active' : 'Expired'}
+                    {status === 'TRIALING' ? 'Free Trial' : status === 'ACTIVE' ? 'Active' : status === 'PAUSED' ? 'Paused' : recovering ? 'Payment due' : 'Ended'}
                   </span>
                 </div>
                 {status === 'TRIALING' && daysLeft !== null && (
@@ -327,12 +319,18 @@ export function Billing() {
                     {trialEnd && <> &middot; ends {trialEnd.toLocaleDateString()}</>}
                   </p>
                 )}
-                {status === 'ACTIVE' && periodEnd && (
-                  <p className="text-xs text-t-secondary">Renews {periodEnd.toLocaleDateString()}</p>
-                )}
-                {status === 'EXPIRED' && (
-                  <p className="text-xs text-red-400">Your subscription has expired. Subscribe to restore access.</p>
-                )}
+                {sub?.cancelAtPeriodEnd && periodEnd ? (
+                  <p className="text-sm text-orange-300">{t('account.products.ending', { date: periodEnd.toLocaleDateString() })}</p>
+                ) : status === 'ACTIVE' && periodEnd ? (
+                  <p className="text-xs text-t-secondary">{sub?.billingInterval === 'YEARLY' ? 'Yearly · ' : sub?.billingInterval === 'MONTHLY' ? 'Monthly · ' : ''}
+                    {sub?.cancelAtPeriodEnd === false ? 'Renews' : 'Period ends'} {periodEnd.toLocaleDateString()}</p>
+                ) : status === 'TRIALING' && sub?.providerLinked ? (
+                  <p className="text-sm">{t('account.products.card_confirmed')}</p>
+                ) : null}
+                {recovering && <p className="mt-2 text-sm text-orange-300">
+                  {status === 'PAUSED' ? t('account.products.paused') : 'Check your latest invoice and update your payment method.'}
+                  {sub?.graceUntil && status === 'PAST_DUE_GRACE' && ' Access continues until ' + new Date(sub.graceUntil).toLocaleString() + '.'}
+                </p>}
               </div>
             </div>
 
@@ -346,7 +344,7 @@ export function Billing() {
                 <div className="h-1.5 bg-dark-surface3 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-primary-500 rounded-full transition-all"
-                    style={{ width: `${Math.max(5, Math.min(100, daysLeft !== null ? 100 - (daysLeft / 14) * 100 : 0))}%` }}
+                    style={{ width: `${Math.max(5, Math.min(100, daysLeft !== null ? 100 - (daysLeft / (currentPlan?.trialDays || 7)) * 100 : 0))}%` }}
                   />
                 </div>
               </div>
@@ -354,19 +352,19 @@ export function Billing() {
 
             {/* Quick actions */}
             <div className="flex flex-col gap-3 pt-1">
-              {(status === 'TRIALING' || status === 'EXPIRED') && currentSummary && <p className="text-sm text-white">{currentSummary}</p>}
+              {trialNeedsCard && !waiting && currentSummary && <p className="text-sm text-white">{currentSummary}</p>}
               <div className="flex gap-3">
-                {(status === 'TRIALING' || status === 'EXPIRED') && (
+                {trialNeedsCard && !waiting && (
                   <button
                     onClick={() => handleActivate()}
                     disabled={activateLoading || !currentCharge}
                     className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-on-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
                   >
                     {activateLoading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-                    {status === 'TRIALING' ? 'Subscribe — Add Payment Method' : 'Reactivate Subscription'}
+                    Subscribe — Add Payment Method
                   </button>
                 )}
-                {status === 'ACTIVE' && (
+                {(status === 'ACTIVE' || recovering || sub?.providerLinked) && (
                   <button
                     onClick={handlePortal}
                     disabled={portalLoading}
@@ -492,14 +490,14 @@ export function Billing() {
                   })}
                 </div>
 
-                <div className="text-[11px] text-t-secondary mb-3 text-center">{plan.trialDays}-day free trial included</div>
+                {status === 'NO_PLAN' && <div className="text-[11px] text-t-secondary mb-3 text-center">{plan.trialDays}-day free trial included</div>}
                 <p className="mb-2 text-center text-xs font-medium text-white">{charge ?? t('auth.product.currency.no_prices', 'Prices are temporarily unavailable.')}</p>
 
                 {isCurrent ? (
-                  status === 'TRIALING' ? (
+                  trialNeedsCard ? (
                     <button
                       onClick={() => handleActivate(plan.slug)}
-                      disabled={activateLoading || !charge}
+                      disabled={waiting || activateLoading || !charge}
                       className="w-full py-2 rounded-lg text-center text-xs font-medium bg-primary-600 hover:bg-primary-500 text-on-primary transition-colors mt-auto inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       {activateLoading ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
@@ -513,7 +511,7 @@ export function Billing() {
                 ) : (
                   <button
                     onClick={() => handleCheckout(plan.slug)}
-                    disabled={!!checkoutLoading || !charge}
+                    disabled={waiting || recovering || !!sub?.cancelAtPeriodEnd || !!checkoutLoading || !charge}
                     className={
                       'w-full py-2 rounded-lg text-center text-xs font-medium transition-colors mt-auto inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ' +
                       (isPopular
@@ -525,7 +523,7 @@ export function Billing() {
                       <Loader2 size={12} className="animate-spin" />
                     ) : (
                       <>
-                        {currentSlug && !isNoPlan ? 'Switch Plan' : 'Start Free Trial'}
+                        {recovering ? 'Resolve billing first' : ended ? 'Restart Subscription' : currentSlug && !isNoPlan ? 'Switch Plan' : 'Start Free Trial'}
                         <ArrowRight size={12} />
                       </>
                     )}

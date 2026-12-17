@@ -52,6 +52,9 @@ export interface ModulesState {
     status: string | null; active: boolean; plan_slug: string | null; trial_end: string | null; period_end: string | null
     /** In a trial: whether Stripe already has the subscription (a card was saved). Null or absent: not known. */
     card_on_file?: boolean | null
+    checkout_reference?: string | null
+    cancel_at_period_end?: boolean | null
+    billing_interval?: 'MONTHLY' | 'YEARLY' | null
   }
   products: ProductRow[]
   /** Every choice of packages paying for the plan can name (2026-12-04); absent from an older server. */
@@ -61,11 +64,12 @@ export interface ModulesState {
   yearly_discount_percent: number
 }
 
-export type PlanStatus = 'trial' | 'active' | 'overdue' | 'ended'
+export type PlanStatus = 'trial' | 'active' | 'overdue' | 'paused' | 'ended'
 
 /** How the plan stands, from billing's status. */
 export function planStatus(state: Pick<ModulesState, 'subscription'>): PlanStatus {
   const status = (state.subscription.status ?? '').toUpperCase()
+  if (status === 'PAUSED') return 'paused'
   if (status === 'TRIALING') return 'trial'
   if (status === 'ACTIVE' || status === 'LOCAL') return 'active'
   if (status === 'PAST_DUE' || status === 'PAST_DUE_GRACE' || status === 'UNPAID') return 'overdue'

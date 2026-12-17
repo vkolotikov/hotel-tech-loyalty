@@ -3921,6 +3921,12 @@
         "note_ended": "Usted paga en la página segura de Stripe. Su espacio se abre de nuevo en cuanto se completa el pago.",
         "pay": "Continuar al pago"
       },
+      "card_confirmed": "Su tarjeta se ha guardado. Su prueba continúa hasta la fecha indicada.",
+      "plan_confirmed": "Su suscripción está activa.",
+      "ending": "Su suscripción termina el {{date}} y no se renovará.",
+      "paused": "Su suscripción está en pausa. Abra la sección de facturación para gestionarla.",
+      "unconfirmed": "Aún esperamos la confirmación. Compruebe el estado antes de intentar pagar de nuevo.",
+      "check_again": "Comprobar estado",
       "confirming": "Confirmando su pago…"
     },
     "team": {

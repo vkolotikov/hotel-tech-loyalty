@@ -4,12 +4,16 @@ import { storedSessionToken } from '../lib/authSession'
 
 export interface SubscriptionData {
   active: boolean
+  isSuperAdmin?: boolean
   status: string
   plan?: { name: string; slug: string } | null
   trialEnd?: string | null
   trialStartedAt?: string | null
   trialAlreadyUsed?: boolean
   periodEnd?: string | null
+  billingInterval?: 'MONTHLY' | 'YEARLY' | null
+  cancelAtPeriodEnd?: boolean | null
+  providerLinked?: boolean | null
   /** Set on PAST_DUE_GRACE: until this point we still let them work. */
   graceUntil?: string | null
   features: Record<string, string>

@@ -206,6 +206,9 @@ describe('Plan & products decisions', () => {
     expect(planStatus(state({ subscription: { ...state().subscription, status: 'ACTIVE' } }))).toBe('active')
     expect(planStatus(state({ subscription: { ...state().subscription, status: 'PAST_DUE_GRACE' } }))).toBe('overdue')
     expect(planStatus(state({ subscription: { ...state().subscription, status: 'EXPIRED', active: false } }))).toBe('ended')
+    const paused = state({ subscription: { ...state().subscription, status: 'PAUSED', active: false } })
+    expect(planStatus(paused)).toBe('paused')
+    expect(planAction(paused)).toBe('portal')
   })
 
   it('offers an owner or manager to activate a trial, manage a paid card, or start an ended plan again, monthly or yearly', () => {

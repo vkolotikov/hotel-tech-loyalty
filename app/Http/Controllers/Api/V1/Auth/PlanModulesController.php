@@ -219,6 +219,10 @@ class PlanModulesController extends Controller
         if ($url = $response->json('checkoutUrl')) {
             return response()->json(['checkoutUrl' => $url]);
         }
+        if (($response->json('subscription.status') ?? null) !== 'TRIALING'
+            || $response->json('subscription.planId') !== $plan['id']) {
+            return $this->refuse('unconfirmed', 'Check your subscription before trying again.', 502);
+        }
         $this->billing->syncEntitlementsFromSaas($request, $token);
         $this->forgetCachedStatus($org);
 
@@ -424,9 +428,10 @@ class PlanModulesController extends Controller
             $status = 'EXPIRED';
         }
         // A trial whose card is already saved (paid for through Checkout before the trial's end) still reads TRIALING
-        // here and in billing; only billing's own subscription row says Stripe has it. Asked only where the page
-        // would otherwise offer to pay: an owner or a manager, on modules, in a trial. Null: not known.
-        $cardOnFile = $held !== null && $status === 'TRIALING' && $canManage ? $this->cardOnFile($request) : null;
+        // here and in billing. Only billing's live subscription can confirm this checkout.
+        $live = $held !== null && $canManage && in_array($status, ['TRIALING', 'ACTIVE'], true)
+            ? $this->linkedPlan($request) : null;
+        $cardOnFile = $status === 'TRIALING' && $live ? !empty($live['stripeSubscriptionId']) : null;
         if ($cardOnFile !== null) {
             // What the sign-in answer reads, so a workspace stops offering the packages to a customer who has paid.
             TrialCard::note($org, $cardOnFile);
@@ -491,6 +496,10 @@ class PlanModulesController extends Controller
                 'trial_end'  => $org->trial_end?->toIso8601String(),
                 'period_end' => $org->period_end?->toIso8601String(),
                 'card_on_file' => $cardOnFile,
+                'checkout_reference' => !empty($live['stripeSubscriptionId']) && ($live['status'] ?? null) === $status
+                    && ($live['plan']['slug'] ?? null) === $org->plan_slug ? ($live['checkoutReference'] ?? null) : null,
+                'cancel_at_period_end' => $live['cancelAtPeriodEnd'] ?? null,
+                'billing_interval' => $live['billingInterval'] ?? null,
             ],
             'products'     => $products,
             // Every choice of packages for the products held, with the plan it makes and that plan's price: what
@@ -514,8 +523,8 @@ class PlanModulesController extends Controller
         ];
     }
 
-    /** Whether Stripe already holds this organisation's running subscription (a card was saved); null when billing cannot say. */
-    private function cardOnFile(Request $request): ?bool
+    /** Read the currently linked plan directly. A cached trial cannot confirm checkout. */
+    private function linkedPlan(Request $request): ?array
     {
         if (!config('services.saas.api_url')) {
             return null;
@@ -528,7 +537,7 @@ class PlanModulesController extends Controller
         }
         $active = $subscriptions === null ? null : $this->activeSubscription($subscriptions);
 
-        return $active === null ? null : !empty($active['stripeSubscriptionId']);
+        return $active;
     }
 
     /**

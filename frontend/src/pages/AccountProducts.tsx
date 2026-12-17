@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Check, CreditCard, LayoutList, Plus, Repeat } from 'lucide-react'
@@ -9,12 +9,13 @@ import { moduleHome, openTrialEnd } from '../workspace/lib/landing'
 import { formatMonthly, PACKAGE_NAMES, type PackageKey } from './productSignup'
 import { packageCards, packageWords, type Period } from './productPackages'
 import { PackageCards } from './PackageCards'
+import { useCheckoutConfirmation } from './useCheckoutConfirmation'
 import { SubscribePanel } from './AccountSubscribe'
 import { CurrencyNotice, PlanCurrencyPicker } from './PlanCurrencyPicker'
 import { usePlanCurrency } from '../hooks/usePlanCurrency'
 import { amounts, billingLabel, DISPLAY_PRICES } from './planPrices'
 import {
-  awaitsPayment, canChangePackage, canRemove, firstPick, optionCards, orderedProducts, PAYMENT_READINGS, PRODUCT_HOME, planAction, planName,
+  canChangePackage, canRemove, firstPick, optionCards, orderedProducts, PRODUCT_HOME, planAction, planName,
   planStatus, productAction, productName, subscribeStartsOpen, trialNoticeIsStale, wantsSubscribe, type ModuleKey, type ModulesState, type ProductRow,
 } from './accountProducts'
 
@@ -35,7 +36,7 @@ export function AccountProducts() {
   const { t, i18n } = useTranslation()
   const picker = usePlanCurrency()
   const { token, user } = useAuthStore()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const queryClient = useQueryClient()
   const [panel, setPanel] = useState<Panel>(null)
   const [pick, setPick] = useState<PackageKey | null>(null)
@@ -43,14 +44,10 @@ export function AccountProducts() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   // Back from Stripe (?success=1 / ?canceled=1): said once, until the next action says something else.
-  const [returnedFrom] = useState<'paid' | 'canceled' | null>(() => params.get('success') === '1' ? 'paid' : params.get('canceled') === '1' ? 'canceled' : null)
   const [returnShown, setReturnShown] = useState(true)
-  const returned = useRef(false)
   // The packages with the way to pay: opened by its button, by ?subscribe=1, and always for a plan that ended.
   const [asked] = useState(() => wantsSubscribe(params.toString()))
   const [subscribe, setSubscribe] = useState<boolean | null>(null)
-  // Back from Stripe with "paid" while billing has not heard of the payment yet: read again before offering to pay.
-  const [confirming, setConfirming] = useState(returnedFrom === 'paid')
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
@@ -69,30 +66,14 @@ export function AccountProducts() {
     time: t('account.products.blurb.time', 'AI day planner for the team: plans, reviews, voice capture'),
   }
 
-  // Back from Stripe: read billing again (the address loses its ?success=1). Stripe tells billing of the payment a
-  // moment after it sends the customer back, so one reading used to show "Pay" to somebody who had just paid: read
-  // a few times (PAYMENT_READINGS) until the plan no longer asks for a payment, then bring the sign-in answer up to
-  // date, so the workspaces stop saying the trial is still to be paid for.
-  useEffect(() => {
-    if (returned.current || !token || returnedFrom === null) return
-    returned.current = true
-    setParams({}, { replace: true })
-    if (returnedFrom !== 'paid') return
-    const read = async (attempt: number) => {
-      const data = await api.post<ModulesState>('/v1/auth/modules/refresh', {}, DISPLAY_PRICES).then(r => r.data).catch(() => null)
-      if (!mounted.current) return
-      if (data) queryClient.setQueryData(['account-products'], data)
-      const next = attempt + 1
-      if ((!data || awaitsPayment(data)) && next < PAYMENT_READINGS.length) {
-        window.setTimeout(() => { if (mounted.current) void read(next) }, PAYMENT_READINGS[next])
-        return
-      }
-      setConfirming(false)
-      const me = await api.get('/v1/auth/me').then(r => r.data).catch(() => null)
-      if (me) useAuthStore.setState(s => ({ user: s.user ? { ...s.user, ...me, id: s.user.id } : s.user }))
-    }
-    void read(0)
-  }, [returnedFrom, setParams, token, queryClient])
+  const refresh = useCallback(async () => {
+    const { data } = await api.post<ModulesState>('/v1/auth/modules/refresh', {}, { ...DISPLAY_PRICES, timeout: 15_000 })
+    if (!mounted.current) return null
+    queryClient.setQueryData(['account-products'], data)
+    void queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+    return { status: data.subscription.status, reference: data.subscription.checkout_reference }
+  }, [queryClient])
+  const { result, waiting, retry } = useCheckoutConfirmation(refresh, Boolean(token))
 
   // The plan as read now is paid for (or its card saved) while this device's sign-in answer still carries the trial's
   // end: read that answer again, once, so the workspaces stop saying the trial is still to be paid for.
@@ -123,9 +104,10 @@ export function AccountProducts() {
     }
     return body?.message || t('account.products.failed', 'That did not work. Nothing was changed. Please try again.')
   }
-  const returnNotice = !returnShown || returnedFrom === null ? ''
-    : returnedFrom === 'paid' ? t('account.products.paid', 'Thank you. Your payment card is saved and your plan is active.')
-    : t('account.products.canceled', 'Checkout was cancelled. Nothing was charged.')
+  const returnNotice = !returnShown ? ''
+    : result === 'saved' ? t('account.products.card_confirmed')
+    : result === 'active' ? t('account.products.plan_confirmed')
+    : result === 'canceled' ? t('account.products.canceled', 'Checkout was cancelled. Nothing was charged.') : ''
   const shownNotice = notice || returnNotice
   const begin = (what: string) => { setBusy(what); setError(''); setNotice(''); setReturnShown(false) }
 
@@ -168,7 +150,8 @@ export function AccountProducts() {
       const { data } = await api.post(action === 'portal' ? '/v1/auth/modules/portal' : '/v1/auth/modules/activate', action === 'portal' ? {} : { interval, packages }, DISPLAY_PRICES)
       const url = data?.checkoutUrl ?? data?.portalUrl
       if (url) { window.location.assign(url); return }
-      if (data?.modules) queryClient.setQueryData(['account-products'], data)
+      if (!data?.started || !data?.modules) { setError(t('account.products.unconfirmed')); return }
+      queryClient.setQueryData(['account-products'], data)
       setNotice(t('account.products.restarted', 'Your plan has started again.'))
     } catch (err) {
       setError(failure(err))
@@ -180,7 +163,11 @@ export function AccountProducts() {
   const status = state ? planStatus(state) : null
   const action = state ? planAction(state) : null
   const trialDate = state?.subscription.trial_end ? new Date(state.subscription.trial_end).toLocaleDateString(i18n.language) : '—'
-  const statusLine = !state || !status ? '' : status === 'trial'
+  const statusLine = !state || !status ? ''
+    : state.subscription.cancel_at_period_end && state.subscription.period_end
+      ? t('account.products.ending', { date: new Date(state.subscription.period_end).toLocaleDateString(i18n.language) })
+    : status === 'paused' ? t('account.products.paused')
+    : status === 'trial'
     ? state.subscription.card_on_file === true
       ? t('account.products.status.trial_card', { date: trialDate, defaultValue: 'Free trial until {{date}}. Your card is saved: the first payment is taken then.' })
       : t('account.products.status.trial', { date: trialDate, defaultValue: 'Free trial until {{date}}' })
@@ -192,9 +179,8 @@ export function AccountProducts() {
   const QUIET = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-hx-0e1a24/20 px-3 text-sm font-medium disabled:opacity-60'
 
   const words = packageWords(t)
-  const canPay = action === 'activate' || action === 'restart'
+  const canPay = !waiting && (action === 'activate' || action === 'restart')
   // While the payment just made is being confirmed, nothing offers to pay again.
-  const waiting = confirming && state != null && awaitsPayment(state)
   const subscribeOpen = !waiting && (subscribe ?? (state ? subscribeStartsOpen(state, asked) : false))
 
   return (
@@ -214,6 +200,12 @@ export function AccountProducts() {
       </header>
 
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-0 sm:py-8">
+        {waiting && <div role="status" data-confirming="" className="rounded-lg bg-hx-f4f6f8 px-4 py-3 text-sm">
+          {result === 'checking' ? t('account.products.confirming') : <>
+            <p>{t('account.products.unconfirmed')}</p>
+            <button type="button" className={QUIET + ' mt-3'} onClick={retry}>{t('account.products.check_again')}</button>
+          </>}
+        </div>}
         {shownNotice && <p role="status" className="rounded-lg border border-green-600/30 bg-green-600/10 px-4 py-3 text-sm text-green-800">{shownNotice}</p>}
         {error && <p role="alert" className="rounded-lg border border-red-600/30 bg-red-600/10 px-4 py-3 text-sm text-red-800">{error}</p>}
 
@@ -247,7 +239,6 @@ export function AccountProducts() {
                   </div>
                 )}
               </div>
-              {waiting && <p role="status" data-confirming="" className="mt-4 text-sm text-hx-54626e">{t('account.products.confirming', 'Confirming your payment…')}</p>}
               {!waiting && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {action === 'portal' && (
@@ -293,15 +284,15 @@ export function AccountProducts() {
                           <>
                             <span className="inline-flex items-center gap-1 text-sm text-green-800"><Check size={16} aria-hidden="true" />{t('account.products.included', 'In your plan')}</span>
                             <Link to={PRODUCT_HOME[row.key]} className={QUIET}>{t('account.products.open', 'Open')}</Link>
-                            {canChangePackage(row, state) && !isOpen && (
+                            {!waiting && canChangePackage(row, state) && !isOpen && (
                               <button type="button" onClick={() => open('change', row)} disabled={busy !== null} className={QUIET}><Repeat size={16} aria-hidden="true" />{t('account.products.change_package', 'Change package')}</button>
                             )}
-                            {canRemove(row, state) && !isOpen && (
+                            {!waiting && canRemove(row, state) && !isOpen && (
                               <button type="button" onClick={() => open('remove', row)} disabled={busy !== null} className={QUIET}>{t('account.products.remove', 'Remove')}</button>
                             )}
                           </>
                         )}
-                        {what === 'add' && !isOpen && (
+                        {!waiting && what === 'add' && !isOpen && (
                           <button type="button" onClick={() => open('add', row)} disabled={busy !== null} className={BUTTON}>
                             <Plus size={16} aria-hidden="true" />{cheapest != null ? t('account.products.add_from', { price: money(cheapest.extra_monthly_amount, cheapest.currency), defaultValue: 'Add from {{price}} a month' }) : t('account.products.add', 'Add')}
                           </button>

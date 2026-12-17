@@ -176,4 +176,25 @@ class PaymentGraceTest extends TestCase
         $this->assertSame('mine.jwt', app(SaasBilling::class)->getSaasToken($request));
         Http::assertSentCount(1);
     }
+
+    public function test_billing_summary_uses_first_failure_for_grace_and_never_grants_grace_to_unpaid(): void
+    {
+        $this->org->forceFill(['subscription_status' => 'PAST_DUE', 'period_end' => now()->addMonth()])->save();
+        $url = '/api/v1/auth/subscription';
+        $this->actingAs($this->manager, 'sanctum')->getJson($url)
+            ->assertOk()->assertJsonPath('active', true)->assertJsonPath('status', 'PAST_DUE_GRACE');
+        $this->travel(4)->days();
+        $this->getJson($url)->assertOk()->assertJsonPath('active', false)->assertJsonPath('status', 'PAST_DUE');
+        $this->org->update(['subscription_status' => 'UNPAID']);
+        $this->getJson($url)->assertOk()->assertJsonPath('active', false)->assertJsonPath('graceUntil', null);
+    }
+
+    public function test_a_scheduled_end_and_interval_survive_a_local_sign_in(): void
+    {
+        SaasBilling::noteLateOrEnded($this->org, ['subscription' => ['status'=>'ACTIVE', 'billingInterval'=>'YEARLY',
+            'cancelAtPeriodEnd'=>true, 'providerLinked'=>true, 'checkoutReference'=>'not-a-cached-confirmation']]);
+        $this->actingAs($this->manager, 'sanctum')->getJson('/api/v1/auth/subscription')
+            ->assertOk()->assertJsonPath('billingInterval','YEARLY')->assertJsonPath('cancelAtPeriodEnd',true)
+            ->assertJsonMissingPath('checkoutReference');
+    }
 }

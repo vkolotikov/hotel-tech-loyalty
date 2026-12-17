@@ -3921,6 +3921,12 @@
         "note_ended": "Sie zahlen auf der sicheren Seite von Stripe. Ihr Arbeitsbereich öffnet sich wieder, sobald die Zahlung eingegangen ist.",
         "pay": "Weiter zur Zahlung"
       },
+      "card_confirmed": "Ihre Karte wurde gespeichert. Ihre Testphase läuft bis zum angezeigten Datum.",
+      "plan_confirmed": "Ihr Abonnement ist aktiv.",
+      "ending": "Ihr Abonnement endet am {{date}} und wird nicht verlängert.",
+      "paused": "Ihr Abonnement pausiert. Öffnen Sie die Abrechnung, um es zu verwalten.",
+      "unconfirmed": "Wir warten noch auf die Bestätigung. Bitte prüfen Sie den Status, bevor Sie erneut bezahlen.",
+      "check_again": "Status prüfen",
       "confirming": "Ihre Zahlung wird bestätigt…"
     },
     "team": {
