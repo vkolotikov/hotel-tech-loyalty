@@ -324,7 +324,7 @@ export function Billing() {
                 ) : status === 'ACTIVE' && periodEnd ? (
                   <p className="text-xs text-t-secondary">{sub?.billingInterval === 'YEARLY' ? 'Yearly · ' : sub?.billingInterval === 'MONTHLY' ? 'Monthly · ' : ''}
                     {sub?.cancelAtPeriodEnd === false ? 'Renews' : 'Period ends'} {periodEnd.toLocaleDateString()}</p>
-                ) : status === 'TRIALING' && sub?.providerLinked ? (
+                ) : status === 'TRIALING' && sub?.providerLinked && result !== 'saved' && !waiting ? (
                   <p className="text-sm">{t('account.products.card_confirmed')}</p>
                 ) : null}
                 {recovering && <p className="mt-2 text-sm text-orange-300">
