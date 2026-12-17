@@ -50,9 +50,9 @@ export function ProviderButtons({ enabled, disabled, begin }: {
     <div className="grid gap-2.5">
       {enabled.map(provider => (
         <button key={provider} type="button" disabled={disabled} onClick={() => begin(provider)}
-          className={'relative flex min-h-12 w-full items-center justify-center rounded-lg border border-[#354561] px-10 py-2.5 '
-            + 'bg-linear-to-b from-[#1a2943] to-[#131f35] text-sm font-semibold text-on-fill '
-            + 'enabled:hover:border-[#6583b3] enabled:hover:from-[#223657] enabled:hover:to-[#192a46] enabled:active:brightness-90 '
+          className={'relative flex min-h-12 w-full items-center justify-center rounded-lg border border-slate-600/75 px-10 py-2.5 '
+            + 'bg-linear-to-b from-slate-800 to-slate-900 text-sm font-semibold text-on-fill '
+            + 'enabled:hover:border-blue-400/70 enabled:hover:from-slate-700 enabled:hover:to-slate-800 enabled:active:brightness-90 '
             + 'motion-safe:transition-colors disabled:opacity-60' + focus}>
           <img alt="" src={logos[provider]} width="20" height="20"
             className={'absolute left-4 size-5 object-contain' + (provider === 'apple' ? ' invert' : '')} />
