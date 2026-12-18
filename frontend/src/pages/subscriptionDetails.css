@@ -44,6 +44,11 @@
 .hx-billing-tools > a:last-child { margin-inline-start: auto; }
 .hx-billing-confirm { margin-top: .75rem; border: 1px solid var(--bill-line); padding: 1rem; border-radius: .6rem; }
 .hx-billing-apply { border: 1px solid currentColor; border-radius: .5rem; padding: .6rem .9rem; font-weight: 600; }
+.hx-bank-approval { border-inline-start: .25rem solid var(--bill-warn); }
+.hx-bank-approval strong { color: var(--bill-warn); }
+.hx-bank-approval p { margin-top: .35rem; }
+.hx-bank-approval a { display: inline-flex; gap: .5rem; align-items: center; background: var(--bill-ink); color: white; }
+.hx-billing-suite .hx-bank-approval a { background: white; color: #142438; }
 .hx-billing summary, .hx-billing button:enabled { cursor: pointer; }
 .hx-billing button:disabled { opacity: .6; }
 .hx-billing details { margin-top: .9rem; border-top: 1px solid var(--bill-line); }

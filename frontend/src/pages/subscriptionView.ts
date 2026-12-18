@@ -19,6 +19,7 @@ export interface Contract {
   trialEnd: string | null
   periodEnd: string | null
   retryAt: string | null
+  confirmationUrl?: string | null
   verifiedPrice: boolean
   hasMethod: boolean | null
   card: { brand: string; last4: string } | null
@@ -35,6 +36,8 @@ export function subscriptionView(s: Contract, now: number) {
   const ending = live && s.ending
   const status = ended ? 'ended' : paused ? 'paused' : overdue ? 'due' : ending ? 'ending'
     : trial ? 'trial' : live ? 'active' : 'unknown'
+  const confirmationUrl = s.linked && (live || s.status === 'PAST_DUE') && s.confirmationUrl &&
+    /^https:\/\/(?:invoice|pay)\.stripe\.com\/\S+$/.test(s.confirmationUrl) ? s.confirmationUrl : null
   const event = ended ? 'endedOn' : paused || overdue ? 'retryAt' : ending ? 'accessUntil'
     : trial ? (s.linked ? 'first' : 'trialEnd') : s.linked && live ? 'renewal' : 'periodEnd'
   const date = paused || overdue ? s.retryAt : ending ? s.periodEnd ?? s.trialEnd
@@ -45,7 +48,7 @@ export function subscriptionView(s: Contract, now: number) {
   const start = Date.parse(s.trialStart ?? '')
   const end = Date.parse(s.trialEnd ?? '')
   const progress = live && trial && !ending && start < end ? Math.min(1, Math.max(0, (now - start) / (end - start))) : null
-  return { status, event, at, progress, canRenew, showEstimate: live && !ending && s.linked && s.nextAmount != null }
+  return { status, event, at, progress, canRenew, confirmationUrl, showEstimate: !confirmationUrl && live && !ending && s.linked && s.nextAmount != null }
 }
 
 export function accountPrice(amount: number | null, currency: string | null, locale: string) {

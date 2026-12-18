@@ -17,6 +17,21 @@ const plan: Contract = {
 const view = (fields: Partial<Contract>) => subscriptionView({ ...plan, ...fields }, now)
 
 describe('subscription details', () => {
+  it('only offers approval on an open linked contract with a Stripe invoice link', () => {
+    const url = 'https://invoice.stripe.com/i/confirm'
+    const due = { status: 'PAST_DUE', linked: true, confirmationUrl: url }
+    expect(view(due).confirmationUrl).toBe(url)
+    expect(view({ ...due, linked: false }).confirmationUrl).toBeNull()
+    expect(view({ ...due, confirmationUrl: undefined }).confirmationUrl).toBeNull()
+    for (const status of ['CANCELED', 'EXPIRED', 'UNPAID', 'PAUSED']) {
+      expect(view({ ...due, status }).confirmationUrl).toBeNull()
+    }
+    for (const confirmationUrl of ['https://invoice.stripe.com.example.org/i', 'https://invoice.stripe.com@example.org/i', 'javascript:void(0)', 'http://pay.stripe.com/i']) {
+      expect(view({ ...due, confirmationUrl }).confirmationUrl).toBeNull()
+    }
+    expect(view({ ...due, status: 'ACTIVE', nextAmount: 12505 }).showEstimate).toBe(false)
+  })
+
   it('uses the real trial window and distinguishes a free trial from a scheduled payment', () => {
     expect(view({})).toMatchObject({ event: 'trialEnd', at: plan.trialEnd, progress: 0.25, canRenew: false })
     expect(view({ linked: true, nextAmount: 0 })).toMatchObject({ event: 'first', at: plan.trialEnd, canRenew: true, showEstimate: true })

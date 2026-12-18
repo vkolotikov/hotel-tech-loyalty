@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
@@ -37,8 +37,24 @@ export function SubscriptionDetails({ account, busy, onBusy, children, currencyN
     return () => window.clearInterval(timer)
   }, [])
   const s = account.subscription
-  if (!s) return null
-  const view = subscriptionView(s, now)
+  const view = s && subscriptionView(s, now)
+  const approval = view?.confirmationUrl
+  const [checking, setChecking] = useState(false)
+  const checkPayment = useCallback(async () => {
+    setChecking(true)
+    try {
+      await Promise.all(['subscription-account', 'subscription-status', 'account-products'].map(key =>
+        client.invalidateQueries({ queryKey: [key] })))
+    } finally {
+      setChecking(false)
+    }
+  }, [client])
+  useEffect(() => {
+    if (!approval || checking) return
+    window.addEventListener('focus', checkPayment)
+    return () => window.removeEventListener('focus', checkPayment)
+  }, [approval, checking, checkPayment])
+  if (!s || !view) return null
   const trialDays = s.trialEnd && view.status === 'trial' ? Math.ceil((Date.parse(s.trialEnd) - now) / 86_400_000) : null
   const rate = price(s.amount, s.currency)
   const when = date(view.at)
@@ -86,9 +102,21 @@ export function SubscriptionDetails({ account, busy, onBusy, children, currencyN
     {view.status === 'trial' && !s.linked && <p>{text('free')}</p>}
     {view.status === 'ending' && <p>{text('off')}</p>}
     {view.status === 'ended' && <p>{text('restart')}</p>}
-    {view.status === 'due' && <p role="status">{text('failed')} {grace && t('account.billing.grace', { date: grace })}</p>}
+    {approval && <div className="hx-billing-confirm hx-bank-approval">
+      <strong>{text('approval')}</strong>
+      <p role="status">{text('approveHelp')} {grace && t('account.billing.grace', { date: grace })}</p>
+      <div className="hx-billing-tools">
+        <a className="hx-billing-apply" href={approval} target="_blank" rel="noopener noreferrer">
+          {text('approve')} <ExternalLink size={14} aria-hidden="true" />
+        </a>
+        <button type="button" className="hx-billing-link" disabled={checking || busy} onClick={checkPayment}>
+          {checking ? t('account.products.working') : text('checkPayment')}
+        </button>
+      </div>
+    </div>}
+    {!approval && view.status === 'due' && <p role="status">{text('failed')} {grace && t('account.billing.grace', { date: grace })}</p>}
     {view.status === 'paused' && <p>{t('account.products.paused')}</p>}
-    {s.linked && view.status !== 'ended' && <p>{text('portal')}</p>}
+    {!approval && s.linked && view.status !== 'ended' && <p>{text('portal')}</p>}
     <div className="hx-billing-tools">
       {children}
       {view.canRenew && confirm !== action && <button type="button" className="hx-billing-link" disabled={busy}
@@ -109,7 +137,7 @@ export function SubscriptionDetails({ account, busy, onBusy, children, currencyN
       {!account.invoices.length && <p>{text('empty')}</p>}
       {account.invoices.map((row, i) => <div key={i} className="hx-billing-invoice">
         <span>{accountDate(row.date, i18n.language, true)}</span>
-        <span>{['paid', 'failed'].includes(row.status) ? text('invoice_' + row.status) : row.status}</span>
+        <span>{['paid', 'failed', 'action_required', 'void', 'uncollectible'].includes(row.status) ? text('invoice_' + row.status) : row.status}</span>
         <strong>{price(row.amount, row.currency)}</strong>
         {row.url && <a className="hx-billing-link" href={row.url} target="_blank" rel="noopener noreferrer">
           {t('account.products.open')} <ExternalLink size={13} aria-hidden="true" />
