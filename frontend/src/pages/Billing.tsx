@@ -13,9 +13,10 @@ import { logoutAndRedirect } from '../lib/logout'
 import { ALL_FEATURES, PLAN_FEATURES } from '../lib/planFeatures'
 import { CurrencyNotice, PlanCurrencyPicker } from './PlanCurrencyPicker'
 import { usePlanCurrency } from '../hooks/usePlanCurrency'
-import { amounts, billingLabel, cardPrice, DISPLAY_PRICES } from './planPrices'
+import { billingLabel, cardPrice, DISPLAY_PRICES } from './planPrices'
 import { packageWords, type SuitePlan } from './productPackages'
-import { formatMonthly } from './productSignup'
+import { useSubscriptionAccount } from './useSubscriptionAccount'
+import { AccountError, SubscriptionDetails } from './SubscriptionDetails'
 
 interface PlanData extends SuitePlan {
   id: string
@@ -26,11 +27,20 @@ interface PlanData extends SuitePlan {
 type BillingInterval = 'monthly' | 'yearly'
 
 export function Billing() {
-  const { data: sub, status } = useSubscription()
+  const { data: sub, status: accessStatus } = useSubscription()
   const isSuperAdmin = !!sub?.isSuperAdmin
+  const details = useSubscriptionAccount(!!sub && !isSuperAdmin && accessStatus !== 'LOCAL' && sub.billingAvailable !== false,
+    [accessStatus, sub?.plan?.slug, sub?.cancelAtPeriodEnd, sub?.providerLinked].join('/'))
+  const account = details.account
+  const contract = account?.subscription
+  const status = accessStatus === 'EXPIRED' && contract?.status === 'TRIALING' ? accessStatus : contract?.status ?? accessStatus
+  const ending = !!(contract?.ending || sub?.cancelAtPeriodEnd) && ['ACTIVE', 'TRIALING'].includes(status)
+  const linked = contract?.linked ?? sub?.providerLinked
+  const [renewing, setRenewing] = useState(false)
+  const [review, setReview] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const [choice, setBillingInterval] = useState<BillingInterval | null>(null)
-  const billingInterval = choice ?? (sub?.billingInterval === 'YEARLY' ? 'yearly' : 'monthly')
+  const billingInterval = choice ?? ((contract?.interval ?? sub?.billingInterval) === 'YEARLY' ? 'yearly' : 'monthly')
   const { t, i18n } = useTranslation()
   const words = packageWords(t)
   const picker = usePlanCurrency()
@@ -46,29 +56,30 @@ export function Billing() {
   const { data: plans = [], isLoading: plansLoading, refetch } = useQuery({
     queryKey: ['billing-plans'],
     queryFn: () => api.get<{ plans: PlanData[] }>('/v1/plans', DISPLAY_PRICES)
-      .then(({ data }) => Array.isArray(data?.plans) ? data.plans : []),
+      .then(({ data }) => {
+        if (!Array.isArray(data?.plans) || !data.plans.length) throw new Error('Prices unavailable')
+        return data.plans
+      }),
     staleTime: 10 * 60 * 1000,
-    retry: false,
+    retry: 1,
   })
 
   const refresh = useCallback(async () => {
     const { data } = await api.post('/v1/auth/billing/refresh', {}, { timeout: 15_000 })
     await queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+    void queryClient.invalidateQueries({ queryKey: ['subscription-account'] })
     const subscription = data.subscription
     return { status: subscription?.status, reference: subscription?.checkoutReference }
   }, [queryClient])
   const { result, waiting, retry } = useCheckoutConfirmation(refresh)
   const recovering = ['PAST_DUE', 'PAST_DUE_GRACE', 'UNPAID', 'PAUSED'].includes(status)
-  const trialNeedsCard = status === 'TRIALING' && !sub?.providerLinked && !sub?.cancelAtPeriodEnd
+  const trialNeedsCard = status === 'TRIALING' && !linked && !ending
+  const busy = waiting || renewing || !!checkoutLoading || activateLoading || portalLoading
+  const blocked = busy || recovering || ending || details.denied || !sub
 
   // Switch plan / start trial — backend auto-registers on SaaS if needed
   const handleCheckout = async (planSlug: string) => {
-    if (waiting || recovering || sub?.cancelAtPeriodEnd) return
-    if (status === 'ACTIVE' || (status === 'TRIALING' && sub?.providerLinked)) {
-      const target = plans.find(plan => plan.slug === planSlug)
-      if (!target || !window.confirm('Switch to ' + target.name + ' (' + billingInterval + ')? ' +
-        (chargeFor(target) ?? '') + '. The change takes effect immediately and may create a charge or credit.')) return
-    }
+    if (blocked) return
     setCheckoutLoading(planSlug)
     try {
       const { data } = await api.post('/v1/auth/billing/checkout', {
@@ -83,7 +94,9 @@ export function Billing() {
 
       if (data.success) {
         toast.success('Plan updated!')
-        queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+        setReview(null)
+        void queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+        void queryClient.invalidateQueries({ queryKey: ['subscription-account'] })
       }
     } catch (err) {
       const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Checkout failed. Please try again.'
@@ -96,7 +109,7 @@ export function Billing() {
 
   // Activate subscription — convert trial to paid via Stripe (backend auto-registers on SaaS)
   const handleActivate = async (planSlug?: string) => {
-    if (waiting || recovering || sub?.providerLinked || sub?.cancelAtPeriodEnd) return
+    if (blocked || !trialNeedsCard) return
     setActivateLoading(true)
     try {
       const { data } = await api.post('/v1/auth/billing/activate', {
@@ -111,7 +124,9 @@ export function Billing() {
 
       if (data.success) {
         toast.success('Subscription activated!')
-        queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+        setReview(null)
+        void queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
+        void queryClient.invalidateQueries({ queryKey: ['subscription-account'] })
       }
     } catch (err) {
       const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Activation failed. Please try again.'
@@ -141,33 +156,43 @@ export function Billing() {
   }
 
   const yearly = billingInterval === 'yearly'
-  const currentPlan = plans.find(plan => plan.slug === sub?.plan?.slug)
+  const currentSlug = contract?.slug ?? sub?.plan?.slug ?? null
+  const currentPlan = plans.find(plan => plan.slug === currentSlug)
   const chargeFor = (plan: PlanData) => yearly && !plan.yearlyAmount ? null : billingLabel(plan, yearly, t, i18n.language)
   const currentCharge = currentPlan && chargeFor(currentPlan)
-  const currentDisplay = currentPlan?.estimates?.[picker.currency] && amounts(currentPlan, picker.currency)
-  const estimate = currentDisplay && formatMonthly(yearly ? currentDisplay.yearly_amount : currentDisplay.monthly_amount, currentDisplay.currency, i18n.language)
-  const currentSummary = currentCharge && (estimate ? `≈ ${estimate} · ${currentCharge}` : currentCharge)
   const getYearlySaving = (plan: PlanData) => {
     const monthly = plan.monthlyAmount * 12
     if (!plan.yearlyAmount || plan.yearlyAmount >= monthly) return 0
     return Math.round(((monthly - plan.yearlyAmount) / monthly) * 100)
   }
 
-  const trialEnd = sub?.trialEnd ? new Date(sub.trialEnd) : null
-  const periodEnd = sub?.periodEnd ? new Date(sub.periodEnd) : null
-  const daysLeft = trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86400000)) : null
-  const currentSlug = sub?.plan?.slug ?? null
   const isLocal = status === 'LOCAL'
   const ended = status === 'CANCELED' || status === 'EXPIRED'
   const isNoPlan = status === 'NO_PLAN' || ended
   const isLoadingSub = status === 'LOADING'
+  const primary = 'inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-500 disabled:opacity-50'
+  const actions = !details.denied && !waiting && !isLocal && !isSuperAdmin && <>
+    {trialNeedsCard && currentPlan && currentCharge && (
+      <button type="button" className={primary} onClick={() => handleActivate(currentPlan.slug)} disabled={blocked}>
+        <CreditCard size={16} aria-hidden="true" /> Subscribe Now · {currentCharge}
+      </button>
+    )}
+    {ended && currentPlan && currentCharge && <button type="button" className={primary} disabled={blocked}
+      onClick={() => handleCheckout(currentPlan.slug)}>Restart Subscription · {currentCharge}</button>}
+    {((linked && !ended) || recovering || status === 'ACTIVE') && (
+      <button type="button" onClick={handlePortal} disabled={busy} className={primary}>
+        {portalLoading ? <Loader2 size={16} className="animate-spin" /> : <ExternalLink size={16} />} Manage Billing
+      </button>
+    )}
+    {!ending && !recovering && <a className="underline underline-offset-4" href="#plans">Compare plans</a>}
+  </>
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-white">Billing & Subscription</h1>
-          <p className="text-sm text-t-secondary mt-0.5">Manage your plan, view trial status, and upgrade</p>
+          <p className="text-sm text-t-secondary mt-0.5">Review your payments, change plans and manage renewal.</p>
         </div>
         {!isSuperAdmin && <PlanCurrencyPicker {...picker} />}
       </div>
@@ -208,183 +233,39 @@ export function Billing() {
           <button type="button" className="mt-2 underline" onClick={retry}>{t('account.products.check_again')}</button></>}
       </div>}
 
-      {/* Trial countdown banner */}
-      {trialNeedsCard && !waiting && daysLeft !== null && (
-        <div className={
-          'rounded-xl border p-5 flex flex-wrap items-center gap-4 ' +
-          (daysLeft <= 2 ? 'border-orange-500/30 bg-orange-500/5' : 'border-primary-500/20 bg-primary-500/5')
-        }>
-          <div className={
-            'w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 ' +
-            (daysLeft <= 2 ? 'bg-orange-500/15' : 'bg-primary-500/15')
-          }>
-            <span className={'text-xl font-bold leading-none ' + (daysLeft <= 2 ? 'text-orange-400' : 'text-primary-400')}>{daysLeft}</span>
-            <span className={'text-[9px] uppercase font-semibold tracking-wider ' + (daysLeft <= 2 ? 'text-orange-400/70' : 'text-primary-400/70')}>
-              {daysLeft === 1 ? 'day' : 'days'}
-            </span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className={'text-sm font-semibold ' + (daysLeft <= 2 ? 'text-orange-300' : 'text-primary-300')}>
-              {daysLeft === 0 ? 'Your trial expires today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left in your free trial`}
-            </p>
-            <p className="text-xs text-t-secondary mt-0.5">
-              {sub?.plan?.name && <>On the <strong className="text-white">{sub.plan.name}</strong> plan &middot; </>}
-              {trialEnd && <>Expires {trialEnd.toLocaleDateString()}</>}
-            </p>
-            {currentSummary && <p className="mt-1 text-xs text-white">{currentSummary}</p>}
-          </div>
-          <button
-            onClick={() => handleActivate()}
-            disabled={activateLoading || !currentCharge}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-on-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50 shrink-0"
-          >
-            {activateLoading ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
-            Subscribe Now
-          </button>
-        </div>
-      )}
-
-      {/* Current Plan Card */}
-      <div className="rounded-xl border border-dark-border bg-dark-surface p-5">
-        <h2 className="text-sm font-semibold text-t-secondary uppercase tracking-wider mb-4">Current Plan</h2>
-
+      <section className="rounded-xl border border-dark-border bg-dark-surface p-5 text-white">
         {isLoadingSub ? (
-          <div className="flex items-center justify-center gap-3 p-6">
-            <Loader2 size={20} className="animate-spin text-primary-400" />
-            <span className="text-sm text-t-secondary">Loading subscription info...</span>
-          </div>
+          <p role="status" className="text-sm text-t-secondary">Loading subscription…</p>
         ) : isSuperAdmin ? (
-          <div className="flex items-center gap-3 p-4 bg-green-500/5 border border-green-500/20 rounded-lg">
-            <Crown size={20} className="text-green-400 shrink-0" />
-            <div>
-              <p className="text-sm font-medium text-green-300">Super Admin — Full Access</p>
-              <p className="text-xs text-t-secondary mt-0.5">All features are unlocked. No subscription required for the admin account.</p>
-            </div>
-          </div>
+          <div className="flex items-center gap-3 text-sm"><Crown size={20} /> Super Admin · Full access. No subscription required.</div>
         ) : isLocal ? (
-          <div className="flex items-center gap-3 p-4 bg-yellow-500/5 border border-yellow-500/20 rounded-lg">
-            <AlertTriangle size={20} className="text-yellow-400 shrink-0" />
-            <div>
-              <p className="text-sm font-medium text-yellow-300">Local / Development Mode</p>
-              <p className="text-xs text-t-secondary mt-0.5">All features are unlocked. Subscription data is not available in this environment.</p>
-            </div>
-          </div>
-        ) : isNoPlan ? (
-          <div className={`flex items-center gap-4 p-5 rounded-lg border ${
-            ended
-              ? 'bg-orange-500/5 border-orange-500/20'
-              : 'bg-primary-500/5 border-primary-500/20'
-          }`}>
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
-              ended ? 'bg-orange-500/15' : 'bg-primary-500/15'
-            }`}>
-              {ended
-                ? <AlertTriangle size={22} className="text-orange-400" />
-                : <Crown size={22} className="text-primary-400" />}
-            </div>
-            <div className="flex-1">
-              <p className={`text-sm font-semibold ${ended ? 'text-orange-300' : 'text-primary-300'}`}>
-                {ended ? 'Your subscription has ended' : 'Get Started with a Free Trial'}
-              </p>
-              <p className="text-xs text-t-secondary mt-0.5">
-                {ended
-                  ? 'Choose a plan below to restart your subscription. Checkout will show the amount due today.'
-                  : 'Choose a plan below to start your free trial. No credit card required — explore all features risk-free.'}
-              </p>
-            </div>
-            <Zap size={18} className={`shrink-0 animate-pulse ${ended ? 'text-orange-400' : 'text-primary-400'}`} />
-          </div>
+          <p className="text-sm text-t-secondary">Subscription data is unavailable in development mode.</p>
+        ) : account && contract && !waiting ? (
+          <SubscriptionDetails key={contract.id} account={account} suite busy={busy} onBusy={setRenewing}>
+            {actions}
+          </SubscriptionDetails>
         ) : (
-          <div className="space-y-4">
-            {/* Plan name + status badge */}
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary-500/10 flex items-center justify-center">
-                <Crown size={20} className="text-primary-400" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold text-white">{sub?.plan?.name ?? 'No Plan'}</span>
-                  <span className={
-                    'text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ' +
-                    (status === 'TRIALING' ? 'bg-primary-500/20 text-primary-300' :
-                     status === 'ACTIVE' ? 'bg-green-500/20 text-green-300' :
-                     'bg-red-500/20 text-red-300')
-                  }>
-                    {status === 'TRIALING' ? 'Free Trial' : status === 'ACTIVE' ? 'Active' : status === 'PAUSED' ? 'Paused' : recovering ? 'Payment due' : 'Ended'}
-                  </span>
-                </div>
-                {status === 'TRIALING' && daysLeft !== null && (
-                  <p className="text-xs text-t-secondary">
-                    {daysLeft} day{daysLeft === 1 ? '' : 's'} remaining
-                    {trialEnd && <> &middot; ends {trialEnd.toLocaleDateString()}</>}
-                  </p>
-                )}
-                {sub?.cancelAtPeriodEnd && periodEnd ? (
-                  <p className="text-sm text-orange-300">{t('account.products.ending', { date: periodEnd.toLocaleDateString() })}</p>
-                ) : status === 'ACTIVE' && periodEnd ? (
-                  <p className="text-xs text-t-secondary">{sub?.billingInterval === 'YEARLY' ? 'Yearly · ' : sub?.billingInterval === 'MONTHLY' ? 'Monthly · ' : ''}
-                    {sub?.cancelAtPeriodEnd === false ? 'Renews' : 'Period ends'} {periodEnd.toLocaleDateString()}</p>
-                ) : status === 'TRIALING' && sub?.providerLinked && result !== 'saved' && !waiting ? (
-                  <p className="text-sm">{t('account.products.card_confirmed')}</p>
-                ) : null}
-                {recovering && <p className="mt-2 text-sm text-orange-300">
-                  {status === 'PAUSED' ? t('account.products.paused') : 'Check your latest invoice and update your payment method.'}
-                  {sub?.graceUntil && status === 'PAST_DUE_GRACE' && ' Access continues until ' + new Date(sub.graceUntil).toLocaleString() + '.'}
-                </p>}
-              </div>
-            </div>
-
-            {/* Trial progress bar */}
-            {status === 'TRIALING' && trialEnd && (
-              <div>
-                <div className="flex justify-between text-[10px] text-t-secondary mb-1">
-                  <span>Trial started</span>
-                  <span>{trialEnd.toLocaleDateString()}</span>
-                </div>
-                <div className="h-1.5 bg-dark-surface3 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary-500 rounded-full transition-all"
-                    style={{ width: `${Math.max(5, Math.min(100, daysLeft !== null ? 100 - (daysLeft / (currentPlan?.trialDays || 7)) * 100 : 0))}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Quick actions */}
-            <div className="flex flex-col gap-3 pt-1">
-              {trialNeedsCard && !waiting && currentSummary && <p className="text-sm text-white">{currentSummary}</p>}
-              <div className="flex gap-3">
-                {trialNeedsCard && !waiting && (
-                  <button
-                    onClick={() => handleActivate()}
-                    disabled={activateLoading || !currentCharge}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-on-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    {activateLoading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
-                    Subscribe — Add Payment Method
-                  </button>
-                )}
-                {(status === 'ACTIVE' || recovering || sub?.providerLinked) && (
-                  <button
-                    onClick={handlePortal}
-                    disabled={portalLoading}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-dark-surface2 hover:bg-dark-surface3 text-white text-sm font-medium rounded-lg border border-dark-border transition-colors disabled:opacity-50"
-                  >
-                    {portalLoading ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
-                    Manage Billing
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <>
+            <h2 className="font-semibold">{sub?.plan?.name || (sub ? 'Your subscription' : 'Subscription unavailable')}</h2>
+            <p className="mt-1 text-sm text-t-secondary" role="status">
+              {!sub ? 'Refresh this page to load your subscription.' : details.isLoading ? 'Checking billing details…'
+                : ended ? 'Choose a plan to restart your subscription. Checkout will show the amount due today.'
+                : isNoPlan ? 'Choose a plan below to get started.'
+                : ending ? 'Automatic renewal is off.'
+                : recovering ? 'Check your latest invoice and payment method.'
+                : status === 'TRIALING' ? 'Free trial' : status === 'ACTIVE' ? 'Active' : 'Check your subscription status.'}
+            </p>
+            <AccountError query={details} />
+            {!details.isLoading && sub && <div className="mt-3 flex flex-wrap items-center gap-3">{actions}</div>}
+          </>
         )}
-      </div>
+      </section>
 
       {/* Included Features */}
-      {!isLocal && currentSlug && PLAN_FEATURES[currentSlug] && (
-        <div className="rounded-xl border border-dark-border bg-dark-surface p-5">
-          <h2 className="text-sm font-semibold text-t-secondary uppercase tracking-wider mb-3">What's Included</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {!isLocal && !isNoPlan && currentSlug && PLAN_FEATURES[currentSlug] && (
+        <details className="rounded-xl border border-dark-border bg-dark-surface p-5">
+          <summary className="cursor-pointer text-sm font-semibold text-white">What's included in your plan</summary>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
             {ALL_FEATURES.map((f) => {
               const val = PLAN_FEATURES[currentSlug]?.[f.key]
               const included = val !== false
@@ -398,11 +279,10 @@ export function Billing() {
               )
             })}
           </div>
-        </div>
+        </details>
       )}
 
-      {/* Plans Comparison — hide for super admin */}
-      {!isSuperAdmin && <div className="rounded-xl border border-dark-border bg-dark-surface p-5">
+      {sub && !isSuperAdmin && !details.denied && !recovering && !waiting && !ending && !isLocal && <div id="plans" className="scroll-mt-24 rounded-xl border border-dark-border bg-dark-surface p-5">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-t-secondary uppercase tracking-wider">
             {currentSlug ? 'Compare Plans' : 'Available Plans'}
@@ -411,18 +291,18 @@ export function Billing() {
             <span className={'text-xs font-medium ' + (billingInterval === 'monthly' ? 'text-white' : 'text-t-secondary')}>Monthly</span>
             <button
               aria-label={words.yearly} aria-pressed={yearly}
-              onClick={() => setBillingInterval(yearly ? 'monthly' : 'yearly')}
+              disabled={busy} onClick={() => { setReview(null); setBillingInterval(yearly ? 'monthly' : 'yearly') }}
               className={'relative w-10 h-5 rounded-full transition-colors ' + (billingInterval === 'yearly' ? 'bg-primary-600' : 'bg-dark-surface3')}
             >
               <div className={'absolute left-0 top-0.5 w-4 h-4 rounded-full bg-on-fill transition-transform ' + (billingInterval === 'yearly' ? 'translate-x-5' : 'translate-x-0.5')} />
             </button>
             <span className={'text-xs font-medium ' + (billingInterval === 'yearly' ? 'text-white' : 'text-t-secondary')}>
-              Yearly <span className="text-green-400 text-[10px]">Save ~17%</span>
+              Yearly
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {plansLoading ? (
             <div className="col-span-full flex items-center justify-center gap-3 p-8">
               <Loader2 size={20} className="animate-spin text-primary-400" />
@@ -472,7 +352,8 @@ export function Billing() {
                 )}
                 <p className="text-t-secondary text-xs mb-4">{plan.description}</p>
 
-                <div className="space-y-1.5 mb-4 flex-1">
+                <details className="space-y-1.5 mb-4 flex-1">
+                  <summary className="cursor-pointer text-sm">View features</summary>
                   {ALL_FEATURES.map((f) => {
                     const val = features[f.key]
                     const included = val !== false
@@ -488,30 +369,38 @@ export function Billing() {
                       </div>
                     )
                   })}
-                </div>
+                </details>
 
-                {status === 'NO_PLAN' && <div className="text-[11px] text-t-secondary mb-3 text-center">{plan.trialDays}-day free trial included</div>}
+                {status === 'NO_PLAN' && !sub.trialAlreadyUsed && <div className="text-[11px] text-t-secondary mb-3 text-center">{plan.trialDays}-day free trial included</div>}
                 <p className="mb-2 text-center text-xs font-medium text-white">{charge ?? t('auth.product.currency.no_prices', 'Prices are temporarily unavailable.')}</p>
 
                 {isCurrent ? (
                   trialNeedsCard ? (
                     <button
                       onClick={() => handleActivate(plan.slug)}
-                      disabled={waiting || activateLoading || !charge}
+                      disabled={blocked || !charge}
                       className="w-full py-2 rounded-lg text-center text-xs font-medium bg-primary-600 hover:bg-primary-500 text-on-primary transition-colors mt-auto inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       {activateLoading ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
                       Subscribe Now
                     </button>
                   ) : (
-                    <div className="w-full py-2 rounded-lg text-center text-xs font-medium text-green-400 bg-green-500/10 border border-green-500/20 mt-auto">
-                      Your current plan
-                    </div>
+                    linked && billingInterval !== (contract?.interval ?? sub.billingInterval)?.toLowerCase() ?
+                      <button type="button" className="mt-auto py-2 text-sm underline" onClick={handlePortal} disabled={busy}>Check billing options in Stripe</button>
+                      : <p className="mt-auto text-center text-sm text-green-400">Your current plan</p>
                   )
+                ) : review === plan.slug && !isNoPlan && !trialNeedsCard ? (
+                  <div className="mt-auto text-sm" role="group" aria-label="Review plan change">
+                    <p>Switch to {plan.name} now? This may result in a charge or credit. {charge}.</p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      <button type="button" className={primary} disabled={blocked || !charge} onClick={() => handleCheckout(plan.slug)}>Confirm change</button>
+                      <button type="button" className="underline" disabled={busy} onClick={() => setReview(null)}>Go back</button>
+                    </div>
+                  </div>
                 ) : (
                   <button
-                    onClick={() => handleCheckout(plan.slug)}
-                    disabled={waiting || recovering || !!sub?.cancelAtPeriodEnd || !!checkoutLoading || !charge}
+                    onClick={() => trialNeedsCard ? handleActivate(plan.slug) : isNoPlan ? handleCheckout(plan.slug) : setReview(plan.slug)}
+                    disabled={blocked || !charge}
                     className={
                       'w-full py-2 rounded-lg text-center text-xs font-medium transition-colors mt-auto inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ' +
                       (isPopular
@@ -523,7 +412,7 @@ export function Billing() {
                       <Loader2 size={12} className="animate-spin" />
                     ) : (
                       <>
-                        {recovering ? 'Resolve billing first' : ended ? 'Restart Subscription' : currentSlug && !isNoPlan ? 'Switch Plan' : 'Start Free Trial'}
+                        {trialNeedsCard ? 'Subscribe Now' : ended || (isNoPlan && sub.trialAlreadyUsed) ? 'Restart Subscription' : isNoPlan ? 'Start Free Trial' : 'Review change'}
                         <ArrowRight size={12} />
                       </>
                     )}

@@ -61,6 +61,16 @@ class SubscriptionAccountTest extends TestCase
         $this->postJson(self::PATH.'/renewal', ['id' => 'sub_fixture', 'action' => 'cancel'])->assertForbidden();
     }
 
+    public function test_a_manager_without_a_billing_identity_cannot_borrow_the_owners_payment_access(): void
+    {
+        $this->staffUser($this->org, ['role' => 'super_admin']);
+        Http::fake([self::BILLING.'/auth/service-token' => Http::response([], 404)]);
+        $this->actingAs($this->manager, 'sanctum')->getJson(self::PATH)->assertForbidden();
+        $this->postJson(self::PATH.'/renewal', ['id' => 'sub_fixture', 'action' => 'cancel'])->assertForbidden();
+        Http::assertNotSent(fn (OutgoingRequest $r) => str_contains($r->url(), '/billing/')
+            || $r['email'] !== $this->manager->email);
+    }
+
     public function test_billing_data_for_a_different_organisation_is_never_returned(): void
     {
         Http::fake([

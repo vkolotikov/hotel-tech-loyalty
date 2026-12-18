@@ -10,6 +10,8 @@ import { formatMonthly, PACKAGE_NAMES, type PackageKey } from './productSignup'
 import { packageCards, packageWords, type Period } from './productPackages'
 import { PackageCards } from './PackageCards'
 import { useCheckoutConfirmation } from './useCheckoutConfirmation'
+import { useSubscriptionAccount } from './useSubscriptionAccount'
+import { AccountError, SubscriptionDetails } from './SubscriptionDetails'
 import { SubscribePanel } from './AccountSubscribe'
 import { CurrencyNotice, PlanCurrencyPicker } from './PlanCurrencyPicker'
 import { usePlanCurrency } from '../hooks/usePlanCurrency'
@@ -57,6 +59,10 @@ export function AccountProducts() {
     enabled: Boolean(token) && user?.user_type === 'staff',
   })
 
+  const source = query.data?.subscription
+  const details = useSubscriptionAccount(!!token && !!query.data?.on_modules && !!query.data.can_manage && !query.isFetching,
+    [source?.status, source?.plan_slug, source?.card_on_file, source?.cancel_at_period_end].join('/'))
+
   const names: Record<ModuleKey, string> = { appointments: 'HexaTech Appointments', loyalty: 'HexaTech Loyalty', content: 'HexaTech Content', crm: 'HexaTech CRM', time: 'HexaTech Time Planner' }
   const blurbs: Record<ModuleKey, string> = {
     appointments: t('account.products.blurb.appointments', 'Calendar, online booking and client records'),
@@ -70,6 +76,7 @@ export function AccountProducts() {
     const { data } = await api.post<ModulesState>('/v1/auth/modules/refresh', {}, { ...DISPLAY_PRICES, timeout: 15_000 })
     if (!mounted.current) return null
     queryClient.setQueryData(['account-products'], data)
+    void queryClient.invalidateQueries({ queryKey: ['subscription-account'] })
     void queryClient.invalidateQueries({ queryKey: ['subscription-status'] })
     return { status: data.subscription.status, reference: data.subscription.checkout_reference }
   }, [queryClient])
@@ -88,7 +95,10 @@ export function AccountProducts() {
   if (!token) return <Navigate to={`/login?redirect=${encodeURIComponent('/account/products')}`} replace />
   if (user?.user_type !== 'staff') return <Navigate to="/portal" replace />
 
-  const state = query.data
+  const account = details.account
+  const contract = account?.subscription
+  const state = query.data && details.denied ? { ...query.data, can_manage: false } : query.data
+  const yearly = (contract?.interval ?? state?.subscription.billing_interval) === 'YEARLY'
   const currentPrice = state?.plan && amounts(state.plan, picker.currency)
   const home = moduleHome(user) ?? '/'
   const money = (amount: number | null | undefined, currency?: string) => formatMonthly(amount, currency ?? 'eur', i18n.language)
@@ -124,6 +134,7 @@ export function AccountProducts() {
       const path = kind === 'add' ? '/v1/auth/modules/add' : kind === 'change' ? '/v1/auth/modules/package' : '/v1/auth/modules/remove'
       const { data } = await api.post<ModulesState & { charged?: string }>(path, kind === 'remove' ? { module } : { module, package: pkg }, DISPLAY_PRICES)
       queryClient.setQueryData(['account-products'], data)
+      void queryClient.invalidateQueries({ queryKey: ['subscription-account'] })
       // The sign-in answer changes too: a workspace added or taken away shows without signing in again.
       const me = await api.get('/v1/auth/me').then(r => r.data).catch(() => null)
       if (me) useAuthStore.setState(s => ({ user: s.user ? { ...s.user, ...me, id: s.user.id } : s.user }))
@@ -152,6 +163,7 @@ export function AccountProducts() {
       if (url) { window.location.assign(url); return }
       if (!data?.started || !data?.modules) { setError(t('account.products.unconfirmed')); return }
       queryClient.setQueryData(['account-products'], data)
+      void queryClient.invalidateQueries({ queryKey: ['subscription-account'] })
       setNotice(t('account.products.restarted', 'Your plan has started again.'))
     } catch (err) {
       setError(failure(err))
@@ -161,7 +173,8 @@ export function AccountProducts() {
   }
 
   const status = state ? planStatus(state) : null
-  const action = state ? planAction(state) : null
+  const requested = state ? planAction(state) : null
+  const action = requested === 'activate' && contract?.linked ? 'portal' : requested
   const trialDate = state?.subscription.trial_end ? new Date(state.subscription.trial_end).toLocaleDateString(i18n.language) : '—'
   const statusLine = !state || !status ? ''
     : state.subscription.cancel_at_period_end && state.subscription.period_end
@@ -179,10 +192,27 @@ export function AccountProducts() {
   const QUIET = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-hx-0e1a24/20 px-3 text-sm font-medium disabled:opacity-60'
 
   const words = packageWords(t)
-  const ending = state?.subscription.cancel_at_period_end && status !== 'ended'
+  const ending = (state?.subscription.cancel_at_period_end || contract?.ending) && status !== 'ended'
   const canPay = !waiting && !ending && (action === 'activate' || action === 'restart')
   // While the payment just made is being confirmed, nothing offers to pay again.
   const subscribeOpen = !waiting && !ending && (subscribe ?? (state ? subscribeStartsOpen(state, asked) : false))
+
+  const actions = !waiting && (
+    <>
+      {action === 'portal' && (
+        <button type="button" onClick={() => pay('portal')} disabled={busy !== null} className={BUTTON}>
+          <CreditCard size={16} aria-hidden="true" />{busy === 'portal:' ? t('account.products.working', 'One moment…') : contract || ending || status === 'overdue' ? t('account.products.manage_billing') : t('account.products.portal', 'Card and invoices')}
+        </button>
+      )}
+
+      {!subscribeOpen && !ending && status !== 'overdue' && status !== 'paused' && (
+        <button type="button" data-subscribe-open="" aria-expanded={false} onClick={() => { setSubscribe(true); setError('') }} disabled={busy !== null} className={canPay ? BUTTON : QUIET}>
+          {canPay ? <CreditCard size={16} aria-hidden="true" /> : <LayoutList size={16} aria-hidden="true" />}
+          {canPay ? t('account.products.subscribe.open', 'Choose package and subscribe') : words.see}
+        </button>
+      )}
+    </>
+  )
 
   return (
     <main className="min-h-screen bg-hx-eaeef2 text-hx-1b2a34">
@@ -224,38 +254,31 @@ export function AccountProducts() {
         {state && state.on_modules && (
           <>
             <section data-plan="" className="rounded-xl bg-hx-f4f6f8 p-5 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-medium uppercase tracking-wide text-hx-54626e">{t('account.products.your_plan', 'Your plan')}</div>
-                  <h2 className="mt-1 text-lg font-semibold">{planName(state.packages, names, PACKAGE_NAMES)}</h2>
-                  <p className="mt-1 text-sm text-hx-54626e">{statusLine}</p>
-                </div>
-                {currentPrice && currentPrice.monthly_amount != null && (
-                  <div className="text-right">
-                    <div><span className="text-2xl font-bold">{money(currentPrice.monthly_amount, currentPrice.currency)}</span><span className="ml-1 text-sm text-hx-54626e">{t('account.products.per_month', 'a month')}</span></div>
-                    {currentPrice.yearly_amount != null && (
-                      <div className="text-xs text-hx-54626e">{t('account.products.or_yearly', { price: money(currentPrice.yearly_amount, currentPrice.currency), save, defaultValue: 'or {{price}} a year ({{save}})' })}</div>
-                    )}
-                    <CurrencyNotice plan={state.plan} currency={picker.currency} className="mt-1 text-xs text-hx-54626e" />
+              {account && contract && !waiting ? (
+                <SubscriptionDetails key={contract.id} account={account} busy={busy !== null}
+                  onBusy={saving => { setBusy(saving ? 'renewal' : null); if (saving) { setPanel(null); setSubscribe(null) } }}>
+                  {actions}
+                </SubscriptionDetails>
+              ) : <>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium uppercase tracking-wide text-hx-54626e">{t('account.products.your_plan', 'Your plan')}</div>
+                    <h2 className="mt-1 text-lg font-semibold">{planName(state.packages, names, PACKAGE_NAMES)}</h2>
+                    <p className="mt-1 text-sm text-hx-54626e">{statusLine}</p>
                   </div>
-                )}
-              </div>
-              {!waiting && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {action === 'portal' && (
-                    <button type="button" onClick={() => pay('portal')} disabled={busy !== null} className={BUTTON}>
-                      <CreditCard size={16} aria-hidden="true" />{busy === 'portal:' ? t('account.products.working', 'One moment…') : ending || status === 'overdue' ? t('account.products.manage_billing') : t('account.products.portal', 'Card and invoices')}
-                    </button>
-                  )}
-                  {/* The packages, with the way to pay for whoever may: one press away, and open already for a plan that ended. */}
-                  {!subscribeOpen && !ending && (
-                    <button type="button" data-subscribe-open="" aria-expanded={false} onClick={() => { setSubscribe(true); setError('') }} disabled={busy !== null} className={canPay ? BUTTON : QUIET}>
-                      {canPay ? <CreditCard size={16} aria-hidden="true" /> : <LayoutList size={16} aria-hidden="true" />}
-                      {canPay ? t('account.products.subscribe.open', 'Choose package and subscribe') : words.see}
-                    </button>
+                  {currentPrice && currentPrice.monthly_amount != null && (
+                    <div className="text-right">
+                      <div><span className="text-2xl font-bold">{money(yearly ? currentPrice.yearly_amount : currentPrice.monthly_amount, currentPrice.currency)}</span><span className="ml-1 text-sm text-hx-54626e">{yearly ? t('account.billing.year') : t('account.products.per_month', 'a month')}</span></div>
+                      {!yearly && currentPrice.yearly_amount != null && (
+                        <div className="text-xs text-hx-54626e">{t('account.products.or_yearly', { price: money(currentPrice.yearly_amount, currentPrice.currency), save, defaultValue: 'or {{price}} a year ({{save}})' })}</div>
+                      )}
+                      <CurrencyNotice plan={state.plan} currency={picker.currency} className="mt-1 text-xs text-hx-54626e" />
+                    </div>
                   )}
                 </div>
-              )}
+                <AccountError query={details} />
+                <div className="mt-4 flex flex-wrap gap-2">{actions}</div>
+              </>}
               {subscribeOpen && (
                 <SubscribePanel state={state} names={names} currency={picker.currency} canPay={canPay} busy={busy !== null} working={busy === 'subscribe'}
                   onPay={(interval, packages) => { if (action === 'activate' || action === 'restart') void pay(action, interval, packages) }}
@@ -271,7 +294,11 @@ export function AccountProducts() {
                 const options = row.options ?? []
                 const cheapest = options.filter(o => o.available).map(o => amounts(o, picker.currency))
                   .filter(o => o.extra_monthly_amount != null).sort((a, b) => a.extra_monthly_amount! - b.extra_monthly_amount!)[0]
-                const isOpen = !waiting && !ending && (status === 'trial' || status === 'active') && panel?.module === row.key
+                const valid = (option: typeof options[number]) => option.available && (yearly ? option.yearly_amount : option.monthly_amount) != null
+                const remaining = state.products.filter(p => p.held && p.key !== row.key)
+                const single = remaining.length === 1 ? remaining[0] : null
+                const afterRemoval = single?.tiers?.find(tier => tier.package === single.package)
+                const isOpen = state.can_manage && !waiting && !ending && (status === 'trial' || status === 'active') && panel?.module === row.key
                 return (
                   <article key={row.key} data-product={row.key} className="rounded-xl bg-hx-f4f6f8 p-5 shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -285,22 +312,22 @@ export function AccountProducts() {
                           <>
                             <span className="inline-flex items-center gap-1 text-sm text-green-800"><Check size={16} aria-hidden="true" />{t('account.products.included', 'In your plan')}</span>
                             <Link to={PRODUCT_HOME[row.key]} className={QUIET}>{t('account.products.open', 'Open')}</Link>
-                            {!waiting && canChangePackage(row, state) && !isOpen && (
+                            {!waiting && !ending && canChangePackage(row, state) && !isOpen && (
                               <button type="button" onClick={() => open('change', row)} disabled={busy !== null} className={QUIET}><Repeat size={16} aria-hidden="true" />{t('account.products.change_package', 'Change package')}</button>
                             )}
-                            {!waiting && canRemove(row, state) && !isOpen && (
+                            {!waiting && !ending && canRemove(row, state) && !isOpen && (
                               <button type="button" onClick={() => open('remove', row)} disabled={busy !== null} className={QUIET}>{t('account.products.remove', 'Remove')}</button>
                             )}
                           </>
                         )}
-                        {!waiting && what === 'add' && !isOpen && (
+                        {!waiting && !ending && what === 'add' && !isOpen && (
                           <button type="button" onClick={() => open('add', row)} disabled={busy !== null} className={BUTTON}>
-                            <Plus size={16} aria-hidden="true" />{cheapest != null ? t('account.products.add_from', { price: money(cheapest.extra_monthly_amount, cheapest.currency), defaultValue: 'Add from {{price}} a month' }) : t('account.products.add', 'Add')}
+                            <Plus size={16} aria-hidden="true" />{!yearly && cheapest != null ? t('account.products.add_from', { price: money(cheapest.extra_monthly_amount, cheapest.currency), defaultValue: 'Add from {{price}} a month' }) : t('account.products.add', 'Add')}
                           </button>
                         )}
                         {what === 'ask' && <span className="text-sm text-hx-54626e">{t('account.products.ask', 'Ask an owner or a manager to add it')}</span>}
                         {what === 'inactive' && status === 'ended' && <span className="text-sm text-hx-54626e">{t('account.products.inactive', 'Start your plan again first, then add it')}</span>}
-                        {what === 'unavailable' && <span className="text-sm text-hx-54626e">{t('account.products.unavailable', 'Not available online yet. Contact HexaTech to add it.')}</span>}
+                        {what === 'unavailable' && <a className="text-sm text-hx-54626e underline" href="mailto:support@hotel-tech.ai">{t('account.products.unavailable', 'Not available online yet. Contact HexaTech to add it.')}</a>}
                       </div>
                     </div>
 
@@ -308,35 +335,42 @@ export function AccountProducts() {
                       <div className="mt-4 rounded-lg border border-hx-0e1a24/15 bg-hx-eaeef2 p-4" data-panel={panel.kind}>
                         {/* Each package with what it includes and what the plan's price changes by (the server's difference). */}
                         <p className="mb-2 text-sm font-medium">{panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?')}</p>
-                        <PackageCards tone="light" perMonth={words.perMonth} notIncluded={words.notIncluded}
-                          cards={optionCards(options, packageCards(row.key, row.tiers ?? [], 'MONTHLY', t, i18n.language, words.billedYearly), i18n.language, picker.currency)}
+                        {yearly && <p className="mb-2 text-sm">{t('account.billing.yearlyTotals')}</p>}
+                        <PackageCards tone="light" perMonth={yearly ? t('account.billing.year') : words.perMonth} notIncluded={words.notIncluded}
+                          cards={optionCards(options, packageCards(row.key, row.tiers ?? [], yearly ? 'YEARLY' : 'MONTHLY', t, i18n.language, words.billedYearly), i18n.language, picker.currency)
+                            .map((card, i) => {
+                              if (!yearly) return card
+                              const shown = amounts(options[i], picker.currency)
+                              return { ...card, price: money(shown.yearly_amount, shown.currency) }
+                            })}
                           choose={{
                             name: `package-${row.key}`,
                             legend: panel.kind === 'add' ? t('account.products.choose_add', { product: names[row.key], defaultValue: 'Add {{product}} in which package?' }) : t('account.products.choose_change', 'Move to which package?'),
                             value: pick,
                             onChange: setPick,
-                            unavailable: Object.fromEntries(options.filter(o => !o.available).map(o => [o.package, t('account.products.not_online', 'not online yet')])),
+                            unavailable: Object.fromEntries(options.filter(o => !valid(o)).map(o => [o.package, t('account.products.not_online', 'not online yet')])),
                             disabled: busy !== null,
                           }} />
                         {pick && (() => {
                           const chosen = options.find(o => o.package === pick)
                           const next = { ...state.packages, [row.key]: pick }
-                          if (!chosen) return null
-                          const shown = amounts(chosen, picker.currency)
+                          if (!chosen || !valid(chosen)) return null
                           return (
                             <div className="mt-3 text-sm">
-                              <p>{t('account.products.confirm_plan', { plan: planName(next, names, PACKAGE_NAMES), price: money(shown.monthly_amount, shown.currency) ?? '—', defaultValue: 'Your plan becomes {{plan}} at {{price}} a month.' })}</p>
-                              {chosen.estimates?.[picker.currency] && <p className="font-semibold">{billingLabel(chosen, false, t, i18n.language)}</p>}
+                              <p>{t('account.billing.newPlan', { plan: planName(next, names, PACKAGE_NAMES) })}</p>
+                              <p className="font-semibold">{billingLabel(chosen, yearly, t, i18n.language)}</p>
                             </div>
                           )
                         })()}
                         <p className="mt-1 text-xs text-hx-54626e">
-                          {status === 'trial'
+                          {status === 'trial' && (contract?.linked || state.subscription.card_on_file)
+                            ? t('account.billing.trialChange')
+                            : status === 'trial'
                             ? t('account.products.confirm_trial', 'It is included in your free trial; you pay the new price once you activate.')
                             : t('account.products.confirm_paid_any', 'You pay or are credited only the difference for the rest of this period, on your next invoice.')}
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
-                          <button type="button" onClick={() => change(panel.kind, row.key, pick)} disabled={busy !== null || !pick} className={BUTTON}>
+                          <button type="button" onClick={() => change(panel.kind, row.key, pick)} disabled={busy !== null || !options.some(o => o.package === pick && valid(o))} className={BUTTON}>
                             {busy === row.key ? t('account.products.working', 'One moment…') : t('account.products.confirm_button', 'Confirm')}
                           </button>
                           <button type="button" onClick={() => setPanel(null)} disabled={busy !== null} className={QUIET}>{t('account.products.cancel', 'Not now')}</button>
@@ -347,6 +381,8 @@ export function AccountProducts() {
                     {isOpen && panel?.kind === 'remove' && (
                       <div className="mt-4 rounded-lg border border-red-600/30 bg-red-600/5 p-4" data-panel="remove">
                         <p className="text-sm">{t('account.products.confirm_remove', { product: names[row.key], defaultValue: 'Remove {{product}}? Your team loses its workspace at once. Nothing is deleted: add it again and everything is there.' })}</p>
+                        {afterRemoval && <p className="mt-2 text-sm font-semibold">{billingLabel(afterRemoval, yearly, t, i18n.language)}</p>}
+                        {status === 'active' && <p className="mt-1 text-xs">{t('account.products.confirm_paid_any')}</p>}
                         <div className="mt-3 flex flex-wrap gap-2">
                           <button type="button" onClick={() => change('remove', row.key, null)} disabled={busy !== null} className={BUTTON}>
                             {busy === row.key ? t('account.products.working', 'One moment…') : t('account.products.confirm_remove_button', { product: names[row.key], defaultValue: 'Remove {{product}}' })}

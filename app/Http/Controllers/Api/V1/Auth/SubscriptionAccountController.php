@@ -51,7 +51,7 @@ final class SubscriptionAccountController extends Controller
         // Only a local owner may use the existing second-owner fallback.
         $token = $this->billing->getSaasToken($request, $role === 'super_admin');
         if (! $token) {
-            return $this->error(503);
+            return $this->error($request->attributes->get('billing_membership_missing') ? 403 : 503);
         }
         try {
             if (! $change) {

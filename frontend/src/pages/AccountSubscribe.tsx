@@ -33,7 +33,7 @@ export function SubscribePanel({ state, names, canPay, busy, working, onPay, onC
   const { t, i18n } = useTranslation()
   const words = packageWords(t)
   const [picks, setPicks] = useState<Partial<Record<ModuleKey, PackageKey>>>(() => ({ ...state.packages }))
-  const [wanted, setWanted] = useState<Period>('MONTHLY')
+  const [wanted, setWanted] = useState<Period>(state.subscription.billing_interval ?? 'MONTHLY')
   const held = heldProducts(state)
   const status = planStatus(state)
   const yearly = yearlyChoices(state)
