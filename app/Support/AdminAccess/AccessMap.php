@@ -274,6 +274,7 @@ final class AccessMap
         'admin/reviews/invitations'             => ['staff',              'staff',              'admin'],         // "Ask for a review" on booking, guest and member pages (pages for everyone)
 
         // ── Staff routes outside /admin
+        'auth/subscription/account'             => ['manager',            'manager',            'account'],       // Billing service also checks current owner membership.
         'auth/billing'                          => ['manager',            'manager',            'admin'],         // Checkout, activation, Stripe portal, refresh, trial (Billing, manager)
         'auth/modules'                          => ['staff',              'manager',            'account'],       // Plan & products on modules: read by staff, add / pay / card by owners and managers (2026-11-02)
         'auth/apply-industry'                   => ['manager',            'manager',            'admin'],         // Changes the organisation's industry and presets (Settings, manager)

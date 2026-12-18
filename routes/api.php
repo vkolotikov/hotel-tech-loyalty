@@ -354,6 +354,11 @@ Route::prefix('booking')->middleware('throttle:60,1')->group(function () {
             // and hitting 429). Outer 120/min group throttle still bounds
             // total session activity.
             // admin.access: billing and the industry are for owners and managers (Part C), and not part of the Appointments plan.
+            // Outside the subscription wall for both full accounts and product workspaces.
+            Route::get('subscription/account', [\App\Http\Controllers\Api\V1\Auth\SubscriptionAccountController::class, 'show'])
+                ->middleware(['throttle:30,1,subscription-account', 'admin.access']);
+            Route::post('subscription/account/renewal', [\App\Http\Controllers\Api\V1\Auth\SubscriptionAccountController::class, 'renewal'])
+                ->middleware(['throttle:10,1,subscription-renewal', 'admin.access']);
             Route::post('billing/checkout',    [AuthController::class, 'billingCheckout'])->middleware(['throttle:30,1,billing-checkout', 'admin.access']);
             Route::post('billing/activate',    [AuthController::class, 'billingActivate'])->middleware(['throttle:30,1,billing-activate', 'admin.access']);
             Route::post('billing/portal',      [AuthController::class, 'billingPortal'])->middleware(['throttle:30,1,billing-portal', 'admin.access']);

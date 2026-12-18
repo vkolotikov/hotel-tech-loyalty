@@ -158,7 +158,7 @@ class SaasBilling
      * because the dashboard polls /subscription, which calls this, which
      * hangs, exhausting the FPM worker pool within seconds.
      */
-    public function getSaasToken(Request $request): ?string
+    public function getSaasToken(Request $request, bool $allowOwnerFallback = true): ?string
     {
         // If the request already has a SaaS JWT (user came from SaaS dashboard), use it
         $authHeader = $request->header('Authorization', '');
@@ -231,7 +231,7 @@ class SaasBilling
             // in since the trial became a paid plan read "your trial has expired" — and a second owner could not
             // open billing at all (2026-12-02). The plan is the organisation's: ask as an owner billing does know.
             // Who may pay is still decided here, by the admin access rules of the route that asked.
-            if (in_array($response->status(), [403, 404], true)) {
+            if ($allowOwnerFallback && in_array($response->status(), [403, 404], true)) {
                 foreach ($this->ownerEmails($org, (string) $user->email) as $ownerEmail) {
                     $asOwner = Http::timeout(2)->connectTimeout(2)
                         ->withHeaders(['X-Service-Signature' => hash_hmac('sha256', $ownerEmail . '|' . $org->saas_org_id, $jwtSecret)])
