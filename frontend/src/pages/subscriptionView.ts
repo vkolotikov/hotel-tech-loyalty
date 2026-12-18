@@ -37,8 +37,10 @@ export function subscriptionView(s: Contract, now: number) {
     : trial ? 'trial' : live ? 'active' : 'unknown'
   const event = ended ? 'endedOn' : paused || overdue ? 'retryAt' : ending ? 'accessUntil'
     : trial ? (s.linked ? 'first' : 'trialEnd') : s.linked && live ? 'renewal' : 'periodEnd'
-  const at = paused || overdue ? s.retryAt : ending ? s.periodEnd ?? s.trialEnd
+  const date = paused || overdue ? s.retryAt : ending ? s.periodEnd ?? s.trialEnd
     : trial || (ended && !s.linked) ? s.trialEnd ?? s.periodEnd : s.periodEnd
+  // A cancelled subscription can still carry its original future period boundary.
+  const at = ended && date && Date.parse(date) > now ? null : date
   const canRenew = live && s.linked && !!at && Date.parse(at) > now
   const start = Date.parse(s.trialStart ?? '')
   const end = Date.parse(s.trialEnd ?? '')

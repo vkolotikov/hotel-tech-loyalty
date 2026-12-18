@@ -28,7 +28,8 @@ describe('subscription details', () => {
     expect(view(active)).toMatchObject({ event: 'renewal', showEstimate: true, at: plan.periodEnd })
     expect(view({ ...active, linked: false })).toMatchObject({ event: 'periodEnd', canRenew: false, showEstimate: false })
     expect(view({ ...active, ending: true })).toMatchObject({ status: 'ending', event: 'accessUntil', showEstimate: false, canRenew: true })
-    expect(view({ ...active, status: 'CANCELED', ending: true })).toMatchObject({ status: 'ended', canRenew: false, showEstimate: false })
+    expect(view({ ...active, status: 'CANCELED', ending: true })).toMatchObject({ status: 'ended', at: null, canRenew: false, showEstimate: false })
+    expect(view({ ...active, status: 'CANCELED', periodEnd: '2026-09-01' }).at).toBe('2026-09-01')
     expect(view({ ...active, periodEnd: null }).canRenew).toBe(false)
   })
   it.each(['PAUSED', 'UNPAID', 'PAST_DUE'])('does not imply a renewal on %s', status => {
