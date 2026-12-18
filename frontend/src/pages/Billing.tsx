@@ -75,7 +75,7 @@ export function Billing() {
   const recovering = ['PAST_DUE', 'PAST_DUE_GRACE', 'UNPAID', 'PAUSED'].includes(status)
   const trialNeedsCard = status === 'TRIALING' && !linked && !ending
   const busy = waiting || renewing || !!checkoutLoading || activateLoading || portalLoading
-  const blocked = busy || recovering || ending || details.denied || !sub
+  const blocked = busy || recovering || ending || details.denied || !sub || details.isLoading
 
   // Switch plan / start trial — backend auto-registers on SaaS if needed
   const handleCheckout = async (planSlug: string) => {
@@ -241,7 +241,8 @@ export function Billing() {
         ) : isLocal ? (
           <p className="text-sm text-t-secondary">Subscription data is unavailable in development mode.</p>
         ) : account && contract && !waiting ? (
-          <SubscriptionDetails key={contract.id} account={account} suite busy={busy} onBusy={setRenewing}>
+          <SubscriptionDetails key={contract.id} account={account} suite busy={busy} onBusy={setRenewing}
+            currencyNotice={<CurrencyNotice plan={currentPlan} currency={picker.currency} className="mt-1" />}>
             {actions}
           </SubscriptionDetails>
         ) : (

@@ -1,9 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
-import { api } from '../lib/api'
-import type { useSubscriptionAccount } from './useSubscriptionAccount'
+import { updateRenewal, type useSubscriptionAccount } from './useSubscriptionAccount'
 import { accountDate, accountPrice, subscriptionView, type BillingAccount } from './subscriptionView'
 import './subscriptionDetails.css'
 
@@ -17,11 +16,12 @@ export function AccountError({ query }: { query: ReturnType<typeof useSubscripti
   </p>
 }
 
-export function SubscriptionDetails({ account, busy, onBusy, children, suite = false }: {
+export function SubscriptionDetails({ account, busy, onBusy, children, currencyNotice, suite = false }: {
   account: BillingAccount
   busy: boolean
   onBusy: (busy: boolean) => void
   children?: ReactNode
+  currencyNotice?: ReactNode
   suite?: boolean
 }) {
   const { t, i18n } = useTranslation()
@@ -31,10 +31,15 @@ export function SubscriptionDetails({ account, busy, onBusy, children, suite = f
   const client = useQueryClient()
   const [confirm, setConfirm] = useState<'cancel' | 'resume' | null>(null)
   const [feedback, setFeedback] = useState('')
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const s = account.subscription
   if (!s) return null
   const view = subscriptionView(s, now)
+  const trialDays = s.trialEnd && view.status === 'trial' ? Math.ceil((Date.parse(s.trialEnd) - now) / 86_400_000) : null
   const rate = price(s.amount, s.currency)
   const when = date(view.at)
   const action = s.ending ? 'resume' : 'cancel'
@@ -46,8 +51,7 @@ export function SubscriptionDetails({ account, busy, onBusy, children, suite = f
     onBusy(true)
     setFeedback('')
     try {
-      const { data } = await api.post('/v1/auth/subscription/renewal', { id: s.id, action }, { timeout: 30_000 })
-      if (data.id !== s.id || data.ending !== (action === 'cancel')) throw new Error()
+      await updateRenewal(s.id, action)
       setFeedback(action === 'resume' ? 'resumed' : 'cancelled')
     } catch {
       setFeedback('unconfirmed')
@@ -63,12 +67,14 @@ export function SubscriptionDetails({ account, busy, onBusy, children, suite = f
     <div className="hx-billing-heading">
       <div>
         <span className="hx-billing-state" data-state={view.status}>{text(view.status)}</span>
+        {trialDays != null && trialDays > 0 && <span className="hx-billing-countdown"> · {text('trialEnd')} {new Intl.RelativeTimeFormat(i18n.language).format(trialDays, 'day')}</span>}
         <h2>{s.plan || account.name}</h2>
         {suite && <p>{account.name}</p>}
       </div>
       {rate && <div className="hx-billing-rate">
         <p>{text(s.verifiedPrice ? 'rate' : 'list')}</p>
         <strong>{rate}</strong> {s.interval && <span>{text(s.interval === 'YEARLY' ? 'year' : 'month')}</span>}
+        {currencyNotice}
       </div>}
     </div>
     {view.progress !== null && <progress max={1} value={view.progress} aria-label={text('trial')} />}

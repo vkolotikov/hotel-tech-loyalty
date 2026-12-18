@@ -29,7 +29,11 @@
 .hx-billing-state { font-size: .8125rem; font-weight: 650; color: var(--bill-ok); }
 .hx-billing-state::before { content: ''; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; margin-inline-end: .4rem; }
 .hx-billing-state:is([data-state="paused"],[data-state="due"],[data-state="ending"],[data-state="ended"]) { color: var(--bill-warn); }
-.hx-billing progress { width: 100%; height: 5px; margin-top: 1rem; display: block; accent-color: var(--bill-ok); }
+.hx-billing-countdown { font-size: .8125rem; color: var(--bill-muted); }
+.hx-billing progress { width: 100%; height: 5px; margin-top: 1rem; display: block; appearance: none; border: 0; border-radius: 4px; background: var(--bill-line); overflow: hidden; }
+.hx-billing progress::-webkit-progress-bar { background: transparent; }
+.hx-billing progress::-webkit-progress-value { background: var(--bill-ok); }
+.hx-billing progress::-moz-progress-bar { background: var(--bill-ok); }
 .hx-billing dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .9rem; margin: 1rem 0; padding-block: 1rem; border-block: 1px solid var(--bill-line); }
 .hx-billing dl:empty { display: none; }
 .hx-billing dd { font-weight: 600; }
@@ -37,7 +41,7 @@
 .hx-billing > p { margin-block: .45rem; }
 .hx-billing-tools { margin-top: 1rem; }
 .hx-billing-link { text-decoration: underline; text-underline-offset: .2em; display: inline-flex; align-items: center; gap: .35rem; min-height: 2.5rem; }
-.hx-billing-tools > a { margin-inline-start: auto; }
+.hx-billing-tools > a:last-child { margin-inline-start: auto; }
 .hx-billing-confirm { margin-top: .75rem; border: 1px solid var(--bill-line); padding: 1rem; border-radius: .6rem; }
 .hx-billing-apply { border: 1px solid currentColor; border-radius: .5rem; padding: .6rem .9rem; font-weight: 600; }
 .hx-billing summary, .hx-billing button:enabled { cursor: pointer; }
@@ -53,7 +57,7 @@
 @media (max-width: 480px) {
   .hx-billing-heading > :first-child { flex-basis: 100%; }
   .hx-billing-rate strong { font-size: 1.125rem; }
-  .hx-billing-rate > p { display: inline; margin-inline-end: .45rem; }
+  .hx-billing-rate > p:first-child { display: inline; margin-inline-end: .45rem; }
   .hx-billing dl { grid-template-columns: 1fr; gap: .65rem; }
   .hx-billing dl > div { display: flex; flex-wrap: wrap; column-gap: .5rem; justify-content: space-between; }
   .hx-billing dd { text-align: end; }

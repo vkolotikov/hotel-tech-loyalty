@@ -256,6 +256,7 @@ export function AccountProducts() {
             <section data-plan="" className="rounded-xl bg-hx-f4f6f8 p-5 shadow-sm">
               {account && contract && !waiting ? (
                 <SubscriptionDetails key={contract.id} account={account} busy={busy !== null}
+                  currencyNotice={<CurrencyNotice plan={state.plan} currency={picker.currency} className="mt-1" />}
                   onBusy={saving => { setBusy(saving ? 'renewal' : null); if (saving) { setPanel(null); setSubscribe(null) } }}>
                   {actions}
                 </SubscriptionDetails>

@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { accountDate, accountPrice, subscriptionView, type Contract } from './subscriptionView'
+
+import { updateRenewal } from './useSubscriptionAccount'
+import { api } from '../lib/api'
+
+vi.mock('../lib/api', () => ({ api: { post: vi.fn() } }))
+vi.mock('../stores/authStore', () => ({ useAuthStore: vi.fn() }))
 
 const now = Date.parse('2026-10-04T00:00:00Z')
 const plan: Contract = {
@@ -34,5 +40,18 @@ describe('subscription details', () => {
     expect(accountPrice(0, 'USD', 'en-US')).toBe('$0.00')
     expect(accountPrice(null, 'eur', 'en-US')).toBeNull()
     expect(accountDate('invalid', 'en-US')).toBeNull()
+  })
+})
+
+describe('account renewal requests', () => {
+  it.each(['cancel', 'resume'] as const)('posts %s to the account route and checks the confirmed state', async action => {
+    const post = vi.mocked(api.post)
+    post.mockResolvedValueOnce({ data: { id: 'my-plan', ending: action === 'cancel' } })
+    await updateRenewal('my-plan', action)
+    expect(post).toHaveBeenLastCalledWith('/v1/auth/subscription/account/renewal', { id: 'my-plan', action }, expect.anything())
+    post.mockResolvedValueOnce({ data: { id: 'another-plan', ending: action === 'cancel' } })
+    await expect(updateRenewal('my-plan', action)).rejects.toThrow()
+    post.mockResolvedValueOnce({ data: { id: 'my-plan', ending: action !== 'cancel' } })
+    await expect(updateRenewal('my-plan', action)).rejects.toThrow()
   })
 })
